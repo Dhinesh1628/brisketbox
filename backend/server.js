@@ -1703,7 +1703,52 @@ app.patch('/api/partner/products/:id/stock', authenticate, requireRole('partner'
   res.json(updated);
 });
 
+export async function autoDeclineStalePendingOrders(partnerId = null) {
+  const query = partnerId
+    ? {
+        $or: [{ partnerId: partnerId }, { partnerId: null }],
+        orderStatus: { $in: ['PENDING', 'Pending', 'CONFIRMED', 'Confirmed'] }
+      }
+    : { orderStatus: { $in: ['PENDING', 'Pending', 'CONFIRMED', 'Confirmed'] } };
+
+  const candidateOrders = await findOrders(query);
+  const now = Date.now();
+  const threeMinutesMs = 3 * 60 * 1000;
+
+  for (const order of candidateOrders) {
+    const isUnaccepted = !order.partnerAcceptedAt && !order.prepStartedAt && 
+      (order.lifecycleStatus === 'PENDING' || order.lifecycleStatus === 'CONFIRMED' || !order.lifecycleStatus);
+    const orderCreatedAt = order.createdAt ? new Date(order.createdAt).getTime() : 0;
+    if (isUnaccepted && orderCreatedAt && (now - orderCreatedAt >= threeMinutesMs)) {
+      await updateOrder(order.id, {
+        orderStatus: 'DECLINED',
+        lifecycleStatus: 'DECLINED',
+        status: 'Declined',
+        declineReason: 'timeout_no_response',
+        partnerDeclinedAt: new Date(now).toISOString()
+      });
+      broadcastEvent('order.status_changed', {
+        orderId: order.id,
+        status: 'DECLINED',
+        lifecycleStatus: 'DECLINED',
+        reason: 'timeout_no_response',
+        partnerId: order.partnerId,
+        userId: order.userId
+      });
+    }
+  }
+}
+
+if (process.env.NODE_ENV !== 'test') {
+  setInterval(() => {
+    autoDeclineStalePendingOrders().catch(err => console.error('Periodic order auto-decline error:', err));
+  }, 30000);
+}
+
 app.get('/api/partner/orders', authenticate, requireRole('partner'), requireApproved, async (req, res) => {
+  const partnerId = req.user.shopId || req.user.id;
+  await autoDeclineStalePendingOrders(partnerId);
+
   const partnerOrders = await findOrders({
     $or: [{ partnerId: req.user.shopId }, { partnerId: req.user.id }]
   });

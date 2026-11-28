@@ -1069,4 +1069,47 @@ describe('Security Audit & Production Hardening Test Suite', () => {
     partnerController.abort();
     otherCustController.abort();
   });
+
+  it('17. Fix 5: Server-side 3-minute auto-decline for stale unaccepted orders', async () => {
+    const staleOrderId = `order_stale_${Date.now()}`;
+    const freshOrderId = `order_fresh_${Date.now()}`;
+    const now = Date.now();
+
+    // 4 minutes ago
+    db.insert('orders', {
+      id: staleOrderId,
+      orderNumber: 'BB-STALE-1',
+      partnerId: partnerUser.shopId,
+      userId: customerUser.id,
+      orderStatus: 'PENDING',
+      lifecycleStatus: 'PENDING',
+      createdAt: new Date(now - 4 * 60 * 1000).toISOString()
+    });
+
+    // 30 seconds ago
+    db.insert('orders', {
+      id: freshOrderId,
+      orderNumber: 'BB-FRESH-1',
+      partnerId: partnerUser.shopId,
+      userId: customerUser.id,
+      orderStatus: 'PENDING',
+      lifecycleStatus: 'PENDING',
+      createdAt: new Date(now - 30 * 1000).toISOString()
+    });
+
+    const res = await request('/api/partner/orders', {
+      headers: { Authorization: `Bearer ${partnerToken}` }
+    });
+    assert.equal(res.status, 200);
+
+    const staleDb = db.findById('orders', staleOrderId);
+    assert.equal(staleDb.orderStatus, 'DECLINED');
+    assert.equal(staleDb.declineReason, 'timeout_no_response');
+
+    const freshDb = db.findById('orders', freshOrderId);
+    assert.equal(freshDb.orderStatus, 'PENDING');
+
+    db.delete('orders', staleOrderId);
+    db.delete('orders', freshOrderId);
+  });
 });

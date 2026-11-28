@@ -699,31 +699,26 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
     return () => clearInterval(chimeLoop);
   }, [newIncomingOrders.length, soundEnabled]);
 
-  // 3-Minute Auto-Decline Countdown for Incoming Orders
+  // 3-Minute Auto-Decline Countdown for Incoming Orders (Display Only, Server Enforces)
   useEffect(() => {
     if (newIncomingOrders.length === 0) return;
     const timer = setInterval(() => {
       setOrderTimeouts(prev => {
         const next = { ...prev };
+        let hasExpired = false;
         newIncomingOrders.forEach(ord => {
-          const rem = (next[ord.id] !== undefined ? next[ord.id] : 180) - 1;
-          if (rem <= 0) {
-            // Auto-decline order after 3 minutes without response
-            api.updatePartnerOrderStatus(ord.id, {
-              status: 'CANCELLED',
-              lifecycleStatus: 'CANCELLED',
-              dressingLossLog: {
-                declineReason: 'timeout_no_response',
-                reasonText: 'No response from station within 3 minutes'
-              }
-            }).catch(() => {});
-            delete next[ord.id];
-            showNotification(`Order #${ord.orderNumber || ord.id.slice(-6).toUpperCase()} auto-declined (No response in 3 mins).`);
-            loadPartnerData(false);
-          } else {
-            next[ord.id] = rem;
+          const createdAtMs = ord.createdAt ? new Date(ord.createdAt).getTime() : Date.now();
+          const elapsedSec = Math.floor((Date.now() - createdAtMs) / 1000);
+          const rem = Math.max(0, 180 - elapsedSec);
+          next[ord.id] = rem;
+          if (rem === 0 && prev[ord.id] !== 0) {
+            hasExpired = true;
           }
         });
+        if (hasExpired) {
+          // Trigger partner data reload so server's auto-decline syncs to client
+          loadPartnerData(false);
+        }
         return next;
       });
     }, 1000);
