@@ -1387,10 +1387,10 @@ app.post('/api/partner/login', authLimiter, async (req, res) => {
 app.get('/api/partner/me', authenticate, requireRole('partner'), (req, res) => {
   const { password: _, ...safePartner } = req.user;
   const rawAcct = req.user.bankAccountNumber || '';
-  safePartner.bankAccountMasked = rawAcct ? `****${rawAcct.slice(-4)}` : (req.user.upiId ? req.user.upiId : '****4921');
-  safePartner.bankName = req.user.bankName || 'HDFC Bank';
-  safePartner.bankAccountNumber = rawAcct;
-  safePartner.bankIfsc = req.user.bankIfsc || 'HDFC0001234';
+  safePartner.bankAccountMasked = rawAcct ? `****${rawAcct.slice(-4)}` : (req.user.upiId ? req.user.upiId : '');
+  safePartner.bankName = req.user.bankName || '';
+  safePartner.bankAccountNumber = rawAcct ? `****${rawAcct.slice(-4)}` : '';
+  safePartner.bankIfsc = req.user.bankIfsc || '';
   safePartner.upiId = req.user.upiId || '';
   safePartner.fssaiNumber = req.user.fssaiNumber || '';
   safePartner.fssaiDocImage = req.user.fssaiDocImage || '';
@@ -1507,22 +1507,60 @@ app.get('/api/partner/stats', authenticate, requireRole('partner'), requireAppro
 });
 
 app.post('/api/partner/payout-requests', authenticate, requireRole('partner'), requireApproved, async (req, res) => {
-  const { amount, bankName, bankAccountNumber, bankIfsc, upiId } = req.body;
+  const { amount, bankName, bankAccountNumber, bankIfsc, upiId } = req.body || {};
   const numAmount = Number(amount);
   if (!numAmount || numAmount <= 0) {
     return res.status(400).json({ error: 'Valid payout amount is required' });
   }
 
+  // Payout account resolution: No fake fallbacks ('HDFC Bank', '****4921', 'HDFC0001234')
+  const effectiveBankName = bankName || req.user.bankName || '';
+  const effectiveAccountNumber = bankAccountNumber || req.user.bankAccountNumber || '';
+  const effectiveIfsc = bankIfsc || req.user.bankIfsc || '';
+  const effectiveUpi = upiId || req.user.upiId || '';
+
+  if (!effectiveUpi && (!effectiveAccountNumber || !effectiveIfsc)) {
+    return res.status(400).json({ error: 'Add a payout account first' });
+  }
+
+  // Compute available balance: Delivered-order net payout minus existing PENDING/PAID payout requests
+  const partnerId = req.user.shopId || req.user.id;
+  const partnerOrders = await findOrders({
+    $or: [{ partnerId: req.user.shopId }, { partnerId: req.user.id }]
+  });
+  const deliveredOrders = partnerOrders.filter(o => 
+    (o.orderStatus === 'DELIVERED' || o.lifecycleStatus === 'DELIVERED')
+  );
+  const deliveredGross = deliveredOrders.reduce((sum, o) => sum + (o.totalAmount || o.total || 0), 0);
+  const totalNetPayout = Math.round(deliveredGross * 0.85 * 100) / 100;
+
+  const existingPayouts = await findPayoutRequests({ partnerId });
+  const committedPayouts = existingPayouts
+    .filter(p => p.status === 'PENDING' || p.status === 'PAID' || p.status === 'PROCESSED')
+    .reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+
+  const availableBalance = Math.max(0, Math.round((totalNetPayout - committedPayouts) * 100) / 100);
+
+  if (numAmount > availableBalance) {
+    return res.status(400).json({
+      error: `Requested payout amount ₹${numAmount} exceeds available balance ₹${availableBalance.toFixed(2)}`,
+      availableBalance
+    });
+  }
+
+  // Mask bank account number - never store or return full account number
+  const maskedAcct = effectiveAccountNumber ? (effectiveAccountNumber.startsWith('****') ? effectiveAccountNumber : `****${String(effectiveAccountNumber).slice(-4)}`) : '';
+
   const payoutReq = await createPayoutRequest({
     id: `PAYOUT-${Date.now()}-${crypto.randomInt(100, 1000)}`,
-    partnerId: req.user.shopId || req.user.id,
+    partnerId,
     partnerName: req.user.shopName || req.user.name,
     amount: numAmount,
     currency: 'INR',
-    bankName: bankName || req.user.bankName || 'HDFC Bank',
-    bankAccountNumber: bankAccountNumber || req.user.bankAccountNumber || '****4921',
-    bankIfsc: bankIfsc || req.user.bankIfsc || 'HDFC0001234',
-    upiId: upiId || req.user.upiId || '',
+    bankName: effectiveBankName,
+    bankAccountNumber: maskedAcct,
+    bankIfsc: effectiveIfsc,
+    upiId: effectiveUpi,
     status: 'PENDING',
     createdAt: new Date().toISOString()
   });
@@ -1530,13 +1568,18 @@ app.post('/api/partner/payout-requests', authenticate, requireRole('partner'), r
   res.status(201).json({
     success: true,
     message: 'Instant payout request submitted and pending processing',
-    payoutRequest: payoutReq
+    payoutRequest: payoutReq,
+    availableBalance: Math.max(0, Math.round((availableBalance - numAmount) * 100) / 100)
   });
 });
 
 app.get('/api/partner/payout-requests', authenticate, requireRole('partner'), async (req, res) => {
   const requests = await findPayoutRequests({ partnerId: req.user.shopId || req.user.id });
-  res.json(requests);
+  const sanitized = requests.map(r => ({
+    ...r,
+    bankAccountNumber: r.bankAccountNumber ? (r.bankAccountNumber.startsWith('****') ? r.bankAccountNumber : `****${String(r.bankAccountNumber).slice(-4)}`) : ''
+  }));
+  res.json(sanitized);
 });
 
 app.get('/api/partner/products', authenticate, requireRole('partner'), requireApproved, async (req, res) => {

@@ -539,20 +539,32 @@ describe('Security Audit & Production Hardening Test Suite', () => {
     assert.equal(statsRes.data.dailyBreakdown.length, 7);
 
     // 2. Partner payout request creates PENDING request
+    const deliveredPartnerOrderId = `order_delivered_payout_${Date.now()}`;
+    db.insert('orders', {
+      id: deliveredPartnerOrderId,
+      partnerId: partnerUser.shopId,
+      orderStatus: 'DELIVERED',
+      lifecycleStatus: 'DELIVERED',
+      totalAmount: 10000,
+      createdAt: new Date().toISOString()
+    });
+
     const payoutRes = await request('/api/partner/payout-requests', {
       method: 'POST',
       headers: { Authorization: `Bearer ${partnerToken}` },
       body: {
         amount: 5000,
-        bankName: 'HDFC Bank',
-        bankAccountNumber: '1234567890',
-        bankIfsc: 'HDFC0001234'
+        bankName: 'Axis Bank',
+        bankAccountNumber: '987654321012',
+        bankIfsc: 'UTIB0001234'
       }
     });
     assert.equal(payoutRes.status, 201);
     assert.equal(payoutRes.data.success, true);
     assert.equal(payoutRes.data.payoutRequest.status, 'PENDING');
     assert.equal(payoutRes.data.payoutRequest.amount, 5000);
+    assert.equal(payoutRes.data.payoutRequest.bankAccountNumber, '****1012');
+    db.delete('orders', deliveredPartnerOrderId);
 
     // 3. Rider location update streams GPS coordinates
     const locRes = await request('/api/rider/location', {
@@ -900,5 +912,98 @@ describe('Security Audit & Production Hardening Test Suite', () => {
     db.delete('orders', callOrderId);
     db.delete('users', otherPartner.id);
     db.delete('users', otherRider.id);
+  });
+
+  it('15. Fix 3: POST /api/partner/payout-requests available balance enforcement and account masking', async () => {
+    // 1. Partner with no bank or UPI configured returns 400 'Add a payout account first'
+    const unconfiguredPartner = {
+      id: `partner_unbanked_${Date.now()}`,
+      shopId: `shop_unbanked_${Date.now()}`,
+      name: 'Unbanked Butcher',
+      email: `unbanked.${Date.now()}@example.com`,
+      role: 'partner',
+      approvalStatus: 'approved',
+      bankName: '',
+      bankAccountNumber: '',
+      bankIfsc: '',
+      upiId: ''
+    };
+    db.insert('users', unconfiguredPartner);
+    const unbankedPartnerToken = makeToken(unconfiguredPartner);
+
+    const noAccountRes = await request('/api/partner/payout-requests', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${unbankedPartnerToken}` },
+      body: { amount: 1000 }
+    });
+    assert.equal(noAccountRes.status, 400);
+    assert.match(noAccountRes.data.error, /add a payout account first/i);
+
+    // 2. Partner with bank configured but 0 delivered orders has 0 available balance
+    unconfiguredPartner.bankName = 'State Bank of India';
+    unconfiguredPartner.bankAccountNumber = '556677889900';
+    unconfiguredPartner.bankIfsc = 'SBIN0001234';
+    db.update('users', unconfiguredPartner.id, unconfiguredPartner);
+
+    const zeroBalanceRes = await request('/api/partner/payout-requests', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${unbankedPartnerToken}` },
+      body: { amount: 500 }
+    });
+    assert.equal(zeroBalanceRes.status, 400);
+    assert.match(zeroBalanceRes.data.error, /exceeds available balance/i);
+
+    // 3. Insert delivered order: total ₹2000 -> 85% net payout = ₹1700
+    const deliveredOrder = {
+      id: `order_payout_test_${Date.now()}`,
+      partnerId: unconfiguredPartner.shopId,
+      orderStatus: 'DELIVERED',
+      lifecycleStatus: 'DELIVERED',
+      totalAmount: 2000,
+      createdAt: new Date().toISOString()
+    };
+    db.insert('orders', deliveredOrder);
+
+    // Requesting ₹2000 exceeds ₹1700 -> 400
+    const overlimitRes = await request('/api/partner/payout-requests', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${unbankedPartnerToken}` },
+      body: { amount: 2000 }
+    });
+    assert.equal(overlimitRes.status, 400);
+    assert.match(overlimitRes.data.error, /exceeds available balance/i);
+
+    // Requesting ₹1000 succeeds -> 201
+    const validPayoutRes = await request('/api/partner/payout-requests', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${unbankedPartnerToken}` },
+      body: { amount: 1000 }
+    });
+    assert.equal(validPayoutRes.status, 201);
+    assert.equal(validPayoutRes.data.success, true);
+    assert.equal(validPayoutRes.data.payoutRequest.amount, 1000);
+    assert.equal(validPayoutRes.data.payoutRequest.bankAccountNumber, '****9900');
+    assert.equal(validPayoutRes.data.availableBalance, 700);
+
+    // Subsequent request of ₹800 exceeds remaining ₹700 -> 400
+    const secondOverlimitRes = await request('/api/partner/payout-requests', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${unbankedPartnerToken}` },
+      body: { amount: 800 }
+    });
+    assert.equal(secondOverlimitRes.status, 400);
+    assert.match(secondOverlimitRes.data.error, /exceeds available balance/i);
+
+    // Verify GET /api/partner/payout-requests returns masked account number
+    const listPayoutRes = await request('/api/partner/payout-requests', {
+      headers: { Authorization: `Bearer ${unbankedPartnerToken}` }
+    });
+    assert.equal(listPayoutRes.status, 200);
+    assert.ok(Array.isArray(listPayoutRes.data));
+    assert.equal(listPayoutRes.data[0].bankAccountNumber, '****9900');
+
+    // Clean up
+    db.delete('orders', deliveredOrder.id);
+    db.delete('users', unconfiguredPartner.id);
   });
 });
