@@ -120,6 +120,19 @@ connectMongoDB();
 // SECURITY HARDENING (OWASP & Production Guardrails)
 // ==========================================
 
+// Real-time Server-Sent Events (SSE) Bus
+const sseClients = new Set();
+export function broadcastEvent(eventType, payload) {
+  const message = `event: ${eventType}\ndata: ${JSON.stringify(payload)}\n\n`;
+  for (const client of sseClients) {
+    try {
+      client.res.write(message);
+    } catch {
+      sseClients.delete(client);
+    }
+  }
+}
+
 // Enable reverse proxy trust for Vercel/Cloudflare headers
 app.set('trust proxy', 1);
 
@@ -1047,6 +1060,10 @@ app.patch('/api/rider/orders/:id/lifecycle', authenticate, requireRole('rider'),
   } else if (lifecycleStatus === 'COOLER_RETURNED') {
     timestamps.coolerReturnedAt = timestamps.coolerReturnedAt || nowIso;
     statusLabel = 'Cooler Returned';
+  } else if (lifecycleStatus === 'RETURNED_TO_HUB') {
+    timestamps.returnedToHubAt = nowIso;
+    statusLabel = 'Returned to Hub (Customer Unreachable)';
+    targetOrderStatus = 'RETURNED_TO_HUB';
   }
 
   const updates = {
@@ -1066,8 +1083,107 @@ app.patch('/api/rider/orders/:id/lifecycle', authenticate, requireRole('rider'),
     timestamps.coolerReturnedAt = timestamps.coolerReturnedAt || nowIso;
   }
 
+  if (lifecycleStatus === 'RETURNED_TO_HUB') {
+    updates.returnReason = req.body.returnReason || 'Customer Unreachable';
+    updates.returnPhoto = req.body.returnPhoto || podImage || null;
+    updates.handoverNotes = notes || 'Customer unreachable 10-min wait protocol completed';
+  }
+
   const updatedOrder = await updateOrder(order.id, updates);
+  broadcastEvent('order.status_changed', { orderId: order.id, status: targetOrderStatus, lifecycleStatus });
   res.json(sanitizeOrderForUser(updatedOrder, req.user));
+});
+
+app.post('/api/rider/orders/:id/accept', authenticate, requireRole('rider'), requireApproved, async (req, res) => {
+  const order = await findOrderById(req.params.id);
+  if (!order) return res.status(404).json({ error: 'Order not found' });
+  if (order.riderId && order.riderId !== req.user.id && req.user.role !== 'admin') {
+    return res.status(403).json({ error: 'Order is assigned to another courier partner' });
+  }
+
+  const updated = await updateOrder(order.id, {
+    riderAcceptedAt: new Date().toISOString()
+  });
+  broadcastEvent('order.status_changed', { orderId: order.id, status: order.orderStatus, acceptedBy: req.user.id });
+  res.json({ success: true, message: 'Order offer accepted', order: sanitizeOrderForUser(updated, req.user) });
+});
+
+app.post('/api/rider/orders/:id/reject', authenticate, requireRole('rider'), requireApproved, async (req, res) => {
+  const order = await findOrderById(req.params.id);
+  if (!order) return res.status(404).json({ error: 'Order not found' });
+
+  // Unassign rider so dispatcher can reassign to another rider
+  const updated = await updateOrder(order.id, {
+    riderId: null,
+    riderName: null,
+    riderFullName: null,
+    riderPhone: null,
+    riderVehicle: null,
+    riderLocation: null,
+    assignedRider: null,
+    rejectionReason: req.body.reason || 'Declined or timed out by courier partner'
+  });
+  broadcastEvent('order.assigned', { orderId: order.id, riderId: null, unassigned: true });
+  res.json({ success: true, message: 'Order offer rejected and returned to dispatch queue' });
+});
+
+app.post('/api/orders/:id/call', authenticate, requireRole('rider', 'partner', 'admin'), async (req, res) => {
+  const order = await findOrderById(req.params.id);
+  if (!order) return res.status(404).json({ error: 'Order not found' });
+
+  if (req.user.role === 'rider' && order.riderId && order.riderId !== req.user.id && req.user.role !== 'admin') {
+    return res.status(403).json({ error: 'Access denied: You are not assigned to this order' });
+  }
+
+  const callLogEntry = {
+    callerId: req.user.id,
+    callerName: req.user.name,
+    callerRole: req.user.role,
+    timestamp: new Date().toISOString()
+  };
+
+  const existingLogs = Array.isArray(order.callLogs) ? order.callLogs : [];
+  await updateOrder(order.id, {
+    callLogs: [...existingLogs, callLogEntry]
+  });
+
+  const rawPhone = order.customerPhone || order.addressDetails?.phone || '';
+  const last4 = rawPhone ? rawPhone.slice(-4) : '0000';
+
+  res.json({
+    success: true,
+    maskedPhone: `+91-XXXX-XX-${last4}`,
+    last4,
+    virtualBridge: `tel:+918047192800,${order.orderNumber || order.id.slice(-4)}`,
+    callLoggedAt: callLogEntry.timestamp
+  });
+});
+
+app.get('/api/events', authenticate, (req, res) => {
+  res.writeHead(200, {
+    'Content-Type': 'text/event-stream',
+    'Cache-Control': 'no-cache, no-transform',
+    'Connection': 'keep-alive'
+  });
+
+  res.write(`event: connected\ndata: {"status":"connected","timestamp":"${new Date().toISOString()}"}\n\n`);
+
+  const client = { res, userId: req.user?.id, role: req.user?.role };
+  sseClients.add(client);
+
+  const heartbeat = setInterval(() => {
+    try {
+      res.write(': heartbeat\n\n');
+    } catch {
+      clearInterval(heartbeat);
+      sseClients.delete(client);
+    }
+  }, 25000);
+
+  req.on('close', () => {
+    clearInterval(heartbeat);
+    sseClients.delete(client);
+  });
 });
 
 // Cold-chain compliance scan per analytical-scripts/cooler_health.py

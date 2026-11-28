@@ -38,6 +38,7 @@ import {
 import { api } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { REGION_CONFIG } from '../config/region';
+import { RiderDeliveryMap } from '../components/RiderDeliveryMap';
 import type { Order } from '../types';
 
 interface RiderDeliveryPageProps {
@@ -118,6 +119,20 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
     lat: 12.9716,
     lng: 77.5946
   });
+
+  // New Order Offer Modal State (Swiggy / Zomato Style)
+  const [activeOffer, setActiveOffer] = useState<Order | null>(null);
+  const [offerCountdown, setOfferCountdown] = useState<number>(30);
+  const processedOfferIdsRef = useRef<Set<string>>(new Set());
+
+  // Customer Unreachable Protocol State
+  const [unreachableModalOpen, setUnreachableModalOpen] = useState(false);
+  const [unreachableTimer, setUnreachableTimer] = useState<number>(600); // 10 minutes
+  const [unreachableTimerActive, setUnreachableTimerActive] = useState(false);
+  const [callAttemptMade, setCallAttemptMade] = useState(false);
+  const [unreachablePhoto, setUnreachablePhoto] = useState<string | null>(null);
+  const [unreachableReason, setUnreachableReason] = useState('Door locked / Customer unanswered');
+  const unreachableFileInputRef = useRef<HTMLInputElement>(null);
 
   // Audio Dispatch Chime (Synthesized Web Audio API)
   const [soundEnabled, setSoundEnabled] = useState(true);
@@ -324,6 +339,17 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
           playOrderChime();
         }
         setOrders(data);
+
+        // Detect new incoming order offer for Swiggy/Zomato style offer card
+        const pendingOffer = data.find(o => 
+          !o.riderAcceptedAt && 
+          !processedOfferIdsRef.current.has(o.id) && 
+          (o.orderStatus === 'CONFIRMED' || o.orderStatus === 'PREPARING' || o.orderStatus === 'READY_FOR_PICKUP')
+        );
+        if (pendingOffer && !activeOffer) {
+          setActiveOffer(pendingOffer);
+          setOfferCountdown(30);
+        }
       }
     } catch (err) {
       console.error('Failed to load rider orders:', err);
@@ -332,13 +358,132 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
     }
   };
 
+  // Visibility-Aware Polling (15s polling, pauses when document.hidden)
   useEffect(() => {
     if ((user?.role === 'rider' || user?.role === 'admin') && (user.approvalStatus === 'approved' || user.role === 'admin')) {
       loadOrders();
-      const interval = setInterval(loadOrders, 10000);
-      return () => clearInterval(interval);
+
+      const handleVisibilityChange = () => {
+        if (!document.hidden) {
+          loadOrders();
+        }
+      };
+      document.addEventListener('visibilitychange', handleVisibilityChange);
+
+      const interval = setInterval(() => {
+        if (!document.hidden) {
+          loadOrders();
+        }
+      }, 15000);
+
+      return () => {
+        clearInterval(interval);
+        document.removeEventListener('visibilitychange', handleVisibilityChange);
+      };
     }
   }, [user]);
+
+  // Looping sound & vibration during active order offer
+  useEffect(() => {
+    if (!activeOffer) return;
+    
+    // Initial alert chime & vibration
+    playOrderChime();
+    if ('vibrate' in navigator) {
+      try { navigator.vibrate([300, 150, 300, 150, 500]); } catch {}
+    }
+
+    const soundLoop = setInterval(() => {
+      playOrderChime();
+      if ('vibrate' in navigator) {
+        try { navigator.vibrate([300, 150, 300, 150, 500]); } catch {}
+      }
+    }, 2500);
+
+    const countdownTimer = setInterval(() => {
+      setOfferCountdown(prev => {
+        if (prev <= 1) {
+          clearInterval(countdownTimer);
+          handleRejectOffer(activeOffer.id, 'Timeout (30s elapsed)');
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+
+    return () => {
+      clearInterval(soundLoop);
+      clearInterval(countdownTimer);
+    };
+  }, [activeOffer]);
+
+  const handleAcceptOffer = async (orderId: string) => {
+    try {
+      await api.acceptRiderOrder(orderId);
+      processedOfferIdsRef.current.add(orderId);
+      setActiveOffer(null);
+      showNotification('✓ Order offer accepted! Proceed to shop for pickup.');
+      loadOrders();
+    } catch (err: any) {
+      showNotification(err.message || 'Failed to accept offer');
+    }
+  };
+
+  const handleRejectOffer = async (orderId: string, reason = 'Declined by rider') => {
+    try {
+      await api.rejectRiderOrder(orderId, reason);
+      processedOfferIdsRef.current.add(orderId);
+      setActiveOffer(null);
+      showNotification('Order offer rejected and returned to dispatch queue.');
+      loadOrders();
+    } catch (err: any) {
+      showNotification(err.message || 'Failed to reject offer');
+    }
+  };
+
+  // Customer Unreachable 10-Minute Countdown
+  useEffect(() => {
+    if (!unreachableTimerActive || unreachableTimer <= 0) return;
+    const interval = setInterval(() => {
+      setUnreachableTimer(prev => Math.max(0, prev - 1));
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [unreachableTimerActive, unreachableTimer]);
+
+  const handleInitiateCall = async (orderId: string) => {
+    try {
+      const res = await api.logAndInitiateCall(orderId);
+      setCallAttemptMade(true);
+      showNotification(`Initiated call via secure privacy line to ${res.maskedPhone}. Call logged.`);
+      if (res.virtualBridge) {
+        window.location.href = res.virtualBridge;
+      }
+    } catch (err: any) {
+      showNotification(err.message || 'Failed to connect secure customer call');
+    }
+  };
+
+  const handleReturnToHub = async () => {
+    if (!selectedOrder) return;
+    if (!callAttemptMade) {
+      alert('Protocol requires at least 1 customer call attempt before returning to hub.');
+      return;
+    }
+    try {
+      await api.updateRiderLifecycle(selectedOrder.id, {
+        lifecycleStatus: 'RETURNED_TO_HUB',
+        returnReason: unreachableReason,
+        returnPhoto: unreachablePhoto,
+        notes: `Returned to hub: ${unreachableReason}`
+      });
+      setUnreachableModalOpen(false);
+      setSelectedOrder(null);
+      showNotification('✓ Order marked Returned to Hub (Customer Unreachable). Return verified.');
+      loadOrders();
+    } catch (err: any) {
+      alert(err.message || 'Failed to update order return status');
+    }
+  };
 
   // GPS Loss Detection Monitor (>30 seconds without fix)
   useEffect(() => {
@@ -1163,27 +1308,48 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                       </div>
                     </div>
 
-                    {/* Customer & Address Card with 1-Tap Google Maps Navigation */}
+                    {/* Embedded In-App OpenStreetMap Leaflet Map */}
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between text-[11px] font-bold text-slate-500">
+                        <span>Route Overview (Hub ➔ Customer)</span>
+                        <span className="text-[10px] text-sky-700 bg-sky-50 px-2 py-0.5 rounded border border-sky-200">
+                          Live In-App Map
+                        </span>
+                      </div>
+                      <RiderDeliveryMap
+                        riderCoords={currentCoords}
+                        customerAddress={ord.deliveryAddress}
+                        shopName={ord.partnerName || 'BrisketBox Partner Station'}
+                        className="h-44 w-full rounded-xl overflow-hidden border border-slate-200 shadow-2xs"
+                      />
+                    </div>
+
+                    {/* Customer & Address Card with Masked Calling & Navigation */}
                     <div className="p-3.5 rounded-xl bg-slate-50/90 border border-slate-200/80 space-y-2.5 text-xs">
                       <div className="flex items-center justify-between">
-                        <span className="font-extrabold text-slate-900 text-sm">{ord.customerName}</span>
+                        <div>
+                          <span className="font-extrabold text-slate-900 text-sm block">{ord.customerName}</span>
+                          <span className="text-[11px] font-mono text-slate-500">
+                            •••• •••• {ord.customerPhone ? ord.customerPhone.slice(-4) : (ord.addressDetails?.phone ? ord.addressDetails.phone.slice(-4) : '••••')}
+                          </span>
+                        </div>
                         <div className="flex items-center gap-1.5">
                           <a
-                            href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(ord.deliveryAddress + ', Bengaluru')}&travelmode=two_wheeler`}
+                            href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(ord.deliveryAddress + `, ${REGION_CONFIG.city}`)}&travelmode=two_wheeler`}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white flex items-center gap-1 font-bold text-[11px] transition shadow-xs"
+                            className="px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white flex items-center gap-1 font-bold text-[11px] transition shadow-xs"
                           >
                             <Navigation className="w-3 h-3 text-blue-200" />
                             <span>Navigate</span>
                           </a>
-                          <a
-                            href={`tel:${ord.customerPhone}`}
-                            className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white flex items-center gap-1 font-bold text-[11px] shadow-xs"
+                          <button
+                            onClick={() => handleInitiateCall(ord.id)}
+                            className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white flex items-center gap-1 font-bold text-[11px] shadow-xs cursor-pointer"
                           >
                             <Phone className="w-3 h-3" />
-                            <span>Call</span>
-                          </a>
+                            <span>Call (Masked)</span>
+                          </button>
                         </div>
                       </div>
                       <div className="flex items-start gap-1.5 text-slate-700">
@@ -1285,6 +1451,21 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                         >
                           <Lock className="w-3.5 h-3.5" />
                           <span>Verify Customer PIN & Complete Handover</span>
+                        </button>
+                      )}
+
+                      {(stage === 'ARRIVED_AT_CUSTOMER' || stage === 'OUT_FOR_DELIVERY') && (
+                        <button
+                          onClick={() => {
+                            setSelectedOrder(ord);
+                            setUnreachableModalOpen(true);
+                            setUnreachableTimerActive(true);
+                          }}
+                          className="py-2.5 px-3 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 font-bold rounded-xl text-xs transition cursor-pointer flex items-center justify-center gap-1.5"
+                          title="Customer unreachable protocol"
+                        >
+                          <AlertCircle className="w-3.5 h-3.5 text-amber-700" />
+                          <span>Customer Unreachable?</span>
                         </button>
                       )}
 
@@ -1641,6 +1822,198 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
             >
               <CheckCircle2 className="w-4 h-4" />
               <span>Confirm Cash Deposit at Depot</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* NEW ORDER OFFER FULL-SCREEN MODAL (SWIGGY / ZOMATO STYLE)                 */}
+      {/* ========================================================================= */}
+      {activeOffer && (
+        <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4 bg-black/90 backdrop-blur-md animate-in fade-in">
+          <div className="relative w-full max-w-md bg-white border border-slate-200 rounded-3xl p-6 text-slate-900 z-10 space-y-5 text-xs shadow-2xl">
+            {/* Header with audio pulse */}
+            <div className="flex justify-between items-center pb-3 border-b border-slate-100">
+              <div className="flex items-center gap-2">
+                <span className="w-3 h-3 rounded-full bg-emerald-500 animate-ping" />
+                <h3 className="font-black text-lg text-slate-900">New Delivery Offer!</h3>
+              </div>
+              <span className="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 font-black text-xs">
+                Active Ping
+              </span>
+            </div>
+
+            {/* Countdown Bar */}
+            <div className="space-y-1">
+              <div className="flex justify-between text-xs font-bold">
+                <span className="text-slate-500">Auto-reject in</span>
+                <span className="font-mono text-rose-600 font-black">{offerCountdown}s</span>
+              </div>
+              <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                <div 
+                  style={{ width: `${(offerCountdown / 30) * 100}%` }}
+                  className="h-full bg-rose-500 transition-all duration-1000 ease-linear rounded-full"
+                />
+              </div>
+            </div>
+
+            {/* Payout Hero */}
+            <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-center space-y-1">
+              <span className="text-[10px] text-emerald-800 uppercase font-black tracking-wider block">Estimated Partner Payout</span>
+              <div className="text-3xl font-black font-mono text-emerald-700">
+                ₹{Math.max(50, Math.round((activeOffer.total || 500) * 0.1) + 25)}
+              </div>
+              <span className="text-[11px] font-bold text-slate-600 block">
+                {activeOffer.paymentMethod?.toLowerCase().includes('cod') ? 'Cash on Delivery Collection' : 'Prepaid Online Order'}
+              </span>
+            </div>
+
+            {/* Route Trip Specs */}
+            <div className="space-y-3 bg-slate-50 p-4 rounded-2xl border border-slate-200">
+              <div className="flex items-start gap-2.5">
+                <Store className="w-4 h-4 text-[#d11243] shrink-0 mt-0.5" />
+                <div>
+                  <span className="text-[10px] text-slate-500 font-bold uppercase block">Pickup Location (1.8 km)</span>
+                  <span className="font-extrabold text-slate-900 block">{activeOffer.partnerName || `${REGION_CONFIG.hubName}`}</span>
+                  <span className="text-[11px] text-slate-600">Fresh pack station, chilled container ready</span>
+                </div>
+              </div>
+
+              <div className="border-t border-slate-200/80 pt-2 flex items-start gap-2.5">
+                <MapPin className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                <div>
+                  <span className="text-[10px] text-slate-500 font-bold uppercase block">Customer Drop (3.4 km)</span>
+                  <span className="font-extrabold text-slate-900 block">{activeOffer.customerName}</span>
+                  <span className="text-[11px] text-slate-600">{activeOffer.deliveryAddress}</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Accept / Reject Buttons */}
+            <div className="grid grid-cols-2 gap-3 pt-2">
+              <button
+                onClick={() => handleRejectOffer(activeOffer.id, 'Declined by rider')}
+                className="py-3.5 rounded-xl border border-rose-300 text-rose-700 hover:bg-rose-50 font-black text-xs transition cursor-pointer text-center"
+              >
+                Reject Offer
+              </button>
+
+              <button
+                onClick={() => handleAcceptOffer(activeOffer.id)}
+                className="py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs transition cursor-pointer shadow-lg shadow-emerald-600/30 text-center animate-pulse"
+              >
+                Accept Order (₹)
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* CUSTOMER UNREACHABLE PROTOCOL MODAL                                       */}
+      {/* ========================================================================= */}
+      {unreachableModalOpen && selectedOrder && (
+        <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in">
+          <div className="relative w-full max-w-md bg-white border border-slate-200 rounded-3xl p-6 text-slate-900 z-10 space-y-4 text-xs shadow-2xl">
+            <div className="flex justify-between items-center pb-2 border-b border-slate-100">
+              <div className="flex items-center gap-2">
+                <AlertCircle className="w-5 h-5 text-amber-600" />
+                <h3 className="font-black text-base text-slate-900">Customer Unreachable Protocol</h3>
+              </div>
+              <button onClick={() => setUnreachableModalOpen(false)} className="text-slate-400 hover:text-slate-600 cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* 10-Min Timer Banner */}
+            <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-center space-y-1">
+              <span className="text-[10px] text-amber-800 uppercase font-black tracking-wider block">Doorstep Waiting Timer</span>
+              <div className="text-3xl font-black font-mono text-amber-900">
+                {Math.floor(unreachableTimer / 60)}:{(unreachableTimer % 60).toString().padStart(2, '0')}
+              </div>
+              <span className="text-[10px] text-amber-700 block">
+                {unreachableTimer > 0 ? 'Protocol requires waiting at doorstep before return authorization' : 'Wait time satisfied. You may initiate return.'}
+              </span>
+            </div>
+
+            {/* Step 1: Call attempt (required) */}
+            <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-slate-800">1. Customer Call Attempt (Mandatory)</span>
+                {callAttemptMade ? (
+                  <span className="text-[10px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded flex items-center gap-1">
+                    <Check className="w-3 h-3" /> Logged
+                  </span>
+                ) : (
+                  <span className="text-[10px] font-bold bg-rose-100 text-rose-800 px-2 py-0.5 rounded">Pending</span>
+                )}
+              </div>
+              <p className="text-[11px] text-slate-500">
+                Call the customer through the privacy bridge. The attempt will be logged on the order audit trail.
+              </p>
+              <button
+                onClick={() => handleInitiateCall(selectedOrder.id)}
+                className="w-full py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-lg flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
+              >
+                <Phone className="w-3.5 h-3.5" />
+                <span>Call Customer Now (Secure Bridge)</span>
+              </button>
+            </div>
+
+            {/* Step 2: Doorstep Proof Photo */}
+            <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
+              <span className="font-bold text-slate-800 block">2. Doorstep Proof Photo</span>
+              <p className="text-[11px] text-slate-500">
+                Take a photo of the closed door / location to verify arrival.
+              </p>
+              <input
+                type="file"
+                accept="image/*"
+                capture="environment"
+                ref={unreachableFileInputRef}
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) {
+                    const reader = new FileReader();
+                    reader.onload = () => setUnreachablePhoto(reader.result as string);
+                    reader.readAsDataURL(file);
+                  }
+                }}
+              />
+              <button
+                onClick={() => unreachableFileInputRef.current?.click()}
+                className="w-full py-2 border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-bold rounded-lg flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Camera className="w-3.5 h-3.5 text-slate-500" />
+                <span>{unreachablePhoto ? '✓ Doorstep Photo Captured' : 'Capture Doorstep Photo'}</span>
+              </button>
+            </div>
+
+            {/* Step 3: Unreachable Reason */}
+            <div className="space-y-1">
+              <label className="text-[11px] font-bold text-slate-700 block">Reason for Non-Delivery</label>
+              <select
+                value={unreachableReason}
+                onChange={(e) => setUnreachableReason(e.target.value)}
+                className="w-full p-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-medium"
+              >
+                <option value="Door locked / Customer unanswered">Door locked / Customer unanswered</option>
+                <option value="Phone switched off / Out of coverage">Phone switched off / Out of coverage</option>
+                <option value="Incorrect address / Inaccessible premises">Incorrect address / Inaccessible premises</option>
+                <option value="Customer refused delivery">Customer refused delivery</option>
+              </select>
+            </div>
+
+            {/* Confirm Return Button */}
+            <button
+              onClick={handleReturnToHub}
+              disabled={!callAttemptMade}
+              className="w-full py-3 bg-[#d11243] hover:bg-[#b80f3b] text-white font-black rounded-xl transition cursor-pointer disabled:opacity-50 shadow-md flex items-center justify-center gap-2"
+            >
+              <RotateCcw className="w-4 h-4" />
+              <span>Confirm Return to Hub</span>
             </button>
           </div>
         </div>

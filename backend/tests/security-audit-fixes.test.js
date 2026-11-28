@@ -577,4 +577,94 @@ describe('Security Audit & Production Hardening Test Suite', () => {
     assert.equal(typeof riderMeRes.data.earningsToday, 'number');
     assert.equal(typeof riderMeRes.data.rating, 'number');
   });
+
+  it('11. Phase 3 Real-time & Delivery UX: SSE events, masked call logging, rider offer accept/reject, returned-to-hub', async () => {
+    // 1. Create a test order for Phase 3
+    const orderP3Id = `order_p3_${Date.now()}`;
+    db.insert('orders', {
+      id: orderP3Id,
+      orderNumber: 'BB-P3-TEST',
+      userId: customerUser.id,
+      customerName: customerUser.name,
+      customerPhone: '+919888877777',
+      riderId: riderUser.id,
+      riderName: riderUser.name,
+      partnerId: partnerUser.shopId,
+      total: 850,
+      totalAmount: 850,
+      status: 'Out for Delivery',
+      orderStatus: 'OUT_FOR_DELIVERY',
+      lifecycleStatus: 'OUT_FOR_DELIVERY',
+      deliveryPin: '5566',
+      pickupCode: '1122'
+    });
+
+    // 2. Masked phone call logging endpoint
+    const callRes = await request(`/api/orders/${orderP3Id}/call`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${riderToken}` }
+    });
+    assert.equal(callRes.status, 200);
+    assert.equal(callRes.data.success, true);
+    assert.equal(callRes.data.last4, '7777');
+    assert.equal(callRes.data.maskedPhone, '+91-XXXX-XX-7777');
+    assert.ok(callRes.data.virtualBridge.includes('tel:'));
+
+    // Verify call attempt was logged in database
+    const orderAfterCall = db.findById('orders', orderP3Id);
+    assert.ok(Array.isArray(orderAfterCall.callLogs));
+    assert.equal(orderAfterCall.callLogs.length, 1);
+    assert.equal(orderAfterCall.callLogs[0].callerRole, 'rider');
+
+    // 3. Customer unreachable & returned-to-hub lifecycle transition
+    const returnRes = await request(`/api/rider/orders/${orderP3Id}/lifecycle`, {
+      method: 'PATCH',
+      headers: { Authorization: `Bearer ${riderToken}` },
+      body: {
+        lifecycleStatus: 'RETURNED_TO_HUB',
+        returnReason: 'Customer unanswered after 10m wait',
+        podImage: 'data:image/png;base64,doorstep_proof'
+      }
+    });
+    assert.equal(returnRes.status, 200);
+    const updatedOrder = db.findById('orders', orderP3Id);
+    assert.equal(updatedOrder.lifecycleStatus, 'RETURNED_TO_HUB');
+    assert.equal(updatedOrder.orderStatus, 'RETURNED_TO_HUB');
+    assert.equal(updatedOrder.returnReason, 'Customer unanswered after 10m wait');
+    assert.ok(updatedOrder.lifecycleTimestamps?.returnedToHubAt);
+
+    // 4. Rider order offer accept/reject
+    const offerOrderId = `order_offer_${Date.now()}`;
+    db.insert('orders', {
+      id: offerOrderId,
+      orderNumber: 'BB-OFFER-1',
+      userId: customerUser.id,
+      customerName: customerUser.name,
+      riderId: riderUser.id,
+      partnerId: partnerUser.shopId,
+      total: 600,
+      totalAmount: 600,
+      orderStatus: 'PREPARING',
+      lifecycleStatus: 'PREPARING'
+    });
+
+    const acceptRes = await request(`/api/rider/orders/${offerOrderId}/accept`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${riderToken}` }
+    });
+    assert.equal(acceptRes.status, 200);
+    assert.equal(acceptRes.data.success, true);
+
+    const rejectRes = await request(`/api/rider/orders/${offerOrderId}/reject`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${riderToken}` },
+      body: { reason: 'Delivery distance too far' }
+    });
+    assert.equal(rejectRes.status, 200);
+    const rejectedOrder = db.findById('orders', offerOrderId);
+    assert.equal(rejectedOrder.riderId, null, 'Rider must be unassigned upon rejection');
+
+    db.delete('orders', orderP3Id);
+    db.delete('orders', offerOrderId);
+  });
 });

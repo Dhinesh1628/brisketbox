@@ -85,6 +85,7 @@ const orderSchema = new mongoose.Schema({
       'ARRIVED',
       'DELIVERED',
       'COOLER_RETURNED',
+      'RETURNED_TO_HUB',
       'REFUND_PENDING',
       'REFUND_REQUIRED',
       'REFUNDED',
@@ -108,6 +109,7 @@ const orderSchema = new mongoose.Schema({
       'ARRIVED',
       'DELIVERED',
       'COOLER_RETURNED',
+      'RETURNED_TO_HUB',
       'REFUND_PENDING',
       'REFUND_REQUIRED',
       'REFUNDED',
@@ -148,6 +150,12 @@ const orderSchema = new mongoose.Schema({
   handoverNotes: { type: String, default: '' },
   deliveredAt: { type: String, default: null },
   cashCollected: { type: Number, default: 0 },
+
+  // Customer Unreachable & Return to Hub
+  unreachableWaitStartedAt: { type: Date, default: null },
+  callLogs: { type: [mongoose.Schema.Types.Mixed], default: [] },
+  returnReason: { type: String, default: '' },
+  returnPhoto: { type: String, default: null },
 
   // Shop-to-Rider Pickup Verification Security
   pickupCode: { type: String, default: '' },

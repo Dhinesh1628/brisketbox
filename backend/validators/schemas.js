@@ -72,7 +72,9 @@ export const riderLifecycleSchema = z.object({
   pin: z.string().optional(),
   coolerReturned: z.boolean().optional(),
   podImage: z.string().optional(),
-  notes: z.string().max(500).optional()
+  notes: z.string().max(500).optional(),
+  returnReason: z.string().max(500).optional(),
+  returnPhoto: z.string().optional()
 });
 
 export const partnerOrderStatusSchema = z.object({

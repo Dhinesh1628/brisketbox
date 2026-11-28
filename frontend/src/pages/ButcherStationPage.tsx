@@ -135,6 +135,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
   } | null>(null);
   const [partnerProfile, setPartnerProfile] = useState<any>(null);
   const [isSubmittingPayout, setIsSubmittingPayout] = useState(false);
+  const [orderTimeouts, setOrderTimeouts] = useState<Record<string, number>>({});
 
   // Active Butcher Prep Terminal State
   const [weighedGrams, setWeighedGrams] = useState<number>(500);
@@ -354,6 +355,18 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
         }
         ordersCountRef.current = orderList.length;
         setOrders(orderList);
+
+        // Initialize 3-minute (180s) auto-decline countdown for incoming orders
+        const newOrders = orderList.filter(o => (!o.lifecycleStatus || o.lifecycleStatus === 'CONFIRMED' || o.lifecycleStatus === 'PENDING') && o.status !== 'Cold Box Packed');
+        setOrderTimeouts(prev => {
+          const next = { ...prev };
+          newOrders.forEach(o => {
+            if (next[o.id] === undefined) {
+              next[o.id] = 180;
+            }
+          });
+          return next;
+        });
       }
       if (Array.isArray(prodList)) setProducts(prodList);
       if (stats) setPartnerStats(stats);
@@ -365,11 +378,28 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
     }
   };
 
+  // Visibility-Aware Polling (15s polling, pauses when tab is hidden)
   useEffect(() => {
     if ((user?.role === 'partner' || user?.role === 'admin') && (user.approvalStatus === 'approved' || user.role === 'admin')) {
       loadPartnerData(true);
-      const interval = setInterval(() => loadPartnerData(false), 4000);
-      return () => clearInterval(interval);
+
+      const handleVisibilityChange = () => {
+        if (!document.hidden) {
+          loadPartnerData(false);
+        }
+      };
+      document.addEventListener('visibilitychange', handleVisibilityChange);
+
+      const interval = setInterval(() => {
+        if (!document.hidden) {
+          loadPartnerData(false);
+        }
+      }, 15000);
+
+      return () => {
+        clearInterval(interval);
+        document.removeEventListener('visibilitychange', handleVisibilityChange);
+      };
     }
   }, [user, earningsPeriod]);
 
@@ -635,6 +665,46 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
     o.status !== 'Delivered' &&
     o.status !== 'Cancelled by Store'
   );
+
+  // Repeating butcher alert chime while there are unaccepted incoming orders
+  useEffect(() => {
+    if (newIncomingOrders.length === 0 || !soundEnabled) return;
+    const chimeLoop = setInterval(() => {
+      playButcherChime();
+    }, 2500);
+    return () => clearInterval(chimeLoop);
+  }, [newIncomingOrders.length, soundEnabled]);
+
+  // 3-Minute Auto-Decline Countdown for Incoming Orders
+  useEffect(() => {
+    if (newIncomingOrders.length === 0) return;
+    const timer = setInterval(() => {
+      setOrderTimeouts(prev => {
+        const next = { ...prev };
+        newIncomingOrders.forEach(ord => {
+          const rem = (next[ord.id] !== undefined ? next[ord.id] : 180) - 1;
+          if (rem <= 0) {
+            // Auto-decline order after 3 minutes without response
+            api.updatePartnerOrderStatus(ord.id, {
+              status: 'CANCELLED',
+              lifecycleStatus: 'CANCELLED',
+              dressingLossLog: {
+                declineReason: 'timeout_no_response',
+                reasonText: 'No response from station within 3 minutes'
+              }
+            }).catch(() => {});
+            delete next[ord.id];
+            showNotification(`Order #${ord.orderNumber || ord.id.slice(-6).toUpperCase()} auto-declined (No response in 3 mins).`);
+            loadPartnerData(false);
+          } else {
+            next[ord.id] = rem;
+          }
+        });
+        return next;
+      });
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [newIncomingOrders]);
 
   const preparingOrders = orders.filter(o => 
     o.lifecycleStatus === 'PREPARING' || 
@@ -1441,8 +1511,15 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                                 Order #{order.orderNumber || order.id.slice(-6).toUpperCase()}
                               </span>
                               <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[10px] font-black flex items-center gap-1">
-                                <span className="w-1.5 h-1.5 rounded-full bg-[#d11243]" />
-                                <span>Just Now</span>
+                                <span className="w-1.5 h-1.5 rounded-full bg-[#d11243] animate-ping" />
+                                <span>Incoming Alert</span>
+                              </span>
+                              <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-900 border border-amber-200 text-[10px] font-mono font-bold flex items-center gap-1">
+                                <Clock className="w-3 h-3 text-amber-700" />
+                                <span>
+                                  {Math.floor((orderTimeouts[order.id] !== undefined ? orderTimeouts[order.id] : 180) / 60)}:
+                                  {((orderTimeouts[order.id] !== undefined ? orderTimeouts[order.id] : 180) % 60).toString().padStart(2, '0')}
+                                </span>
                               </span>
                             </div>
                             <p className="text-xs font-semibold text-gray-700 mt-0.5">{order.customerName}</p>
