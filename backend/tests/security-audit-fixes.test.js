@@ -1237,11 +1237,43 @@ describe('Security Audit & Production Hardening Test Suite', () => {
     const updatedProduct = db.findById('products', testProduct.id);
     assert.equal(updatedProduct.stock, initialStock + 1, 'Product stock must be restored by cancelOrder');
 
+    // 7. Scheduled order paid a day before its slot: first shop timeout must reassign, not cancel.
+    // Its acceptance window opened 20 min ago (slot starts in 40 min), so the 30-min rule must not fire
+    // just because payment happened 24h ago.
+    const soonSlotStart = new Date(now + 40 * 60 * 1000);
+    const paidEarlyOrderId = `order_paid_early_${runId}`;
+    db.insert('orders', {
+      id: paidEarlyOrderId,
+      orderNumber: `BB-PAIDEARLY-${runId}`,
+      partnerId: partnerUser.shopId,
+      partnerAssignedAt: new Date(now - 4 * 60 * 1000).toISOString(),
+      slotStartTime: soonSlotStart.toISOString(),
+      userId: customerUser.id,
+      orderStatus: 'CONFIRMED',
+      lifecycleStatus: 'CONFIRMED',
+      paymentStatus: 'PAID',
+      totalAmount: 549,
+      stockDeducted: true,
+      createdAt: new Date(now - 24 * 3600 * 1000).toISOString(),
+      paidAt: new Date(now - 24 * 3600 * 1000).toISOString()
+    });
+
+    await request('/api/partner/orders', {
+      headers: { Authorization: `Bearer ${partnerToken}` }
+    });
+
+    const paidEarlyAfter = db.findById('orders', paidEarlyOrderId);
+    assert.equal(paidEarlyAfter.orderStatus, 'CONFIRMED', 'Early-paid scheduled order must NOT be cancelled on first timeout');
+    assert.equal(paidEarlyAfter.needsReassignment, true, 'Early-paid scheduled order must return to dispatch queue');
+    assert.equal(paidEarlyAfter.partnerId, null);
+    assert.equal(paidEarlyAfter.paymentStatus, 'PAID', 'No refund on reassignment');
+
     // Clean up
     db.delete('orders', unassignedPaidOrderId);
     db.delete('orders', partnerAOrderId);
     db.delete('orders', scheduledOrderId);
     db.delete('orders', order3TimeoutsId);
+    db.delete('orders', paidEarlyOrderId);
     db.delete('users', partnerUserB.id);
   });
 });

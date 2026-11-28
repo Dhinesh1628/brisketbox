@@ -1861,7 +1861,12 @@ export async function autoDeclineStalePendingOrders(targetPartnerId = null) {
 
     const distinctPartners = new Set(history.map(h => h.partnerId)).size;
     const paidAtMs = order.paidAt ? new Date(order.paidAt).getTime() : (order.createdAt ? new Date(order.createdAt).getTime() : now);
-    const is30MinSincePayment = (now - paidAtMs) >= thirtyMinutesMs;
+    // The 30-minute clock starts when the order became actionable for shops, not at payment.
+    // For a scheduled order paid long before its slot, that is when its acceptance window opened
+    // (60 min before slot start); otherwise a single timeout would cancel instead of reassigning.
+    const acceptanceWindowOpenMs = slotStart ? slotStart.getTime() - sixtyMinutesMs : paidAtMs;
+    const actionableSinceMs = Math.max(paidAtMs, acceptanceWindowOpenMs);
+    const is30MinSincePayment = (now - actionableSinceMs) >= thirtyMinutesMs;
 
     if (distinctPartners >= 3 || is30MinSincePayment) {
       // Cancel properly through unified cancelOrder path so stock, delivery slot, and refund are released
