@@ -232,6 +232,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
 
   useEffect(() => {
     if (!isSimulatingStream) return;
+    if (!import.meta.env.DEV && import.meta.env.VITE_DEMO_MODE !== 'true') return;
     const interval = setInterval(() => {
       setWeighedGrams(prev => {
         const jitter = (Math.random() - 0.5) * 4;
@@ -2432,11 +2433,11 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                 </span>
                 <p className="text-xs font-bold text-emerald-950">
                   {partnerProfile?.bankAccountMasked || user?.bankAccountNumber ? (
-                    <>Tomorrow, 6:00 AM • {partnerProfile?.bankName || user?.bankName || 'Direct Deposit'} <span className="font-mono">{partnerProfile?.bankAccountMasked || (user?.bankAccountNumber ? `****${user.bankAccountNumber.slice(-4)}` : '****4921')}</span></>
+                    <>Tomorrow, 6:00 AM • {partnerProfile?.bankName || user?.bankName || 'Direct Deposit'} <span className="font-mono">{partnerProfile?.bankAccountMasked || `****${user?.bankAccountNumber?.slice(-4)}`}</span></>
                   ) : partnerProfile?.upiId || user?.upiId ? (
                     <>Tomorrow, 6:00 AM • UPI VPA <span className="font-mono">{partnerProfile?.upiId || user.upiId}</span></>
                   ) : (
-                    <span className="text-amber-800">No payout account linked • Add payout account in settings</span>
+                    <span className="text-amber-800">No payout account linked • Add payout account</span>
                   )}
                 </p>
               </div>

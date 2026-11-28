@@ -1344,7 +1344,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
             <div className="flex items-center gap-2">
               <span className="text-xs font-bold text-slate-500">Shift Earnings:</span>
               <span className="text-xl font-black font-mono text-emerald-600">
-                ₹{user.earningsToday !== undefined ? user.earningsToday : (deliveredOrders.length > 0 ? (deliveredOrders.length * 50 + 150) : 0)}
+                ₹{user.earningsToday !== undefined ? user.earningsToday : 0}
               </span>
             </div>
             <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold border border-emerald-200 flex items-center gap-1">
