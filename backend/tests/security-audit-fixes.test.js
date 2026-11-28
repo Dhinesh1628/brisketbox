@@ -812,4 +812,93 @@ describe('Security Audit & Production Hardening Test Suite', () => {
     db.delete('orders', testOrderId);
     db.delete('users', otherRider.id);
   });
+
+  it('14. Fix 2: POST /api/orders/:id/call rider/partner ownership and customer-call blocking for partners', async () => {
+    const otherPartner = {
+      id: `partner_other_${Date.now()}`,
+      shopId: `shop_other_${Date.now()}`,
+      name: 'Other Shop Partner',
+      email: `other.partner.${Date.now()}@example.com`,
+      role: 'partner',
+      approvalStatus: 'approved'
+    };
+    db.insert('users', otherPartner);
+    const otherPartnerToken = makeToken(otherPartner);
+
+    const callOrderId = `order_call_auth_${Date.now()}`;
+    db.insert('orders', {
+      id: callOrderId,
+      orderNumber: 'BB-CALL-1',
+      userId: customerUser.id,
+      customerPhone: '+91 99887 71122',
+      partnerId: partnerUser.shopId,
+      riderId: riderUser.id,
+      assignedRider: {
+        id: riderUser.id,
+        name: riderUser.name,
+        phone: '+91 98800 55443'
+      },
+      orderStatus: 'PREPARING'
+    });
+
+    // 1. Unassigned rider receives 403 when calling
+    const otherRider = {
+      id: `rider_call_unassigned_${Date.now()}`,
+      name: 'Unassigned Fleet Rider',
+      email: `unassigned.rider.${Date.now()}@example.com`,
+      role: 'rider',
+      approvalStatus: 'approved'
+    };
+    db.insert('users', otherRider);
+    const otherRiderToken = makeToken(otherRider);
+
+    const unassignedRiderCallRes = await request(`/api/orders/${callOrderId}/call`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${otherRiderToken}` }
+    });
+    assert.equal(unassignedRiderCallRes.status, 403);
+    assert.match(unassignedRiderCallRes.data.error, /not assigned/i);
+
+    // 2. Non-owner partner receives 403 when calling
+    const nonOwnerPartnerCallRes = await request(`/api/orders/${callOrderId}/call`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${otherPartnerToken}` }
+    });
+    assert.equal(nonOwnerPartnerCallRes.status, 403);
+    assert.match(nonOwnerPartnerCallRes.data.error, /do not own/i);
+
+    // 3. Partner calling customer directly is blocked with 403
+    const partnerToCustomerCallRes = await request(`/api/orders/${callOrderId}/call`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${partnerToken}` },
+      body: { target: 'customer' }
+    });
+    assert.equal(partnerToCustomerCallRes.status, 403);
+    assert.match(partnerToCustomerCallRes.data.error, /blocked from calling customers directly/i);
+
+    // 4. Partner calling assigned rider succeeds with 200 and masks rider phone
+    const partnerToRiderCallRes = await request(`/api/orders/${callOrderId}/call`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${partnerToken}` }
+    });
+    assert.equal(partnerToRiderCallRes.status, 200);
+    assert.equal(partnerToRiderCallRes.data.target, 'rider');
+    assert.equal(partnerToRiderCallRes.data.last4, '5443');
+    assert.equal(partnerToRiderCallRes.data.maskedPhone, '+91-XXXX-XX-5443');
+
+    // 5. Assigned rider calling customer succeeds with 200 and masks customer phone
+    const riderToCustomerCallRes = await request(`/api/orders/${callOrderId}/call`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${riderToken}` }
+    });
+    assert.equal(riderToCustomerCallRes.status, 200);
+    assert.equal(riderToCustomerCallRes.data.target, 'customer');
+    assert.equal(riderToCustomerCallRes.data.last4, '1122');
+    assert.equal(riderToCustomerCallRes.data.maskedPhone, '+91-XXXX-XX-1122');
+
+    // Clean up
+    db.delete('orders', callOrderId);
+    db.delete('users', otherPartner.id);
+    db.delete('users', otherRider.id);
+  });
 });

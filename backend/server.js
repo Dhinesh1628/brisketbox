@@ -1153,14 +1153,48 @@ app.post('/api/orders/:id/call', authenticate, requireRole('rider', 'partner', '
   const order = await findOrderById(req.params.id);
   if (!order) return res.status(404).json({ error: 'Order not found' });
 
-  if (req.user.role === 'rider' && order.riderId && order.riderId !== req.user.id && req.user.role !== 'admin') {
-    return res.status(403).json({ error: 'Access denied: You are not assigned to this order' });
+  const target = req.body?.target || (req.user.role === 'partner' ? 'rider' : 'customer');
+
+  // 1. Riders must be the assigned rider (403 if order.riderId is null or someone else)
+  if (req.user.role === 'rider') {
+    if (!order.riderId || order.riderId !== req.user.id) {
+      return res.status(403).json({ error: 'Access denied: You are not assigned to this order' });
+    }
+  }
+
+  // 2. Partners must own the order (order.partnerId === req.user.shopId || req.user.id)
+  if (req.user.role === 'partner') {
+    const isOwner = (order.partnerId && (order.partnerId === req.user.shopId || order.partnerId === req.user.id)) ||
+                    (req.user.shopId && req.user.shopId === order.shopId);
+    if (!isOwner && req.user.role !== 'admin') {
+      return res.status(403).json({ error: 'Access denied: You do not own this order' });
+    }
+
+    // Partners calling the customer should be blocked entirely; they should only call the assigned rider
+    if (target === 'customer') {
+      return res.status(403).json({ error: 'Access denied: Partners are blocked from calling customers directly. Contact assigned rider only.' });
+    }
+
+    if (!order.riderId) {
+      return res.status(400).json({ error: 'No delivery rider has been assigned to this order yet' });
+    }
+  }
+
+  let rawPhone = '';
+  let targetType = 'customer';
+  if (req.user.role === 'partner' || target === 'rider') {
+    targetType = 'rider';
+    rawPhone = order.assignedRider?.phone || order.riderPhone || '';
+  } else {
+    targetType = 'customer';
+    rawPhone = order.customerPhone || order.addressDetails?.phone || '';
   }
 
   const callLogEntry = {
     callerId: req.user.id,
     callerName: req.user.name,
     callerRole: req.user.role,
+    target: targetType,
     timestamp: new Date().toISOString()
   };
 
@@ -1169,11 +1203,11 @@ app.post('/api/orders/:id/call', authenticate, requireRole('rider', 'partner', '
     callLogs: [...existingLogs, callLogEntry]
   });
 
-  const rawPhone = order.customerPhone || order.addressDetails?.phone || '';
-  const last4 = rawPhone ? rawPhone.slice(-4) : '0000';
+  const last4 = rawPhone ? String(rawPhone).slice(-4) : '0000';
 
   res.json({
     success: true,
+    target: targetType,
     maskedPhone: `+91-XXXX-XX-${last4}`,
     last4,
     virtualBridge: `tel:+918047192800,${order.orderNumber || order.id.slice(-4)}`,
