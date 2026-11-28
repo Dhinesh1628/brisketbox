@@ -60,6 +60,9 @@ const userSchema = new mongoose.Schema({
   fssaiNumber: { type: String, default: '' },
   operatingHours: { type: String, default: '' },
   categories: [{ type: String }],
+  bankName: { type: String, default: '' },
+  bankAccountNumber: { type: String, default: '' },
+  bankIfsc: { type: String, default: '' },
   
   // Rider fleet metadata
   vehicleType: { type: String, default: '' },

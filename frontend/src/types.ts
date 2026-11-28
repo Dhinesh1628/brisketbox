@@ -34,6 +34,11 @@ export interface User {
   walletTransactions?: WalletTransaction[];
   activeCoolersCount?: number;
   upiId?: string;
+  bankName?: string;
+  bankAccountNumber?: string;
+  bankIfsc?: string;
+  bankAccountMasked?: string;
+  totalDeliveries?: number;
   avatar?: string;
   googleId?: string;
   authProvider?: 'local' | 'google';
@@ -251,6 +256,9 @@ export interface Order {
     maskedPhone: string;
     secureCall: boolean;
     profilePhoto?: string;
+    rating?: number;
+    totalDeliveries?: number;
+    phone?: string;
   };
   riderLocation?: {
     lat: number;

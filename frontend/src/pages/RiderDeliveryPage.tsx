@@ -37,6 +37,7 @@ import {
 } from 'lucide-react';
 import { api } from '../api';
 import { useAuth } from '../context/AuthContext';
+import { REGION_CONFIG } from '../config/region';
 import type { Order } from '../types';
 
 interface RiderDeliveryPageProps {
@@ -89,7 +90,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
 
   // Reverse Logistics (ThermalVault Cold Box Return)
   const [isReturningBox, setIsReturningBox] = useState(true);
-  const [scannedBoxId, setScannedBoxId] = useState('BOX-BLR-417');
+  const [scannedBoxId, setScannedBoxId] = useState(`${REGION_CONFIG.boxPrefix}-417`);
   const [coolerCheckResult, setCoolerCheckResult] = useState<{
     stage: string;
     isColdChainMaintained: boolean;
@@ -111,6 +112,8 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
   // Live GPS Tracking Broadcaster
   const [isGpsStreaming, setIsGpsStreaming] = useState(true);
   const [lastGpsPing, setLastGpsPing] = useState<string | null>(null);
+  const [gpsSignalLost, setGpsSignalLost] = useState(false);
+  const [lastFixTime, setLastFixTime] = useState<number | null>(null);
   const [currentCoords, setCurrentCoords] = useState<{ lat: number; lng: number }>({
     lat: 12.9716,
     lng: 77.5946
@@ -337,46 +340,68 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
     }
   }, [user]);
 
-  // GPS Location Streamer simulation
+  // GPS Loss Detection Monitor (>30 seconds without fix)
+  useEffect(() => {
+    if (!isOnline || !isGpsStreaming) {
+      setGpsSignalLost(false);
+      return;
+    }
+    const checkTimer = setInterval(() => {
+      if (lastFixTime && (Date.now() - lastFixTime > 30000)) {
+        setGpsSignalLost(true);
+      } else if (!lastFixTime) {
+        setGpsSignalLost(true);
+      } else {
+        setGpsSignalLost(false);
+      }
+    }, 5000);
+    return () => clearInterval(checkTimer);
+  }, [isOnline, isGpsStreaming, lastFixTime]);
+
+  // Real GPS Location Streamer (No simulation / random math jitter)
   useEffect(() => {
     let watchId: number | null = null;
-    let intervalId: any = null;
+    let pingInterval: any = null;
 
-    if (isGpsStreaming && (user?.role === 'rider' || user?.role === 'admin')) {
+    if (isGpsStreaming && isOnline && (user?.role === 'rider' || user?.role === 'admin')) {
       if ('geolocation' in navigator) {
         watchId = navigator.geolocation.watchPosition(
           (pos) => {
             const coords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
             setCurrentCoords(coords);
-            setLastGpsPing(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
-            if (selectedOrder) {
-              api.updateRiderLocation(selectedOrder.id, coords).catch(() => {});
-            }
+            const now = Date.now();
+            setLastFixTime(now);
+            setGpsSignalLost(false);
+            setLastGpsPing(new Date(now).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
           },
-          () => {},
-          { enableHighAccuracy: true, maximumAge: 5000 }
+          (err) => {
+            console.warn('Geolocation error:', err.message);
+            setGpsSignalLost(true);
+          },
+          { enableHighAccuracy: true, maximumAge: 10000, timeout: 15000 }
         );
+      } else {
+        setGpsSignalLost(true);
       }
 
-      intervalId = setInterval(() => {
-        setCurrentCoords(prev => {
-          const next = {
-            lat: prev.lat + (Math.random() - 0.5) * 0.0003,
-            lng: prev.lng + (Math.random() - 0.5) * 0.0003
-          };
-          setLastGpsPing(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
-          return next;
-        });
-      }, 4000);
+      // Stream location to server every ~10s while the rider is ONLINE
+      pingInterval = setInterval(() => {
+        if (currentCoords.lat && currentCoords.lng) {
+          api.updateRiderOnlineLocation({ lat: currentCoords.lat, lng: currentCoords.lng }).catch(() => {});
+          if (selectedOrder) {
+            api.updateRiderLocation(selectedOrder.id, currentCoords).catch(() => {});
+          }
+        }
+      }, 10000);
     }
 
     return () => {
       if (watchId !== null && 'geolocation' in navigator) {
         navigator.geolocation.clearWatch(watchId);
       }
-      if (intervalId) clearInterval(intervalId);
+      if (pingInterval) clearInterval(pingInterval);
     };
-  }, [isGpsStreaming, selectedOrder, user]);
+  }, [isGpsStreaming, isOnline, selectedOrder, user, currentCoords]);
 
   // Handler: Rider Login
   const handleRiderLogin = async (e: React.FormEvent) => {
@@ -468,7 +493,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
     setPodPhoto(null);
     setIsReturningBox(true);
     setCoolerCheckResult(null);
-    setScannedBoxId(order.coolerId || 'BOX-BLR-417');
+    setScannedBoxId(order.coolerId || `${REGION_CONFIG.boxPrefix}-417`);
     setTimeout(() => pinInputRefs[0].current?.focus(), 150);
   };
 
@@ -940,6 +965,16 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
               <span>{isOffline ? 'Elevator/Offline' : '4G Online'}</span>
             </div>
 
+            {/* GPS Signal Status Indicator */}
+            {isOnline && (
+              <div className={`px-2 py-1 rounded-xl text-[10px] font-bold border flex items-center gap-1 ${
+                gpsSignalLost ? 'bg-rose-50 text-rose-700 border-rose-300 animate-pulse' : 'bg-slate-100 text-slate-600 border-slate-200'
+              }`}>
+                <Navigation className={`w-3 h-3 ${gpsSignalLost ? 'text-rose-600' : 'text-blue-600'}`} />
+                <span>{gpsSignalLost ? 'GPS Signal Lost' : (lastGpsPing ? `GPS ${lastGpsPing}` : 'GPS Active')}</span>
+              </div>
+            )}
+
             {/* Live Online Toggle */}
             <button
               onClick={handleToggleOnline}
@@ -967,6 +1002,17 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
       {/* Main Rider App Viewport */}
       <main className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 pt-5 pb-28 space-y-4 min-w-0">
 
+        {/* GPS Signal Lost Warning Banner */}
+        {gpsSignalLost && isOnline && (
+          <div className="p-3 bg-rose-50 border border-rose-300 text-rose-800 rounded-2xl text-xs font-bold flex items-center justify-between gap-2 animate-pulse">
+            <div className="flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+              <span>GPS signal lost (no location fix for &gt;30s). Check device location permissions or move under open sky.</span>
+            </div>
+            <span className="text-[10px] uppercase font-mono bg-rose-200 text-rose-900 px-2 py-0.5 rounded">Searching GPS...</span>
+          </div>
+        )}
+
         {/* Action Notice Toast */}
         {actionNotice && (
           <div className="p-3 bg-emerald-950/90 border border-emerald-700 text-emerald-200 rounded-2xl text-xs font-bold flex items-center gap-2 animate-in fade-in">
@@ -981,12 +1027,12 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
             <div className="flex items-center gap-2">
               <span className="text-xs font-bold text-slate-500">Shift Earnings:</span>
               <span className="text-xl font-black font-mono text-emerald-600">
-                ₹{user.earningsToday || (deliveredOrders.length * 50 + 150)}
+                ₹{user.earningsToday !== undefined ? user.earningsToday : (deliveredOrders.length > 0 ? (deliveredOrders.length * 50 + 150) : 0)}
               </span>
             </div>
             <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold border border-emerald-200 flex items-center gap-1">
               <Award className="w-3 h-3 text-amber-400" />
-              <span>4.9 Rating</span>
+              <span>{user.rating ? `${user.rating} Rating` : 'New rider'}</span>
             </span>
           </div>
 
@@ -1523,22 +1569,27 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
               )}
             </div>
 
-            {/* Instant Quick-Select Barcodes */}
-            <div className="space-y-1.5 pt-1">
-              <span className="text-[10px] text-amber-800 uppercase font-bold block">1-Tap Tag Emulation (Hub Cold Boxes):</span>
-              <div className="grid grid-cols-2 gap-1.5">
-                {['BOX-BLR-417', 'BOX-BLR-182', 'BOX-BLR-633', 'BOX-BLR-983'].map(tag => (
-                  <button
-                    key={tag}
-                    onClick={() => handleSelectScannedBarcode(tag)}
-                    className="p-2 rounded-xl bg-slate-950 border border-slate-700 hover:border-sky-500 text-left font-mono font-bold text-sky-300 hover:text-white transition cursor-pointer flex items-center justify-between"
-                  >
-                    <span>{tag}</span>
-                    <Check className="w-3 h-3 text-sky-400" />
-                  </button>
-                ))}
+            {/* Instant Quick-Select Barcodes (DEV / DEMO MODE ONLY) */}
+            {(import.meta.env.DEV || import.meta.env.VITE_DEMO_MODE === 'true') && (
+              <div className="space-y-1.5 pt-1">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] text-amber-800 uppercase font-bold block">1-Tap Tag Emulation (Hub Cold Boxes):</span>
+                  <span className="text-[9px] font-bold uppercase tracking-wider bg-amber-200 text-amber-900 px-1.5 py-0.2 rounded">SIMULATION / DEMO</span>
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {[`${REGION_CONFIG.boxPrefix}-417`, `${REGION_CONFIG.boxPrefix}-182`, `${REGION_CONFIG.boxPrefix}-633`, `${REGION_CONFIG.boxPrefix}-983`].map(tag => (
+                    <button
+                      key={tag}
+                      onClick={() => handleSelectScannedBarcode(tag)}
+                      className="p-2 rounded-xl bg-slate-950 border border-slate-700 hover:border-sky-500 text-left font-mono font-bold text-sky-300 hover:text-white transition cursor-pointer flex items-center justify-between"
+                    >
+                      <span>{tag}</span>
+                      <Check className="w-3 h-3 text-sky-400" />
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
+            )}
 
             <button
               onClick={stopCameraScanner}
@@ -1573,7 +1624,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-[11px] font-bold text-slate-700 block">Amount to Deposit at Mahadevapura Hub</label>
+              <label className="text-[11px] font-bold text-slate-700 block">Amount to Deposit at {REGION_CONFIG.hubName}</label>
               <input
                 type="number"
                 placeholder={String(cashInHand)}

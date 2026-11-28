@@ -820,6 +820,50 @@ export const api = {
     return res.json();
   },
 
+  async getPartnerStats(range: 'today' | 'week' | 'month' = 'week'): Promise<{
+    range: string;
+    gross: number;
+    netPayout: number;
+    orderCount: number;
+    avgOrderValue: number;
+    onTimeRate: number;
+    percentChange: number;
+    dailyBreakdown: Array<{ day: string; val: string; height: string; active: boolean; raw: number }>;
+  }> {
+    const res = await fetch(`${API_BASE}/partner/stats?range=${range}`, { headers: getHeaders() });
+    if (!res.ok) throw new Error('Failed to fetch partner statistics');
+    return res.json();
+  },
+
+  async createPartnerPayoutRequest(data: { amount: number; bankName?: string; bankAccountNumber?: string; bankIfsc?: string; upiId?: string }): Promise<any> {
+    const res = await fetch(`${API_BASE}/partner/payout-requests`, {
+      method: 'POST',
+      headers: getHeaders(),
+      body: JSON.stringify(data)
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Failed to submit payout request');
+    }
+    return res.json();
+  },
+
+  async getPartnerPayoutRequests(): Promise<any[]> {
+    const res = await fetch(`${API_BASE}/partner/payout-requests`, { headers: getHeaders() });
+    if (!res.ok) throw new Error('Failed to fetch payout requests');
+    return res.json();
+  },
+
+  async updateRiderOnlineLocation(data: { lat: number; lng: number; speed?: number; heading?: number }): Promise<any> {
+    const res = await fetch(`${API_BASE}/rider/location`, {
+      method: 'PATCH',
+      headers: getHeaders(),
+      body: JSON.stringify(data)
+    });
+    if (!res.ok) throw new Error('Failed to stream rider location');
+    return res.json();
+  },
+
   // --- ADMIN PORTAL MANAGEMENT ---
   async getAdminRiders(): Promise<any[]> {
     const res = await fetch(`${API_BASE}/admin/riders`, { headers: getHeaders() });

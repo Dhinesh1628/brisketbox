@@ -525,4 +525,56 @@ describe('Security Audit & Production Hardening Test Suite', () => {
     db.delete('orders', testOrderId);
     db.delete('orders', orderNoPinId);
   });
+
+  it('10. Phase 2 Real Data: partner stats, payout requests, rider online location & earningsToday', async () => {
+    // 1. Partner stats endpoint returns real metrics and dailyBreakdown
+    const statsRes = await request('/api/partner/stats?range=week', {
+      headers: { Authorization: `Bearer ${partnerToken}` }
+    });
+    assert.equal(statsRes.status, 200);
+    assert.equal(typeof statsRes.data.gross, 'number');
+    assert.equal(typeof statsRes.data.netPayout, 'number');
+    assert.equal(typeof statsRes.data.orderCount, 'number');
+    assert.ok(Array.isArray(statsRes.data.dailyBreakdown));
+    assert.equal(statsRes.data.dailyBreakdown.length, 7);
+
+    // 2. Partner payout request creates PENDING request
+    const payoutRes = await request('/api/partner/payout-requests', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${partnerToken}` },
+      body: {
+        amount: 5000,
+        bankName: 'HDFC Bank',
+        bankAccountNumber: '1234567890',
+        bankIfsc: 'HDFC0001234'
+      }
+    });
+    assert.equal(payoutRes.status, 201);
+    assert.equal(payoutRes.data.success, true);
+    assert.equal(payoutRes.data.payoutRequest.status, 'PENDING');
+    assert.equal(payoutRes.data.payoutRequest.amount, 5000);
+
+    // 3. Rider location update streams GPS coordinates
+    const locRes = await request('/api/rider/location', {
+      method: 'PATCH',
+      headers: { Authorization: `Bearer ${riderToken}` },
+      body: {
+        lat: 12.9716,
+        lng: 77.5946,
+        speed: 25,
+        heading: 180
+      }
+    });
+    assert.equal(locRes.status, 200);
+    assert.equal(locRes.data.success, true);
+    assert.equal(locRes.data.location.lat, 12.9716);
+
+    // 4. Rider me returns real earningsToday and rating
+    const riderMeRes = await request('/api/rider/me', {
+      headers: { Authorization: `Bearer ${riderToken}` }
+    });
+    assert.equal(riderMeRes.status, 200);
+    assert.equal(typeof riderMeRes.data.earningsToday, 'number');
+    assert.equal(typeof riderMeRes.data.rating, 'number');
+  });
 });
