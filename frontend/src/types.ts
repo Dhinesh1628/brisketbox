@@ -21,6 +21,10 @@ export interface User {
   vehicleType?: string;
   vehicleNumber?: string;
   licenseNumber?: string;
+  licenseDocImage?: string;
+  rcDocImage?: string;
+  selfieImage?: string;
+  fssaiDocImage?: string;
   online?: boolean;
   earningsToday?: number;
   deliveriesToday?: number;

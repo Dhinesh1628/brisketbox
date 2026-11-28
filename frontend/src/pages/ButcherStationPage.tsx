@@ -76,10 +76,21 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
     password: '',
     address: `Partner Butcher Hub, ${REGION_CONFIG.city}`,
     fssaiNumber: '',
+    fssaiDocImage: '',
     operatingHours: '05:30 AM - 09:30 PM',
     description: 'Partner station for fresh meat & poultry'
   });
   const [regSuccess, setRegSuccess] = useState<string | null>(null);
+
+  const handleFssaiUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      setRegForm(prev => ({ ...prev, fssaiDocImage: reader.result as string }));
+    };
+    reader.readAsDataURL(file);
+  };
 
   // Master Store Operations State (Figma: Live Order Acceptance Master Toggle)
   const [isStoreOnline, setIsStoreOnline] = useState(true);
@@ -414,7 +425,11 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
       setAuthSession(data.user, data.token);
       showNotification(`Welcome, ${data.user.shopName || data.user.name}!`);
     } catch (err: any) {
-      setLoginError(err.message || 'Login failed. Please check your shop credentials.');
+      if (err.approvalStatus === 'pending_approval' || (err.message && err.message.toLowerCase().includes('pending approval'))) {
+        setLoginError('Your partner shop application is Pending Operations Approval. Sign-in is locked until audited.');
+      } else {
+        setLoginError(err.message || 'Login failed. Please check your shop credentials.');
+      }
     } finally {
       setIsSubmittingAuth(false);
     }
@@ -949,14 +964,22 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-slate-700 font-bold text-xs mb-1.5">FSSAI License</label>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="text-slate-700 font-bold text-xs">FSSAI License No.</label>
+                    {regForm.fssaiNumber.length === 14 && /^\d+$/.test(regForm.fssaiNumber) ? (
+                      <span className="text-[10px] text-emerald-600 font-bold">✓ 14-Digit</span>
+                    ) : regForm.fssaiNumber.length > 0 ? (
+                      <span className="text-[10px] text-amber-600 font-semibold">{regForm.fssaiNumber.length}/14</span>
+                    ) : null}
+                  </div>
                   <input
                     type="text"
                     required
+                    maxLength={14}
                     value={regForm.fssaiNumber}
-                    onChange={(e) => setRegForm({ ...regForm, fssaiNumber: e.target.value })}
-                    placeholder="License Number"
-                    className="w-full px-3 py-2 rounded-xl bg-gray-50 border border-gray-300 text-slate-900 font-mono focus:outline-none focus:border-[#d11243] focus:bg-white"
+                    onChange={(e) => setRegForm({ ...regForm, fssaiNumber: e.target.value.replace(/\D/g, '') })}
+                    placeholder="14-Digit FSSAI License"
+                    className="w-full px-3 py-2 rounded-xl bg-gray-50 border border-gray-300 text-slate-900 font-mono focus:outline-none focus:border-[#d11243] focus:bg-white text-xs"
                   />
                 </div>
                 <div>
@@ -966,9 +989,29 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                     value={regForm.operatingHours}
                     onChange={(e) => setRegForm({ ...regForm, operatingHours: e.target.value })}
                     placeholder="05:30 AM - 09:30 PM"
-                    className="w-full px-3 py-2 rounded-xl bg-gray-50 border border-gray-300 text-[#0f172a] focus:outline-none focus:border-[#d11243] focus:bg-white"
+                    className="w-full px-3 py-2 rounded-xl bg-gray-50 border border-gray-300 text-[#0f172a] focus:outline-none focus:border-[#d11243] focus:bg-white text-xs"
                   />
                 </div>
+              </div>
+
+              {/* FSSAI Certificate Upload */}
+              <div className="p-2.5 rounded-xl border border-dashed border-slate-300 bg-slate-50 flex items-center justify-between">
+                <div>
+                  <div className="font-semibold text-slate-700 text-[11px] flex items-center gap-1.5">
+                    <FileText className="w-3.5 h-3.5 text-slate-500" />
+                    <span>FSSAI License Certificate</span>
+                  </div>
+                  <p className="text-[10px] text-slate-400">PDF copy or photo scan</p>
+                </div>
+                <label className="cursor-pointer px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-bold text-slate-700 hover:bg-slate-50 shadow-xs">
+                  {regForm.fssaiDocImage ? '✓ Uploaded' : 'Upload FSSAI'}
+                  <input
+                    type="file"
+                    accept="image/*,.pdf"
+                    className="hidden"
+                    onChange={handleFssaiUpload}
+                  />
+                </label>
               </div>
 
               <button
@@ -995,12 +1038,12 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
         <header className="bg-white border-b border-gray-200 px-4 py-3 shadow-xs">
           <div className="max-w-md mx-auto flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Store className="w-5 h-5 text-amber-400" />
+              <Store className="w-5 h-5 text-amber-500" />
               <span className="font-black text-sm text-[#0f172a]">BrisketBox Butcher Station</span>
             </div>
             <button
               onClick={logout}
-              className="text-xs font-bold text-rose-400 hover:text-rose-300 cursor-pointer flex items-center gap-1"
+              className="text-xs font-bold text-rose-500 hover:text-rose-600 cursor-pointer flex items-center gap-1"
             >
               <LogOut className="w-3.5 h-3.5" />
               <span>Sign Out</span>
@@ -1008,50 +1051,113 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
           </div>
         </header>
 
-        <main className="flex-1 max-w-md w-full mx-auto px-4 py-12 flex flex-col items-center justify-center text-center space-y-4">
-          <div className="w-16 h-16 rounded-3xl bg-amber-950/80 border border-amber-600/60 flex items-center justify-center text-amber-400 shadow-xl">
+        <main className="flex-1 max-w-md w-full mx-auto px-4 py-8 flex flex-col items-center justify-center text-center space-y-4">
+          <div className="w-16 h-16 rounded-3xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-600 shadow-xs">
             <Clock className="w-8 h-8 animate-pulse" />
           </div>
 
           <div className="space-y-1.5">
-            <h2 className="text-lg font-black text-white">Shop Verification in Progress</h2>
-            <p className="text-xs text-gray-400 max-w-xs leading-relaxed">
-              Hello <strong className="text-white">{user.name}</strong>, your partner application for <strong className="text-amber-300">{user.shopName || 'your butcher station'}</strong> is being audited by Central Operations.
+            <h2 className="text-lg font-black text-slate-900">Partner Verification in Progress</h2>
+            <p className="text-xs text-slate-500 max-w-xs leading-relaxed">
+              Hello <strong className="text-slate-900">{user.name}</strong>, your partner application for <strong className="text-amber-700">{user.shopName || 'your butcher station'}</strong> is undergoing legal and food safety audit.
             </p>
           </div>
 
-          <div className="p-4 rounded-2xl bg-white border border-gray-200 shadow-xs text-left text-xs space-y-2 w-full">
-            <div className="flex justify-between">
-              <span className="text-gray-400">Shop ID:</span>
-              <span className="font-mono text-white font-bold">{user.shopId || user.id}</span>
+          {/* Shop Details Card */}
+          <div className="p-4 rounded-xl bg-white border border-gray-200 shadow-xs text-left text-xs space-y-2.5 w-full">
+            <div className="flex justify-between items-center pb-2 border-b border-gray-100">
+              <span className="text-slate-500">Shop ID:</span>
+              <span className="font-mono text-slate-900 font-bold">{user.shopId || user.id}</span>
             </div>
-            <div className="flex justify-between">
-              <span className="text-gray-400">Application Status:</span>
-              <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-black text-[10px] border border-amber-500/40">
-                PENDING APPROVAL
+            <div className="flex justify-between items-center">
+              <span className="text-slate-500">Application Status:</span>
+              <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold text-[10px] border border-amber-200">
+                PENDING OPERATIONS AUDIT
               </span>
             </div>
-            <div className="flex justify-between">
-              <span className="text-gray-400">FSSAI Status:</span>
-              <span className="text-gray-200">{user.fssaiNumber || 'Document Verified'}</span>
+            <div className="flex justify-between items-center">
+              <span className="text-slate-500">FSSAI License:</span>
+              <span className="font-mono text-slate-800 font-medium">
+                {user.fssaiNumber ? `Lic: ${user.fssaiNumber}` : 'Document Under Audit'}
+              </span>
             </div>
-            <div className="flex justify-between">
-              <span className="text-gray-400">Operations Turnaround:</span>
-              <span className="text-emerald-400 font-bold">Today by 6:00 PM</span>
+            <div className="flex justify-between items-center">
+              <span className="text-slate-500">Operating Region:</span>
+              <span className="text-slate-800 font-medium">{REGION_CONFIG.city} Hub</span>
             </div>
+          </div>
+
+          {/* Verification Checklist */}
+          <div className="p-4 rounded-xl bg-white border border-gray-200 shadow-xs text-left text-xs w-full space-y-2">
+            <div className="text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">Onboarding Audit Checklist</div>
+            
+            <div className="flex items-center justify-between py-1 border-b border-gray-100">
+              <span className="flex items-center gap-1.5 text-slate-600">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
+                <span>FSSAI License & Certificate</span>
+              </span>
+              <span className="text-emerald-700 font-semibold text-[11px] bg-emerald-50 px-2 py-0.5 rounded-md">
+                Submitted ({user.fssaiNumber || '14-Digit'})
+              </span>
+            </div>
+
+            <div className="flex items-center justify-between py-1 border-b border-gray-100">
+              <span className="flex items-center gap-1.5 text-slate-600">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
+                <span>Cold Storage & Hygiene Audit</span>
+              </span>
+              <span className="text-amber-700 font-semibold text-[11px] bg-amber-50 px-2 py-0.5 rounded-md">
+                In Review
+              </span>
+            </div>
+
+            <div className="flex items-center justify-between py-1">
+              <span className="flex items-center gap-1.5 text-slate-600">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
+                <span>Bank Account Payout Setup</span>
+              </span>
+              <span className="text-emerald-700 font-semibold text-[11px] bg-emerald-50 px-2 py-0.5 rounded-md">
+                Configured
+              </span>
+            </div>
+          </div>
+
+          {/* Support Helpline */}
+          <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-left text-[11px] text-amber-900 w-full flex items-center justify-between">
+            <div>
+              <div className="font-bold">Need Fast-Track Activation?</div>
+              <div className="text-amber-700">Vendor Desk: +91 80 4567 8900</div>
+            </div>
+            <a
+              href="tel:+918045678900"
+              className="px-2.5 py-1 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-lg text-xs"
+            >
+              Call Desk
+            </a>
           </div>
 
           <div className="flex gap-2 w-full pt-2">
             <button
-              onClick={() => window.location.reload()}
-              className="flex-1 py-2.5 bg-slate-800 hover:bg-slate-700 text-white rounded-xl text-xs font-bold cursor-pointer transition flex items-center justify-center gap-1.5"
+              onClick={async () => {
+                try {
+                  const me = await api.partnerMe();
+                  if (me && me.approvalStatus === 'approved') {
+                    window.location.reload();
+                  } else {
+                    showNotification('Audit still in progress. Central operations will approve shortly.');
+                  }
+                } catch {
+                  window.location.reload();
+                }
+              }}
+              className="flex-1 py-2.5 bg-slate-900 hover:bg-black text-white rounded-xl text-xs font-bold cursor-pointer transition flex items-center justify-center gap-1.5"
             >
               <RefreshCw className="w-3.5 h-3.5" />
-              <span>Refresh Status</span>
+              <span>Check Approval Status</span>
             </button>
             <button
               onClick={logout}
-              className="px-4 py-2.5 bg-rose-950/60 border border-rose-800 text-rose-300 rounded-xl text-xs font-bold cursor-pointer hover:bg-rose-900/60 transition"
+              className="px-4 py-2.5 bg-rose-50 border border-rose-200 text-rose-700 rounded-xl text-xs font-bold cursor-pointer hover:bg-rose-100 transition"
             >
               Sign Out
             </button>

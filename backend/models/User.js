@@ -35,7 +35,7 @@ const userSchema = new mongoose.Schema({
   },
   approvalStatus: {
     type: String,
-    enum: ['pending_approval', 'approved', 'rejected'],
+    enum: ['pending_approval', 'approved', 'rejected', 'suspended'],
     default: 'approved',
     index: true
   },
@@ -58,6 +58,7 @@ const userSchema = new mongoose.Schema({
   shopName: { type: String, default: null },
   shopAddress: { type: String, default: null },
   fssaiNumber: { type: String, default: '' },
+  fssaiDocImage: { type: String, default: '' },
   operatingHours: { type: String, default: '' },
   categories: [{ type: String }],
   bankName: { type: String, default: '' },
@@ -68,6 +69,9 @@ const userSchema = new mongoose.Schema({
   vehicleType: { type: String, default: '' },
   vehicleNumber: { type: String, default: '' },
   licenseNumber: { type: String, default: '' },
+  licenseDocImage: { type: String, default: '' },
+  rcDocImage: { type: String, default: '' },
+  selfieImage: { type: String, default: '' },
   idDocType: { type: String, default: '' },
   assignedHub: { type: String, default: '' },
   isOnline: { type: Boolean, default: false },

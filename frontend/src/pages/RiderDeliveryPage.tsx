@@ -61,13 +61,26 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
     email: '',
     phone: '',
     password: '',
-    address: 'Bengaluru, Karnataka',
+    address: `Bengaluru, ${REGION_CONFIG.city || 'Karnataka'}`,
     vehicleType: 'Electric 2-Wheeler (EV)',
     vehicleNumber: 'KA-04-EV-',
     licenseNumber: 'DL-042026',
+    licenseDocImage: '',
+    rcDocImage: '',
+    selfieImage: '',
     upiId: ''
   });
   const [regSuccess, setRegSuccess] = useState<string | null>(null);
+
+  const handleDocUpload = (field: 'licenseDocImage' | 'rcDocImage' | 'selfieImage', e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      setRegForm(prev => ({ ...prev, [field]: reader.result as string }));
+    };
+    reader.readAsDataURL(file);
+  };
 
   // Rider Dashboard State
   const [orders, setOrders] = useState<Order[]>([]);
@@ -559,7 +572,11 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
       setAuthSession(data.user, data.token);
       showNotification(`Welcome back, ${data.user.name}!`);
     } catch (err: any) {
-      setLoginError(err.message || 'Login failed. Please check credentials.');
+      if (err.approvalStatus === 'pending_approval' || (err.message && err.message.toLowerCase().includes('pending approval'))) {
+        setLoginError('Your rider application is Pending Operations Approval. Sign-in is locked until documents are verified.');
+      } else {
+        setLoginError(err.message || 'Login failed. Please check credentials.');
+      }
     } finally {
       setIsSubmittingAuth(false);
     }
@@ -964,6 +981,76 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                 />
               </div>
 
+              {/* Document KYC Uploads */}
+              <div className="pt-2 border-t border-slate-200">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-slate-800 font-bold text-xs">Required Verification Documents</span>
+                  <span className="text-[10px] text-slate-400 font-normal">Photo / PDF</span>
+                </div>
+                
+                <div className="space-y-2">
+                  {/* DL Upload */}
+                  <div className="p-2.5 rounded-xl border border-dashed border-slate-300 bg-slate-50 flex items-center justify-between">
+                    <div>
+                      <div className="font-semibold text-slate-700 text-[11px] flex items-center gap-1.5">
+                        <FileText className="w-3.5 h-3.5 text-slate-500" />
+                        <span>Driving License (DL)</span>
+                      </div>
+                      <p className="text-[10px] text-slate-400">Front photo or PDF</p>
+                    </div>
+                    <label className="cursor-pointer px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-bold text-slate-700 hover:bg-slate-50 shadow-xs">
+                      {regForm.licenseDocImage ? '✓ Uploaded' : 'Upload DL'}
+                      <input
+                        type="file"
+                        accept="image/*,.pdf"
+                        className="hidden"
+                        onChange={(e) => handleDocUpload('licenseDocImage', e)}
+                      />
+                    </label>
+                  </div>
+
+                  {/* RC Upload */}
+                  <div className="p-2.5 rounded-xl border border-dashed border-slate-300 bg-slate-50 flex items-center justify-between">
+                    <div>
+                      <div className="font-semibold text-slate-700 text-[11px] flex items-center gap-1.5">
+                        <Bike className="w-3.5 h-3.5 text-slate-500" />
+                        <span>Vehicle RC Certificate</span>
+                      </div>
+                      <p className="text-[10px] text-slate-400">Registration document</p>
+                    </div>
+                    <label className="cursor-pointer px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-bold text-slate-700 hover:bg-slate-50 shadow-xs">
+                      {regForm.rcDocImage ? '✓ Uploaded' : 'Upload RC'}
+                      <input
+                        type="file"
+                        accept="image/*,.pdf"
+                        className="hidden"
+                        onChange={(e) => handleDocUpload('rcDocImage', e)}
+                      />
+                    </label>
+                  </div>
+
+                  {/* Selfie Upload */}
+                  <div className="p-2.5 rounded-xl border border-dashed border-slate-300 bg-slate-50 flex items-center justify-between">
+                    <div>
+                      <div className="font-semibold text-slate-700 text-[11px] flex items-center gap-1.5">
+                        <Camera className="w-3.5 h-3.5 text-slate-500" />
+                        <span>Rider Selfie / ID Photo</span>
+                      </div>
+                      <p className="text-[10px] text-slate-400">Clear face photo for badge</p>
+                    </div>
+                    <label className="cursor-pointer px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-bold text-slate-700 hover:bg-slate-50 shadow-xs">
+                      {regForm.selfieImage ? '✓ Uploaded' : 'Upload Photo'}
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) => handleDocUpload('selfieImage', e)}
+                      />
+                    </label>
+                  </div>
+                </div>
+              </div>
+
               <button
                 type="submit"
                 disabled={isSubmittingAuth}
@@ -988,12 +1075,12 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
         <header className="bg-white border-b border-slate-200/90 text-slate-900 shadow-xs px-4 py-3">
           <div className="max-w-md mx-auto flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Bike className="w-5 h-5 text-amber-400" />
-              <span className="font-black text-sm text-white">BrisketBox Fleet Partner</span>
+              <Bike className="w-5 h-5 text-amber-500" />
+              <span className="font-black text-sm text-slate-900">BrisketBox Fleet Partner</span>
             </div>
             <button
               onClick={logout}
-              className="text-xs font-bold text-rose-400 hover:text-rose-300 cursor-pointer flex items-center gap-1"
+              className="text-xs font-bold text-rose-500 hover:text-rose-600 cursor-pointer flex items-center gap-1"
             >
               <LogOut className="w-3.5 h-3.5" />
               <span>Sign Out</span>
@@ -1001,50 +1088,126 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
           </div>
         </header>
 
-        <main className="flex-1 max-w-md w-full mx-auto px-4 py-12 flex flex-col items-center justify-center text-center space-y-4">
+        <main className="flex-1 max-w-md w-full mx-auto px-4 py-8 flex flex-col items-center justify-center text-center space-y-4">
           <div className="w-16 h-16 rounded-3xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-600 shadow-xs">
             <Clock className="w-8 h-8 animate-pulse" />
           </div>
 
           <div className="space-y-1.5">
-            <h2 className="text-lg font-black text-slate-900">Application Under Review</h2>
+            <h2 className="text-lg font-black text-slate-900">Pending Background & Document Verification</h2>
             <p className="text-xs text-slate-500 max-w-xs leading-relaxed">
-              Hello <strong className="text-white">{user.name}</strong>, your delivery rider application has been submitted to BrisketBox Central Operations.
+              Hello <strong className="text-slate-900">{user.name}</strong>, your onboarding documents have been received and are undergoing verification by Central Fleet Operations.
             </p>
           </div>
 
-          <div className="p-4 rounded-xl bg-white border border-slate-200 shadow-xs text-left text-xs space-y-2 w-full">
-            <div className="flex justify-between">
-              <span className="text-gray-400">Account ID:</span>
+          {/* Application Details */}
+          <div className="p-4 rounded-xl bg-white border border-slate-200 shadow-xs text-left text-xs space-y-2.5 w-full">
+            <div className="flex justify-between items-center pb-2 border-b border-slate-100">
+              <span className="text-slate-500">Account ID:</span>
               <span className="font-mono text-slate-900 font-bold">{user.id}</span>
             </div>
-            <div className="flex justify-between">
-              <span className="text-gray-400">Application Status:</span>
-              <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-black text-[10px] border border-amber-500/40">
-                PENDING APPROVAL
+            <div className="flex justify-between items-center">
+              <span className="text-slate-500">Review Status:</span>
+              <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold text-[10px] border border-amber-200">
+                PENDING OPERATIONS AUDIT
               </span>
             </div>
-            <div className="flex justify-between">
-              <span className="text-gray-400">Registered Vehicle:</span>
-              <span className="text-slate-800">{user.vehicleType || 'Electric 2-Wheeler'}</span>
+            <div className="flex justify-between items-center">
+              <span className="text-slate-500">Vehicle Registered:</span>
+              <span className="text-slate-800 font-medium">{user.vehicleType || 'Electric 2-Wheeler'} ({user.vehicleNumber || 'Pending'})</span>
             </div>
-            <div className="flex justify-between">
-              <span className="text-gray-400">Estimated Review:</span>
-              <span className="text-emerald-600 font-bold">Within 2–4 Hours</span>
+            <div className="flex justify-between items-center">
+              <span className="text-slate-500">Target Region:</span>
+              <span className="text-slate-800 font-medium">{REGION_CONFIG.city} Hub ({REGION_CONFIG.hubName})</span>
             </div>
           </div>
 
-          <p className="text-[11px] text-gray-500">
-            For urgent dispatch inquiries, contact Central Hub Operations via operations support.
-          </p>
+          {/* KYC Document Checklist */}
+          <div className="p-4 rounded-xl bg-white border border-slate-200 shadow-xs text-left text-xs w-full space-y-2">
+            <div className="text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">KYC Audit Checklist</div>
+            
+            <div className="flex items-center justify-between py-1 border-b border-slate-100">
+              <span className="flex items-center gap-1.5 text-slate-600">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
+                <span>Driving License (DL)</span>
+              </span>
+              <span className="text-emerald-700 font-semibold text-[11px] bg-emerald-50 px-2 py-0.5 rounded-md">
+                Submitted ({user.licenseNumber || 'Under Audit'})
+              </span>
+            </div>
+
+            <div className="flex items-center justify-between py-1 border-b border-slate-100">
+              <span className="flex items-center gap-1.5 text-slate-600">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
+                <span>Vehicle Registration (RC)</span>
+              </span>
+              <span className="text-emerald-700 font-semibold text-[11px] bg-emerald-50 px-2 py-0.5 rounded-md">
+                Submitted
+              </span>
+            </div>
+
+            <div className="flex items-center justify-between py-1">
+              <span className="flex items-center gap-1.5 text-slate-600">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
+                <span>Identity Selfie / Portrait</span>
+              </span>
+              <span className="text-emerald-700 font-semibold text-[11px] bg-emerald-50 px-2 py-0.5 rounded-md">
+                Submitted
+              </span>
+            </div>
+          </div>
+
+          {/* Timeline */}
+          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80 text-left text-xs w-full space-y-2">
+            <div className="text-[11px] font-bold text-slate-700 uppercase tracking-wider">Verification Steps</div>
+            <div className="space-y-1.5 text-[11px]">
+              <div className="flex items-center gap-2 text-emerald-700 font-medium">
+                <span className="w-4 h-4 rounded-full bg-emerald-200 text-emerald-800 text-[10px] flex items-center justify-center font-bold">1</span>
+                <span>Profile & Documents Submitted</span>
+              </div>
+              <div className="flex items-center gap-2 text-amber-700 font-medium">
+                <span className="w-4 h-4 rounded-full bg-amber-200 text-amber-800 text-[10px] flex items-center justify-center font-bold">2</span>
+                <span>Operations Audit & Background Check (In Progress)</span>
+              </div>
+              <div className="flex items-center gap-2 text-slate-400">
+                <span className="w-4 h-4 rounded-full bg-slate-200 text-slate-600 text-[10px] flex items-center justify-center font-bold">3</span>
+                <span>Insulated Bag & Gear Handover at {REGION_CONFIG.city} Hub</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Support Hotline */}
+          <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-left text-[11px] text-blue-900 w-full flex items-center justify-between">
+            <div>
+              <div className="font-bold">Need Help or Urgent Dispatch?</div>
+              <div className="text-blue-700">Hub Hotline: +91 80 4567 8900</div>
+            </div>
+            <a
+              href="tel:+918045678900"
+              className="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg text-xs"
+            >
+              Call Hub
+            </a>
+          </div>
 
           <div className="flex gap-2 w-full pt-2">
             <button
-              onClick={() => window.location.reload()}
+              onClick={async () => {
+                try {
+                  const me = await api.riderMe();
+                  if (me && me.approvalStatus === 'approved') {
+                    window.location.reload();
+                  } else {
+                    showNotification('Still in verification review. We will notify you once approved.');
+                  }
+                } catch {
+                  window.location.reload();
+                }
+              }}
               className="flex-1 py-2.5 bg-slate-900 hover:bg-black text-white rounded-xl text-xs font-bold cursor-pointer transition flex items-center justify-center gap-1.5"
             >
               <RefreshCw className="w-3.5 h-3.5" />
-              <span>Refresh Status</span>
+              <span>Check Approval Status</span>
             </button>
             <button
               onClick={logout}

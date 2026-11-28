@@ -667,4 +667,83 @@ describe('Security Audit & Production Hardening Test Suite', () => {
     db.delete('orders', orderP3Id);
     db.delete('orders', offerOrderId);
   });
+
+  it('12. Phase 4: Rider and Partner onboarding document persistence and approvalStatus gating', async () => {
+    const timestamp = Date.now();
+
+    // 1. Rider onboarding with document KYC
+    const riderRegRes = await request('/api/rider/register', {
+      method: 'POST',
+      body: {
+        name: 'Test Onboarding Rider',
+        email: `rider_onboarding_${timestamp}@brisketbox.com`,
+        phone: '+91 99887 76655',
+        password: 'Password@123',
+        licenseNumber: 'KA-04-2026-DL',
+        licenseDocImage: 'data:image/png;base64,mock_dl_image_data',
+        rcDocImage: 'data:image/png;base64,mock_rc_image_data',
+        selfieImage: 'data:image/png;base64,mock_selfie_image_data',
+        vehicleType: 'Electric 2-Wheeler (EV)',
+        vehicleNumber: 'KA-04-EV-7777',
+        upiId: 'rider@okaxis'
+      }
+    });
+
+    assert.equal(riderRegRes.status, 201);
+    assert.equal(riderRegRes.data.rider.approvalStatus, 'pending_approval');
+    assert.equal(riderRegRes.data.rider.licenseNumber, 'KA-04-2026-DL');
+
+    const createdRider = db.findById('users', riderRegRes.data.rider.id);
+    assert.ok(createdRider, 'Rider record must be stored');
+    assert.equal(createdRider.licenseDocImage, 'data:image/png;base64,mock_dl_image_data');
+    assert.equal(createdRider.rcDocImage, 'data:image/png;base64,mock_rc_image_data');
+    assert.equal(createdRider.selfieImage, 'data:image/png;base64,mock_selfie_image_data');
+    assert.equal(createdRider.approvalStatus, 'pending_approval');
+
+    // Pending rider token cannot access operational endpoints
+    const pendingRiderToken = makeToken(createdRider);
+    const riderOrdersRes = await request('/api/rider/orders', {
+      headers: { Authorization: `Bearer ${pendingRiderToken}` }
+    });
+    assert.equal(riderOrdersRes.status, 403);
+    assert.equal(riderOrdersRes.data.approvalStatus, 'pending_approval');
+
+    // 2. Partner shop onboarding with FSSAI certificate
+    const partnerRegRes = await request('/api/partner/register', {
+      method: 'POST',
+      body: {
+        shopName: 'Green Meadows Prime Butcher',
+        ownerName: 'Master Butcher Kumar',
+        email: `partner_onboarding_${timestamp}@brisketbox.com`,
+        phone: '+91 98800 11223',
+        password: 'Password@123',
+        address: 'Mahadevapura Hub, Bengaluru',
+        fssaiNumber: '12345678901234',
+        fssaiDocImage: 'data:image/png;base64,mock_fssai_cert_data',
+        operatingHours: '06:00 AM - 10:00 PM'
+      }
+    });
+
+    assert.equal(partnerRegRes.status, 201);
+    assert.equal(partnerRegRes.data.partner.approvalStatus, 'pending_approval');
+    assert.equal(partnerRegRes.data.partner.fssaiNumber, '12345678901234');
+
+    const createdPartner = db.findById('users', partnerRegRes.data.partner.id);
+    assert.ok(createdPartner, 'Partner record must be stored');
+    assert.equal(createdPartner.fssaiNumber, '12345678901234');
+    assert.equal(createdPartner.fssaiDocImage, 'data:image/png;base64,mock_fssai_cert_data');
+    assert.equal(createdPartner.approvalStatus, 'pending_approval');
+
+    // Pending partner token cannot access operational endpoints
+    const pendingPartnerToken = makeToken(createdPartner);
+    const partnerOrdersRes = await request('/api/partner/orders', {
+      headers: { Authorization: `Bearer ${pendingPartnerToken}` }
+    });
+    assert.equal(partnerOrdersRes.status, 403);
+    assert.equal(partnerOrdersRes.data.approvalStatus, 'pending_approval');
+
+    // Clean up
+    db.delete('users', createdRider.id);
+    db.delete('users', createdPartner.id);
+  });
 });

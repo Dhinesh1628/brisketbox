@@ -633,6 +633,10 @@ export const api = {
     return res.json();
   },
 
+  async riderMe(): Promise<any> {
+    return this.getRiderProfile();
+  },
+
   async setRiderOnline(online: boolean): Promise<any> {
     const res = await fetch(`${API_BASE}/rider/status`, {
       method: 'PATCH',
@@ -797,6 +801,10 @@ export const api = {
     const res = await fetch(`${API_BASE}/partner/me`, { headers: getHeaders() });
     if (!res.ok) throw new Error('Failed to fetch partner shop details');
     return res.json();
+  },
+
+  async partnerMe(): Promise<any> {
+    return this.getPartnerProfile();
   },
 
   async getPartnerProducts(): Promise<any[]> {

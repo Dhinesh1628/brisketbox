@@ -834,7 +834,12 @@ app.get('/api/orders/:id', authenticate, async (req, res) => {
 
 app.post('/api/rider/register', authLimiter, async (req, res) => {
   try {
-    const { name, email, phone, password, address, vehicleType, vehicleNumber, licenseNumber, upiId } = req.body || {};
+    // TODO (Production): SMS Gateway / WhatsApp OTP verification (e.g. Twilio / Msg91 / Kaleyra).
+    // Send 6-digit one-time password to `phone`, verify OTP token before persisting rider account.
+    const { 
+      name, email, phone, password, address, vehicleType, vehicleNumber, licenseNumber, upiId,
+      licenseDocImage, rcDocImage, selfieImage
+    } = req.body || {};
     if (!name || !email || !password || !phone || typeof email !== 'string' || typeof password !== 'string') {
       return res.status(400).json({ error: 'Valid name, email, phone, and password strings are required for rider onboarding' });
     }
@@ -858,6 +863,9 @@ app.post('/api/rider/register', authLimiter, async (req, res) => {
       vehicleType: typeof vehicleType === 'string' ? vehicleType : 'Electric 2-Wheeler (EV)',
       vehicleNumber: typeof vehicleNumber === 'string' ? vehicleNumber : 'KA-04-EV-TEMP',
       licenseNumber: typeof licenseNumber === 'string' ? licenseNumber : 'DL-TEMP-PENDING',
+      licenseDocImage: typeof licenseDocImage === 'string' ? licenseDocImage : '',
+      rcDocImage: typeof rcDocImage === 'string' ? rcDocImage : '',
+      selfieImage: typeof selfieImage === 'string' ? selfieImage : '',
       upiId: typeof upiId === 'string' ? upiId : `${cleanPhone.slice(-10)}@okaxis`,
       online: false,
       earningsToday: 0,
@@ -879,6 +887,8 @@ app.post('/api/rider/register', authLimiter, async (req, res) => {
 
 app.post('/api/rider/login', authLimiter, async (req, res) => {
   try {
+    // TODO (Production): Phone + OTP login authentication (e.g. Twilio Verify / Firebase Auth / Msg91).
+    // Verify phone via one-time SMS/WhatsApp PIN before issuing JWT session token.
     const { email, password } = req.body || {};
     const input = (typeof email === 'string' ? email : '').toLowerCase().trim();
     if (!input || !password || typeof password !== 'string') {
@@ -1230,7 +1240,12 @@ app.post('/api/rider/cooler-check', authenticate, requireRole('rider'), requireA
 
 app.post('/api/partner/register', authLimiter, async (req, res) => {
   try {
-    const { shopName, ownerName, email, phone, password, address, fssaiNumber, categories, operatingHours, description } = req.body || {};
+    // TODO (Production): SMS Gateway / WhatsApp OTP phone number verification (e.g. Twilio / Msg91).
+    // Verify vendor phone ownership via SMS OTP before submitting partner application.
+    const { 
+      shopName, ownerName, email, phone, password, address, fssaiNumber, categories, operatingHours, description,
+      fssaiDocImage 
+    } = req.body || {};
     if (!shopName || !ownerName || !email || !password || typeof email !== 'string' || typeof password !== 'string') {
       return res.status(400).json({ error: 'Valid shop name, owner name, email, and password strings are required' });
     }
@@ -1240,6 +1255,8 @@ app.post('/api/partner/register', authLimiter, async (req, res) => {
     if (existing) {
       return res.status(409).json({ error: 'An account with this email already exists' });
     }
+
+    const cleanFssai = typeof fssaiNumber === 'string' ? fssaiNumber.trim() : '';
 
     const shopId = `shop_${uuidv4().slice(0, 8)}`;
     const newPartner = {
@@ -1253,7 +1270,8 @@ app.post('/api/partner/register', authLimiter, async (req, res) => {
       role: 'partner',
       approvalStatus: 'pending_approval',
       address: typeof address === 'string' ? address : 'Bengaluru Depot',
-      fssaiNumber: typeof fssaiNumber === 'string' ? fssaiNumber : '',
+      fssaiNumber: cleanFssai,
+      fssaiDocImage: typeof fssaiDocImage === 'string' ? fssaiDocImage : '',
       categories: Array.isArray(categories) ? categories : ['Fresh Chicken', 'Tender Mutton', 'Fish & Seafood'],
       operatingHours: typeof operatingHours === 'string' ? operatingHours : '05:30 AM - 09:30 PM',
       description: typeof description === 'string' ? description : 'Butcher station & seafood hub',
@@ -1273,6 +1291,8 @@ app.post('/api/partner/register', authLimiter, async (req, res) => {
 
 app.post('/api/partner/login', authLimiter, async (req, res) => {
   try {
+    // TODO (Production): Phone + OTP 2-Factor Authentication for Partner Station vendors.
+    // Verify phone via OTP SMS before issuing partner authentication session token.
     const { email, password } = req.body || {};
     const input = (typeof email === 'string' ? email : '').toLowerCase().trim();
     if (!input || !password || typeof password !== 'string') {
@@ -1326,6 +1346,9 @@ app.get('/api/partner/me', authenticate, requireRole('partner'), (req, res) => {
   safePartner.bankAccountNumber = rawAcct;
   safePartner.bankIfsc = req.user.bankIfsc || 'HDFC0001234';
   safePartner.upiId = req.user.upiId || '';
+  safePartner.fssaiNumber = req.user.fssaiNumber || '';
+  safePartner.fssaiDocImage = req.user.fssaiDocImage || '';
+  safePartner.approvalStatus = req.user.approvalStatus || 'approved';
   res.json(safePartner);
 });
 
