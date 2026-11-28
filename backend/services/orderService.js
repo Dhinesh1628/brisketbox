@@ -68,7 +68,7 @@ export async function cancelOrder({ orderId, user, reason = 'Customer requested 
         const claimed = await Order.findOneAndUpdate(
           {
             _id: existing._id,
-            orderStatus: { $in: ['PLACED', 'CONFIRMED', 'PENDING_PAYMENT', 'CREATED'] }
+            orderStatus: { $in: ['PLACED', 'CONFIRMED', 'PENDING_PAYMENT', 'CREATED', 'PENDING'] }
           },
           {
             $set: {
@@ -211,6 +211,18 @@ export async function cancelOrder({ orderId, user, reason = 'Customer requested 
   order.lifecycleStatus = 'CANCELLED';
   order.cancellationReason = reason;
   order.cancelledAt = new Date().toISOString();
+
+  if (order.paymentStatus === 'PAID') {
+    if (order.totalAmount > 0) {
+      order.paymentStatus = 'REFUND_PENDING';
+      order.refundAmount = order.totalAmount;
+      order.refundId = `rfnd_${order.razorpayPaymentId || order.id}`;
+      order.status = 'Cancelled & Refund Initiated';
+    } else if (order.walletDeduction > 0) {
+      order.paymentStatus = 'REFUNDED';
+      order.status = 'Cancelled & Store Credit Refunded';
+    }
+  }
 
   if (order.stockDeducted && Array.isArray(order.items) && order.items.length > 0) {
     await releaseStock(order.items);

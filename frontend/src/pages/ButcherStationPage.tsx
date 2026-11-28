@@ -50,6 +50,9 @@ import {
 } from 'lucide-react';
 import { api } from '../api';
 import { useAuth } from '../context/AuthContext';
+import { REGION_CONFIG } from '../config/region';
+import { useOrderEvents } from '../hooks/useOrderEvents';
+import { compressImageTo500KB } from '../utils/imageCompressor';
 import type { Order, Product } from '../types';
 
 interface ButcherStationPageProps {
@@ -73,12 +76,24 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
     email: '',
     phone: '',
     password: '',
-    address: 'Partner Butcher Hub, Hyderabad',
+    address: `Partner Butcher Hub, ${REGION_CONFIG.city}`,
     fssaiNumber: '',
+    fssaiDocImage: '',
     operatingHours: '05:30 AM - 09:30 PM',
     description: 'Partner station for fresh meat & poultry'
   });
   const [regSuccess, setRegSuccess] = useState<string | null>(null);
+
+  const handleFssaiUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const compressedData = await compressImageTo500KB(file);
+      setRegForm(prev => ({ ...prev, fssaiDocImage: compressedData }));
+    } catch (err: any) {
+      showNotification(err.message || 'File processing failed');
+    }
+  };
 
   // Master Store Operations State (Figma: Live Order Acceptance Master Toggle)
   const [isStoreOnline, setIsStoreOnline] = useState(true);
@@ -122,13 +137,26 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
 
   // Earnings Time Range (Figma: This Week, Today, This Month, Custom)
   const [earningsPeriod, setEarningsPeriod] = useState<'week' | 'today' | 'month' | 'custom'>('week');
+  const [partnerStats, setPartnerStats] = useState<{
+    range: string;
+    gross: number;
+    netPayout: number;
+    orderCount: number;
+    avgOrderValue: number;
+    onTimeRate: number;
+    percentChange: number;
+    dailyBreakdown: Array<{ day: string; val: string; height: string; active: boolean; raw: number }>;
+  } | null>(null);
+  const [partnerProfile, setPartnerProfile] = useState<any>(null);
+  const [isSubmittingPayout, setIsSubmittingPayout] = useState(false);
+  const [orderTimeouts, setOrderTimeouts] = useState<Record<string, number>>({});
 
   // Active Butcher Prep Terminal State
-  const [weighedGrams, setWeighedGrams] = useState<number>(495);
+  const [weighedGrams, setWeighedGrams] = useState<number>(500);
   const [targetGrams, setTargetGrams] = useState<number>(500);
   const [selectedBatch, setSelectedBatch] = useState<string>('LOT-SURMAI-0400AM-MNG');
-  const [coldBoxId, setColdBoxId] = useState<string>('BOX-HYD-417');
-  const [freshSealTag, setFreshSealTag] = useState<string>('FS-89412');
+  const [coldBoxId, setColdBoxId] = useState<string>(`${REGION_CONFIG.boxPrefix}-417`);
+  const [freshSealTag, setFreshSealTag] = useState<string>('');
   const [liveTemp, setLiveTemp] = useState<number>(1.2);
   const [isPacking, setIsPacking] = useState(false);
   const [printSuccess, setPrintSuccess] = useState(false);
@@ -206,6 +234,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
 
   useEffect(() => {
     if (!isSimulatingStream) return;
+    if (!import.meta.env.DEV && import.meta.env.VITE_DEMO_MODE !== 'true') return;
     const interval = setInterval(() => {
       setWeighedGrams(prev => {
         const jitter = (Math.random() - 0.5) * 4;
@@ -327,9 +356,12 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
   const loadPartnerData = async (isInitial = false) => {
     try {
       if (isInitial) setLoading(true);
-      const [orderList, prodList] = await Promise.all([
+      const range = earningsPeriod === 'custom' ? 'week' : earningsPeriod;
+      const [orderList, prodList, stats, profile] = await Promise.all([
         api.getPartnerOrders().catch(() => api.getOrders()),
-        api.getPartnerProducts().catch(() => api.getProducts())
+        api.getPartnerProducts().catch(() => api.getProducts()),
+        api.getPartnerStats(range).catch(() => null),
+        api.getPartnerProfile().catch(() => null)
       ]);
       if (Array.isArray(orderList)) {
         if (orderList.length > ordersCountRef.current && ordersCountRef.current > 0) {
@@ -338,8 +370,22 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
         }
         ordersCountRef.current = orderList.length;
         setOrders(orderList);
+
+        // Initialize 3-minute (180s) auto-decline countdown for incoming orders
+        const newOrders = orderList.filter(o => (!o.lifecycleStatus || o.lifecycleStatus === 'CONFIRMED' || o.lifecycleStatus === 'PENDING') && o.status !== 'Cold Box Packed');
+        setOrderTimeouts(prev => {
+          const next = { ...prev };
+          newOrders.forEach(o => {
+            if (next[o.id] === undefined) {
+              next[o.id] = 180;
+            }
+          });
+          return next;
+        });
       }
       if (Array.isArray(prodList)) setProducts(prodList);
+      if (stats) setPartnerStats(stats);
+      if (profile) setPartnerProfile(profile);
     } catch (err) {
       console.error('Failed to load partner data:', err);
     } finally {
@@ -347,13 +393,38 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
     }
   };
 
+  // Visibility-Aware Polling (15s polling, pauses when tab is hidden)
   useEffect(() => {
     if ((user?.role === 'partner' || user?.role === 'admin') && (user.approvalStatus === 'approved' || user.role === 'admin')) {
       loadPartnerData(true);
-      const interval = setInterval(() => loadPartnerData(false), 4000);
-      return () => clearInterval(interval);
+
+      const handleVisibilityChange = () => {
+        if (!document.hidden) {
+          loadPartnerData(false);
+        }
+      };
+      document.addEventListener('visibilitychange', handleVisibilityChange);
+
+      const interval = setInterval(() => {
+        if (!document.hidden) {
+          loadPartnerData(false);
+        }
+      }, 15000);
+
+      return () => {
+        clearInterval(interval);
+        document.removeEventListener('visibilitychange', handleVisibilityChange);
+      };
     }
-  }, [user]);
+  }, [user, earningsPeriod]);
+
+  // Real-time SSE streaming for instant order updates (15s polling remains fallback)
+  useOrderEvents({
+    onOrderUpdate: () => {
+      loadPartnerData(false);
+    },
+    enabled: Boolean(user && (user.role === 'partner' || user.role === 'admin') && (user.approvalStatus === 'approved' || user.role === 'admin'))
+  });
 
   // Handler: Partner Login
   const handlePartnerLogin = async (e: React.FormEvent) => {
@@ -366,7 +437,11 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
       setAuthSession(data.user, data.token);
       showNotification(`Welcome, ${data.user.shopName || data.user.name}!`);
     } catch (err: any) {
-      setLoginError(err.message || 'Login failed. Please check your shop credentials.');
+      if (err.approvalStatus === 'pending_approval' || (err.message && err.message.toLowerCase().includes('pending approval'))) {
+        setLoginError('Your partner shop application is Pending Operations Approval. Sign-in is locked until audited.');
+      } else {
+        setLoginError(err.message || 'Login failed. Please check your shop credentials.');
+      }
     } finally {
       setIsSubmittingAuth(false);
     }
@@ -497,21 +572,25 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
 
   const handleConfirmHandover = async () => {
     if (!handoverTarget) return;
+    const code = handoverPinInput.trim();
+    if (!code || code.length !== 4) {
+      alert('Please enter the 4-digit pickup code shown on the rider’s app screen.');
+      return;
+    }
     try {
       setIsSubmittingHandover(true);
-      const updated = await api.updatePartnerOrderStatus(handoverTarget.id, {
-        status: 'Out for Delivery',
-        lifecycleStatus: 'PICKED_UP',
-        handoverPinVerified: true,
-        handoverTimestamp: new Date().toISOString()
+      const res = await api.handoverPartnerOrder(handoverTarget.id, {
+        pickupCode: code
       });
+      const updated = res.order || res;
 
       setOrders(prev => prev.map(o => o.id === updated.id ? updated : o));
       playButcherChime();
       showNotification(`✓ Order #${handoverTarget.orderNumber || handoverTarget.id.slice(-6).toUpperCase()} Handed over to Courier!`);
       setHandoverTarget(null);
+      setHandoverPinInput('');
     } catch (err: any) {
-      alert(err.message || 'Handover verification failed');
+      alert(err.message || 'Pickup code verification failed');
     } finally {
       setIsSubmittingHandover(false);
     }
@@ -530,9 +609,9 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
       target = 250;
     }
     setTargetGrams(target);
-    setWeighedGrams(target - Math.floor(Math.random() * 8) + 2);
-    setColdBoxId(order.coolerId || `BOX-HYD-${Math.floor(100 + Math.random() * 900)}`);
-    setFreshSealTag(`FS-${Math.floor(10000 + Math.random() * 90000)}`);
+    setWeighedGrams(typeof order.weighedWeight === 'number' ? order.weighedWeight : target);
+    setColdBoxId(order.coolerId || '');
+    setFreshSealTag(order.sealTag || '');
     setLiveTemp(1.2);
     setPrintSuccess(false);
 
@@ -560,7 +639,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
         name: it.name,
         quantity: it.quantity,
         targetGrams: tGrams,
-        weighedGrams: tGrams - Math.floor(Math.random() * 6) + 1,
+        weighedGrams: tGrams,
         batchLotId: b,
         cutStyle: it.cutStyle || 'Master Cut',
         isDone: idx === 0
@@ -575,13 +654,17 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
 
   const handleCompletePrep = async () => {
     if (!selectedOrder) return;
+    if (!coldBoxId || !coldBoxId.trim()) {
+      alert('Please assign or scan a Cold Box ID before completing packing.');
+      return;
+    }
     try {
       setIsPacking(true);
       const updated = await api.updatePartnerOrderStatus(selectedOrder.id, {
         status: 'Cold Box Packed',
         lifecycleStatus: 'READY_FOR_PICKUP',
         weighedWeight: `${weighedGrams}g`,
-        sealTag: freshSealTag,
+        sealTag: freshSealTag || undefined,
         batchLotId: selectedBatch,
         coolerId: coldBoxId,
         itemPrepList: lineItemChecklist
@@ -589,7 +672,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
 
       setOrders(prev => prev.map(o => o.id === updated.id ? updated : o));
       playButcherChime();
-      showNotification(`✓ Order #${selectedOrder.orderNumber || selectedOrder.id.slice(-6).toUpperCase()} Ready for Courier Pickup!`);
+      showNotification(`✓ Order #${selectedOrder.orderNumber || selectedOrder.id.slice(-6).toUpperCase()} Ready for Courier Pickup! (Seal Tag: ${updated.sealTag || 'Issued'})`);
       setSelectedOrder(null);
     } catch (err: any) {
       alert(err.message || 'Failed to complete butcher preparation');
@@ -609,6 +692,41 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
     o.status !== 'Delivered' &&
     o.status !== 'Cancelled by Store'
   );
+
+  // Repeating butcher alert chime while there are unaccepted incoming orders
+  useEffect(() => {
+    if (newIncomingOrders.length === 0 || !soundEnabled) return;
+    const chimeLoop = setInterval(() => {
+      playButcherChime();
+    }, 2500);
+    return () => clearInterval(chimeLoop);
+  }, [newIncomingOrders.length, soundEnabled]);
+
+  // 3-Minute Auto-Decline Countdown for Incoming Orders (Display Only, Server Enforces)
+  useEffect(() => {
+    if (newIncomingOrders.length === 0) return;
+    const timer = setInterval(() => {
+      setOrderTimeouts(prev => {
+        const next = { ...prev };
+        let hasExpired = false;
+        newIncomingOrders.forEach(ord => {
+          const assignedAtMs = ord.partnerAssignedAt ? new Date(ord.partnerAssignedAt).getTime() : (ord.createdAt ? new Date(ord.createdAt).getTime() : Date.now());
+          const elapsedSec = Math.floor((Date.now() - assignedAtMs) / 1000);
+          const rem = Math.max(0, 180 - elapsedSec);
+          next[ord.id] = rem;
+          if (rem === 0 && prev[ord.id] !== 0) {
+            hasExpired = true;
+          }
+        });
+        if (hasExpired) {
+          // Trigger partner data reload so server's auto-decline syncs to client
+          loadPartnerData(false);
+        }
+        return next;
+      });
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [newIncomingOrders]);
 
   const preparingOrders = orders.filter(o => 
     o.lifecycleStatus === 'PREPARING' || 
@@ -846,21 +964,29 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                   required
                   value={regForm.address}
                   onChange={(e) => setRegForm({ ...regForm, address: e.target.value })}
-                  placeholder="Partner Station Address, Hyderabad"
+                  placeholder={`Partner Station Address, ${REGION_CONFIG.city}`}
                   className="w-full px-3 py-2 rounded-xl bg-gray-50 border border-gray-300 text-[#0f172a] focus:outline-none focus:border-[#d11243] focus:bg-white"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-slate-700 font-bold text-xs mb-1.5">FSSAI License</label>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="text-slate-700 font-bold text-xs">FSSAI License No.</label>
+                    {regForm.fssaiNumber.length === 14 && /^\d+$/.test(regForm.fssaiNumber) ? (
+                      <span className="text-[10px] text-emerald-600 font-bold">✓ 14-Digit</span>
+                    ) : regForm.fssaiNumber.length > 0 ? (
+                      <span className="text-[10px] text-amber-600 font-semibold">{regForm.fssaiNumber.length}/14</span>
+                    ) : null}
+                  </div>
                   <input
                     type="text"
                     required
+                    maxLength={14}
                     value={regForm.fssaiNumber}
-                    onChange={(e) => setRegForm({ ...regForm, fssaiNumber: e.target.value })}
-                    placeholder="License Number"
-                    className="w-full px-3 py-2 rounded-xl bg-gray-50 border border-gray-300 text-slate-900 font-mono focus:outline-none focus:border-[#d11243] focus:bg-white"
+                    onChange={(e) => setRegForm({ ...regForm, fssaiNumber: e.target.value.replace(/\D/g, '') })}
+                    placeholder="14-Digit FSSAI License"
+                    className="w-full px-3 py-2 rounded-xl bg-gray-50 border border-gray-300 text-slate-900 font-mono focus:outline-none focus:border-[#d11243] focus:bg-white text-xs"
                   />
                 </div>
                 <div>
@@ -870,9 +996,29 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                     value={regForm.operatingHours}
                     onChange={(e) => setRegForm({ ...regForm, operatingHours: e.target.value })}
                     placeholder="05:30 AM - 09:30 PM"
-                    className="w-full px-3 py-2 rounded-xl bg-gray-50 border border-gray-300 text-[#0f172a] focus:outline-none focus:border-[#d11243] focus:bg-white"
+                    className="w-full px-3 py-2 rounded-xl bg-gray-50 border border-gray-300 text-[#0f172a] focus:outline-none focus:border-[#d11243] focus:bg-white text-xs"
                   />
                 </div>
+              </div>
+
+              {/* FSSAI Certificate Upload */}
+              <div className="p-2.5 rounded-xl border border-dashed border-slate-300 bg-slate-50 flex items-center justify-between">
+                <div>
+                  <div className="font-semibold text-slate-700 text-[11px] flex items-center gap-1.5">
+                    <FileText className="w-3.5 h-3.5 text-slate-500" />
+                    <span>FSSAI License Certificate</span>
+                  </div>
+                  <p className="text-[10px] text-slate-400">PDF copy or photo scan</p>
+                </div>
+                <label className="cursor-pointer px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-bold text-slate-700 hover:bg-slate-50 shadow-xs">
+                  {regForm.fssaiDocImage ? '✓ Uploaded' : 'Upload FSSAI'}
+                  <input
+                    type="file"
+                    accept="image/*,.pdf"
+                    className="hidden"
+                    onChange={handleFssaiUpload}
+                  />
+                </label>
               </div>
 
               <button
@@ -899,12 +1045,12 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
         <header className="bg-white border-b border-gray-200 px-4 py-3 shadow-xs">
           <div className="max-w-md mx-auto flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Store className="w-5 h-5 text-amber-400" />
+              <Store className="w-5 h-5 text-amber-500" />
               <span className="font-black text-sm text-[#0f172a]">BrisketBox Butcher Station</span>
             </div>
             <button
               onClick={logout}
-              className="text-xs font-bold text-rose-400 hover:text-rose-300 cursor-pointer flex items-center gap-1"
+              className="text-xs font-bold text-rose-500 hover:text-rose-600 cursor-pointer flex items-center gap-1"
             >
               <LogOut className="w-3.5 h-3.5" />
               <span>Sign Out</span>
@@ -912,50 +1058,113 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
           </div>
         </header>
 
-        <main className="flex-1 max-w-md w-full mx-auto px-4 py-12 flex flex-col items-center justify-center text-center space-y-4">
-          <div className="w-16 h-16 rounded-3xl bg-amber-950/80 border border-amber-600/60 flex items-center justify-center text-amber-400 shadow-xl">
+        <main className="flex-1 max-w-md w-full mx-auto px-4 py-8 flex flex-col items-center justify-center text-center space-y-4">
+          <div className="w-16 h-16 rounded-3xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-600 shadow-xs">
             <Clock className="w-8 h-8 animate-pulse" />
           </div>
 
           <div className="space-y-1.5">
-            <h2 className="text-lg font-black text-white">Shop Verification in Progress</h2>
-            <p className="text-xs text-gray-400 max-w-xs leading-relaxed">
-              Hello <strong className="text-white">{user.name}</strong>, your partner application for <strong className="text-amber-300">{user.shopName || 'your butcher station'}</strong> is being audited by Central Operations.
+            <h2 className="text-lg font-black text-slate-900">Partner Verification in Progress</h2>
+            <p className="text-xs text-slate-500 max-w-xs leading-relaxed">
+              Hello <strong className="text-slate-900">{user.name}</strong>, your partner application for <strong className="text-amber-700">{user.shopName || 'your butcher station'}</strong> is undergoing legal and food safety audit.
             </p>
           </div>
 
-          <div className="p-4 rounded-2xl bg-white border border-gray-200 shadow-xs text-left text-xs space-y-2 w-full">
-            <div className="flex justify-between">
-              <span className="text-gray-400">Shop ID:</span>
-              <span className="font-mono text-white font-bold">{user.shopId || user.id}</span>
+          {/* Shop Details Card */}
+          <div className="p-4 rounded-xl bg-white border border-gray-200 shadow-xs text-left text-xs space-y-2.5 w-full">
+            <div className="flex justify-between items-center pb-2 border-b border-gray-100">
+              <span className="text-slate-500">Shop ID:</span>
+              <span className="font-mono text-slate-900 font-bold">{user.shopId || user.id}</span>
             </div>
-            <div className="flex justify-between">
-              <span className="text-gray-400">Application Status:</span>
-              <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-black text-[10px] border border-amber-500/40">
-                PENDING APPROVAL
+            <div className="flex justify-between items-center">
+              <span className="text-slate-500">Application Status:</span>
+              <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold text-[10px] border border-amber-200">
+                PENDING OPERATIONS AUDIT
               </span>
             </div>
-            <div className="flex justify-between">
-              <span className="text-gray-400">FSSAI Status:</span>
-              <span className="text-gray-200">{user.fssaiNumber || 'Document Verified'}</span>
+            <div className="flex justify-between items-center">
+              <span className="text-slate-500">FSSAI License:</span>
+              <span className="font-mono text-slate-800 font-medium">
+                {user.fssaiNumber ? `Lic: ${user.fssaiNumber}` : 'Document Under Audit'}
+              </span>
             </div>
-            <div className="flex justify-between">
-              <span className="text-gray-400">Operations Turnaround:</span>
-              <span className="text-emerald-400 font-bold">Today by 6:00 PM</span>
+            <div className="flex justify-between items-center">
+              <span className="text-slate-500">Operating Region:</span>
+              <span className="text-slate-800 font-medium">{REGION_CONFIG.city} Hub</span>
             </div>
+          </div>
+
+          {/* Verification Checklist */}
+          <div className="p-4 rounded-xl bg-white border border-gray-200 shadow-xs text-left text-xs w-full space-y-2">
+            <div className="text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">Onboarding Audit Checklist</div>
+            
+            <div className="flex items-center justify-between py-1 border-b border-gray-100">
+              <span className="flex items-center gap-1.5 text-slate-600">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
+                <span>FSSAI License & Certificate</span>
+              </span>
+              <span className="text-emerald-700 font-semibold text-[11px] bg-emerald-50 px-2 py-0.5 rounded-md">
+                Submitted ({user.fssaiNumber || '14-Digit'})
+              </span>
+            </div>
+
+            <div className="flex items-center justify-between py-1 border-b border-gray-100">
+              <span className="flex items-center gap-1.5 text-slate-600">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
+                <span>Cold Storage & Hygiene Audit</span>
+              </span>
+              <span className="text-amber-700 font-semibold text-[11px] bg-amber-50 px-2 py-0.5 rounded-md">
+                In Review
+              </span>
+            </div>
+
+            <div className="flex items-center justify-between py-1">
+              <span className="flex items-center gap-1.5 text-slate-600">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
+                <span>Bank Account Payout Setup</span>
+              </span>
+              <span className="text-emerald-700 font-semibold text-[11px] bg-emerald-50 px-2 py-0.5 rounded-md">
+                Configured
+              </span>
+            </div>
+          </div>
+
+          {/* Support Helpline */}
+          <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-left text-[11px] text-amber-900 w-full flex items-center justify-between">
+            <div>
+              <div className="font-bold">Need Fast-Track Activation?</div>
+              <div className="text-amber-700">Vendor Desk: +91 80 4567 8900</div>
+            </div>
+            <a
+              href="tel:+918045678900"
+              className="px-2.5 py-1 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-lg text-xs"
+            >
+              Call Desk
+            </a>
           </div>
 
           <div className="flex gap-2 w-full pt-2">
             <button
-              onClick={() => window.location.reload()}
-              className="flex-1 py-2.5 bg-slate-800 hover:bg-slate-700 text-white rounded-xl text-xs font-bold cursor-pointer transition flex items-center justify-center gap-1.5"
+              onClick={async () => {
+                try {
+                  const me = await api.partnerMe();
+                  if (me && me.approvalStatus === 'approved') {
+                    window.location.reload();
+                  } else {
+                    showNotification('Audit still in progress. Central operations will approve shortly.');
+                  }
+                } catch {
+                  window.location.reload();
+                }
+              }}
+              className="flex-1 py-2.5 bg-slate-900 hover:bg-black text-white rounded-xl text-xs font-bold cursor-pointer transition flex items-center justify-center gap-1.5"
             >
               <RefreshCw className="w-3.5 h-3.5" />
-              <span>Refresh Status</span>
+              <span>Check Approval Status</span>
             </button>
             <button
               onClick={logout}
-              className="px-4 py-2.5 bg-rose-950/60 border border-rose-800 text-rose-300 rounded-xl text-xs font-bold cursor-pointer hover:bg-rose-900/60 transition"
+              className="px-4 py-2.5 bg-rose-50 border border-rose-200 text-rose-700 rounded-xl text-xs font-bold cursor-pointer hover:bg-rose-100 transition"
             >
               Sign Out
             </button>
@@ -1210,25 +1419,25 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                   </span>
                   <div className="bg-white/20 backdrop-blur-xs px-2.5 py-0.5 rounded-full flex items-center gap-1 text-[11px] font-bold text-white">
                     <TrendingUp className="w-3 h-3" />
-                    <span>+18.4% vs yday</span>
+                    <span>{partnerStats?.percentChange !== undefined ? `${partnerStats.percentChange >= 0 ? '+' : ''}${partnerStats.percentChange}% vs last period` : 'Live Metrics'}</span>
                   </div>
                 </div>
 
                 <div className="flex items-baseline gap-2">
                   <span className="text-3xl font-black tracking-tight">
-                    ₹{todayTotalRevenue > 0 ? todayTotalRevenue.toLocaleString('en-IN') : '18,425'}
+                    ₹{todayTotalRevenue.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </span>
                   <span className="text-xs text-rose-100 font-medium">
-                    / {orders.length > 0 ? orders.length : 38} customer orders
+                    / {orders.length} customer order{orders.length === 1 ? '' : 's'}
                   </span>
                 </div>
 
                 <div className="pt-2 border-t border-white/20 flex items-center justify-between text-xs">
                   <div>
                     <span className="text-rose-100">Net Estimated Payout: </span>
-                    <span className="font-bold text-white">₹{netPayout > 0 ? netPayout.toLocaleString('en-IN') : '16,951'}</span>
+                    <span className="font-bold text-white">₹{netPayout.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                   </div>
-                  <span className="text-[11px] text-rose-200">Daily Payout at 6:00 AM</span>
+                  <span className="text-[11px] text-rose-200">Direct Payout at 6:00 AM</span>
                 </div>
               </div>
             </div>
@@ -1286,7 +1495,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                   {readyOrders.length + pickedUpOrders.length} Ready
                 </div>
                 <div className="text-[10px] text-emerald-700 font-bold truncate">
-                  100% on-time
+                  {partnerStats ? `${partnerStats.onTimeRate}% on-time` : (readyOrders.length > 0 ? '100% on-time' : '—')}
                 </div>
               </div>
             </div>
@@ -1415,8 +1624,15 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                                 Order #{order.orderNumber || order.id.slice(-6).toUpperCase()}
                               </span>
                               <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[10px] font-black flex items-center gap-1">
-                                <span className="w-1.5 h-1.5 rounded-full bg-[#d11243]" />
-                                <span>Just Now</span>
+                                <span className="w-1.5 h-1.5 rounded-full bg-[#d11243] animate-ping" />
+                                <span>Incoming Alert</span>
+                              </span>
+                              <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-900 border border-amber-200 text-[10px] font-mono font-bold flex items-center gap-1">
+                                <Clock className="w-3 h-3 text-amber-700" />
+                                <span>
+                                  {Math.floor((orderTimeouts[order.id] !== undefined ? orderTimeouts[order.id] : 180) / 60)}:
+                                  {((orderTimeouts[order.id] !== undefined ? orderTimeouts[order.id] : 180) % 60).toString().padStart(2, '0')}
+                                </span>
                               </span>
                             </div>
                             <p className="text-xs font-semibold text-gray-700 mt-0.5">{order.customerName}</p>
@@ -1495,35 +1711,39 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
               )}
             </div>
 
-            {/* Weekly Revenue Bento Card with inline SVG Bar Chart (Figma Node: 1165:923) */}
+            {/* Revenue Bento Card with dynamic range and real SVG Bar Chart */}
             <div className="bg-white rounded-xl p-4 border border-gray-200 shadow-2xs space-y-3">
               <div className="flex items-start justify-between">
                 <div>
                   <span className="text-[10px] font-bold text-gray-400 tracking-wider uppercase block">
-                    WEEKLY REVENUE
+                    {earningsPeriod.toUpperCase()} REVENUE
                   </span>
                   <div className="flex items-baseline gap-2 mt-0.5">
-                    <span className="text-xl font-black text-[#0f172a]">₹1,24,800.00</span>
-                    <span className="text-[11px] font-bold text-emerald-600">+14.2%</span>
+                    <span className="text-xl font-black text-[#0f172a]">
+                      ₹{partnerStats ? partnerStats.gross.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : todayTotalRevenue.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </span>
+                    <span className="text-[11px] font-bold text-emerald-600">
+                      {partnerStats?.percentChange !== undefined ? `${partnerStats.percentChange >= 0 ? '+' : ''}${partnerStats.percentChange}%` : '—'}
+                    </span>
                   </div>
                 </div>
                 <span className="px-2 py-1 bg-gray-100 rounded-full text-[10px] font-bold text-gray-600">
-                  Avg. Earning ₹485.00
+                  Avg. Payout ₹{partnerStats ? partnerStats.avgOrderValue.toLocaleString('en-IN') : '0'}
                 </span>
               </div>
 
-              {/* Weekly SVG Bar Chart (Figma Node: 1165:932) */}
+              {/* Real SVG Bar Chart from Partner Stats */}
               <div className="space-y-1">
                 <div className="h-24 w-full flex items-end justify-between gap-2 pt-4 px-2">
-                  {[
-                    { day: 'M', height: '40%', val: '₹14,200', active: false },
-                    { day: 'T', height: '55%', val: '₹18,500', active: false },
-                    { day: 'W', height: '45%', val: '₹16,000', active: false },
-                    { day: 'T', height: '65%', val: '₹21,400', active: false },
-                    { day: 'F', height: '75%', val: '₹24,800', active: false },
-                    { day: 'S', height: '95%', val: '₹29,400', active: true },
-                    { day: 'Today', height: '60%', val: '₹18,425', active: false }
-                  ].map((bar, i) => (
+                  {(partnerStats?.dailyBreakdown || [
+                    { day: 'M', height: '20%', val: '₹0', active: false, raw: 0 },
+                    { day: 'T', height: '20%', val: '₹0', active: false, raw: 0 },
+                    { day: 'W', height: '20%', val: '₹0', active: false, raw: 0 },
+                    { day: 'T', height: '20%', val: '₹0', active: false, raw: 0 },
+                    { day: 'F', height: '20%', val: '₹0', active: false, raw: 0 },
+                    { day: 'S', height: '20%', val: '₹0', active: false, raw: 0 },
+                    { day: 'Today', height: '20%', val: `₹${todayTotalRevenue}`, active: true, raw: todayTotalRevenue }
+                  ]).map((bar, i) => (
                     <div key={i} className="flex-1 flex flex-col items-center gap-1 group">
                       <div className="w-full bg-gray-100 rounded-t h-20 flex items-end justify-center p-0.5 relative">
                         <div 
@@ -1546,9 +1766,14 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                 <div className="pt-2 border-t border-gray-100 flex items-center justify-between text-[11px] text-gray-500">
                   <div className="flex items-center gap-1.5">
                     <span className="w-2 h-2 rounded bg-[#d11243]" />
-                    <span>Saturday Peak: ₹29,400</span>
+                    <span>
+                      {(() => {
+                        const peak = (partnerStats?.dailyBreakdown || []).reduce((max, d) => (d.raw > max.raw ? d : max), { day: 'Today', val: `₹${todayTotalRevenue}`, raw: todayTotalRevenue });
+                        return peak && peak.raw > 0 ? `${peak.day} Peak: ${peak.val}` : 'Peak: —';
+                      })()}
+                    </span>
                   </div>
-                  <span>257 weekly cuts packed</span>
+                  <span>{partnerStats ? partnerStats.orderCount : orders.length} cuts packed</span>
                 </div>
               </div>
             </div>
@@ -1788,18 +2013,20 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                         ))}
                       </div>
 
-                      {/* Custom Butchering Knife Spec Callout (Figma Node: 1165:1578) */}
-                      <div className="bg-blue-50/70 border border-blue-200/60 rounded-lg p-2.5 flex items-start gap-2 text-xs">
-                        <Scissors className="w-4 h-4 text-blue-700 shrink-0 mt-0.5" />
-                        <div>
-                          <span className="text-[10px] font-bold text-blue-900 tracking-wider uppercase block">
-                            CUSTOM BUTCHER KNIFE SPEC
-                          </span>
-                          <span className="font-medium text-blue-950">
-                            "Thick cut, bone trimmed, chilled dry tray"
-                          </span>
+                      {/* Customer Delivery Notes / Special Instructions */}
+                      {(order.deliveryNotes || (order as any).notes || order.addressDetails?.instructions) && (
+                        <div className="bg-blue-50/70 border border-blue-200/60 rounded-lg p-2.5 flex items-start gap-2 text-xs">
+                          <Scissors className="w-4 h-4 text-blue-700 shrink-0 mt-0.5" />
+                          <div>
+                            <span className="text-[10px] font-bold text-blue-900 tracking-wider uppercase block">
+                              CUSTOMER SPECIAL INSTRUCTIONS
+                            </span>
+                            <span className="font-medium text-blue-950">
+                              "{order.deliveryNotes || (order as any).notes || order.addressDetails?.instructions}"
+                            </span>
+                          </div>
                         </div>
-                      </div>
+                      )}
 
                       {/* Assigned Rider Info (when rider is assigned by automated dispatch) */}
                       {order.assignedRider && (
@@ -1824,10 +2051,8 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                           </div>
 
                           <div className="text-right">
-                            <span className="text-[10px] text-gray-500 block">Handover PIN</span>
-                            <span className="font-mono font-bold text-xs text-gray-900 bg-white px-1.5 py-0.5 rounded border border-gray-200">
-                              {order.deliveryPin || '8941'}
-                            </span>
+                            <span className="text-[10px] text-emerald-800 font-bold block">Assigned Courier</span>
+                            <span className="text-[10px] text-gray-500">Verify at Handover</span>
                           </div>
                         </div>
                       )}
@@ -2199,7 +2424,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
               ))}
             </div>
 
-            {/* Next Settlement Alert Banner (Figma Node: 1165:2557) */}
+            {/* Next Settlement Alert Banner */}
             <div className="bg-emerald-50 border border-emerald-200 p-3.5 rounded-xl shadow-2xs flex items-center gap-3">
               <div className="w-8 h-8 rounded-full bg-emerald-600 text-white flex items-center justify-center shrink-0">
                 <CheckCircle2 className="w-4 h-4" />
@@ -2209,7 +2434,13 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                   NEXT SETTLEMENT PAYOUT
                 </span>
                 <p className="text-xs font-bold text-emerald-950">
-                  Tomorrow, 6:00 AM • HDFC Bank <span className="font-mono">****4921</span>
+                  {partnerProfile?.bankAccountMasked || user?.bankAccountNumber ? (
+                    <>Tomorrow, 6:00 AM • {partnerProfile?.bankName || user?.bankName || 'Direct Deposit'} <span className="font-mono">{partnerProfile?.bankAccountMasked || `****${user?.bankAccountNumber?.slice(-4)}`}</span></>
+                  ) : partnerProfile?.upiId || user?.upiId ? (
+                    <>Tomorrow, 6:00 AM • UPI VPA <span className="font-mono">{partnerProfile?.upiId || user.upiId}</span></>
+                  ) : (
+                    <span className="text-amber-800">No payout account linked • Add payout account</span>
+                  )}
                 </p>
               </div>
               <span className="text-[10px] font-bold bg-white text-emerald-800 border border-emerald-200 px-2 py-0.5 rounded">
@@ -2217,7 +2448,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
               </span>
             </div>
 
-            {/* Hero Financial Card (Figma Node: 1165:2567) */}
+            {/* Hero Financial Card */}
             <div className="bg-white rounded-2xl p-5 border border-gray-200 shadow-sm space-y-4">
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
@@ -2228,22 +2459,44 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                   </span>
                 </div>
                 <div className="text-3xl font-black text-[#0f172a] tracking-tight">
-                  ₹{netPayout > 0 ? (netPayout * 2.8).toLocaleString('en-IN', { maximumFractionDigits: 2 }) : '48,650.00'}
+                  ₹{partnerStats ? partnerStats.netPayout.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : netPayout.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </div>
               </div>
 
-              {/* Instant Transfer CTA (Figma Node: 1165:2580) */}
+              {/* Instant Transfer CTA */}
               <div className="space-y-2">
                 <button
-                  onClick={() => showNotification('✓ Instant settlement initiated to registered HDFC Account ****4921!')}
-                  className="w-full py-3 bg-[#d11243] hover:bg-[#b80f3b] text-white rounded-xl text-xs font-bold transition cursor-pointer shadow-sm flex items-center justify-center gap-2"
+                  onClick={async () => {
+                    const amount = partnerStats ? partnerStats.netPayout : netPayout;
+                    if (!amount || amount <= 0) {
+                      showNotification('No settlement balance available for transfer.');
+                      return;
+                    }
+                    try {
+                      setIsSubmittingPayout(true);
+                      await api.createPartnerPayoutRequest({
+                        amount,
+                        bankName: partnerProfile?.bankName || user?.bankName,
+                        bankAccountNumber: partnerProfile?.bankAccountNumber || user?.bankAccountNumber,
+                        bankIfsc: partnerProfile?.bankIfsc || user?.bankIfsc,
+                        upiId: partnerProfile?.upiId || user?.upiId
+                      });
+                      showNotification(`✓ Payout request of ₹${amount.toLocaleString('en-IN')} submitted (Status: PENDING approval).`);
+                    } catch (err: any) {
+                      showNotification(err.message || 'Payout request failed.');
+                    } finally {
+                      setIsSubmittingPayout(false);
+                    }
+                  }}
+                  disabled={isSubmittingPayout || (partnerStats ? partnerStats.netPayout <= 0 : netPayout <= 0)}
+                  className="w-full py-3 bg-[#d11243] hover:bg-[#b80f3b] text-white rounded-xl text-xs font-bold transition cursor-pointer shadow-sm flex items-center justify-center gap-2 disabled:opacity-50"
                 >
                   <DollarSign className="w-4 h-4" />
-                  <span>Instant Transfer to Bank</span>
+                  <span>{isSubmittingPayout ? 'Submitting Payout...' : 'Instant Transfer to Bank'}</span>
                 </button>
 
                 <button
-                  onClick={() => showNotification('Opening settlement and tax ledger...')}
+                  onClick={() => showNotification('Opening settlement ledger history...')}
                   className="w-full py-2.5 border border-[#d11243] text-[#d11243] hover:bg-rose-50 rounded-xl text-xs font-bold transition cursor-pointer flex items-center justify-center gap-1"
                 >
                   <span>View All Past Payouts & History</span>
@@ -2251,54 +2504,65 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                 </button>
               </div>
 
-              {/* Quick Sub-metrics Row (Figma Node: 1165:2585) */}
+              {/* Quick Sub-metrics Row */}
               <div className="bg-gray-50 rounded-xl p-3 grid grid-cols-3 gap-2 border border-gray-100 text-center">
                 <div>
                   <span className="text-[10px] font-bold text-gray-500 uppercase block">Today's Gross</span>
                   <span className="text-xs font-black text-[#0f172a]">
-                    ₹{todayTotalRevenue > 0 ? todayTotalRevenue.toLocaleString('en-IN') : '8,420'}
+                    ₹{todayTotalRevenue.toLocaleString('en-IN')}
                   </span>
-                  <span className="text-[10px] text-emerald-600 font-bold block">+14.2%</span>
+                  <span className="text-[10px] text-emerald-600 font-bold block">
+                    {partnerStats?.percentChange !== undefined ? `${partnerStats.percentChange >= 0 ? '+' : ''}${partnerStats.percentChange}%` : 'Real-time'}
+                  </span>
                 </div>
                 <div>
-                  <span className="text-[10px] font-bold text-gray-500 uppercase block">Weekly Volume</span>
-                  <span className="text-xs font-black text-[#0f172a]">₹48,650</span>
-                  <span className="text-[10px] text-gray-500 block">38 orders</span>
+                  <span className="text-[10px] font-bold text-gray-500 uppercase block">Period Volume</span>
+                  <span className="text-xs font-black text-[#0f172a]">
+                    ₹{partnerStats ? partnerStats.gross.toLocaleString('en-IN') : '0'}
+                  </span>
+                  <span className="text-[10px] text-gray-500 block">
+                    {partnerStats ? partnerStats.orderCount : orders.length} orders
+                  </span>
                 </div>
                 <div>
                   <span className="text-[10px] font-bold text-gray-500 uppercase block">Avg Order</span>
-                  <span className="text-xs font-black text-[#0f172a]">₹1,280</span>
-                  <span className="text-[10px] text-emerald-600 font-bold block">Top 5%</span>
+                  <span className="text-xs font-black text-[#0f172a]">
+                    ₹{partnerStats ? partnerStats.avgOrderValue.toLocaleString('en-IN') : (orders.length > 0 ? Math.round(todayTotalRevenue / orders.length) : '0')}
+                  </span>
+                  <span className="text-[10px] text-emerald-600 font-bold block">
+                    {orders.length > 0 ? 'Verified Payout' : '—'}
+                  </span>
                 </div>
               </div>
             </div>
 
-            {/* Weekly SVG Revenue Bar Chart */}
+            {/* Daily Payout Breakdown from Partner Stats */}
             <div className="bg-white rounded-xl p-4 border border-gray-200 shadow-2xs space-y-3">
               <h3 className="text-xs font-bold text-[#0f172a] uppercase tracking-wider">
                 Daily Payout Breakdown
               </h3>
               
               <div className="divide-y divide-gray-100 text-xs">
-                {[
-                  { date: 'Yesterday, 17 Nov', orders: 34, payout: '₹14,920.00', status: 'SETTLED' },
-                  { date: 'Sunday, 16 Nov', orders: 48, payout: '₹22,140.00', status: 'SETTLED' },
-                  { date: 'Saturday, 15 Nov', orders: 52, payout: '₹26,890.00', status: 'SETTLED' },
-                  { date: 'Friday, 14 Nov', orders: 28, payout: '₹12,450.00', status: 'SETTLED' }
-                ].map((row, i) => (
-                  <div key={i} className="py-2.5 flex items-center justify-between">
-                    <div>
-                      <span className="font-bold text-[#0f172a] block">{row.date}</span>
-                      <span className="text-[11px] text-gray-500">{row.orders} cuts fulfilled</span>
+                {(partnerStats?.dailyBreakdown || []).filter(d => d.raw > 0).length > 0 ? (
+                  (partnerStats?.dailyBreakdown || []).filter(d => d.raw > 0).map((row, i) => (
+                    <div key={i} className="py-2.5 flex items-center justify-between">
+                      <div>
+                        <span className="font-bold text-[#0f172a] block">{row.day}</span>
+                        <span className="text-[11px] text-gray-500">Gross: {row.val}</span>
+                      </div>
+                      <div className="text-right">
+                        <span className="font-bold text-[#0f172a] block">₹{Math.round(row.raw * 0.85).toLocaleString('en-IN')}</span>
+                        <span className="px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-800 text-[9px] font-black">
+                          {row.active ? 'PENDING 6AM' : 'SETTLED'}
+                        </span>
+                      </div>
                     </div>
-                    <div className="text-right">
-                      <span className="font-bold text-[#0f172a] block">{row.payout}</span>
-                      <span className="px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-800 text-[9px] font-black">
-                        {row.status}
-                      </span>
-                    </div>
+                  ))
+                ) : (
+                  <div className="py-4 text-center text-xs text-gray-400">
+                    No completed dispatches for this period yet.
                   </div>
-                ))}
+                )}
               </div>
             </div>
 
@@ -2354,7 +2618,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
               <div className="pt-3 border-t border-gray-100 space-y-2 text-xs">
                 <div className="flex justify-between py-1">
                   <span className="text-gray-500">Station License ID:</span>
-                  <span className="font-mono font-bold text-[#0f172a]">{user.shopId || 'STATION-HYD-417'}</span>
+                  <span className="font-mono font-bold text-[#0f172a]">{user.shopId || `STATION-${REGION_CONFIG.boxPrefix.split('-')[1] || 'HUB'}-417`}</span>
                 </div>
                 <div className="flex justify-between py-1">
                   <span className="text-gray-500">FSSAI Number:</span>
@@ -2654,24 +2918,30 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                   <h4 className="font-bold text-sm text-[#0f172a] truncate">
                     {handoverTarget.assignedRider?.fullName || handoverTarget.assignedRider?.firstName || 'Assigned Courier Partner'}
                   </h4>
-                  <p className="text-xs text-gray-500">
-                    {handoverTarget.assignedRider?.vehicle || 'Ather 450X (KA-04-EV-819)'}
-                  </p>
+                  {handoverTarget.assignedRider?.vehicle && (
+                    <p className="text-xs text-gray-500">
+                      {handoverTarget.assignedRider.vehicle}
+                    </p>
+                  )}
                   <div className="flex items-center gap-2 mt-0.5">
                     <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100 px-1.5 py-0.2 rounded">
-                      4.98 Rating
+                      {handoverTarget.assignedRider?.rating ? `${handoverTarget.assignedRider.rating} Rating` : 'Verified Courier'}
                     </span>
-                    <span className="text-[10px] text-gray-500">• 1,420 Deliveries</span>
+                    {typeof handoverTarget.assignedRider?.totalDeliveries === 'number' && handoverTarget.assignedRider.totalDeliveries > 0 && (
+                      <span className="text-[10px] text-gray-500">• {handoverTarget.assignedRider.totalDeliveries} Deliveries</span>
+                    )}
                   </div>
                 </div>
 
-                <a 
-                  href={`tel:${handoverTarget.assignedRider?.maskedPhone || '9880000000'}`}
-                  className="w-9 h-9 rounded-full bg-white border border-gray-200 flex items-center justify-center text-gray-700 hover:text-black shadow-2xs"
-                  title="Call Courier Partner"
-                >
-                  <Phone className="w-4 h-4" />
-                </a>
+                {(handoverTarget.assignedRider?.maskedPhone || handoverTarget.assignedRider?.phone) ? (
+                  <a 
+                    href={`tel:${handoverTarget.assignedRider.maskedPhone || handoverTarget.assignedRider.phone}`}
+                    className="w-9 h-9 rounded-full bg-white border border-gray-200 flex items-center justify-center text-gray-700 hover:text-black shadow-2xs"
+                    title="Call Courier Partner"
+                  >
+                    <Phone className="w-4 h-4" />
+                  </a>
+                ) : null}
               </div>
 
               {/* Hardware & Cold Bag Check Info */}
@@ -2688,24 +2958,16 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
 
             {/* Handover Verification PIN */}
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-gray-700">Enter Rider Handover PIN</label>
-              <div className="flex items-center gap-2">
-                <input
-                  type="text"
-                  maxLength={4}
-                  value={handoverPinInput}
-                  onChange={(e) => setHandoverPinInput(e.target.value)}
-                  placeholder="e.g. 8941"
-                  className="flex-1 px-3 py-2.5 rounded-xl bg-gray-50 border border-gray-300 text-center font-mono font-bold text-base tracking-widest text-[#0f172a] focus:outline-none focus:border-[#d11243]"
-                />
-                <button
-                  type="button"
-                  onClick={() => setHandoverPinInput(handoverTarget.deliveryPin || '8941')}
-                  className="px-3 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl text-xs font-bold cursor-pointer"
-                >
-                  Auto-Fill PIN
-                </button>
-              </div>
+              <label className="text-xs font-bold text-gray-700">Enter Rider's Pickup Code</label>
+              <p className="text-[11px] text-gray-500">Ask the courier for the 4-digit pickup code displayed on their rider app.</p>
+              <input
+                type="text"
+                maxLength={4}
+                value={handoverPinInput}
+                onChange={(e) => setHandoverPinInput(e.target.value.replace(/\D/g, ''))}
+                placeholder="Enter 4-digit code"
+                className="w-full px-3 py-2.5 rounded-xl bg-gray-50 border border-gray-300 text-center font-mono font-bold text-base tracking-widest text-[#0f172a] focus:outline-none focus:border-[#d11243]"
+              />
             </div>
 
             {/* Confirm Handover Button */}
@@ -2755,10 +3017,16 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                 <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider block">
                   DIGITAL SCALE BENCH TARE
                 </span>
-                <div className="flex items-baseline gap-2 justify-center sm:justify-start">
-                  <span className="text-4xl font-mono font-black text-[#0f172a]">
-                    {weighedGrams}g
-                  </span>
+                <div className="flex items-center gap-2 justify-center sm:justify-start">
+                  <div className="flex items-center gap-1 bg-white border border-slate-300 rounded-xl px-2.5 py-1">
+                    <input
+                      type="number"
+                      value={weighedGrams}
+                      onChange={(e) => setWeighedGrams(Math.max(0, parseInt(e.target.value, 10) || 0))}
+                      className="w-24 text-2xl font-mono font-black text-[#0f172a] focus:outline-none"
+                    />
+                    <span className="font-bold text-gray-500 text-sm">g</span>
+                  </div>
                   <span className="text-xs text-gray-400 font-bold">/ Target: {targetGrams}g</span>
                 </div>
                 <div className="flex items-center gap-2 text-xs font-bold">
@@ -2779,12 +3047,15 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                 >
                   Zero / Calibrated Tare
                 </button>
-                <button
-                  onClick={toggleScaleSimulation}
-                  className="px-3 py-2 bg-emerald-950/80 border border-emerald-700 text-emerald-300 rounded-xl text-xs font-bold transition cursor-pointer"
-                >
-                  {isSimulatingStream ? 'Pause Load' : 'Live Stream'}
-                </button>
+                {(import.meta.env.DEV || import.meta.env.VITE_DEMO_MODE === 'true') && (
+                  <button
+                    onClick={toggleScaleSimulation}
+                    className="px-3 py-2 bg-amber-950/80 border border-amber-700 text-amber-300 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-1"
+                  >
+                    <span>{isSimulatingStream ? 'Pause Simulation' : 'Simulate Load'}</span>
+                    <span className="text-[9px] bg-amber-800 text-amber-200 px-1 rounded uppercase">Demo</span>
+                  </button>
+                )}
               </div>
             </div>
 
@@ -2906,20 +3177,25 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                 </button>
               </div>
 
-              <div className="p-3 rounded-xl bg-gray-50 border border-gray-200 flex items-center justify-between">
-                <div>
-                  <span className="font-bold text-[#0f172a] block">Digital Scale Test Feed</span>
-                  <span className="text-[11px] text-gray-500">Live tare calibration feed (±2g tolerance)</span>
+              {(import.meta.env.DEV || import.meta.env.VITE_DEMO_MODE === 'true') && (
+                <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-between">
+                  <div>
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-bold text-[#0f172a] block">Digital Scale Test Feed</span>
+                      <span className="text-[9px] font-bold bg-amber-200 text-amber-900 px-1 rounded uppercase">Simulation</span>
+                    </div>
+                    <span className="text-[11px] text-gray-500">Simulated jitter stream (dev / testing only)</span>
+                  </div>
+                  <button
+                    onClick={toggleScaleSimulation}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition ${
+                      isSimulatingStream ? 'bg-amber-600 text-white' : 'bg-gray-200 text-gray-700'
+                    }`}
+                  >
+                    {isSimulatingStream ? 'Stop Feed' : 'Start Feed'}
+                  </button>
                 </div>
-                <button
-                  onClick={toggleScaleSimulation}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition ${
-                    isSimulatingStream ? 'bg-amber-600 text-white' : 'bg-gray-200 text-gray-700'
-                  }`}
-                >
-                  {isSimulatingStream ? 'Stop Feed' : 'Start Feed'}
-                </button>
-              </div>
+              )}
             </div>
 
             <button

@@ -33,11 +33,15 @@ export const riderRegisterSchema = z.object({
   vehicleType: z.string().optional(),
   vehicleNumber: z.string().optional(),
   licenseNumber: z.string().optional(),
+  licenseDocImage: z.string().optional(),
+  rcDocImage: z.string().optional(),
+  selfieImage: z.string().optional(),
   upiId: z.string().optional()
 });
 
 export const partnerRegisterSchema = z.object({
-  name: z.string().min(2).max(100),
+  name: z.string().min(2).max(100).optional(),
+  ownerName: z.string().min(2).max(100).optional(),
   email: z.string().email(),
   phone: z.string().min(10).max(15),
   password: z.string().min(6),
@@ -45,6 +49,7 @@ export const partnerRegisterSchema = z.object({
   shopName: z.string().min(2).max(150),
   shopAddress: z.string().optional(),
   fssaiNumber: z.string().optional(),
+  fssaiDocImage: z.string().optional(),
   operatingHours: z.string().optional(),
   categories: z.array(z.string()).optional()
 });
@@ -72,7 +77,9 @@ export const riderLifecycleSchema = z.object({
   pin: z.string().optional(),
   coolerReturned: z.boolean().optional(),
   podImage: z.string().optional(),
-  notes: z.string().max(500).optional()
+  notes: z.string().max(500).optional(),
+  returnReason: z.string().max(500).optional(),
+  returnPhoto: z.string().optional()
 });
 
 export const partnerOrderStatusSchema = z.object({
@@ -84,7 +91,8 @@ export const partnerOrderStatusSchema = z.object({
   batchLotId: z.string().optional(),
   coolerId: z.string().optional(),
   itemPrepList: z.array(z.any()).optional(),
-  dressingLossLog: z.any().optional()
+  dressingLossLog: z.any().optional(),
+  pickupCode: z.string().optional()
 });
 
 export const coolerReturnRequestSchema = z.object({

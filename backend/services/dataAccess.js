@@ -5,6 +5,8 @@ import { Order } from '../models/Order.js';
 import { Cooler } from '../models/Cooler.js';
 import { CoolerReturn } from '../models/CoolerReturn.js';
 import { Contact } from '../models/Contact.js';
+import { PayoutRequest } from '../models/PayoutRequest.js';
+import { UserDocument } from '../models/UserDocument.js';
 import { db } from '../db.js';
 
 const isProd = process.env.NODE_ENV === 'production';
@@ -263,3 +265,42 @@ export async function createContact(doc) {
   }
   return db.insert('contacts', doc);
 }
+
+// =========================================================================
+// PAYOUT REQUESTS
+// =========================================================================
+export async function findPayoutRequests(filter = {}) {
+  ensureOnline();
+  if (isMongo()) {
+    return await PayoutRequest.find(filter).sort({ createdAt: -1 }).lean();
+  }
+  return (db.get('payoutRequests') || []).filter(matchFilter(filter));
+}
+
+export async function createPayoutRequest(doc) {
+  ensureOnline();
+  if (isMongo()) {
+    const created = await PayoutRequest.create(doc);
+    return created.toObject ? created.toObject() : created;
+  }
+  return db.insert('payoutRequests', doc);
+}
+
+export async function createUserDocument(doc) {
+  ensureOnline();
+  if (isMongo()) {
+    const created = await UserDocument.create(doc);
+    return created.toObject ? created.toObject() : created;
+  }
+  return db.insert('userDocuments', doc);
+}
+
+export async function findUserDocuments(filter = {}) {
+  ensureOnline();
+  if (isMongo()) {
+    return UserDocument.find(filter).lean();
+  }
+  return (db.get('userDocuments') || []).filter(matchFilter(filter));
+}
+
+

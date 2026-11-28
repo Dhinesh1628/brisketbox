@@ -37,6 +37,10 @@ import {
 } from 'lucide-react';
 import { api } from '../api';
 import { useAuth } from '../context/AuthContext';
+import { REGION_CONFIG } from '../config/region';
+import { RiderDeliveryMap } from '../components/RiderDeliveryMap';
+import { useOrderEvents } from '../hooks/useOrderEvents';
+import { compressImageTo500KB } from '../utils/imageCompressor';
 import type { Order } from '../types';
 
 interface RiderDeliveryPageProps {
@@ -59,13 +63,27 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
     email: '',
     phone: '',
     password: '',
-    address: 'Bengaluru, Karnataka',
+    address: `Bengaluru, ${REGION_CONFIG.city || 'Karnataka'}`,
     vehicleType: 'Electric 2-Wheeler (EV)',
     vehicleNumber: 'KA-04-EV-',
     licenseNumber: 'DL-042026',
+    licenseDocImage: '',
+    rcDocImage: '',
+    selfieImage: '',
     upiId: ''
   });
   const [regSuccess, setRegSuccess] = useState<string | null>(null);
+
+  const handleDocUpload = async (field: 'licenseDocImage' | 'rcDocImage' | 'selfieImage', e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const compressedData = await compressImageTo500KB(file);
+      setRegForm(prev => ({ ...prev, [field]: compressedData }));
+    } catch (err: any) {
+      showNotification(err.message || 'File processing failed');
+    }
+  };
 
   // Rider Dashboard State
   const [orders, setOrders] = useState<Order[]>([]);
@@ -89,7 +107,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
 
   // Reverse Logistics (ThermalVault Cold Box Return)
   const [isReturningBox, setIsReturningBox] = useState(true);
-  const [scannedBoxId, setScannedBoxId] = useState('BOX-BLR-417');
+  const [scannedBoxId, setScannedBoxId] = useState(`${REGION_CONFIG.boxPrefix}-417`);
   const [coolerCheckResult, setCoolerCheckResult] = useState<{
     stage: string;
     isColdChainMaintained: boolean;
@@ -111,10 +129,26 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
   // Live GPS Tracking Broadcaster
   const [isGpsStreaming, setIsGpsStreaming] = useState(true);
   const [lastGpsPing, setLastGpsPing] = useState<string | null>(null);
+  const [gpsSignalLost, setGpsSignalLost] = useState(false);
+  const [lastFixTime, setLastFixTime] = useState<number | null>(null);
   const [currentCoords, setCurrentCoords] = useState<{ lat: number; lng: number }>({
     lat: 12.9716,
     lng: 77.5946
   });
+
+  // New Order Offer Modal State (Swiggy / Zomato Style)
+  const [activeOffer, setActiveOffer] = useState<Order | null>(null);
+  const [offerCountdown, setOfferCountdown] = useState<number>(30);
+  const processedOfferIdsRef = useRef<Set<string>>(new Set());
+
+  // Customer Unreachable Protocol State
+  const [unreachableModalOpen, setUnreachableModalOpen] = useState(false);
+  const [unreachableTimer, setUnreachableTimer] = useState<number>(600); // 10 minutes
+  const [unreachableTimerActive, setUnreachableTimerActive] = useState(false);
+  const [callAttemptMade, setCallAttemptMade] = useState(false);
+  const [unreachablePhoto, setUnreachablePhoto] = useState<string | null>(null);
+  const [unreachableReason, setUnreachableReason] = useState('Door locked / Customer unanswered');
+  const unreachableFileInputRef = useRef<HTMLInputElement>(null);
 
   // Audio Dispatch Chime (Synthesized Web Audio API)
   const [soundEnabled, setSoundEnabled] = useState(true);
@@ -231,16 +265,50 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
     if (!raw) return;
     try {
       const queue = JSON.parse(raw);
-      if (Array.isArray(queue) && queue.length > 0) {
-        for (const item of queue) {
-          await api.handoverOrder(item.orderId, item.handoverData).catch(() => {});
+      if (!Array.isArray(queue) || queue.length === 0) return;
+
+      const remainingQueue: any[] = [];
+      let syncedCount = 0;
+      let failedCount = 0;
+
+      for (const item of queue) {
+        try {
+          await api.handoverOrder(item.orderId, item.handoverData);
+          syncedCount++;
+          // Cash in hand only updates upon confirmed server sync
+          if (item.handoverData?.cashAmount) {
+            setCashInHand(prev => prev + Number(item.handoverData.cashAmount));
+          }
+        } catch (err: any) {
+          failedCount++;
+          remainingQueue.push({
+            ...item,
+            status: 'failed',
+            errorMessage: err.message || 'Sync failed – re-verify PIN with customer'
+          });
         }
-        localStorage.removeItem('brisketbox_offline_handover_queue');
-        setOfflineQueueCount(0);
-        showNotification(`✓ Reconnected! Synced ${queue.length} offline delivery run(s).`);
-        loadOrders();
       }
-    } catch {}
+
+      if (remainingQueue.length > 0) {
+        localStorage.setItem('brisketbox_offline_handover_queue', JSON.stringify(remainingQueue));
+      } else {
+        localStorage.removeItem('brisketbox_offline_handover_queue');
+      }
+
+      setOfflineQueueCount(remainingQueue.length);
+
+      if (syncedCount > 0 && failedCount > 0) {
+        showNotification(`Reconnected: ${syncedCount} synced, ${failedCount} failed`);
+      } else if (syncedCount > 0) {
+        showNotification(`✓ Reconnected! Synced ${syncedCount} offline delivery run(s).`);
+      } else if (failedCount > 0) {
+        showNotification(`⚠️ Sync failed for ${failedCount} run(s) – re-verify PIN with customer.`);
+      }
+
+      loadOrders();
+    } catch (err) {
+      console.error('Offline queue sync error:', err);
+    }
   };
 
   useEffect(() => {
@@ -287,6 +355,17 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
           playOrderChime();
         }
         setOrders(data);
+
+        // Detect new incoming order offer for Swiggy/Zomato style offer card
+        const pendingOffer = data.find(o => 
+          !o.riderAcceptedAt && 
+          !processedOfferIdsRef.current.has(o.id) && 
+          (o.orderStatus === 'CONFIRMED' || o.orderStatus === 'PREPARING' || o.orderStatus === 'READY_FOR_PICKUP')
+        );
+        if (pendingOffer && !activeOffer) {
+          setActiveOffer(pendingOffer);
+          setOfferCountdown(30);
+        }
       }
     } catch (err) {
       console.error('Failed to load rider orders:', err);
@@ -295,54 +374,203 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
     }
   };
 
+  // Visibility-Aware Polling (15s polling, pauses when document.hidden)
   useEffect(() => {
     if ((user?.role === 'rider' || user?.role === 'admin') && (user.approvalStatus === 'approved' || user.role === 'admin')) {
       loadOrders();
-      const interval = setInterval(loadOrders, 10000);
-      return () => clearInterval(interval);
+
+      const handleVisibilityChange = () => {
+        if (!document.hidden) {
+          loadOrders();
+        }
+      };
+      document.addEventListener('visibilitychange', handleVisibilityChange);
+
+      const interval = setInterval(() => {
+        if (!document.hidden) {
+          loadOrders();
+        }
+      }, 15000);
+
+      return () => {
+        clearInterval(interval);
+        document.removeEventListener('visibilitychange', handleVisibilityChange);
+      };
     }
   }, [user]);
 
-  // GPS Location Streamer simulation
+  // Real-time SSE streaming for instant order assignments & status updates (15s polling remains fallback)
+  useOrderEvents({
+    onOrderUpdate: () => {
+      loadOrders();
+    },
+    enabled: Boolean(user && (user.role === 'rider' || user.role === 'admin') && (user.approvalStatus === 'approved' || user.role === 'admin'))
+  });
+
+  // Looping sound & vibration during active order offer
+  useEffect(() => {
+    if (!activeOffer) return;
+    
+    // Initial alert chime & vibration
+    playOrderChime();
+    if ('vibrate' in navigator) {
+      try { navigator.vibrate([300, 150, 300, 150, 500]); } catch {}
+    }
+
+    const soundLoop = setInterval(() => {
+      playOrderChime();
+      if ('vibrate' in navigator) {
+        try { navigator.vibrate([300, 150, 300, 150, 500]); } catch {}
+      }
+    }, 2500);
+
+    const countdownTimer = setInterval(() => {
+      setOfferCountdown(prev => {
+        if (prev <= 1) {
+          clearInterval(countdownTimer);
+          handleRejectOffer(activeOffer.id, 'Timeout (30s elapsed)');
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+
+    return () => {
+      clearInterval(soundLoop);
+      clearInterval(countdownTimer);
+    };
+  }, [activeOffer]);
+
+  const handleAcceptOffer = async (orderId: string) => {
+    try {
+      await api.acceptRiderOrder(orderId);
+      processedOfferIdsRef.current.add(orderId);
+      setActiveOffer(null);
+      showNotification('✓ Order offer accepted! Proceed to shop for pickup.');
+      loadOrders();
+    } catch (err: any) {
+      showNotification(err.message || 'Failed to accept offer');
+    }
+  };
+
+  const handleRejectOffer = async (orderId: string, reason = 'Declined by rider') => {
+    try {
+      await api.rejectRiderOrder(orderId, reason);
+      processedOfferIdsRef.current.add(orderId);
+      setActiveOffer(null);
+      showNotification('Order offer rejected and returned to dispatch queue.');
+      loadOrders();
+    } catch (err: any) {
+      showNotification(err.message || 'Failed to reject offer');
+    }
+  };
+
+  // Customer Unreachable 10-Minute Countdown
+  useEffect(() => {
+    if (!unreachableTimerActive || unreachableTimer <= 0) return;
+    const interval = setInterval(() => {
+      setUnreachableTimer(prev => Math.max(0, prev - 1));
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [unreachableTimerActive, unreachableTimer]);
+
+  const handleInitiateCall = async (orderId: string) => {
+    try {
+      const res = await api.logAndInitiateCall(orderId);
+      setCallAttemptMade(true);
+      showNotification(`Initiated call via secure privacy line to ${res.maskedPhone}. Call logged.`);
+      if (res.virtualBridge) {
+        window.location.href = res.virtualBridge;
+      }
+    } catch (err: any) {
+      showNotification(err.message || 'Failed to connect secure customer call');
+    }
+  };
+
+  const handleReturnToHub = async () => {
+    if (!selectedOrder) return;
+    if (!callAttemptMade) {
+      alert('Protocol requires at least 1 customer call attempt before returning to hub.');
+      return;
+    }
+    try {
+      await api.updateRiderLifecycle(selectedOrder.id, {
+        lifecycleStatus: 'RETURNED_TO_HUB',
+        returnReason: unreachableReason,
+        returnPhoto: unreachablePhoto,
+        notes: `Returned to hub: ${unreachableReason}`
+      });
+      setUnreachableModalOpen(false);
+      setSelectedOrder(null);
+      showNotification('✓ Order marked Returned to Hub (Customer Unreachable). Return verified.');
+      loadOrders();
+    } catch (err: any) {
+      alert(err.message || 'Failed to update order return status');
+    }
+  };
+
+  // GPS Loss Detection Monitor (>30 seconds without fix)
+  useEffect(() => {
+    if (!isOnline || !isGpsStreaming) {
+      setGpsSignalLost(false);
+      return;
+    }
+    const checkTimer = setInterval(() => {
+      if (lastFixTime && (Date.now() - lastFixTime > 30000)) {
+        setGpsSignalLost(true);
+      } else if (!lastFixTime) {
+        setGpsSignalLost(true);
+      } else {
+        setGpsSignalLost(false);
+      }
+    }, 5000);
+    return () => clearInterval(checkTimer);
+  }, [isOnline, isGpsStreaming, lastFixTime]);
+
+  // Real GPS Location Streamer (No simulation / random math jitter)
   useEffect(() => {
     let watchId: number | null = null;
-    let intervalId: any = null;
+    let pingInterval: any = null;
 
-    if (isGpsStreaming && (user?.role === 'rider' || user?.role === 'admin')) {
+    if (isGpsStreaming && isOnline && (user?.role === 'rider' || user?.role === 'admin')) {
       if ('geolocation' in navigator) {
         watchId = navigator.geolocation.watchPosition(
           (pos) => {
             const coords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
             setCurrentCoords(coords);
-            setLastGpsPing(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
-            if (selectedOrder) {
-              api.updateRiderLocation(selectedOrder.id, coords).catch(() => {});
-            }
+            const now = Date.now();
+            setLastFixTime(now);
+            setGpsSignalLost(false);
+            setLastGpsPing(new Date(now).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
           },
-          () => {},
-          { enableHighAccuracy: true, maximumAge: 5000 }
+          (err) => {
+            console.warn('Geolocation error:', err.message);
+            setGpsSignalLost(true);
+          },
+          { enableHighAccuracy: true, maximumAge: 10000, timeout: 15000 }
         );
+      } else {
+        setGpsSignalLost(true);
       }
 
-      intervalId = setInterval(() => {
-        setCurrentCoords(prev => {
-          const next = {
-            lat: prev.lat + (Math.random() - 0.5) * 0.0003,
-            lng: prev.lng + (Math.random() - 0.5) * 0.0003
-          };
-          setLastGpsPing(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
-          return next;
-        });
-      }, 4000);
+      // Stream location to server every ~10s while the rider is ONLINE
+      pingInterval = setInterval(() => {
+        if (currentCoords.lat && currentCoords.lng) {
+          api.updateRiderOnlineLocation({ lat: currentCoords.lat, lng: currentCoords.lng }).catch(() => {});
+          if (selectedOrder) {
+            api.updateRiderLocation(selectedOrder.id, currentCoords).catch(() => {});
+          }
+        }
+      }, 10000);
     }
 
     return () => {
       if (watchId !== null && 'geolocation' in navigator) {
         navigator.geolocation.clearWatch(watchId);
       }
-      if (intervalId) clearInterval(intervalId);
+      if (pingInterval) clearInterval(pingInterval);
     };
-  }, [isGpsStreaming, selectedOrder, user]);
+  }, [isGpsStreaming, isOnline, selectedOrder, user, currentCoords]);
 
   // Handler: Rider Login
   const handleRiderLogin = async (e: React.FormEvent) => {
@@ -355,7 +583,11 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
       setAuthSession(data.user, data.token);
       showNotification(`Welcome back, ${data.user.name}!`);
     } catch (err: any) {
-      setLoginError(err.message || 'Login failed. Please check credentials.');
+      if (err.approvalStatus === 'pending_approval' || (err.message && err.message.toLowerCase().includes('pending approval'))) {
+        setLoginError('Your rider application is Pending Operations Approval. Sign-in is locked until documents are verified.');
+      } else {
+        setLoginError(err.message || 'Login failed. Please check credentials.');
+      }
     } finally {
       setIsSubmittingAuth(false);
     }
@@ -434,7 +666,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
     setPodPhoto(null);
     setIsReturningBox(true);
     setCoolerCheckResult(null);
-    setScannedBoxId(order.coolerId || 'BOX-BLR-417');
+    setScannedBoxId(order.coolerId || `${REGION_CONFIG.boxPrefix}-417`);
     setTimeout(() => pinInputRefs[0].current?.focus(), 150);
   };
 
@@ -484,17 +716,17 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
           podImage: podPhoto || undefined,
           notes: 'Handover verified in offline mode. Auto-synced upon reconnection.'
         },
+        status: 'pending',
         timestamp: new Date().toISOString()
       });
       localStorage.setItem('brisketbox_offline_handover_queue', JSON.stringify(queue));
       setOfflineQueueCount(queue.length);
       setHandoverSuccess(true);
-      if (collectedAmt) {
-        setCashInHand(prev => prev + collectedAmt);
-      }
+      // NOTE: Do NOT add COD cash to cash-in-hand while only queued offline; only server confirmation records cash
       playOrderChime();
-      showNotification('Queued in Offline Storage! Will auto-sync when network returns.');
-      setOrders(prev => prev.map(o => o.id === selectedOrder.id ? { ...o, status: 'Delivered', lifecycleStatus: 'DELIVERED' } : o));
+      showNotification('Queued in Offline Storage (Pending Sync). Will auto-sync when network returns.');
+      // Show Pending Sync status in local state instead of Delivered:
+      setOrders(prev => prev.map(o => o.id === selectedOrder.id ? { ...o, status: 'Pending Sync', lifecycleStatus: 'PENDING_SYNC' } : o));
       setTimeout(() => {
         setSelectedOrder(null);
         setHandoverSuccess(false);
@@ -760,6 +992,76 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                 />
               </div>
 
+              {/* Document KYC Uploads */}
+              <div className="pt-2 border-t border-slate-200">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-slate-800 font-bold text-xs">Required Verification Documents</span>
+                  <span className="text-[10px] text-slate-400 font-normal">Photo / PDF</span>
+                </div>
+                
+                <div className="space-y-2">
+                  {/* DL Upload */}
+                  <div className="p-2.5 rounded-xl border border-dashed border-slate-300 bg-slate-50 flex items-center justify-between">
+                    <div>
+                      <div className="font-semibold text-slate-700 text-[11px] flex items-center gap-1.5">
+                        <FileText className="w-3.5 h-3.5 text-slate-500" />
+                        <span>Driving License (DL)</span>
+                      </div>
+                      <p className="text-[10px] text-slate-400">Front photo or PDF</p>
+                    </div>
+                    <label className="cursor-pointer px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-bold text-slate-700 hover:bg-slate-50 shadow-xs">
+                      {regForm.licenseDocImage ? '✓ Uploaded' : 'Upload DL'}
+                      <input
+                        type="file"
+                        accept="image/*,.pdf"
+                        className="hidden"
+                        onChange={(e) => handleDocUpload('licenseDocImage', e)}
+                      />
+                    </label>
+                  </div>
+
+                  {/* RC Upload */}
+                  <div className="p-2.5 rounded-xl border border-dashed border-slate-300 bg-slate-50 flex items-center justify-between">
+                    <div>
+                      <div className="font-semibold text-slate-700 text-[11px] flex items-center gap-1.5">
+                        <Bike className="w-3.5 h-3.5 text-slate-500" />
+                        <span>Vehicle RC Certificate</span>
+                      </div>
+                      <p className="text-[10px] text-slate-400">Registration document</p>
+                    </div>
+                    <label className="cursor-pointer px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-bold text-slate-700 hover:bg-slate-50 shadow-xs">
+                      {regForm.rcDocImage ? '✓ Uploaded' : 'Upload RC'}
+                      <input
+                        type="file"
+                        accept="image/*,.pdf"
+                        className="hidden"
+                        onChange={(e) => handleDocUpload('rcDocImage', e)}
+                      />
+                    </label>
+                  </div>
+
+                  {/* Selfie Upload */}
+                  <div className="p-2.5 rounded-xl border border-dashed border-slate-300 bg-slate-50 flex items-center justify-between">
+                    <div>
+                      <div className="font-semibold text-slate-700 text-[11px] flex items-center gap-1.5">
+                        <Camera className="w-3.5 h-3.5 text-slate-500" />
+                        <span>Rider Selfie / ID Photo</span>
+                      </div>
+                      <p className="text-[10px] text-slate-400">Clear face photo for badge</p>
+                    </div>
+                    <label className="cursor-pointer px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-bold text-slate-700 hover:bg-slate-50 shadow-xs">
+                      {regForm.selfieImage ? '✓ Uploaded' : 'Upload Photo'}
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) => handleDocUpload('selfieImage', e)}
+                      />
+                    </label>
+                  </div>
+                </div>
+              </div>
+
               <button
                 type="submit"
                 disabled={isSubmittingAuth}
@@ -784,12 +1086,12 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
         <header className="bg-white border-b border-slate-200/90 text-slate-900 shadow-xs px-4 py-3">
           <div className="max-w-md mx-auto flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Bike className="w-5 h-5 text-amber-400" />
-              <span className="font-black text-sm text-white">BrisketBox Fleet Partner</span>
+              <Bike className="w-5 h-5 text-amber-500" />
+              <span className="font-black text-sm text-slate-900">BrisketBox Fleet Partner</span>
             </div>
             <button
               onClick={logout}
-              className="text-xs font-bold text-rose-400 hover:text-rose-300 cursor-pointer flex items-center gap-1"
+              className="text-xs font-bold text-rose-500 hover:text-rose-600 cursor-pointer flex items-center gap-1"
             >
               <LogOut className="w-3.5 h-3.5" />
               <span>Sign Out</span>
@@ -797,50 +1099,126 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
           </div>
         </header>
 
-        <main className="flex-1 max-w-md w-full mx-auto px-4 py-12 flex flex-col items-center justify-center text-center space-y-4">
+        <main className="flex-1 max-w-md w-full mx-auto px-4 py-8 flex flex-col items-center justify-center text-center space-y-4">
           <div className="w-16 h-16 rounded-3xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-600 shadow-xs">
             <Clock className="w-8 h-8 animate-pulse" />
           </div>
 
           <div className="space-y-1.5">
-            <h2 className="text-lg font-black text-slate-900">Application Under Review</h2>
+            <h2 className="text-lg font-black text-slate-900">Pending Background & Document Verification</h2>
             <p className="text-xs text-slate-500 max-w-xs leading-relaxed">
-              Hello <strong className="text-white">{user.name}</strong>, your delivery rider application has been submitted to BrisketBox Central Operations.
+              Hello <strong className="text-slate-900">{user.name}</strong>, your onboarding documents have been received and are undergoing verification by Central Fleet Operations.
             </p>
           </div>
 
-          <div className="p-4 rounded-xl bg-white border border-slate-200 shadow-xs text-left text-xs space-y-2 w-full">
-            <div className="flex justify-between">
-              <span className="text-gray-400">Account ID:</span>
+          {/* Application Details */}
+          <div className="p-4 rounded-xl bg-white border border-slate-200 shadow-xs text-left text-xs space-y-2.5 w-full">
+            <div className="flex justify-between items-center pb-2 border-b border-slate-100">
+              <span className="text-slate-500">Account ID:</span>
               <span className="font-mono text-slate-900 font-bold">{user.id}</span>
             </div>
-            <div className="flex justify-between">
-              <span className="text-gray-400">Application Status:</span>
-              <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-black text-[10px] border border-amber-500/40">
-                PENDING APPROVAL
+            <div className="flex justify-between items-center">
+              <span className="text-slate-500">Review Status:</span>
+              <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold text-[10px] border border-amber-200">
+                PENDING OPERATIONS AUDIT
               </span>
             </div>
-            <div className="flex justify-between">
-              <span className="text-gray-400">Registered Vehicle:</span>
-              <span className="text-slate-800">{user.vehicleType || 'Electric 2-Wheeler'}</span>
+            <div className="flex justify-between items-center">
+              <span className="text-slate-500">Vehicle Registered:</span>
+              <span className="text-slate-800 font-medium">{user.vehicleType || 'Electric 2-Wheeler'} ({user.vehicleNumber || 'Pending'})</span>
             </div>
-            <div className="flex justify-between">
-              <span className="text-gray-400">Estimated Review:</span>
-              <span className="text-emerald-600 font-bold">Within 2–4 Hours</span>
+            <div className="flex justify-between items-center">
+              <span className="text-slate-500">Target Region:</span>
+              <span className="text-slate-800 font-medium">{REGION_CONFIG.city} Hub ({REGION_CONFIG.hubName})</span>
             </div>
           </div>
 
-          <p className="text-[11px] text-gray-500">
-            For urgent dispatch inquiries, contact Central Hub Operations via operations support.
-          </p>
+          {/* KYC Document Checklist */}
+          <div className="p-4 rounded-xl bg-white border border-slate-200 shadow-xs text-left text-xs w-full space-y-2">
+            <div className="text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">KYC Audit Checklist</div>
+            
+            <div className="flex items-center justify-between py-1 border-b border-slate-100">
+              <span className="flex items-center gap-1.5 text-slate-600">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
+                <span>Driving License (DL)</span>
+              </span>
+              <span className="text-emerald-700 font-semibold text-[11px] bg-emerald-50 px-2 py-0.5 rounded-md">
+                Submitted ({user.licenseNumber || 'Under Audit'})
+              </span>
+            </div>
+
+            <div className="flex items-center justify-between py-1 border-b border-slate-100">
+              <span className="flex items-center gap-1.5 text-slate-600">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
+                <span>Vehicle Registration (RC)</span>
+              </span>
+              <span className="text-emerald-700 font-semibold text-[11px] bg-emerald-50 px-2 py-0.5 rounded-md">
+                Submitted
+              </span>
+            </div>
+
+            <div className="flex items-center justify-between py-1">
+              <span className="flex items-center gap-1.5 text-slate-600">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
+                <span>Identity Selfie / Portrait</span>
+              </span>
+              <span className="text-emerald-700 font-semibold text-[11px] bg-emerald-50 px-2 py-0.5 rounded-md">
+                Submitted
+              </span>
+            </div>
+          </div>
+
+          {/* Timeline */}
+          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80 text-left text-xs w-full space-y-2">
+            <div className="text-[11px] font-bold text-slate-700 uppercase tracking-wider">Verification Steps</div>
+            <div className="space-y-1.5 text-[11px]">
+              <div className="flex items-center gap-2 text-emerald-700 font-medium">
+                <span className="w-4 h-4 rounded-full bg-emerald-200 text-emerald-800 text-[10px] flex items-center justify-center font-bold">1</span>
+                <span>Profile & Documents Submitted</span>
+              </div>
+              <div className="flex items-center gap-2 text-amber-700 font-medium">
+                <span className="w-4 h-4 rounded-full bg-amber-200 text-amber-800 text-[10px] flex items-center justify-center font-bold">2</span>
+                <span>Operations Audit & Background Check (In Progress)</span>
+              </div>
+              <div className="flex items-center gap-2 text-slate-400">
+                <span className="w-4 h-4 rounded-full bg-slate-200 text-slate-600 text-[10px] flex items-center justify-center font-bold">3</span>
+                <span>Insulated Bag & Gear Handover at {REGION_CONFIG.city} Hub</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Support Hotline */}
+          <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-left text-[11px] text-blue-900 w-full flex items-center justify-between">
+            <div>
+              <div className="font-bold">Need Help or Urgent Dispatch?</div>
+              <div className="text-blue-700">Hub Hotline: +91 80 4567 8900</div>
+            </div>
+            <a
+              href="tel:+918045678900"
+              className="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg text-xs"
+            >
+              Call Hub
+            </a>
+          </div>
 
           <div className="flex gap-2 w-full pt-2">
             <button
-              onClick={() => window.location.reload()}
+              onClick={async () => {
+                try {
+                  const me = await api.riderMe();
+                  if (me && me.approvalStatus === 'approved') {
+                    window.location.reload();
+                  } else {
+                    showNotification('Still in verification review. We will notify you once approved.');
+                  }
+                } catch {
+                  window.location.reload();
+                }
+              }}
               className="flex-1 py-2.5 bg-slate-900 hover:bg-black text-white rounded-xl text-xs font-bold cursor-pointer transition flex items-center justify-center gap-1.5"
             >
               <RefreshCw className="w-3.5 h-3.5" />
-              <span>Refresh Status</span>
+              <span>Check Approval Status</span>
             </button>
             <button
               onClick={logout}
@@ -906,6 +1284,16 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
               <span>{isOffline ? 'Elevator/Offline' : '4G Online'}</span>
             </div>
 
+            {/* GPS Signal Status Indicator */}
+            {isOnline && (
+              <div className={`px-2 py-1 rounded-xl text-[10px] font-bold border flex items-center gap-1 ${
+                gpsSignalLost ? 'bg-rose-50 text-rose-700 border-rose-300 animate-pulse' : 'bg-slate-100 text-slate-600 border-slate-200'
+              }`}>
+                <Navigation className={`w-3 h-3 ${gpsSignalLost ? 'text-rose-600' : 'text-blue-600'}`} />
+                <span>{gpsSignalLost ? 'GPS Signal Lost' : (lastGpsPing ? `GPS ${lastGpsPing}` : 'GPS Active')}</span>
+              </div>
+            )}
+
             {/* Live Online Toggle */}
             <button
               onClick={handleToggleOnline}
@@ -933,6 +1321,17 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
       {/* Main Rider App Viewport */}
       <main className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 pt-5 pb-28 space-y-4 min-w-0">
 
+        {/* GPS Signal Lost Warning Banner */}
+        {gpsSignalLost && isOnline && (
+          <div className="p-3 bg-rose-50 border border-rose-300 text-rose-800 rounded-2xl text-xs font-bold flex items-center justify-between gap-2 animate-pulse">
+            <div className="flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+              <span>GPS signal lost (no location fix for &gt;30s). Check device location permissions or move under open sky.</span>
+            </div>
+            <span className="text-[10px] uppercase font-mono bg-rose-200 text-rose-900 px-2 py-0.5 rounded">Searching GPS...</span>
+          </div>
+        )}
+
         {/* Action Notice Toast */}
         {actionNotice && (
           <div className="p-3 bg-emerald-950/90 border border-emerald-700 text-emerald-200 rounded-2xl text-xs font-bold flex items-center gap-2 animate-in fade-in">
@@ -947,12 +1346,12 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
             <div className="flex items-center gap-2">
               <span className="text-xs font-bold text-slate-500">Shift Earnings:</span>
               <span className="text-xl font-black font-mono text-emerald-600">
-                ₹{user.earningsToday || (deliveredOrders.length * 50 + 150)}
+                ₹{user.earningsToday !== undefined ? user.earningsToday : 0}
               </span>
             </div>
             <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold border border-emerald-200 flex items-center gap-1">
               <Award className="w-3 h-3 text-amber-400" />
-              <span>4.9 Rating</span>
+              <span>{user.rating ? `${user.rating} Rating` : 'New rider'}</span>
             </span>
           </div>
 
@@ -977,20 +1376,37 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
         </div>
 
         {/* Offline Queue Resilience Banner */}
-        {offlineQueueCount > 0 && (
-          <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs flex items-center justify-between text-amber-900 shadow-xs">
-            <div className="flex items-center gap-2">
-              <Clock className="w-4 h-4 text-amber-400 shrink-0" />
-              <span><strong>{offlineQueueCount} run(s)</strong> stored locally in offline elevator queue.</span>
+        {offlineQueueCount > 0 && (() => {
+          let hasFailed = false;
+          try {
+            const q = JSON.parse(localStorage.getItem('brisketbox_offline_handover_queue') || '[]');
+            hasFailed = Array.isArray(q) && q.some((item: any) => item.status === 'failed');
+          } catch {}
+          return (
+            <div className={`p-3 rounded-xl border text-xs flex items-center justify-between shadow-xs ${
+              hasFailed ? 'bg-rose-50 border-rose-200 text-rose-900' : 'bg-amber-50 border-amber-200 text-amber-900'
+            }`}>
+              <div className="flex items-center gap-2">
+                <Clock className={`w-4 h-4 shrink-0 ${hasFailed ? 'text-rose-500' : 'text-amber-500'}`} />
+                <span>
+                  {hasFailed ? (
+                    <strong className="text-rose-700">Sync failed – re-verify PIN with customer</strong>
+                  ) : (
+                    <><strong>{offlineQueueCount} run(s)</strong> stored locally in offline elevator queue (Pending Sync).</>
+                  )}
+                </span>
+              </div>
+              <button
+                onClick={syncOfflineQueue}
+                className={`px-2.5 py-1 rounded-lg font-black text-[10px] cursor-pointer ${
+                  hasFailed ? 'bg-rose-600 hover:bg-rose-500 text-white' : 'bg-amber-500 hover:bg-amber-400 text-slate-950'
+                }`}
+              >
+                {hasFailed ? 'Retry Sync' : 'Sync Now'}
+              </button>
             </div>
-            <button
-              onClick={syncOfflineQueue}
-              className="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-[10px] cursor-pointer"
-            >
-              Sync Now
-            </button>
-          </div>
-        )}
+          );
+        })()}
 
         {/* View Tabs - Clean Industrial Segmented Bar */}
         <div className="flex border-b border-slate-200 bg-white rounded-xl px-2 shadow-xs">
@@ -1066,27 +1482,48 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                       </div>
                     </div>
 
-                    {/* Customer & Address Card with 1-Tap Google Maps Navigation */}
+                    {/* Embedded In-App OpenStreetMap Leaflet Map */}
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between text-[11px] font-bold text-slate-500">
+                        <span>Route Overview (Hub ➔ Customer)</span>
+                        <span className="text-[10px] text-sky-700 bg-sky-50 px-2 py-0.5 rounded border border-sky-200">
+                          Live In-App Map
+                        </span>
+                      </div>
+                      <RiderDeliveryMap
+                        riderCoords={currentCoords}
+                        customerAddress={ord.deliveryAddress}
+                        shopName={ord.partnerName || 'BrisketBox Partner Station'}
+                        className="h-44 w-full rounded-xl overflow-hidden border border-slate-200 shadow-2xs"
+                      />
+                    </div>
+
+                    {/* Customer & Address Card with Masked Calling & Navigation */}
                     <div className="p-3.5 rounded-xl bg-slate-50/90 border border-slate-200/80 space-y-2.5 text-xs">
                       <div className="flex items-center justify-between">
-                        <span className="font-extrabold text-slate-900 text-sm">{ord.customerName}</span>
+                        <div>
+                          <span className="font-extrabold text-slate-900 text-sm block">{ord.customerName}</span>
+                          <span className="text-[11px] font-mono text-slate-500">
+                            •••• •••• {ord.customerPhone ? ord.customerPhone.slice(-4) : (ord.addressDetails?.phone ? ord.addressDetails.phone.slice(-4) : '••••')}
+                          </span>
+                        </div>
                         <div className="flex items-center gap-1.5">
                           <a
-                            href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(ord.deliveryAddress + ', Bengaluru')}&travelmode=two_wheeler`}
+                            href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(ord.deliveryAddress + `, ${REGION_CONFIG.city}`)}&travelmode=two_wheeler`}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white flex items-center gap-1 font-bold text-[11px] transition shadow-xs"
+                            className="px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white flex items-center gap-1 font-bold text-[11px] transition shadow-xs"
                           >
                             <Navigation className="w-3 h-3 text-blue-200" />
                             <span>Navigate</span>
                           </a>
-                          <a
-                            href={`tel:${ord.customerPhone}`}
-                            className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white flex items-center gap-1 font-bold text-[11px] shadow-xs"
+                          <button
+                            onClick={() => handleInitiateCall(ord.id)}
+                            className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white flex items-center gap-1 font-bold text-[11px] shadow-xs cursor-pointer"
                           >
                             <Phone className="w-3 h-3" />
-                            <span>Call</span>
-                          </a>
+                            <span>Call (Masked)</span>
+                          </button>
                         </div>
                       </div>
                       <div className="flex items-start gap-1.5 text-slate-700">
@@ -1130,23 +1567,34 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                       )}
 
                       {stage === 'ARRIVED_AT_SHOP' && (
-                        <div className="w-full flex gap-2">
-                          <button
-                            onClick={() => {
-                              setSelectedOrder(ord);
-                              startCameraScanner();
-                            }}
-                            className="px-3.5 py-2.5 bg-sky-600 hover:bg-sky-500 text-white font-bold rounded-xl text-xs transition cursor-pointer flex items-center justify-center gap-1.5 shadow-sm"
-                          >
-                            <Camera className="w-3.5 h-3.5" />
-                            <span>Scan Box Camera</span>
-                          </button>
-                          <button
-                            onClick={() => handleAdvanceLifecycle(ord, 'PICKED_UP')}
-                            className="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs transition cursor-pointer shadow-md"
-                          >
-                            Confirm Cold Box Pick Up
-                          </button>
+                        <div className="w-full space-y-2">
+                          <div className="bg-sky-50 border border-sky-200 rounded-xl p-2.5 flex items-center justify-between text-xs">
+                            <div>
+                              <span className="text-[10px] font-bold text-sky-800 uppercase tracking-wide block">Pickup Verification Code</span>
+                              <span className="text-[11px] text-sky-950 font-medium">Read this 4-digit code to the shop partner:</span>
+                            </div>
+                            <span className="font-mono font-black text-sm text-sky-950 bg-white border border-sky-300 px-2.5 py-1 rounded-lg tracking-widest shadow-2xs">
+                              {ord.pickupCode || '••••'}
+                            </span>
+                          </div>
+                          <div className="w-full flex gap-2">
+                            <button
+                              onClick={() => {
+                                setSelectedOrder(ord);
+                                startCameraScanner();
+                              }}
+                              className="px-3.5 py-2.5 bg-sky-600 hover:bg-sky-500 text-white font-bold rounded-xl text-xs transition cursor-pointer flex items-center justify-center gap-1.5 shadow-sm"
+                            >
+                              <Camera className="w-3.5 h-3.5" />
+                              <span>Scan Box Camera</span>
+                            </button>
+                            <button
+                              onClick={() => handleAdvanceLifecycle(ord, 'PICKED_UP')}
+                              className="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs transition cursor-pointer shadow-md"
+                            >
+                              Confirm Cold Box Pick Up
+                            </button>
+                          </div>
                         </div>
                       )}
 
@@ -1177,6 +1625,21 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                         >
                           <Lock className="w-3.5 h-3.5" />
                           <span>Verify Customer PIN & Complete Handover</span>
+                        </button>
+                      )}
+
+                      {(stage === 'ARRIVED_AT_CUSTOMER' || stage === 'OUT_FOR_DELIVERY') && (
+                        <button
+                          onClick={() => {
+                            setSelectedOrder(ord);
+                            setUnreachableModalOpen(true);
+                            setUnreachableTimerActive(true);
+                          }}
+                          className="py-2.5 px-3 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 font-bold rounded-xl text-xs transition cursor-pointer flex items-center justify-center gap-1.5"
+                          title="Customer unreachable protocol"
+                        >
+                          <AlertCircle className="w-3.5 h-3.5 text-amber-700" />
+                          <span>Customer Unreachable?</span>
                         </button>
                       )}
 
@@ -1461,22 +1924,27 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
               )}
             </div>
 
-            {/* Instant Quick-Select Barcodes */}
-            <div className="space-y-1.5 pt-1">
-              <span className="text-[10px] text-amber-800 uppercase font-bold block">1-Tap Tag Emulation (Hub Cold Boxes):</span>
-              <div className="grid grid-cols-2 gap-1.5">
-                {['BOX-BLR-417', 'BOX-BLR-182', 'BOX-BLR-633', 'BOX-BLR-983'].map(tag => (
-                  <button
-                    key={tag}
-                    onClick={() => handleSelectScannedBarcode(tag)}
-                    className="p-2 rounded-xl bg-slate-950 border border-slate-700 hover:border-sky-500 text-left font-mono font-bold text-sky-300 hover:text-white transition cursor-pointer flex items-center justify-between"
-                  >
-                    <span>{tag}</span>
-                    <Check className="w-3 h-3 text-sky-400" />
-                  </button>
-                ))}
+            {/* Instant Quick-Select Barcodes (DEV / DEMO MODE ONLY) */}
+            {(import.meta.env.DEV || import.meta.env.VITE_DEMO_MODE === 'true') && (
+              <div className="space-y-1.5 pt-1">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] text-amber-800 uppercase font-bold block">1-Tap Tag Emulation (Hub Cold Boxes):</span>
+                  <span className="text-[9px] font-bold uppercase tracking-wider bg-amber-200 text-amber-900 px-1.5 py-0.2 rounded">SIMULATION / DEMO</span>
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {[`${REGION_CONFIG.boxPrefix}-417`, `${REGION_CONFIG.boxPrefix}-182`, `${REGION_CONFIG.boxPrefix}-633`, `${REGION_CONFIG.boxPrefix}-983`].map(tag => (
+                    <button
+                      key={tag}
+                      onClick={() => handleSelectScannedBarcode(tag)}
+                      className="p-2 rounded-xl bg-slate-950 border border-slate-700 hover:border-sky-500 text-left font-mono font-bold text-sky-300 hover:text-white transition cursor-pointer flex items-center justify-between"
+                    >
+                      <span>{tag}</span>
+                      <Check className="w-3 h-3 text-sky-400" />
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
+            )}
 
             <button
               onClick={stopCameraScanner}
@@ -1511,7 +1979,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-[11px] font-bold text-slate-700 block">Amount to Deposit at Mahadevapura Hub</label>
+              <label className="text-[11px] font-bold text-slate-700 block">Amount to Deposit at {REGION_CONFIG.hubName}</label>
               <input
                 type="number"
                 placeholder={String(cashInHand)}
@@ -1528,6 +1996,198 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
             >
               <CheckCircle2 className="w-4 h-4" />
               <span>Confirm Cash Deposit at Depot</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* NEW ORDER OFFER FULL-SCREEN MODAL (SWIGGY / ZOMATO STYLE)                 */}
+      {/* ========================================================================= */}
+      {activeOffer && (
+        <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4 bg-black/90 backdrop-blur-md animate-in fade-in">
+          <div className="relative w-full max-w-md bg-white border border-slate-200 rounded-3xl p-6 text-slate-900 z-10 space-y-5 text-xs shadow-2xl">
+            {/* Header with audio pulse */}
+            <div className="flex justify-between items-center pb-3 border-b border-slate-100">
+              <div className="flex items-center gap-2">
+                <span className="w-3 h-3 rounded-full bg-emerald-500 animate-ping" />
+                <h3 className="font-black text-lg text-slate-900">New Delivery Offer!</h3>
+              </div>
+              <span className="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 font-black text-xs">
+                Active Ping
+              </span>
+            </div>
+
+            {/* Countdown Bar */}
+            <div className="space-y-1">
+              <div className="flex justify-between text-xs font-bold">
+                <span className="text-slate-500">Auto-reject in</span>
+                <span className="font-mono text-rose-600 font-black">{offerCountdown}s</span>
+              </div>
+              <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                <div 
+                  style={{ width: `${(offerCountdown / 30) * 100}%` }}
+                  className="h-full bg-rose-500 transition-all duration-1000 ease-linear rounded-full"
+                />
+              </div>
+            </div>
+
+            {/* Payout Hero */}
+            <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-center space-y-1">
+              <span className="text-[10px] text-emerald-800 uppercase font-black tracking-wider block">Estimated Partner Payout</span>
+              <div className="text-3xl font-black font-mono text-emerald-700">
+                ₹{Math.max(50, Math.round((activeOffer.total || 500) * 0.1) + 25)}
+              </div>
+              <span className="text-[11px] font-bold text-slate-600 block">
+                {activeOffer.paymentMethod?.toLowerCase().includes('cod') ? 'Cash on Delivery Collection' : 'Prepaid Online Order'}
+              </span>
+            </div>
+
+            {/* Route Trip Specs */}
+            <div className="space-y-3 bg-slate-50 p-4 rounded-2xl border border-slate-200">
+              <div className="flex items-start gap-2.5">
+                <Store className="w-4 h-4 text-[#d11243] shrink-0 mt-0.5" />
+                <div>
+                  <span className="text-[10px] text-slate-500 font-bold uppercase block">Pickup Location (1.8 km)</span>
+                  <span className="font-extrabold text-slate-900 block">{activeOffer.partnerName || `${REGION_CONFIG.hubName}`}</span>
+                  <span className="text-[11px] text-slate-600">Fresh pack station, chilled container ready</span>
+                </div>
+              </div>
+
+              <div className="border-t border-slate-200/80 pt-2 flex items-start gap-2.5">
+                <MapPin className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                <div>
+                  <span className="text-[10px] text-slate-500 font-bold uppercase block">Customer Drop (3.4 km)</span>
+                  <span className="font-extrabold text-slate-900 block">{activeOffer.customerName}</span>
+                  <span className="text-[11px] text-slate-600">{activeOffer.deliveryAddress}</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Accept / Reject Buttons */}
+            <div className="grid grid-cols-2 gap-3 pt-2">
+              <button
+                onClick={() => handleRejectOffer(activeOffer.id, 'Declined by rider')}
+                className="py-3.5 rounded-xl border border-rose-300 text-rose-700 hover:bg-rose-50 font-black text-xs transition cursor-pointer text-center"
+              >
+                Reject Offer
+              </button>
+
+              <button
+                onClick={() => handleAcceptOffer(activeOffer.id)}
+                className="py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs transition cursor-pointer shadow-lg shadow-emerald-600/30 text-center animate-pulse"
+              >
+                Accept Order (₹)
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* CUSTOMER UNREACHABLE PROTOCOL MODAL                                       */}
+      {/* ========================================================================= */}
+      {unreachableModalOpen && selectedOrder && (
+        <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in">
+          <div className="relative w-full max-w-md bg-white border border-slate-200 rounded-3xl p-6 text-slate-900 z-10 space-y-4 text-xs shadow-2xl">
+            <div className="flex justify-between items-center pb-2 border-b border-slate-100">
+              <div className="flex items-center gap-2">
+                <AlertCircle className="w-5 h-5 text-amber-600" />
+                <h3 className="font-black text-base text-slate-900">Customer Unreachable Protocol</h3>
+              </div>
+              <button onClick={() => setUnreachableModalOpen(false)} className="text-slate-400 hover:text-slate-600 cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* 10-Min Timer Banner */}
+            <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-center space-y-1">
+              <span className="text-[10px] text-amber-800 uppercase font-black tracking-wider block">Doorstep Waiting Timer</span>
+              <div className="text-3xl font-black font-mono text-amber-900">
+                {Math.floor(unreachableTimer / 60)}:{(unreachableTimer % 60).toString().padStart(2, '0')}
+              </div>
+              <span className="text-[10px] text-amber-700 block">
+                {unreachableTimer > 0 ? 'Protocol requires waiting at doorstep before return authorization' : 'Wait time satisfied. You may initiate return.'}
+              </span>
+            </div>
+
+            {/* Step 1: Call attempt (required) */}
+            <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-slate-800">1. Customer Call Attempt (Mandatory)</span>
+                {callAttemptMade ? (
+                  <span className="text-[10px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded flex items-center gap-1">
+                    <Check className="w-3 h-3" /> Logged
+                  </span>
+                ) : (
+                  <span className="text-[10px] font-bold bg-rose-100 text-rose-800 px-2 py-0.5 rounded">Pending</span>
+                )}
+              </div>
+              <p className="text-[11px] text-slate-500">
+                Call the customer through the privacy bridge. The attempt will be logged on the order audit trail.
+              </p>
+              <button
+                onClick={() => handleInitiateCall(selectedOrder.id)}
+                className="w-full py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-lg flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
+              >
+                <Phone className="w-3.5 h-3.5" />
+                <span>Call Customer Now (Secure Bridge)</span>
+              </button>
+            </div>
+
+            {/* Step 2: Doorstep Proof Photo */}
+            <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
+              <span className="font-bold text-slate-800 block">2. Doorstep Proof Photo</span>
+              <p className="text-[11px] text-slate-500">
+                Take a photo of the closed door / location to verify arrival.
+              </p>
+              <input
+                type="file"
+                accept="image/*"
+                capture="environment"
+                ref={unreachableFileInputRef}
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) {
+                    const reader = new FileReader();
+                    reader.onload = () => setUnreachablePhoto(reader.result as string);
+                    reader.readAsDataURL(file);
+                  }
+                }}
+              />
+              <button
+                onClick={() => unreachableFileInputRef.current?.click()}
+                className="w-full py-2 border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-bold rounded-lg flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Camera className="w-3.5 h-3.5 text-slate-500" />
+                <span>{unreachablePhoto ? '✓ Doorstep Photo Captured' : 'Capture Doorstep Photo'}</span>
+              </button>
+            </div>
+
+            {/* Step 3: Unreachable Reason */}
+            <div className="space-y-1">
+              <label className="text-[11px] font-bold text-slate-700 block">Reason for Non-Delivery</label>
+              <select
+                value={unreachableReason}
+                onChange={(e) => setUnreachableReason(e.target.value)}
+                className="w-full p-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-medium"
+              >
+                <option value="Door locked / Customer unanswered">Door locked / Customer unanswered</option>
+                <option value="Phone switched off / Out of coverage">Phone switched off / Out of coverage</option>
+                <option value="Incorrect address / Inaccessible premises">Incorrect address / Inaccessible premises</option>
+                <option value="Customer refused delivery">Customer refused delivery</option>
+              </select>
+            </div>
+
+            {/* Confirm Return Button */}
+            <button
+              onClick={handleReturnToHub}
+              disabled={!callAttemptMade}
+              className="w-full py-3 bg-[#d11243] hover:bg-[#b80f3b] text-white font-black rounded-xl transition cursor-pointer disabled:opacity-50 shadow-md flex items-center justify-center gap-2"
+            >
+              <RotateCcw className="w-4 h-4" />
+              <span>Confirm Return to Hub</span>
             </button>
           </div>
         </div>

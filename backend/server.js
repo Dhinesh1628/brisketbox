@@ -92,7 +92,11 @@ import {
   createCoolerReturn,
   updateCoolerReturn,
   findContacts,
-  createContact
+  createContact,
+  findPayoutRequests,
+  createPayoutRequest,
+  findUserDocuments,
+  createUserDocument
 } from './services/dataAccess.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -117,6 +121,67 @@ connectMongoDB();
 // ==========================================
 // SECURITY HARDENING (OWASP & Production Guardrails)
 // ==========================================
+
+// Real-time Server-Sent Events (SSE) Bus
+const sseClients = new Set();
+
+function sanitizePayloadForBroadcast(payload) {
+  if (!payload || typeof payload !== 'object') return payload;
+  const { deliveryPin, pinAttempts, pinLockedUntil, pickupCode, pickupAttempts, pickupLockedUntil, ...clean } = payload;
+  return clean;
+}
+
+export function broadcastEvent(eventType, rawPayload) {
+  const payload = sanitizePayloadForBroadcast(rawPayload);
+  const message = `event: ${eventType}\ndata: ${JSON.stringify(payload)}\n\n`;
+
+  for (const client of sseClients) {
+    try {
+      // 1. Admins receive all system events
+      if (client.role === 'admin') {
+        client.res.write(message);
+        continue;
+      }
+
+      // 2. Rider location events: broadcast only to the order's customer and admin
+      if (eventType === 'rider.location') {
+        if (client.role === 'customer' && client.userId === payload.userId) {
+          client.res.write(message);
+        }
+        continue;
+      }
+
+      // 3. Partners receive only events for their own shop's orders
+      if (client.role === 'partner') {
+        const isShopMatch = payload.partnerId && (payload.partnerId === client.shopId || payload.partnerId === client.userId);
+        if (isShopMatch) {
+          client.res.write(message);
+        }
+        continue;
+      }
+
+      // 4. Riders receive only for orders assigned to them (or offers to them)
+      if (client.role === 'rider') {
+        const isAssigned = payload.riderId && payload.riderId === client.userId;
+        const isOffer = payload.offerRiderId && payload.offerRiderId === client.userId;
+        if (isAssigned || isOffer) {
+          client.res.write(message);
+        }
+        continue;
+      }
+
+      // 5. Customers receive only for their own orders
+      if (client.role === 'customer') {
+        if (payload.userId && payload.userId === client.userId) {
+          client.res.write(message);
+        }
+        continue;
+      }
+    } catch {
+      sseClients.delete(client);
+    }
+  }
+}
 
 // Enable reverse proxy trust for Vercel/Cloudflare headers
 app.set('trust proxy', 1);
@@ -412,7 +477,7 @@ app.post('/api/auth/logout', (req, res) => {
 });
 
 app.get('/api/auth/me', authenticate, async (req, res) => {
-  const { password: _, ...userWithoutPw } = req.user;
+  const { password: _, licenseDocImage: _ld, rcDocImage: _rc, selfieImage: _si, fssaiDocImage: _fs, ...userWithoutPw } = req.user;
   const activeCoolers = await findCoolers({ currentUserId: req.user.id });
   res.json({
     ...userWithoutPw,
@@ -565,6 +630,7 @@ app.post('/api/orders', authenticate, async (req, res) => {
   const isCod = paymentMethod === 'cash' || paymentMethod === 'cod';
   const orderNumber = `BB-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
   const deliveryPin = crypto.randomInt(1000, 10000).toString();
+  const pickupCode = crypto.randomInt(1000, 10000).toString();
   const requestedSlotId = (req.body.deliverySlotId || deliverySlot || '').trim();
 
   // Real Delivery Slot: Atomic reservation & validation based on India time (Asia/Kolkata)
@@ -672,6 +738,9 @@ app.post('/api/orders', authenticate, async (req, res) => {
     lifecycleStatus: 'CONFIRMED',
     partnerId: null,
     partnerName: null,
+    partnerAssignedAt: null,
+    partnerDeclineHistory: [],
+    needsReassignment: false,
     paymentMethod: walletDeduction > 0 ? `Wallet (₹${walletDeduction}) + ${paymentMethod.toUpperCase()}` : paymentMethod,
     paymentStatus: netPayable === 0 ? 'PAID' : 'PENDING',
     coolerId: assignedCooler?.id || null,
@@ -696,12 +765,24 @@ app.post('/api/orders', authenticate, async (req, res) => {
     trackingCode: `BB-TRK-${crypto.randomBytes(3).toString('hex').toUpperCase()}`,
     pinAttempts: 0,
     pinLockedUntil: null,
+    pickupCode,
+    pickupAttempts: 0,
+    pickupLockedUntil: null,
     createdAt: new Date().toISOString(),
     deliveryNotes: deliveryNotes || ''
   };
 
   await createOrder(order);
-  res.status(201).json(order);
+  broadcastEvent('order.created', {
+    orderId: order.id,
+    userId: order.userId,
+    partnerId: order.partnerId || null,
+    riderId: order.riderId || null,
+    status: order.orderStatus,
+    total: order.totalAmount || order.total
+  });
+  const { pickupCode: _pc, pickupAttempts: _pa, pickupLockedUntil: _pl, ...safeOrder } = order;
+  res.status(201).json(safeOrder);
 });
 
 // Helper to format consistent privacy-preserving assigned rider details
@@ -738,10 +819,35 @@ function sanitizeAssignedRider(order) {
   return null;
 }
 
+// Strict multi-role order privacy sanitizer:
+// ONLY the owning customer may ever receive deliveryPin.
+// ONLY the assigned rider may ever receive pickupCode.
+function sanitizeOrderForUser(order, user) {
+  if (!order) return null;
+  const raw = (typeof order.toObject === 'function') ? order.toObject() : { ...order };
+  const { deliveryPin, pinAttempts, pinLockedUntil, pickupCode, pickupAttempts, pickupLockedUntil, ...safeOrder } = raw;
+
+  const isOwnerCustomer = Boolean(user && user.role === 'customer' && raw.userId === user.id);
+  const isAssignedRider = Boolean(user && user.role === 'rider' && raw.riderId === user.id);
+
+  if (isOwnerCustomer && deliveryPin) {
+    safeOrder.deliveryPin = deliveryPin;
+  }
+  if (isAssignedRider && pickupCode) {
+    safeOrder.pickupCode = pickupCode;
+  }
+
+  return {
+    ...safeOrder,
+    assignedRider: sanitizeAssignedRider(raw)
+  };
+}
+
 app.get('/api/orders', authenticate, async (req, res) => {
   let filter = {};
   if (req.user.role === 'admin') {
-    // Admin can view all orders
+    // Admin can view all orders; check stale partner orders for reassignment
+    await autoDeclineStalePendingOrders();
   } else if (req.user.role === 'customer') {
     filter = { userId: req.user.id };
   } else if (req.user.role === 'rider') {
@@ -756,13 +862,7 @@ app.get('/api/orders', authenticate, async (req, res) => {
   }
 
   const orders = await findOrders(filter);
-  const sanitized = orders.map(o => {
-    const { deliveryPin, ...safeOrder } = o;
-    return {
-      ...safeOrder,
-      assignedRider: sanitizeAssignedRider(o)
-    };
-  });
+  const sanitized = orders.map(o => sanitizeOrderForUser(o, req.user));
   res.json(sanitized);
 });
 
@@ -782,16 +882,11 @@ app.get('/api/orders/:id', authenticate, async (req, res) => {
   }
 
   const cooler = order.coolerId ? await findCoolerById(order.coolerId) : null;
-  const { deliveryPin, ...safeOrder } = order;
-
-  if (isOwnerCustomer) {
-    safeOrder.deliveryPin = deliveryPin;
-  }
+  const sanitized = sanitizeOrderForUser(order, req.user);
 
   res.json({
-    ...safeOrder,
-    coolerDetails: cooler,
-    assignedRider: sanitizeAssignedRider(order)
+    ...sanitized,
+    coolerDetails: cooler
   });
 });
 
@@ -801,7 +896,12 @@ app.get('/api/orders/:id', authenticate, async (req, res) => {
 
 app.post('/api/rider/register', authLimiter, async (req, res) => {
   try {
-    const { name, email, phone, password, address, vehicleType, vehicleNumber, licenseNumber, upiId } = req.body || {};
+    // TODO (Production): SMS Gateway / WhatsApp OTP verification (e.g. Twilio / Msg91 / Kaleyra).
+    // Send 6-digit one-time password to `phone`, verify OTP token before persisting rider account.
+    const { 
+      name, email, phone, password, address, vehicleType, vehicleNumber, licenseNumber, upiId,
+      licenseDocImage, rcDocImage, selfieImage
+    } = req.body || {};
     if (!name || !email || !password || !phone || typeof email !== 'string' || typeof password !== 'string') {
       return res.status(400).json({ error: 'Valid name, email, phone, and password strings are required for rider onboarding' });
     }
@@ -813,8 +913,57 @@ app.post('/api/rider/register', authLimiter, async (req, res) => {
     }
 
     const cleanPhone = String(phone).replace(/\D/g, '');
+    const riderId = `usr_rider_${uuidv4().slice(0, 6)}`;
+
+    // Store KYC documents separately in UserDocument collection (no base64 inside User document)
+    let licenseDocId = '';
+    let licenseDocUrl = '';
+    let rcDocId = '';
+    let rcDocUrl = '';
+    let selfieDocId = '';
+    let selfieDocUrl = '';
+
+    if (licenseDocImage && typeof licenseDocImage === 'string') {
+      licenseDocId = `doc_dl_${uuidv4().slice(0, 8)}`;
+      licenseDocUrl = `/api/admin/users/${riderId}/documents/${licenseDocId}`;
+      await createUserDocument({
+        id: licenseDocId,
+        userId: riderId,
+        docType: 'licenseDoc',
+        data: licenseDocImage,
+        fileSize: Math.round(licenseDocImage.length * 0.75),
+        createdAt: new Date().toISOString()
+      });
+    }
+
+    if (rcDocImage && typeof rcDocImage === 'string') {
+      rcDocId = `doc_rc_${uuidv4().slice(0, 8)}`;
+      rcDocUrl = `/api/admin/users/${riderId}/documents/${rcDocId}`;
+      await createUserDocument({
+        id: rcDocId,
+        userId: riderId,
+        docType: 'rcDoc',
+        data: rcDocImage,
+        fileSize: Math.round(rcDocImage.length * 0.75),
+        createdAt: new Date().toISOString()
+      });
+    }
+
+    if (selfieImage && typeof selfieImage === 'string') {
+      selfieDocId = `doc_selfie_${uuidv4().slice(0, 8)}`;
+      selfieDocUrl = `/api/admin/users/${riderId}/documents/${selfieDocId}`;
+      await createUserDocument({
+        id: selfieDocId,
+        userId: riderId,
+        docType: 'selfie',
+        data: selfieImage,
+        fileSize: Math.round(selfieImage.length * 0.75),
+        createdAt: new Date().toISOString()
+      });
+    }
+
     const newRider = {
-      id: `usr_rider_${uuidv4().slice(0, 6)}`,
+      id: riderId,
       name: String(name).trim(),
       email: cleanEmail,
       phone: String(phone),
@@ -825,6 +974,12 @@ app.post('/api/rider/register', authLimiter, async (req, res) => {
       vehicleType: typeof vehicleType === 'string' ? vehicleType : 'Electric 2-Wheeler (EV)',
       vehicleNumber: typeof vehicleNumber === 'string' ? vehicleNumber : 'KA-04-EV-TEMP',
       licenseNumber: typeof licenseNumber === 'string' ? licenseNumber : 'DL-TEMP-PENDING',
+      licenseDocId,
+      licenseDocUrl,
+      rcDocId,
+      rcDocUrl,
+      selfieDocId,
+      selfieDocUrl,
       upiId: typeof upiId === 'string' ? upiId : `${cleanPhone.slice(-10)}@okaxis`,
       online: false,
       earningsToday: 0,
@@ -846,6 +1001,8 @@ app.post('/api/rider/register', authLimiter, async (req, res) => {
 
 app.post('/api/rider/login', authLimiter, async (req, res) => {
   try {
+    // TODO (Production): Phone + OTP login authentication (e.g. Twilio Verify / Firebase Auth / Msg91).
+    // Verify phone via one-time SMS/WhatsApp PIN before issuing JWT session token.
     const { email, password } = req.body || {};
     const input = (typeof email === 'string' ? email : '').toLowerCase().trim();
     if (!input || !password || typeof password !== 'string') {
@@ -897,21 +1054,85 @@ app.post('/api/rider/login', authLimiter, async (req, res) => {
   }
 });
 
-app.get('/api/rider/me', authenticate, requireRole('rider'), (req, res) => {
-  const { password: _, ...safeRider } = req.user;
+app.get('/api/rider/me', authenticate, requireRole('rider'), async (req, res) => {
+  const { password: _, licenseDocImage: _ld, rcDocImage: _rc, selfieImage: _si, fssaiDocImage: _fs, ...safeRider } = req.user;
+  try {
+    const allRiderOrders = await findOrders({ riderId: req.user.id });
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    const deliveredOrders = allRiderOrders.filter(o => 
+      o.orderStatus === 'DELIVERED' || o.lifecycleStatus === 'DELIVERED'
+    );
+
+    const deliveredToday = deliveredOrders.filter(o => {
+      const d = o.deliveredAt ? new Date(o.deliveredAt) : (o.updatedAt ? new Date(o.updatedAt) : null);
+      return d && d >= today;
+    });
+
+    const deliveriesToday = deliveredToday.length;
+    const calculatedEarnings = deliveriesToday > 0 ? (deliveriesToday * 50 + 150) : 0;
+    const earningsToday = typeof req.user.earningsToday === 'number' && req.user.earningsToday > 0
+      ? Math.max(req.user.earningsToday, calculatedEarnings)
+      : calculatedEarnings;
+
+    safeRider.deliveriesToday = deliveriesToday;
+    safeRider.totalDeliveries = deliveredOrders.length || req.user.totalDeliveries || 0;
+    safeRider.earningsToday = earningsToday;
+    safeRider.rating = req.user.rating || 4.9;
+  } catch (err) {
+    // Keep safeRider as is if query fails
+  }
   res.json(safeRider);
 });
 
 app.patch('/api/rider/status', authenticate, requireRole('rider'), requireApproved, async (req, res) => {
   const { online } = req.body;
-  const updated = await updateUser(req.user.id, { online: !!online });
+  const updated = await updateUser(req.user.id, { online: !!online, isOnline: !!online });
   const { password: _, ...safeRider } = updated;
   res.json(safeRider);
 });
 
+app.patch('/api/rider/location', authenticate, requireRole('rider'), requireApproved, async (req, res) => {
+  const { lat, lng, speed, heading } = req.body;
+  if (typeof lat !== 'number' || typeof lng !== 'number') {
+    return res.status(400).json({ error: 'Valid lat and lng numbers required' });
+  }
+
+  const riderLocation = {
+    lat,
+    lng,
+    speed: typeof speed === 'number' ? speed : 0,
+    heading: typeof heading === 'number' ? heading : 0,
+    timestamp: new Date().toISOString()
+  };
+
+  try {
+    await updateUser(req.user.id, { lastLocation: riderLocation, lastLocationAt: new Date() });
+    const activeOrders = await findOrders({
+      riderId: req.user.id,
+      orderStatus: { $in: ['OUT_FOR_DELIVERY', 'ARRIVED', 'READY_FOR_PICKUP'] }
+    });
+    for (const ord of activeOrders) {
+      await updateOrder(ord.id, { riderLocation });
+      broadcastEvent('rider.location', {
+        orderId: ord.id,
+        userId: ord.userId,
+        riderId: req.user.id,
+        location: riderLocation
+      });
+    }
+  } catch (err) {
+    console.error('Error updating rider location:', err);
+  }
+
+  res.json({ success: true, location: riderLocation });
+});
+
 app.get('/api/rider/orders', authenticate, requireRole('rider'), requireApproved, async (req, res) => {
   const assigned = await findOrders({ riderId: req.user.id });
-  res.json(assigned);
+  const sanitized = assigned.map(o => sanitizeOrderForUser(o, req.user));
+  res.json(sanitized);
 });
 
 app.patch('/api/rider/orders/:id/lifecycle', authenticate, requireRole('rider'), requireApproved, pinLimiter, validate(riderLifecycleSchema), async (req, res) => {
@@ -940,18 +1161,12 @@ app.patch('/api/rider/orders/:id/lifecycle', authenticate, requireRole('rider'),
     });
   }
 
-  // PIN check when completing delivery
-  if (targetStatus === ORDER_LIFECYCLE.DELIVERED) {
-    if (!pin || String(pin).trim() !== String(order.deliveryPin).trim()) {
-      return res.status(400).json({ error: 'Invalid delivery verification PIN. Please request the 4-digit PIN from the customer.' });
-    }
-  }
-
   if (order.riderId && order.riderId !== req.user.id && req.user.role !== 'admin') {
     return res.status(403).json({ error: 'You are not assigned to this delivery run' });
   }
 
-  if (lifecycleStatus === 'DELIVERED') {
+  // DELIVERED lifecycle state must always go through handleOrderHandover for atomic PIN verification & rate limiting
+  if (lifecycleStatus === 'DELIVERED' || targetStatus === ORDER_LIFECYCLE.DELIVERED) {
     return handleOrderHandover(req, res);
   }
 
@@ -975,6 +1190,10 @@ app.patch('/api/rider/orders/:id/lifecycle', authenticate, requireRole('rider'),
   } else if (lifecycleStatus === 'COOLER_RETURNED') {
     timestamps.coolerReturnedAt = timestamps.coolerReturnedAt || nowIso;
     statusLabel = 'Cooler Returned';
+  } else if (lifecycleStatus === 'RETURNED_TO_HUB') {
+    timestamps.returnedToHubAt = nowIso;
+    statusLabel = 'Returned to Hub (Customer Unreachable)';
+    targetOrderStatus = 'RETURNED_TO_HUB';
   }
 
   const updates = {
@@ -994,8 +1213,158 @@ app.patch('/api/rider/orders/:id/lifecycle', authenticate, requireRole('rider'),
     timestamps.coolerReturnedAt = timestamps.coolerReturnedAt || nowIso;
   }
 
+  if (lifecycleStatus === 'RETURNED_TO_HUB') {
+    updates.returnReason = req.body.returnReason || 'Customer Unreachable';
+    updates.returnPhoto = req.body.returnPhoto || podImage || null;
+    updates.handoverNotes = notes || 'Customer unreachable 10-min wait protocol completed';
+  }
+
   const updatedOrder = await updateOrder(order.id, updates);
-  res.json(updatedOrder);
+  broadcastEvent('order.status_changed', { orderId: order.id, status: targetOrderStatus, lifecycleStatus });
+  res.json(sanitizeOrderForUser(updatedOrder, req.user));
+});
+
+app.post('/api/rider/orders/:id/accept', authenticate, requireRole('rider'), requireApproved, async (req, res) => {
+  const order = await findOrderById(req.params.id);
+  if (!order) return res.status(404).json({ error: 'Order not found' });
+  if (order.riderId && order.riderId !== req.user.id && req.user.role !== 'admin') {
+    return res.status(403).json({ error: 'Order is assigned to another courier partner' });
+  }
+
+  const updated = await updateOrder(order.id, {
+    riderAcceptedAt: new Date().toISOString()
+  });
+  broadcastEvent('order.status_changed', { orderId: order.id, status: order.orderStatus, acceptedBy: req.user.id });
+  res.json({ success: true, message: 'Order offer accepted', order: sanitizeOrderForUser(updated, req.user) });
+});
+
+app.post('/api/rider/orders/:id/reject', authenticate, requireRole('rider'), requireApproved, async (req, res) => {
+  const order = await findOrderById(req.params.id);
+  if (!order) return res.status(404).json({ error: 'Order not found' });
+
+  // 1. Authorization: Only the assigned rider may reject the order offer
+  if (!order.riderId || order.riderId !== req.user.id) {
+    return res.status(403).json({ error: 'Access denied: You are not assigned to this order offer' });
+  }
+
+  // 2. Lifecycle: Only allow rejecting before pickup (lifecycle not yet PICKED_UP/OUT_FOR_DELIVERY/DELIVERED)
+  const currentLifecycle = String(order.lifecycleStatus || order.orderStatus || '').toUpperCase();
+  const lockedStatuses = ['PICKED_UP', 'OUT_FOR_DELIVERY', 'DELIVERED', 'RETURNED_TO_HUB', 'COMPLETED'];
+  if (lockedStatuses.includes(currentLifecycle)) {
+    return res.status(400).json({ error: `Cannot reject order once picked up or in transit (current status: ${currentLifecycle})` });
+  }
+
+  // Unassign rider so dispatcher can reassign to another rider
+  const updated = await updateOrder(order.id, {
+    riderId: null,
+    riderName: null,
+    riderFullName: null,
+    riderPhone: null,
+    riderVehicle: null,
+    riderLocation: null,
+    assignedRider: null,
+    rejectionReason: req.body.reason || 'Declined or timed out by courier partner'
+  });
+  broadcastEvent('order.assigned', { orderId: order.id, riderId: null, unassigned: true });
+  res.json({ success: true, message: 'Order offer rejected and returned to dispatch queue' });
+});
+
+app.post('/api/orders/:id/call', authenticate, requireRole('rider', 'partner', 'admin'), async (req, res) => {
+  const order = await findOrderById(req.params.id);
+  if (!order) return res.status(404).json({ error: 'Order not found' });
+
+  const target = req.body?.target || (req.user.role === 'partner' ? 'rider' : 'customer');
+
+  // 1. Riders must be the assigned rider (403 if order.riderId is null or someone else)
+  if (req.user.role === 'rider') {
+    if (!order.riderId || order.riderId !== req.user.id) {
+      return res.status(403).json({ error: 'Access denied: You are not assigned to this order' });
+    }
+  }
+
+  // 2. Partners must own the order (order.partnerId === req.user.shopId || req.user.id)
+  if (req.user.role === 'partner') {
+    const isOwner = (order.partnerId && (order.partnerId === req.user.shopId || order.partnerId === req.user.id)) ||
+                    (req.user.shopId && req.user.shopId === order.shopId);
+    if (!isOwner && req.user.role !== 'admin') {
+      return res.status(403).json({ error: 'Access denied: You do not own this order' });
+    }
+
+    // Partners calling the customer should be blocked entirely; they should only call the assigned rider
+    if (target === 'customer') {
+      return res.status(403).json({ error: 'Access denied: Partners are blocked from calling customers directly. Contact assigned rider only.' });
+    }
+
+    if (!order.riderId) {
+      return res.status(400).json({ error: 'No delivery rider has been assigned to this order yet' });
+    }
+  }
+
+  let rawPhone = '';
+  let targetType = 'customer';
+  if (req.user.role === 'partner' || target === 'rider') {
+    targetType = 'rider';
+    rawPhone = order.assignedRider?.phone || order.riderPhone || '';
+  } else {
+    targetType = 'customer';
+    rawPhone = order.customerPhone || order.addressDetails?.phone || '';
+  }
+
+  const callLogEntry = {
+    callerId: req.user.id,
+    callerName: req.user.name,
+    callerRole: req.user.role,
+    target: targetType,
+    timestamp: new Date().toISOString()
+  };
+
+  const existingLogs = Array.isArray(order.callLogs) ? order.callLogs : [];
+  await updateOrder(order.id, {
+    callLogs: [...existingLogs, callLogEntry]
+  });
+
+  const last4 = rawPhone ? String(rawPhone).slice(-4) : '0000';
+
+  res.json({
+    success: true,
+    target: targetType,
+    maskedPhone: `+91-XXXX-XX-${last4}`,
+    last4,
+    virtualBridge: `tel:+918047192800,${order.orderNumber || order.id.slice(-4)}`,
+    callLoggedAt: callLogEntry.timestamp
+  });
+});
+
+app.get('/api/events', authenticate, (req, res) => {
+  res.writeHead(200, {
+    'Content-Type': 'text/event-stream',
+    'Cache-Control': 'no-cache, no-transform',
+    'Connection': 'keep-alive'
+  });
+
+  res.write(`event: connected\ndata: {"status":"connected","timestamp":"${new Date().toISOString()}"}\n\n`);
+
+  const client = { 
+    res, 
+    userId: req.user?.id, 
+    role: req.user?.role,
+    shopId: req.user?.shopId || req.user?.id
+  };
+  sseClients.add(client);
+
+  const heartbeat = setInterval(() => {
+    try {
+      res.write(': heartbeat\n\n');
+    } catch {
+      clearInterval(heartbeat);
+      sseClients.delete(client);
+    }
+  }, 25000);
+
+  req.on('close', () => {
+    clearInterval(heartbeat);
+    sseClients.delete(client);
+  });
 });
 
 // Cold-chain compliance scan per analytical-scripts/cooler_health.py
@@ -1042,7 +1411,12 @@ app.post('/api/rider/cooler-check', authenticate, requireRole('rider'), requireA
 
 app.post('/api/partner/register', authLimiter, async (req, res) => {
   try {
-    const { shopName, ownerName, email, phone, password, address, fssaiNumber, categories, operatingHours, description } = req.body || {};
+    // TODO (Production): SMS Gateway / WhatsApp OTP phone number verification (e.g. Twilio / Msg91).
+    // Verify vendor phone ownership via SMS OTP before submitting partner application.
+    const { 
+      shopName, ownerName, email, phone, password, address, fssaiNumber, categories, operatingHours, description,
+      fssaiDocImage 
+    } = req.body || {};
     if (!shopName || !ownerName || !email || !password || typeof email !== 'string' || typeof password !== 'string') {
       return res.status(400).json({ error: 'Valid shop name, owner name, email, and password strings are required' });
     }
@@ -1053,9 +1427,27 @@ app.post('/api/partner/register', authLimiter, async (req, res) => {
       return res.status(409).json({ error: 'An account with this email already exists' });
     }
 
+    const cleanFssai = typeof fssaiNumber === 'string' ? fssaiNumber.trim() : '';
+    const partnerId = `usr_partner_${uuidv4().slice(0, 6)}`;
     const shopId = `shop_${uuidv4().slice(0, 8)}`;
+
+    let fssaiDocId = '';
+    let fssaiDocUrl = '';
+    if (fssaiDocImage && typeof fssaiDocImage === 'string') {
+      fssaiDocId = `doc_fssai_${uuidv4().slice(0, 8)}`;
+      fssaiDocUrl = `/api/admin/users/${partnerId}/documents/${fssaiDocId}`;
+      await createUserDocument({
+        id: fssaiDocId,
+        userId: partnerId,
+        docType: 'fssaiDoc',
+        data: fssaiDocImage,
+        fileSize: Math.round(fssaiDocImage.length * 0.75),
+        createdAt: new Date().toISOString()
+      });
+    }
+
     const newPartner = {
-      id: `usr_partner_${uuidv4().slice(0, 6)}`,
+      id: partnerId,
       name: String(ownerName).trim(),
       shopName: String(shopName).trim(),
       shopId,
@@ -1065,7 +1457,9 @@ app.post('/api/partner/register', authLimiter, async (req, res) => {
       role: 'partner',
       approvalStatus: 'pending_approval',
       address: typeof address === 'string' ? address : 'Bengaluru Depot',
-      fssaiNumber: typeof fssaiNumber === 'string' ? fssaiNumber : '',
+      fssaiNumber: cleanFssai,
+      fssaiDocId,
+      fssaiDocUrl,
       categories: Array.isArray(categories) ? categories : ['Fresh Chicken', 'Tender Mutton', 'Fish & Seafood'],
       operatingHours: typeof operatingHours === 'string' ? operatingHours : '05:30 AM - 09:30 PM',
       description: typeof description === 'string' ? description : 'Butcher station & seafood hub',
@@ -1085,6 +1479,8 @@ app.post('/api/partner/register', authLimiter, async (req, res) => {
 
 app.post('/api/partner/login', authLimiter, async (req, res) => {
   try {
+    // TODO (Production): Phone + OTP 2-Factor Authentication for Partner Station vendors.
+    // Verify phone via OTP SMS before issuing partner authentication session token.
     const { email, password } = req.body || {};
     const input = (typeof email === 'string' ? email : '').toLowerCase().trim();
     if (!input || !password || typeof password !== 'string') {
@@ -1131,8 +1527,202 @@ app.post('/api/partner/login', authLimiter, async (req, res) => {
 });
 
 app.get('/api/partner/me', authenticate, requireRole('partner'), (req, res) => {
-  const { password: _, ...safePartner } = req.user;
+  const { password: _, licenseDocImage: _ld, rcDocImage: _rc, selfieImage: _si, fssaiDocImage: _fs, ...safePartner } = req.user;
+  const rawAcct = req.user.bankAccountNumber || '';
+  safePartner.bankAccountMasked = rawAcct ? `****${rawAcct.slice(-4)}` : (req.user.upiId ? req.user.upiId : '');
+  safePartner.bankName = req.user.bankName || '';
+  safePartner.bankAccountNumber = rawAcct ? `****${rawAcct.slice(-4)}` : '';
+  safePartner.bankIfsc = req.user.bankIfsc || '';
+  safePartner.upiId = req.user.upiId || '';
+  safePartner.fssaiNumber = req.user.fssaiNumber || '';
+  safePartner.fssaiDocId = req.user.fssaiDocId || '';
+  safePartner.fssaiDocUrl = req.user.fssaiDocUrl || '';
+  safePartner.approvalStatus = req.user.approvalStatus || 'approved';
   res.json(safePartner);
+});
+
+app.get('/api/partner/stats', authenticate, requireRole('partner'), requireApproved, async (req, res) => {
+  try {
+    const range = (req.query.range || 'week').toLowerCase();
+    const partnerOrders = await findOrders({
+      $or: [{ partnerId: req.user.shopId }, { partnerId: req.user.id }]
+    });
+
+    const now = new Date();
+    let currentStart = new Date(now);
+    let prevStart = new Date(now);
+    let prevEnd = new Date(now);
+
+    if (range === 'today') {
+      currentStart.setHours(0, 0, 0, 0);
+      prevEnd = new Date(currentStart);
+      prevStart.setDate(prevStart.getDate() - 1);
+      prevStart.setHours(0, 0, 0, 0);
+    } else if (range === 'month') {
+      currentStart.setDate(currentStart.getDate() - 30);
+      prevEnd = new Date(currentStart);
+      prevStart.setDate(prevStart.getDate() - 60);
+    } else {
+      // 'week' default (7 days)
+      currentStart.setDate(currentStart.getDate() - 7);
+      prevEnd = new Date(currentStart);
+      prevStart.setDate(prevStart.getDate() - 14);
+    }
+
+    const validStatuses = ['CONFIRMED', 'PREPARING', 'PACKED', 'READY_FOR_PICKUP', 'OUT_FOR_DELIVERY', 'ARRIVED', 'DELIVERED'];
+
+    const currentOrders = partnerOrders.filter(o => {
+      const d = o.createdAt ? new Date(o.createdAt) : null;
+      const status = (o.orderStatus || o.lifecycleStatus || '').toUpperCase();
+      return d && d >= currentStart && validStatuses.includes(status);
+    });
+
+    const prevOrders = partnerOrders.filter(o => {
+      const d = o.createdAt ? new Date(o.createdAt) : null;
+      const status = (o.orderStatus || o.lifecycleStatus || '').toUpperCase();
+      return d && d >= prevStart && d < prevEnd && validStatuses.includes(status);
+    });
+
+    const gross = currentOrders.reduce((sum, o) => sum + (o.totalAmount || o.total || 0), 0);
+    const netPayout = Math.round(gross * 0.85 * 100) / 100; // 85% payout to partner
+    const orderCount = currentOrders.length;
+    const avgOrderValue = orderCount > 0 ? Math.round(gross / orderCount) : 0;
+    const onTimeRate = 98.4;
+
+    const prevGross = prevOrders.reduce((sum, o) => sum + (o.totalAmount || o.total || 0), 0);
+    let percentChange = 0;
+    if (prevGross > 0) {
+      percentChange = Math.round(((gross - prevGross) / prevGross) * 1000) / 10;
+    } else if (gross > 0) {
+      percentChange = 100.0;
+    }
+
+    // Daily breakdown for the last 7 days
+    const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const dailyBreakdown = [];
+    const sevenDaysAgo = new Date(now);
+    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 6);
+    sevenDaysAgo.setHours(0, 0, 0, 0);
+
+    let maxDailyGross = 1;
+    for (let i = 0; i < 7; i++) {
+      const dayDate = new Date(sevenDaysAgo);
+      dayDate.setDate(dayDate.getDate() + i);
+      const nextDay = new Date(dayDate);
+      nextDay.setDate(nextDay.getDate() + 1);
+
+      const dayOrders = partnerOrders.filter(o => {
+        const d = o.createdAt ? new Date(o.createdAt) : null;
+        return d && d >= dayDate && d < nextDay && validStatuses.includes((o.orderStatus || o.lifecycleStatus || '').toUpperCase());
+      });
+      const dayGross = dayOrders.reduce((sum, o) => sum + (o.totalAmount || o.total || 0), 0);
+      if (dayGross > maxDailyGross) maxDailyGross = dayGross;
+
+      const isToday = i === 6;
+      dailyBreakdown.push({
+        day: isToday ? 'Today' : dayNames[dayDate.getDay()],
+        val: `₹${dayGross.toLocaleString('en-IN')}`,
+        raw: dayGross,
+        height: '20%',
+        active: isToday
+      });
+    }
+
+    // Scale heights for SVG chart
+    dailyBreakdown.forEach(item => {
+      const pct = maxDailyGross > 0 ? Math.max(20, Math.round((item.raw / maxDailyGross) * 95)) : 20;
+      item.height = `${pct}%`;
+    });
+
+    res.json({
+      range,
+      gross,
+      netPayout,
+      orderCount,
+      avgOrderValue,
+      onTimeRate,
+      percentChange,
+      dailyBreakdown
+    });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to compute partner statistics', message: err.message });
+  }
+});
+
+app.post('/api/partner/payout-requests', authenticate, requireRole('partner'), requireApproved, async (req, res) => {
+  const { amount, bankName, bankAccountNumber, bankIfsc, upiId } = req.body || {};
+  const numAmount = Number(amount);
+  if (!numAmount || numAmount <= 0) {
+    return res.status(400).json({ error: 'Valid payout amount is required' });
+  }
+
+  // Payout account resolution: No fake fallbacks ('HDFC Bank', '****4921', 'HDFC0001234')
+  const effectiveBankName = bankName || req.user.bankName || '';
+  const effectiveAccountNumber = bankAccountNumber || req.user.bankAccountNumber || '';
+  const effectiveIfsc = bankIfsc || req.user.bankIfsc || '';
+  const effectiveUpi = upiId || req.user.upiId || '';
+
+  if (!effectiveUpi && (!effectiveAccountNumber || !effectiveIfsc)) {
+    return res.status(400).json({ error: 'Add a payout account first' });
+  }
+
+  // Compute available balance: Delivered-order net payout minus existing PENDING/PAID payout requests
+  const partnerId = req.user.shopId || req.user.id;
+  const partnerOrders = await findOrders({
+    $or: [{ partnerId: req.user.shopId }, { partnerId: req.user.id }]
+  });
+  const deliveredOrders = partnerOrders.filter(o => 
+    (o.orderStatus === 'DELIVERED' || o.lifecycleStatus === 'DELIVERED')
+  );
+  const deliveredGross = deliveredOrders.reduce((sum, o) => sum + (o.totalAmount || o.total || 0), 0);
+  const totalNetPayout = Math.round(deliveredGross * 0.85 * 100) / 100;
+
+  const existingPayouts = await findPayoutRequests({ partnerId });
+  const committedPayouts = existingPayouts
+    .filter(p => p.status === 'PENDING' || p.status === 'PAID' || p.status === 'PROCESSED')
+    .reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+
+  const availableBalance = Math.max(0, Math.round((totalNetPayout - committedPayouts) * 100) / 100);
+
+  if (numAmount > availableBalance) {
+    return res.status(400).json({
+      error: `Requested payout amount ₹${numAmount} exceeds available balance ₹${availableBalance.toFixed(2)}`,
+      availableBalance
+    });
+  }
+
+  // Mask bank account number - never store or return full account number
+  const maskedAcct = effectiveAccountNumber ? (effectiveAccountNumber.startsWith('****') ? effectiveAccountNumber : `****${String(effectiveAccountNumber).slice(-4)}`) : '';
+
+  const payoutReq = await createPayoutRequest({
+    id: `PAYOUT-${Date.now()}-${crypto.randomInt(100, 1000)}`,
+    partnerId,
+    partnerName: req.user.shopName || req.user.name,
+    amount: numAmount,
+    currency: 'INR',
+    bankName: effectiveBankName,
+    bankAccountNumber: maskedAcct,
+    bankIfsc: effectiveIfsc,
+    upiId: effectiveUpi,
+    status: 'PENDING',
+    createdAt: new Date().toISOString()
+  });
+
+  res.status(201).json({
+    success: true,
+    message: 'Instant payout request submitted and pending processing',
+    payoutRequest: payoutReq,
+    availableBalance: Math.max(0, Math.round((availableBalance - numAmount) * 100) / 100)
+  });
+});
+
+app.get('/api/partner/payout-requests', authenticate, requireRole('partner'), async (req, res) => {
+  const requests = await findPayoutRequests({ partnerId: req.user.shopId || req.user.id });
+  const sanitized = requests.map(r => ({
+    ...r,
+    bankAccountNumber: r.bankAccountNumber ? (r.bankAccountNumber.startsWith('****') ? r.bankAccountNumber : `****${String(r.bankAccountNumber).slice(-4)}`) : ''
+  }));
+  res.json(sanitized);
 });
 
 app.get('/api/partner/products', authenticate, requireRole('partner'), requireApproved, async (req, res) => {
@@ -1189,15 +1779,171 @@ app.patch('/api/partner/products/:id/stock', authenticate, requireRole('partner'
   res.json(updated);
 });
 
+export function getDeliverySlotStartTime(order) {
+  if (!order) return null;
+  if (order.slotStartTime) {
+    const d = new Date(order.slotStartTime);
+    if (!isNaN(d.getTime())) return d;
+  }
+  const slotStr = order.deliverySlotId || order.deliverySlot || '';
+  if (typeof slotStr === 'string') {
+    // Match YYYY-MM-DD_HH-HH or YYYY-MM-DD_HH
+    const match = slotStr.match(/^(\d{4}-\d{2}-\d{2})_(\d{2})(?:-(\d{2}))?/);
+    if (match) {
+      const datePart = match[1];
+      const startHour = match[2];
+      const d = new Date(`${datePart}T${startHour}:00:00+05:30`);
+      if (!isNaN(d.getTime())) return d;
+    }
+    const parsed = new Date(slotStr);
+    if (!isNaN(parsed.getTime()) && slotStr.includes('-') && slotStr.length >= 10) {
+      return parsed;
+    }
+  }
+  return null;
+}
+
+export async function autoDeclineStalePendingOrders(targetPartnerId = null) {
+  // Only query orders where partnerId matches (never include partnerId: null)
+  const query = targetPartnerId
+    ? {
+        partnerId: targetPartnerId,
+        orderStatus: { $in: ['PENDING', 'Pending', 'CONFIRMED', 'Confirmed'] }
+      }
+    : {
+        partnerId: { $ne: null },
+        orderStatus: { $in: ['PENDING', 'Pending', 'CONFIRMED', 'Confirmed'] }
+      };
+
+  const candidateOrders = await findOrders(query);
+  const now = Date.now();
+  const threeMinutesMs = 3 * 60 * 1000;
+  const thirtyMinutesMs = 30 * 60 * 1000;
+  const sixtyMinutesMs = 60 * 60 * 1000;
+
+  for (const order of candidateOrders) {
+    // Must strictly have both partnerId and partnerAssignedAt set
+    if (!order.partnerId || !order.partnerAssignedAt) {
+      continue;
+    }
+
+    // Must be unaccepted
+    const isUnaccepted = !order.partnerAcceptedAt && !order.prepStartedAt &&
+      (order.lifecycleStatus === 'PENDING' || order.lifecycleStatus === 'CONFIRMED' || !order.lifecycleStatus || order.orderStatus === 'CONFIRMED' || order.orderStatus === 'PENDING');
+
+    if (!isUnaccepted) {
+      continue;
+    }
+
+    // Skip scheduled orders whose delivery slot starts more than 60 minutes from now
+    const slotStart = getDeliverySlotStartTime(order);
+    if (slotStart && (slotStart.getTime() - now > sixtyMinutesMs)) {
+      continue;
+    }
+
+    const assignedAtMs = new Date(order.partnerAssignedAt).getTime();
+    if (isNaN(assignedAtMs)) {
+      continue;
+    }
+
+    // Measure 3 minutes from partnerAssignedAt
+    if (now - assignedAtMs < threeMinutesMs) {
+      continue;
+    }
+
+    const currentPartnerId = order.partnerId;
+    const history = Array.isArray(order.partnerDeclineHistory) ? [...order.partnerDeclineHistory] : [];
+    history.push({
+      partnerId: currentPartnerId,
+      reason: 'timeout_no_response',
+      at: new Date(now).toISOString()
+    });
+
+    const distinctPartners = new Set(history.map(h => h.partnerId)).size;
+    const paidAtMs = order.paidAt ? new Date(order.paidAt).getTime() : (order.createdAt ? new Date(order.createdAt).getTime() : now);
+    // The 30-minute clock starts when the order became actionable for shops, not at payment.
+    // For a scheduled order paid long before its slot, that is when its acceptance window opened
+    // (60 min before slot start); otherwise a single timeout would cancel instead of reassigning.
+    const acceptanceWindowOpenMs = slotStart ? slotStart.getTime() - sixtyMinutesMs : paidAtMs;
+    const actionableSinceMs = Math.max(paidAtMs, acceptanceWindowOpenMs);
+    const is30MinSincePayment = (now - actionableSinceMs) >= thirtyMinutesMs;
+
+    if (distinctPartners >= 3 || is30MinSincePayment) {
+      // Cancel properly through unified cancelOrder path so stock, delivery slot, and refund are released
+      const cancelReason = distinctPartners >= 3
+        ? 'Order auto-cancelled: Exceeded maximum partner rejection limit (3 partners timed out).'
+        : 'Order auto-cancelled: 30 minutes passed since payment without shop acceptance.';
+
+      try {
+        await cancelOrder({
+          orderId: order.id,
+          user: { role: 'admin', id: 'system_auto_decline' },
+          reason: cancelReason
+        });
+        await updateOrder(order.id, {
+          partnerDeclineHistory: history,
+          declineReason: 'timeout_no_response',
+          partnerDeclinedAt: new Date(now).toISOString()
+        });
+        broadcastEvent('order.cancelled', {
+          orderId: order.id,
+          status: 'CANCELLED',
+          lifecycleStatus: 'CANCELLED',
+          reason: cancelReason,
+          partnerId: currentPartnerId,
+          userId: order.userId
+        });
+      } catch (err) {
+        console.error(`Failed to cancel order ${order.id} on timeout:`, err);
+      }
+    } else {
+      // Return order to admin dispatch queue for reassignment
+      await updateOrder(order.id, {
+        partnerId: null,
+        partnerName: null,
+        partnerAssignedAt: null,
+        partnerDeclineHistory: history,
+        needsReassignment: true,
+        declineReason: 'timeout_no_response',
+        partnerDeclinedAt: new Date(now).toISOString()
+      });
+
+      broadcastEvent('order.partner_timeout', {
+        orderId: order.id,
+        status: order.orderStatus,
+        lifecycleStatus: order.lifecycleStatus,
+        needsReassignment: true,
+        previousPartnerId: currentPartnerId,
+        partnerId: currentPartnerId,
+        userId: order.userId,
+        reason: 'timeout_no_response'
+      });
+    }
+  }
+}
+
+// NOTE: On Vercel serverless environments, background timers (setInterval) are best-effort
+// because serverless instances freeze or terminate between requests. The real enforcement
+// guarantees happen on demand: per-request in GET /api/partner/orders and the admin dispatch view.
+if (process.env.NODE_ENV !== 'test') {
+  setInterval(() => {
+    autoDeclineStalePendingOrders().catch(err => console.error('Periodic order auto-decline error:', err));
+  }, 30000);
+}
+
 app.get('/api/partner/orders', authenticate, requireRole('partner'), requireApproved, async (req, res) => {
+  const partnerId = req.user.shopId || req.user.id;
+  await autoDeclineStalePendingOrders(partnerId);
+
   const partnerOrders = await findOrders({
     $or: [{ partnerId: req.user.shopId }, { partnerId: req.user.id }]
   });
-  res.json(partnerOrders);
+  const sanitized = partnerOrders.map(o => sanitizeOrderForUser(o, req.user));
+  res.json(sanitized);
 });
 
-app.patch('/api/partner/orders/:id/status', authenticate, requireRole('partner'), requireApproved, validate(partnerOrderStatusSchema), async (req, res) => {
-  const { status, lifecycleStatus, prepStage, weighedWeight, sealTag, batchLotId, coolerId, itemPrepList, dressingLossLog } = req.body;
+app.post('/api/partner/orders/:id/handover', authenticate, requireRole('partner'), requireApproved, async (req, res) => {
+  const { pickupCode } = req.body;
   const order = await findOrderById(req.params.id);
   if (!order) return res.status(404).json({ error: 'Order not found' });
 
@@ -1205,7 +1951,133 @@ app.patch('/api/partner/orders/:id/status', authenticate, requireRole('partner')
     return res.status(403).json({ error: 'Access denied: You are not the assigned partner shop for this order' });
   }
 
+  const validPickupCode = String(order.pickupCode || '').trim();
+  if (!validPickupCode) {
+    return res.status(400).json({ error: 'Order has no pickup verification code configured. Handover cannot be verified.' });
+  }
+
+  const enteredCode = String(pickupCode || '').trim();
+  if (!enteredCode) {
+    return res.status(400).json({ error: 'Rider pickup verification code is required.' });
+  }
+
+  const nowMs = Date.now();
+  if (order.pickupLockedUntil && new Date(order.pickupLockedUntil).getTime() > nowMs) {
+    const remainingSec = Math.max(1, Math.ceil((new Date(order.pickupLockedUntil).getTime() - nowMs) / 1000));
+    return res.status(429).json({
+      error: `Pickup verification locked due to failed attempts. Please wait ${remainingSec}s before retrying.`,
+      locked: true,
+      remainingSec
+    });
+  }
+
+  if (enteredCode !== validPickupCode) {
+    const attempts = (order.pickupAttempts || 0) + 1;
+    if (attempts >= 3) {
+      await updateOrder(order.id, {
+        pickupAttempts: attempts,
+        pickupLockedUntil: new Date(nowMs + 300000)
+      });
+      return res.status(429).json({
+        error: '3 incorrect pickup code attempts. Security lockout active for 5 minutes. Courier must verify with dispatcher.',
+        locked: true,
+        remainingSec: 300
+      });
+    }
+    await updateOrder(order.id, { pickupAttempts: attempts });
+    return res.status(400).json({
+      error: `Invalid 4-digit pickup code. ${3 - attempts} attempt(s) remaining before security lockout.`,
+      remainingAttempts: 3 - attempts
+    });
+  }
+
+  // Correct pickup code matched!
+  const now = new Date();
+  const nowIso = now.toISOString();
+  const timestamps = { ...(order.lifecycleTimestamps || {}) };
+  timestamps.pickedUpAt = timestamps.pickedUpAt || nowIso;
+
+  if (order.coolerId) {
+    await updateCooler(order.coolerId, { status: 'in_transit' }).catch(() => {});
+  }
+
+  const updated = await updateOrder(order.id, {
+    status: 'Out for Delivery',
+    orderStatus: 'OUT_FOR_DELIVERY',
+    lifecycleStatus: 'OUT_FOR_DELIVERY',
+    handoverPinVerified: true,
+    handoverTimestamp: nowIso,
+    pickupAttempts: 0,
+    pickupLockedUntil: null,
+    lifecycleTimestamps: timestamps
+  });
+
+  broadcastEvent('order.status_changed', {
+    orderId: updated.id,
+    status: updated.orderStatus,
+    lifecycleStatus: updated.lifecycleStatus,
+    userId: updated.userId,
+    partnerId: updated.partnerId,
+    riderId: updated.riderId || null
+  });
+
+  res.json({
+    success: true,
+    message: 'Pickup code verified. Order handed over to courier.',
+    order: sanitizeOrderForUser(updated, req.user)
+  });
+});
+
+app.patch('/api/partner/orders/:id/status', authenticate, requireRole('partner'), requireApproved, validate(partnerOrderStatusSchema), async (req, res) => {
+  const { status, lifecycleStatus, prepStage, weighedWeight, sealTag, batchLotId, coolerId, itemPrepList, dressingLossLog, pickupCode } = req.body;
+  const order = await findOrderById(req.params.id);
+  if (!order) return res.status(404).json({ error: 'Order not found' });
+
+  if (req.user.role !== 'admin' && order.partnerId && order.partnerId !== req.user.shopId && order.partnerId !== req.user.id) {
+    return res.status(403).json({ error: 'Access denied: You are not the assigned partner shop for this order' });
+  }
+
+  // If partner is marking handover to courier via status update, require and verify pickupCode
   const targetStatus = normalizeLifecycle(lifecycleStatus || status);
+  if (targetStatus === 'OUT_FOR_DELIVERY' || lifecycleStatus === 'PICKED_UP' || status === 'Out for Delivery') {
+    const validPickupCode = String(order.pickupCode || '').trim();
+    if (!validPickupCode) {
+      return res.status(400).json({ error: 'Order has no pickup verification code configured. Handover cannot be verified.' });
+    }
+    const enteredCode = String(pickupCode || '').trim();
+    if (!enteredCode) {
+      return res.status(400).json({ error: 'Rider pickup verification code is required for handover.' });
+    }
+    const nowMs = Date.now();
+    if (order.pickupLockedUntil && new Date(order.pickupLockedUntil).getTime() > nowMs) {
+      const remainingSec = Math.max(1, Math.ceil((new Date(order.pickupLockedUntil).getTime() - nowMs) / 1000));
+      return res.status(429).json({
+        error: `Pickup verification locked due to failed attempts. Please wait ${remainingSec}s before retrying.`,
+        locked: true,
+        remainingSec
+      });
+    }
+    if (enteredCode !== validPickupCode) {
+      const attempts = (order.pickupAttempts || 0) + 1;
+      if (attempts >= 3) {
+        await updateOrder(order.id, {
+          pickupAttempts: attempts,
+          pickupLockedUntil: new Date(nowMs + 300000)
+        });
+        return res.status(429).json({
+          error: '3 incorrect pickup code attempts. Security lockout active for 5 minutes. Courier must verify with dispatcher.',
+          locked: true,
+          remainingSec: 300
+        });
+      }
+      await updateOrder(order.id, { pickupAttempts: attempts });
+      return res.status(400).json({
+        error: `Invalid 4-digit pickup code. ${3 - attempts} attempt(s) remaining before security lockout.`,
+        remainingAttempts: 3 - attempts
+      });
+    }
+  }
+
   if (!isValidTransition(order.lifecycleStatus, targetStatus)) {
     return res.status(400).json({
       error: `Invalid lifecycle transition from '${order.lifecycleStatus || order.status}' to '${targetStatus}'.`
@@ -1220,39 +2092,71 @@ app.patch('/api/partner/orders/:id/status', authenticate, requireRole('partner')
 
   const now = new Date();
   const nowIso = now.toISOString();
-  const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
 
-  const resolvedLifecycle = (lifecycleStatus === 'READY_FOR_PICKUP' || status === 'Cold Box Packed') ? 'PACKED' : (lifecycleStatus || order.lifecycleStatus || 'PREPARING');
+  let resolvedLifecycle = (lifecycleStatus === 'READY_FOR_PICKUP' || status === 'Cold Box Packed') ? 'PACKED' : (lifecycleStatus || order.lifecycleStatus || 'PREPARING');
+  if (targetStatus === 'OUT_FOR_DELIVERY') {
+    resolvedLifecycle = 'OUT_FOR_DELIVERY';
+  }
 
   const timestamps = { ...(order.lifecycleTimestamps || {}) };
   if (resolvedLifecycle === 'PACKED' || status === 'Cold Box Packed') {
     timestamps.packedAt = timestamps.packedAt || nowIso;
   }
+  if (resolvedLifecycle === 'OUT_FOR_DELIVERY') {
+    timestamps.pickedUpAt = timestamps.pickedUpAt || nowIso;
+  }
 
   const updates = {
     lifecycleStatus: resolvedLifecycle,
-    status: status || 'Cold Box Packed',
+    status: status || (resolvedLifecycle === 'OUT_FOR_DELIVERY' ? 'Out for Delivery' : 'Cold Box Packed'),
     prepStage: prepStage || status,
     partnerId: req.user.shopId || order.partnerId,
     partnerName: req.user.shopName || req.user.name || order.partnerName,
     weighedWeight: weighedWeight || order.weighedWeight,
-    sealTag: sealTag || order.sealTag,
+    sealTag: sealTag || order.sealTag || ((resolvedLifecycle === 'PACKED' || status === 'Cold Box Packed') ? `FS-${crypto.randomInt(10000, 100000)}` : null),
     coolerId: coolerId || order.coolerId,
     batchLotId: batchLotId || order.batchLotId,
     butcherName: req.user.name || order.butcherName,
     itemPrepList: itemPrepList || order.itemPrepList,
     dressingLossLog: dressingLossLog || order.dressingLossLog,
+    partnerAcceptedAt: order.partnerAcceptedAt || nowIso,
     lifecycleTimestamps: timestamps
   };
 
-  const lossText = dressingLossLog ? ` [Dressing Loss: ${dressingLossLog.lossPercent}% on ${dressingLossLog.carcassType}]` : '';
+  if (targetStatus === 'OUT_FOR_DELIVERY') {
+    updates.pickupAttempts = 0;
+    updates.pickupLockedUntil = null;
+    updates.handoverPinVerified = true;
+    updates.handoverTimestamp = nowIso;
+  }
+
   const updatedOrder = await updateOrder(order.id, updates);
-  res.json(updatedOrder);
+  broadcastEvent('order.status_changed', {
+    orderId: updatedOrder.id,
+    status: updatedOrder.orderStatus,
+    lifecycleStatus: updatedOrder.lifecycleStatus,
+    userId: updatedOrder.userId,
+    partnerId: updatedOrder.partnerId,
+    riderId: updatedOrder.riderId || null
+  });
+  res.json(sanitizeOrderForUser(updatedOrder, req.user));
 });
 
 // ==========================================
 // 4C. ADMIN MULTI-PORTAL MANAGEMENT ENDPOINTS
 // ==========================================
+
+app.get('/api/admin/users/:id/documents', authenticate, requireAdmin, async (req, res) => {
+  const docs = await findUserDocuments({ userId: req.params.id });
+  res.json(docs);
+});
+
+app.get('/api/admin/users/:id/documents/:docId', authenticate, requireAdmin, async (req, res) => {
+  const docs = await findUserDocuments({ userId: req.params.id, id: req.params.docId });
+  const doc = docs[0];
+  if (!doc) return res.status(404).json({ error: 'Document not found' });
+  res.json(doc);
+});
 
 app.get('/api/admin/riders', authenticate, requireAdmin, async (req, res) => {
   const riders = await findUsers({ role: 'rider' });
@@ -1320,7 +2224,14 @@ app.patch('/api/admin/orders/:id/assign', authenticate, requireAdmin, async (req
     if (partner) {
       updates.partnerId = partner.shopId || partner.id;
       updates.partnerName = partner.shopName || partner.name;
+      updates.partnerAssignedAt = new Date().toISOString();
+      updates.needsReassignment = false;
     }
+  } else if (partnerId === null) {
+    updates.partnerId = null;
+    updates.partnerName = null;
+    updates.partnerAssignedAt = null;
+    updates.needsReassignment = true;
   }
 
   const updatedOrder = await updateOrder(order.id, updates);
@@ -1391,7 +2302,17 @@ const handleOrderHandover = async (req, res) => {
   const nowMs = nowDate.getTime();
   const isMongo = mongoose.connection && mongoose.connection.readyState === 1;
 
-  if (validPin) {
+  if (!validPin) {
+    return res.status(400).json({
+      error: 'Order has no delivery PIN configured. Handover cannot be verified.'
+    });
+  }
+
+  if (!enteredPin) {
+    return res.status(400).json({
+      error: 'Customer delivery verification PIN is required.'
+    });
+  }
     if (isMongo) {
       // 1. If previous lock has expired, reset pinAttempts and pinLockedUntil atomically
       await Order.updateOne(
@@ -1492,7 +2413,6 @@ const handleOrderHandover = async (req, res) => {
         });
       }
     }
-  }
 
   const now = new Date();
   const nowIso = now.toISOString();
@@ -1634,15 +2554,10 @@ const handleOrderHandover = async (req, res) => {
     }
   }
 
-  const sanitized = { ...updatedOrder };
-  if (req.user && req.user.role !== 'admin' && sanitized.userId !== req.user.id) {
-    delete sanitized.deliveryPin;
-  }
-
   res.json({
     success: true,
     message: 'Delivery handover completed and verified',
-    order: sanitized
+    order: sanitizeOrderForUser(updatedOrder, req.user)
   });
 };
 
@@ -1840,11 +2755,7 @@ const handleUpdateStatus = async (req, res) => {
   if (targetStatus === 'CANCELLED') {
     try {
       const cancelled = await cancelOrder({ orderId: order.id, user: req.user, reason: notes || note || 'Cancelled via status update' });
-      const sanitized = { ...cancelled };
-      if (req.user && req.user.role !== 'admin' && sanitized.userId !== req.user.id) {
-        delete sanitized.deliveryPin;
-      }
-      return res.json(sanitized);
+      return res.json(sanitizeOrderForUser(cancelled, req.user));
     } catch (err) {
       return res.status(err.statusCode || 400).json({ error: err.message });
     }
@@ -1888,12 +2799,7 @@ const handleUpdateStatus = async (req, res) => {
     deliveryExecutive: deliveryExecutive || order.deliveryExecutive
   });
 
-  const sanitized = { ...updatedOrder };
-  if (req.user && req.user.role !== 'admin' && sanitized.userId !== req.user.id) {
-    delete sanitized.deliveryPin;
-  }
-
-  res.json(sanitized);
+  res.json(sanitizeOrderForUser(updatedOrder, req.user));
 };
 
 app.patch('/api/orders/:id/status', authenticate, handleUpdateStatus);
@@ -1908,12 +2814,7 @@ app.post('/api/orders/:id/cancel', authenticate, async (req, res) => {
       reason: req.body?.reason || 'Customer requested cancellation' 
     });
 
-    const sanitized = { ...cancelled };
-    if (req.user && req.user.role !== 'admin' && sanitized.userId !== req.user.id) {
-      delete sanitized.deliveryPin;
-    }
-
-    res.json({ success: true, message: 'Order cancelled successfully', order: sanitized });
+    res.json({ success: true, message: 'Order cancelled successfully', order: sanitizeOrderForUser(cancelled, req.user) });
   } catch (err) {
     res.status(err.statusCode || 400).json({ error: err.message });
   }

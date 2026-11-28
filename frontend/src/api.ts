@@ -633,6 +633,10 @@ export const api = {
     return res.json();
   },
 
+  async riderMe(): Promise<any> {
+    return this.getRiderProfile();
+  },
+
   async setRiderOnline(online: boolean): Promise<any> {
     const res = await fetch(`${API_BASE}/rider/status`, {
       method: 'PATCH',
@@ -658,6 +662,49 @@ export const api = {
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
       throw new Error(err.error || 'Failed to update delivery run status');
+    }
+    return res.json();
+  },
+
+  async acceptRiderOrder(orderId: string): Promise<any> {
+    const res = await fetch(`${API_BASE}/rider/orders/${orderId}/accept`, {
+      method: 'POST',
+      headers: getHeaders()
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Failed to accept order offer');
+    }
+    return res.json();
+  },
+
+  async rejectRiderOrder(orderId: string, reason?: string): Promise<any> {
+    const res = await fetch(`${API_BASE}/rider/orders/${orderId}/reject`, {
+      method: 'POST',
+      headers: getHeaders(),
+      body: JSON.stringify({ reason })
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Failed to reject order offer');
+    }
+    return res.json();
+  },
+
+  async logAndInitiateCall(orderId: string): Promise<{
+    success: boolean;
+    maskedPhone: string;
+    last4: string;
+    virtualBridge: string;
+    callLoggedAt: string;
+  }> {
+    const res = await fetch(`${API_BASE}/orders/${orderId}/call`, {
+      method: 'POST',
+      headers: getHeaders()
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Failed to initiate customer call');
     }
     return res.json();
   },
@@ -756,6 +803,10 @@ export const api = {
     return res.json();
   },
 
+  async partnerMe(): Promise<any> {
+    return this.getPartnerProfile();
+  },
+
   async getPartnerProducts(): Promise<any[]> {
     const res = await fetch(`${API_BASE}/partner/products`, { headers: getHeaders() });
     if (!res.ok) throw new Error('Failed to fetch shop inventory');
@@ -801,6 +852,66 @@ export const api = {
       const err = await res.json().catch(() => ({}));
       throw new Error(err.error || 'Failed to update butcher order status');
     }
+    return res.json();
+  },
+
+  async handoverPartnerOrder(orderId: string, data: { pickupCode: string }): Promise<any> {
+    const res = await fetch(`${API_BASE}/partner/orders/${orderId}/handover`, {
+      method: 'POST',
+      headers: getHeaders(),
+      body: JSON.stringify(data)
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      const errorObj: any = new Error(err.error || 'Failed to verify rider pickup code');
+      if (err.remainingAttempts !== undefined) errorObj.remainingAttempts = err.remainingAttempts;
+      if (err.remainingSec !== undefined) errorObj.remainingSec = err.remainingSec;
+      throw errorObj;
+    }
+    return res.json();
+  },
+
+  async getPartnerStats(range: 'today' | 'week' | 'month' = 'week'): Promise<{
+    range: string;
+    gross: number;
+    netPayout: number;
+    orderCount: number;
+    avgOrderValue: number;
+    onTimeRate: number;
+    percentChange: number;
+    dailyBreakdown: Array<{ day: string; val: string; height: string; active: boolean; raw: number }>;
+  }> {
+    const res = await fetch(`${API_BASE}/partner/stats?range=${range}`, { headers: getHeaders() });
+    if (!res.ok) throw new Error('Failed to fetch partner statistics');
+    return res.json();
+  },
+
+  async createPartnerPayoutRequest(data: { amount: number; bankName?: string; bankAccountNumber?: string; bankIfsc?: string; upiId?: string }): Promise<any> {
+    const res = await fetch(`${API_BASE}/partner/payout-requests`, {
+      method: 'POST',
+      headers: getHeaders(),
+      body: JSON.stringify(data)
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Failed to submit payout request');
+    }
+    return res.json();
+  },
+
+  async getPartnerPayoutRequests(): Promise<any[]> {
+    const res = await fetch(`${API_BASE}/partner/payout-requests`, { headers: getHeaders() });
+    if (!res.ok) throw new Error('Failed to fetch payout requests');
+    return res.json();
+  },
+
+  async updateRiderOnlineLocation(data: { lat: number; lng: number; speed?: number; heading?: number }): Promise<any> {
+    const res = await fetch(`${API_BASE}/rider/location`, {
+      method: 'PATCH',
+      headers: getHeaders(),
+      body: JSON.stringify(data)
+    });
+    if (!res.ok) throw new Error('Failed to stream rider location');
     return res.json();
   },
 

@@ -3,7 +3,12 @@ import assert from 'node:assert';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { execSync } from 'node:child_process';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const PROJECT_ROOT = path.resolve(__dirname, '../..');
 
 process.env.NODE_ENV = 'test';
 process.env.JWT_SECRET = process.env.JWT_SECRET || 'test_jwt_secret_audit_hardening_key_32bytes_long!';
@@ -247,7 +252,7 @@ describe('Phase 5 Honest Data, Claims Enforcement & Telemetry Suite', () => {
   });
 
   it('6. Frontend builds and neither built assets nor index.html contain unapproved banned claims', async () => {
-    const projectRoot = path.resolve('.');
+    const projectRoot = PROJECT_ROOT;
     const claimsPath = path.join(projectRoot, 'docs/CLAIMS_TO_CONFIRM.md');
     const approvedPath = path.join(projectRoot, 'docs/APPROVED_CLAIMS.md');
 
@@ -333,7 +338,7 @@ describe('Phase 5 Honest Data, Claims Enforcement & Telemetry Suite', () => {
   });
 
   it('7. Fails on any numeric temperature literal in frontend source outside tests', () => {
-    const projectRoot = path.resolve('.');
+    const projectRoot = PROJECT_ROOT;
     const srcDir = path.join(projectRoot, 'frontend/src');
     const indexHtml = path.join(projectRoot, 'frontend/index.html');
     const filesToScan = [indexHtml];
@@ -380,7 +385,7 @@ describe('Phase 5 Honest Data, Claims Enforcement & Telemetry Suite', () => {
   });
 
   it('8. Fails on guarantee, SLA, response-time, or minute-based delivery promises', () => {
-    const projectRoot = path.resolve('.');
+    const projectRoot = PROJECT_ROOT;
     const srcDir = path.join(projectRoot, 'frontend/src');
     const distDir = path.join(projectRoot, 'frontend/dist');
     const filesToScan = [path.join(projectRoot, 'frontend/index.html')];
@@ -458,7 +463,7 @@ describe('Phase 5 Honest Data, Claims Enforcement & Telemetry Suite', () => {
   });
 
   it('9. Fails on certification and origin wording even if not in CLAIMS_TO_CONFIRM.md', () => {
-    const projectRoot = path.resolve('.');
+    const projectRoot = PROJECT_ROOT;
     const srcDir = path.join(projectRoot, 'frontend/src');
     const distDir = path.join(projectRoot, 'frontend/dist');
     const filesToScan = [path.join(projectRoot, 'frontend/index.html')];
@@ -513,7 +518,7 @@ describe('Phase 5 Honest Data, Claims Enforcement & Telemetry Suite', () => {
   });
 
   it('10. WhatsApp Chatbot reply texts do not contain unapproved banned claims', async () => {
-    const projectRoot = path.resolve('.');
+    const projectRoot = PROJECT_ROOT;
     const claimsPath = path.join(projectRoot, 'docs/CLAIMS_TO_CONFIRM.md');
     const approvedPath = path.join(projectRoot, 'docs/APPROVED_CLAIMS.md');
 
@@ -577,7 +582,7 @@ describe('Phase 5 Honest Data, Claims Enforcement & Telemetry Suite', () => {
   });
 
   it('11. Backend product data and model defaults do not contain banned claims', async () => {
-    const projectRoot = path.resolve('.');
+    const projectRoot = PROJECT_ROOT;
     const claimsPath = path.join(projectRoot, 'docs/CLAIMS_TO_CONFIRM.md');
     const approvedPath = path.join(projectRoot, 'docs/APPROVED_CLAIMS.md');
 

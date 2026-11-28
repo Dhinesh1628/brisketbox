@@ -85,6 +85,7 @@ const orderSchema = new mongoose.Schema({
       'ARRIVED',
       'DELIVERED',
       'COOLER_RETURNED',
+      'RETURNED_TO_HUB',
       'REFUND_PENDING',
       'REFUND_REQUIRED',
       'REFUNDED',
@@ -108,6 +109,7 @@ const orderSchema = new mongoose.Schema({
       'ARRIVED',
       'DELIVERED',
       'COOLER_RETURNED',
+      'RETURNED_TO_HUB',
       'REFUND_PENDING',
       'REFUND_REQUIRED',
       'REFUNDED',
@@ -149,6 +151,17 @@ const orderSchema = new mongoose.Schema({
   deliveredAt: { type: String, default: null },
   cashCollected: { type: Number, default: 0 },
 
+  // Customer Unreachable & Return to Hub
+  unreachableWaitStartedAt: { type: Date, default: null },
+  callLogs: { type: [mongoose.Schema.Types.Mixed], default: [] },
+  returnReason: { type: String, default: '' },
+  returnPhoto: { type: String, default: null },
+
+  // Shop-to-Rider Pickup Verification Security
+  pickupCode: { type: String, default: '' },
+  pickupAttempts: { type: Number, default: 0 },
+  pickupLockedUntil: { type: Date, default: null },
+
   // Cold Box & Reusable Logistics
   coolerId: { type: String, default: null, index: true },
   coolerModel: { type: String, default: null },
@@ -172,6 +185,11 @@ const orderSchema = new mongoose.Schema({
   deliveryExecutive: { type: String, default: null },
   partnerId: { type: String, default: null, index: true },
   partnerName: { type: String, default: null },
+  partnerAssignedAt: { type: Date, default: null, index: true },
+  partnerAcceptedAt: { type: Date, default: null },
+  partnerDeclinedAt: { type: Date, default: null },
+  partnerDeclineHistory: { type: [mongoose.Schema.Types.Mixed], default: [] },
+  needsReassignment: { type: Boolean, default: false, index: true },
   weighedWeight: { type: Number, default: null },
   batchLotId: { type: String, default: null },
   sealTag: { type: String, default: null },

@@ -21,6 +21,10 @@ export interface User {
   vehicleType?: string;
   vehicleNumber?: string;
   licenseNumber?: string;
+  licenseDocImage?: string;
+  rcDocImage?: string;
+  selfieImage?: string;
+  fssaiDocImage?: string;
   online?: boolean;
   earningsToday?: number;
   deliveriesToday?: number;
@@ -34,6 +38,11 @@ export interface User {
   walletTransactions?: WalletTransaction[];
   activeCoolersCount?: number;
   upiId?: string;
+  bankName?: string;
+  bankAccountNumber?: string;
+  bankIfsc?: string;
+  bankAccountMasked?: string;
+  totalDeliveries?: number;
   avatar?: string;
   googleId?: string;
   authProvider?: 'local' | 'google';
@@ -82,6 +91,11 @@ export interface Product {
   featured?: boolean;
   partnerId?: string;
   partnerName?: string;
+  partnerAssignedAt?: string;
+  partnerAcceptedAt?: string;
+  partnerDeclinedAt?: string;
+  partnerDeclineHistory?: Array<{ partnerId: string; reason?: string; at?: string }>;
+  needsReassignment?: boolean;
   inStock?: boolean;
   rating?: number;
   reviewsCount?: number;
@@ -211,6 +225,9 @@ export interface Order {
   deliveryNotes?: string;
   tipAmount?: number;
   deliveryPin?: string;
+  pickupCode?: string;
+  pickupAttempts?: number;
+  pickupLockedUntil?: string | null;
   coolerReturned?: boolean;
   coolerDetails?: Cooler;
   weighedWeight?: string;
@@ -237,6 +254,11 @@ export interface Order {
   riderEta?: string;
   partnerId?: string;
   partnerName?: string;
+  partnerAssignedAt?: string;
+  partnerAcceptedAt?: string;
+  partnerDeclinedAt?: string;
+  partnerDeclineHistory?: Array<{ partnerId: string; reason?: string; at?: string }>;
+  needsReassignment?: boolean;
   lifecycleStatus?: string;
   assignedRider?: {
     fullName?: string;
@@ -248,6 +270,9 @@ export interface Order {
     maskedPhone: string;
     secureCall: boolean;
     profilePhoto?: string;
+    rating?: number;
+    totalDeliveries?: number;
+    phone?: string;
   };
   riderLocation?: {
     lat: number;
