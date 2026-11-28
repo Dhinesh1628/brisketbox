@@ -40,6 +40,7 @@ import { useAuth } from '../context/AuthContext';
 import { REGION_CONFIG } from '../config/region';
 import { RiderDeliveryMap } from '../components/RiderDeliveryMap';
 import { useOrderEvents } from '../hooks/useOrderEvents';
+import { compressImageTo500KB } from '../utils/imageCompressor';
 import type { Order } from '../types';
 
 interface RiderDeliveryPageProps {
@@ -73,14 +74,15 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
   });
   const [regSuccess, setRegSuccess] = useState<string | null>(null);
 
-  const handleDocUpload = (field: 'licenseDocImage' | 'rcDocImage' | 'selfieImage', e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleDocUpload = async (field: 'licenseDocImage' | 'rcDocImage' | 'selfieImage', e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      setRegForm(prev => ({ ...prev, [field]: reader.result as string }));
-    };
-    reader.readAsDataURL(file);
+    try {
+      const compressedData = await compressImageTo500KB(file);
+      setRegForm(prev => ({ ...prev, [field]: compressedData }));
+    } catch (err: any) {
+      showNotification(err.message || 'File processing failed');
+    }
   };
 
   // Rider Dashboard State

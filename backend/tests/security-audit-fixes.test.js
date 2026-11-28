@@ -707,10 +707,20 @@ describe('Security Audit & Production Hardening Test Suite', () => {
 
     const createdRider = db.findById('users', riderRegRes.data.rider.id);
     assert.ok(createdRider, 'Rider record must be stored');
-    assert.equal(createdRider.licenseDocImage, 'data:image/png;base64,mock_dl_image_data');
-    assert.equal(createdRider.rcDocImage, 'data:image/png;base64,mock_rc_image_data');
-    assert.equal(createdRider.selfieImage, 'data:image/png;base64,mock_selfie_image_data');
+    assert.ok(createdRider.licenseDocId, 'licenseDocId must be saved');
+    assert.ok(createdRider.licenseDocUrl, 'licenseDocUrl must be saved');
+    assert.equal(createdRider.licenseDocImage, undefined, 'Base64 image must not be stored on user');
     assert.equal(createdRider.approvalStatus, 'pending_approval');
+
+    // Admin endpoint fetches externalized documents
+    const adminRiderDocsRes = await request(`/api/admin/users/${createdRider.id}/documents`, {
+      headers: { Authorization: `Bearer ${adminToken}` }
+    });
+    assert.equal(adminRiderDocsRes.status, 200);
+    assert.ok(Array.isArray(adminRiderDocsRes.data));
+    assert.equal(adminRiderDocsRes.data.length, 3);
+    const dlDoc = adminRiderDocsRes.data.find(d => d.docType === 'licenseDoc');
+    assert.equal(dlDoc?.data, 'data:image/png;base64,mock_dl_image_data');
 
     // Pending rider token cannot access operational endpoints
     const pendingRiderToken = makeToken(createdRider);
@@ -743,8 +753,18 @@ describe('Security Audit & Production Hardening Test Suite', () => {
     const createdPartner = db.findById('users', partnerRegRes.data.partner.id);
     assert.ok(createdPartner, 'Partner record must be stored');
     assert.equal(createdPartner.fssaiNumber, '12345678901234');
-    assert.equal(createdPartner.fssaiDocImage, 'data:image/png;base64,mock_fssai_cert_data');
+    assert.ok(createdPartner.fssaiDocId, 'fssaiDocId must be saved');
+    assert.equal(createdPartner.fssaiDocImage, undefined, 'Base64 image must not be stored on user');
     assert.equal(createdPartner.approvalStatus, 'pending_approval');
+
+    // Admin fetches partner documents
+    const adminPartnerDocsRes = await request(`/api/admin/users/${createdPartner.id}/documents`, {
+      headers: { Authorization: `Bearer ${adminToken}` }
+    });
+    assert.equal(adminPartnerDocsRes.status, 200);
+    assert.equal(adminPartnerDocsRes.data.length, 1);
+    assert.equal(adminPartnerDocsRes.data[0].docType, 'fssaiDoc');
+    assert.equal(adminPartnerDocsRes.data[0].data, 'data:image/png;base64,mock_fssai_cert_data');
 
     // Pending partner token cannot access operational endpoints
     const pendingPartnerToken = makeToken(createdPartner);

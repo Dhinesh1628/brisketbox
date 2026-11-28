@@ -94,7 +94,9 @@ import {
   findContacts,
   createContact,
   findPayoutRequests,
-  createPayoutRequest
+  createPayoutRequest,
+  findUserDocuments,
+  createUserDocument
 } from './services/dataAccess.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -475,7 +477,7 @@ app.post('/api/auth/logout', (req, res) => {
 });
 
 app.get('/api/auth/me', authenticate, async (req, res) => {
-  const { password: _, ...userWithoutPw } = req.user;
+  const { password: _, licenseDocImage: _ld, rcDocImage: _rc, selfieImage: _si, fssaiDocImage: _fs, ...userWithoutPw } = req.user;
   const activeCoolers = await findCoolers({ currentUserId: req.user.id });
   res.json({
     ...userWithoutPw,
@@ -907,8 +909,57 @@ app.post('/api/rider/register', authLimiter, async (req, res) => {
     }
 
     const cleanPhone = String(phone).replace(/\D/g, '');
+    const riderId = `usr_rider_${uuidv4().slice(0, 6)}`;
+
+    // Store KYC documents separately in UserDocument collection (no base64 inside User document)
+    let licenseDocId = '';
+    let licenseDocUrl = '';
+    let rcDocId = '';
+    let rcDocUrl = '';
+    let selfieDocId = '';
+    let selfieDocUrl = '';
+
+    if (licenseDocImage && typeof licenseDocImage === 'string') {
+      licenseDocId = `doc_dl_${uuidv4().slice(0, 8)}`;
+      licenseDocUrl = `/api/admin/users/${riderId}/documents/${licenseDocId}`;
+      await createUserDocument({
+        id: licenseDocId,
+        userId: riderId,
+        docType: 'licenseDoc',
+        data: licenseDocImage,
+        fileSize: Math.round(licenseDocImage.length * 0.75),
+        createdAt: new Date().toISOString()
+      });
+    }
+
+    if (rcDocImage && typeof rcDocImage === 'string') {
+      rcDocId = `doc_rc_${uuidv4().slice(0, 8)}`;
+      rcDocUrl = `/api/admin/users/${riderId}/documents/${rcDocId}`;
+      await createUserDocument({
+        id: rcDocId,
+        userId: riderId,
+        docType: 'rcDoc',
+        data: rcDocImage,
+        fileSize: Math.round(rcDocImage.length * 0.75),
+        createdAt: new Date().toISOString()
+      });
+    }
+
+    if (selfieImage && typeof selfieImage === 'string') {
+      selfieDocId = `doc_selfie_${uuidv4().slice(0, 8)}`;
+      selfieDocUrl = `/api/admin/users/${riderId}/documents/${selfieDocId}`;
+      await createUserDocument({
+        id: selfieDocId,
+        userId: riderId,
+        docType: 'selfie',
+        data: selfieImage,
+        fileSize: Math.round(selfieImage.length * 0.75),
+        createdAt: new Date().toISOString()
+      });
+    }
+
     const newRider = {
-      id: `usr_rider_${uuidv4().slice(0, 6)}`,
+      id: riderId,
       name: String(name).trim(),
       email: cleanEmail,
       phone: String(phone),
@@ -919,9 +970,12 @@ app.post('/api/rider/register', authLimiter, async (req, res) => {
       vehicleType: typeof vehicleType === 'string' ? vehicleType : 'Electric 2-Wheeler (EV)',
       vehicleNumber: typeof vehicleNumber === 'string' ? vehicleNumber : 'KA-04-EV-TEMP',
       licenseNumber: typeof licenseNumber === 'string' ? licenseNumber : 'DL-TEMP-PENDING',
-      licenseDocImage: typeof licenseDocImage === 'string' ? licenseDocImage : '',
-      rcDocImage: typeof rcDocImage === 'string' ? rcDocImage : '',
-      selfieImage: typeof selfieImage === 'string' ? selfieImage : '',
+      licenseDocId,
+      licenseDocUrl,
+      rcDocId,
+      rcDocUrl,
+      selfieDocId,
+      selfieDocUrl,
       upiId: typeof upiId === 'string' ? upiId : `${cleanPhone.slice(-10)}@okaxis`,
       online: false,
       earningsToday: 0,
@@ -997,7 +1051,7 @@ app.post('/api/rider/login', authLimiter, async (req, res) => {
 });
 
 app.get('/api/rider/me', authenticate, requireRole('rider'), async (req, res) => {
-  const { password: _, ...safeRider } = req.user;
+  const { password: _, licenseDocImage: _ld, rcDocImage: _rc, selfieImage: _si, fssaiDocImage: _fs, ...safeRider } = req.user;
   try {
     const allRiderOrders = await findOrders({ riderId: req.user.id });
     const today = new Date();
@@ -1370,10 +1424,26 @@ app.post('/api/partner/register', authLimiter, async (req, res) => {
     }
 
     const cleanFssai = typeof fssaiNumber === 'string' ? fssaiNumber.trim() : '';
-
+    const partnerId = `usr_partner_${uuidv4().slice(0, 6)}`;
     const shopId = `shop_${uuidv4().slice(0, 8)}`;
+
+    let fssaiDocId = '';
+    let fssaiDocUrl = '';
+    if (fssaiDocImage && typeof fssaiDocImage === 'string') {
+      fssaiDocId = `doc_fssai_${uuidv4().slice(0, 8)}`;
+      fssaiDocUrl = `/api/admin/users/${partnerId}/documents/${fssaiDocId}`;
+      await createUserDocument({
+        id: fssaiDocId,
+        userId: partnerId,
+        docType: 'fssaiDoc',
+        data: fssaiDocImage,
+        fileSize: Math.round(fssaiDocImage.length * 0.75),
+        createdAt: new Date().toISOString()
+      });
+    }
+
     const newPartner = {
-      id: `usr_partner_${uuidv4().slice(0, 6)}`,
+      id: partnerId,
       name: String(ownerName).trim(),
       shopName: String(shopName).trim(),
       shopId,
@@ -1384,7 +1454,8 @@ app.post('/api/partner/register', authLimiter, async (req, res) => {
       approvalStatus: 'pending_approval',
       address: typeof address === 'string' ? address : 'Bengaluru Depot',
       fssaiNumber: cleanFssai,
-      fssaiDocImage: typeof fssaiDocImage === 'string' ? fssaiDocImage : '',
+      fssaiDocId,
+      fssaiDocUrl,
       categories: Array.isArray(categories) ? categories : ['Fresh Chicken', 'Tender Mutton', 'Fish & Seafood'],
       operatingHours: typeof operatingHours === 'string' ? operatingHours : '05:30 AM - 09:30 PM',
       description: typeof description === 'string' ? description : 'Butcher station & seafood hub',
@@ -1452,7 +1523,7 @@ app.post('/api/partner/login', authLimiter, async (req, res) => {
 });
 
 app.get('/api/partner/me', authenticate, requireRole('partner'), (req, res) => {
-  const { password: _, ...safePartner } = req.user;
+  const { password: _, licenseDocImage: _ld, rcDocImage: _rc, selfieImage: _si, fssaiDocImage: _fs, ...safePartner } = req.user;
   const rawAcct = req.user.bankAccountNumber || '';
   safePartner.bankAccountMasked = rawAcct ? `****${rawAcct.slice(-4)}` : (req.user.upiId ? req.user.upiId : '');
   safePartner.bankName = req.user.bankName || '';
@@ -1460,7 +1531,8 @@ app.get('/api/partner/me', authenticate, requireRole('partner'), (req, res) => {
   safePartner.bankIfsc = req.user.bankIfsc || '';
   safePartner.upiId = req.user.upiId || '';
   safePartner.fssaiNumber = req.user.fssaiNumber || '';
-  safePartner.fssaiDocImage = req.user.fssaiDocImage || '';
+  safePartner.fssaiDocId = req.user.fssaiDocId || '';
+  safePartner.fssaiDocUrl = req.user.fssaiDocUrl || '';
   safePartner.approvalStatus = req.user.approvalStatus || 'approved';
   res.json(safePartner);
 });
@@ -1958,6 +2030,18 @@ app.patch('/api/partner/orders/:id/status', authenticate, requireRole('partner')
 // ==========================================
 // 4C. ADMIN MULTI-PORTAL MANAGEMENT ENDPOINTS
 // ==========================================
+
+app.get('/api/admin/users/:id/documents', authenticate, requireAdmin, async (req, res) => {
+  const docs = await findUserDocuments({ userId: req.params.id });
+  res.json(docs);
+});
+
+app.get('/api/admin/users/:id/documents/:docId', authenticate, requireAdmin, async (req, res) => {
+  const docs = await findUserDocuments({ userId: req.params.id, id: req.params.docId });
+  const doc = docs[0];
+  if (!doc) return res.status(404).json({ error: 'Document not found' });
+  res.json(doc);
+});
 
 app.get('/api/admin/riders', authenticate, requireAdmin, async (req, res) => {
   const riders = await findUsers({ role: 'rider' });

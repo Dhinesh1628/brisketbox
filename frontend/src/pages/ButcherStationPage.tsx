@@ -52,6 +52,7 @@ import { api } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { REGION_CONFIG } from '../config/region';
 import { useOrderEvents } from '../hooks/useOrderEvents';
+import { compressImageTo500KB } from '../utils/imageCompressor';
 import type { Order, Product } from '../types';
 
 interface ButcherStationPageProps {
@@ -83,14 +84,15 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
   });
   const [regSuccess, setRegSuccess] = useState<string | null>(null);
 
-  const handleFssaiUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFssaiUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      setRegForm(prev => ({ ...prev, fssaiDocImage: reader.result as string }));
-    };
-    reader.readAsDataURL(file);
+    try {
+      const compressedData = await compressImageTo500KB(file);
+      setRegForm(prev => ({ ...prev, fssaiDocImage: compressedData }));
+    } catch (err: any) {
+      showNotification(err.message || 'File processing failed');
+    }
   };
 
   // Master Store Operations State (Figma: Live Order Acceptance Master Toggle)
