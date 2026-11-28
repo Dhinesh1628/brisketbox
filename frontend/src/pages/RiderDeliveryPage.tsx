@@ -39,6 +39,7 @@ import { api } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { REGION_CONFIG } from '../config/region';
 import { RiderDeliveryMap } from '../components/RiderDeliveryMap';
+import { useOrderEvents } from '../hooks/useOrderEvents';
 import type { Order } from '../types';
 
 interface RiderDeliveryPageProps {
@@ -395,6 +396,14 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
       };
     }
   }, [user]);
+
+  // Real-time SSE streaming for instant order assignments & status updates (15s polling remains fallback)
+  useOrderEvents({
+    onOrderUpdate: () => {
+      loadOrders();
+    },
+    enabled: Boolean(user && (user.role === 'rider' || user.role === 'admin') && (user.approvalStatus === 'approved' || user.role === 'admin'))
+  });
 
   // Looping sound & vibration during active order offer
   useEffect(() => {

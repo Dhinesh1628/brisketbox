@@ -122,11 +122,59 @@ connectMongoDB();
 
 // Real-time Server-Sent Events (SSE) Bus
 const sseClients = new Set();
-export function broadcastEvent(eventType, payload) {
+
+function sanitizePayloadForBroadcast(payload) {
+  if (!payload || typeof payload !== 'object') return payload;
+  const { deliveryPin, pinAttempts, pinLockedUntil, pickupCode, pickupAttempts, pickupLockedUntil, ...clean } = payload;
+  return clean;
+}
+
+export function broadcastEvent(eventType, rawPayload) {
+  const payload = sanitizePayloadForBroadcast(rawPayload);
   const message = `event: ${eventType}\ndata: ${JSON.stringify(payload)}\n\n`;
+
   for (const client of sseClients) {
     try {
-      client.res.write(message);
+      // 1. Admins receive all system events
+      if (client.role === 'admin') {
+        client.res.write(message);
+        continue;
+      }
+
+      // 2. Rider location events: broadcast only to the order's customer and admin
+      if (eventType === 'rider.location') {
+        if (client.role === 'customer' && client.userId === payload.userId) {
+          client.res.write(message);
+        }
+        continue;
+      }
+
+      // 3. Partners receive only events for their own shop's orders
+      if (client.role === 'partner') {
+        const isShopMatch = payload.partnerId && (payload.partnerId === client.shopId || payload.partnerId === client.userId);
+        if (isShopMatch) {
+          client.res.write(message);
+        }
+        continue;
+      }
+
+      // 4. Riders receive only for orders assigned to them (or offers to them)
+      if (client.role === 'rider') {
+        const isAssigned = payload.riderId && payload.riderId === client.userId;
+        const isOffer = payload.offerRiderId && payload.offerRiderId === client.userId;
+        if (isAssigned || isOffer) {
+          client.res.write(message);
+        }
+        continue;
+      }
+
+      // 5. Customers receive only for their own orders
+      if (client.role === 'customer') {
+        if (payload.userId && payload.userId === client.userId) {
+          client.res.write(message);
+        }
+        continue;
+      }
     } catch {
       sseClients.delete(client);
     }
@@ -720,6 +768,14 @@ app.post('/api/orders', authenticate, async (req, res) => {
   };
 
   await createOrder(order);
+  broadcastEvent('order.created', {
+    orderId: order.id,
+    userId: order.userId,
+    partnerId: order.partnerId || null,
+    riderId: order.riderId || null,
+    status: order.orderStatus,
+    total: order.totalAmount || order.total
+  });
   const { pickupCode: _pc, pickupAttempts: _pa, pickupLockedUntil: _pl, ...safeOrder } = order;
   res.status(201).json(safeOrder);
 });
@@ -1001,6 +1057,12 @@ app.patch('/api/rider/location', authenticate, requireRole('rider'), requireAppr
     });
     for (const ord of activeOrders) {
       await updateOrder(ord.id, { riderLocation });
+      broadcastEvent('rider.location', {
+        orderId: ord.id,
+        userId: ord.userId,
+        riderId: req.user.id,
+        location: riderLocation
+      });
     }
   } catch (err) {
     console.error('Error updating rider location:', err);
@@ -1224,7 +1286,12 @@ app.get('/api/events', authenticate, (req, res) => {
 
   res.write(`event: connected\ndata: {"status":"connected","timestamp":"${new Date().toISOString()}"}\n\n`);
 
-  const client = { res, userId: req.user?.id, role: req.user?.role };
+  const client = { 
+    res, 
+    userId: req.user?.id, 
+    role: req.user?.role,
+    shopId: req.user?.shopId || req.user?.id
+  };
   sseClients.add(client);
 
   const heartbeat = setInterval(() => {
@@ -1714,6 +1781,15 @@ app.post('/api/partner/orders/:id/handover', authenticate, requireRole('partner'
     lifecycleTimestamps: timestamps
   });
 
+  broadcastEvent('order.status_changed', {
+    orderId: updated.id,
+    status: updated.orderStatus,
+    lifecycleStatus: updated.lifecycleStatus,
+    userId: updated.userId,
+    partnerId: updated.partnerId,
+    riderId: updated.riderId || null
+  });
+
   res.json({
     success: true,
     message: 'Pickup code verified. Order handed over to courier.',
@@ -1823,6 +1899,14 @@ app.patch('/api/partner/orders/:id/status', authenticate, requireRole('partner')
   }
 
   const updatedOrder = await updateOrder(order.id, updates);
+  broadcastEvent('order.status_changed', {
+    orderId: updatedOrder.id,
+    status: updatedOrder.orderStatus,
+    lifecycleStatus: updatedOrder.lifecycleStatus,
+    userId: updatedOrder.userId,
+    partnerId: updatedOrder.partnerId,
+    riderId: updatedOrder.riderId || null
+  });
   res.json(sanitizeOrderForUser(updatedOrder, req.user));
 });
 

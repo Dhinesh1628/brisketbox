@@ -1006,4 +1006,67 @@ describe('Security Audit & Production Hardening Test Suite', () => {
     db.delete('orders', deliveredOrder.id);
     db.delete('users', unconfiguredPartner.id);
   });
+
+  it('16. Fix 4: SSE /api/events client filtering, PIN stripping, and rider.location routing', async () => {
+    const serverModule = await import('../server.js');
+    const broadcastEvent = serverModule.broadcastEvent;
+
+    // Connect partner client
+    const partnerController = new AbortController();
+    const partnerRes = await fetch(`${baseUrl}/api/events`, {
+      headers: { Authorization: `Bearer ${partnerToken}` },
+      signal: partnerController.signal
+    });
+    assert.equal(partnerRes.status, 200);
+    assert.ok(partnerRes.body);
+    const partnerReader = partnerRes.body.getReader();
+    const decoder = new TextDecoder();
+
+    // Connect other customer client (who should not receive partner's order events)
+    const otherCustController = new AbortController();
+    const otherCustRes = await fetch(`${baseUrl}/api/events`, {
+      headers: { Authorization: `Bearer ${otherCustomerToken}` },
+      signal: otherCustController.signal
+    });
+    assert.equal(otherCustRes.status, 200);
+
+    // Initial connected chunk
+    await partnerReader.read();
+
+    // Broadcast event for partnerUser's shop with sensitive PIN and pickupCode
+    broadcastEvent('order.status_changed', {
+      orderId: 'ORD-BROADCAST-1',
+      partnerId: partnerUser.shopId,
+      riderId: riderUser.id,
+      userId: customerUser.id,
+      deliveryPin: '9999',
+      pickupCode: '1234',
+      status: 'PACKED'
+    });
+
+    const { value: partnerChunk } = await partnerReader.read();
+    const partnerText = decoder.decode(partnerChunk);
+    assert.ok(partnerText.includes('ORD-BROADCAST-1'), 'Partner must receive their own shop order event');
+    assert.ok(!partnerText.includes('9999'), 'deliveryPin must never be sent in SSE payload');
+    assert.ok(!partnerText.includes('1234'), 'pickupCode must never be sent in SSE payload');
+
+    // Broadcast rider location for customerUser
+    broadcastEvent('rider.location', {
+      orderId: 'ORD-BROADCAST-1',
+      userId: customerUser.id,
+      riderId: riderUser.id,
+      location: { lat: 12.92, lng: 77.61 }
+    });
+
+    // Partner must NOT receive rider.location
+    // Read next chunk with timeout to confirm partner did not receive it
+    const partnerLocCheck = await Promise.race([
+      partnerReader.read(),
+      new Promise(resolve => setTimeout(() => resolve('timeout'), 150))
+    ]);
+    assert.equal(partnerLocCheck, 'timeout', 'Partner must not receive rider location stream');
+
+    partnerController.abort();
+    otherCustController.abort();
+  });
 });

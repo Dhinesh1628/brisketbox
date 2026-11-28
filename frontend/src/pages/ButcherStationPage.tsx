@@ -51,6 +51,7 @@ import {
 import { api } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { REGION_CONFIG } from '../config/region';
+import { useOrderEvents } from '../hooks/useOrderEvents';
 import type { Order, Product } from '../types';
 
 interface ButcherStationPageProps {
@@ -413,6 +414,14 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
       };
     }
   }, [user, earningsPeriod]);
+
+  // Real-time SSE streaming for instant order updates (15s polling remains fallback)
+  useOrderEvents({
+    onOrderUpdate: () => {
+      loadPartnerData(false);
+    },
+    enabled: Boolean(user && (user.role === 'partner' || user.role === 'admin') && (user.approvalStatus === 'approved' || user.role === 'admin'))
+  });
 
   // Handler: Partner Login
   const handlePartnerLogin = async (e: React.FormEvent) => {
