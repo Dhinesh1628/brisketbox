@@ -231,16 +231,50 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
     if (!raw) return;
     try {
       const queue = JSON.parse(raw);
-      if (Array.isArray(queue) && queue.length > 0) {
-        for (const item of queue) {
-          await api.handoverOrder(item.orderId, item.handoverData).catch(() => {});
+      if (!Array.isArray(queue) || queue.length === 0) return;
+
+      const remainingQueue: any[] = [];
+      let syncedCount = 0;
+      let failedCount = 0;
+
+      for (const item of queue) {
+        try {
+          await api.handoverOrder(item.orderId, item.handoverData);
+          syncedCount++;
+          // Cash in hand only updates upon confirmed server sync
+          if (item.handoverData?.cashAmount) {
+            setCashInHand(prev => prev + Number(item.handoverData.cashAmount));
+          }
+        } catch (err: any) {
+          failedCount++;
+          remainingQueue.push({
+            ...item,
+            status: 'failed',
+            errorMessage: err.message || 'Sync failed – re-verify PIN with customer'
+          });
         }
-        localStorage.removeItem('brisketbox_offline_handover_queue');
-        setOfflineQueueCount(0);
-        showNotification(`✓ Reconnected! Synced ${queue.length} offline delivery run(s).`);
-        loadOrders();
       }
-    } catch {}
+
+      if (remainingQueue.length > 0) {
+        localStorage.setItem('brisketbox_offline_handover_queue', JSON.stringify(remainingQueue));
+      } else {
+        localStorage.removeItem('brisketbox_offline_handover_queue');
+      }
+
+      setOfflineQueueCount(remainingQueue.length);
+
+      if (syncedCount > 0 && failedCount > 0) {
+        showNotification(`Reconnected: ${syncedCount} synced, ${failedCount} failed`);
+      } else if (syncedCount > 0) {
+        showNotification(`✓ Reconnected! Synced ${syncedCount} offline delivery run(s).`);
+      } else if (failedCount > 0) {
+        showNotification(`⚠️ Sync failed for ${failedCount} run(s) – re-verify PIN with customer.`);
+      }
+
+      loadOrders();
+    } catch (err) {
+      console.error('Offline queue sync error:', err);
+    }
   };
 
   useEffect(() => {
@@ -484,17 +518,17 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
           podImage: podPhoto || undefined,
           notes: 'Handover verified in offline mode. Auto-synced upon reconnection.'
         },
+        status: 'pending',
         timestamp: new Date().toISOString()
       });
       localStorage.setItem('brisketbox_offline_handover_queue', JSON.stringify(queue));
       setOfflineQueueCount(queue.length);
       setHandoverSuccess(true);
-      if (collectedAmt) {
-        setCashInHand(prev => prev + collectedAmt);
-      }
+      // NOTE: Do NOT add COD cash to cash-in-hand while only queued offline; only server confirmation records cash
       playOrderChime();
-      showNotification('Queued in Offline Storage! Will auto-sync when network returns.');
-      setOrders(prev => prev.map(o => o.id === selectedOrder.id ? { ...o, status: 'Delivered', lifecycleStatus: 'DELIVERED' } : o));
+      showNotification('Queued in Offline Storage (Pending Sync). Will auto-sync when network returns.');
+      // Show Pending Sync status in local state instead of Delivered:
+      setOrders(prev => prev.map(o => o.id === selectedOrder.id ? { ...o, status: 'Pending Sync', lifecycleStatus: 'PENDING_SYNC' } : o));
       setTimeout(() => {
         setSelectedOrder(null);
         setHandoverSuccess(false);
@@ -977,20 +1011,37 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
         </div>
 
         {/* Offline Queue Resilience Banner */}
-        {offlineQueueCount > 0 && (
-          <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs flex items-center justify-between text-amber-900 shadow-xs">
-            <div className="flex items-center gap-2">
-              <Clock className="w-4 h-4 text-amber-400 shrink-0" />
-              <span><strong>{offlineQueueCount} run(s)</strong> stored locally in offline elevator queue.</span>
+        {offlineQueueCount > 0 && (() => {
+          let hasFailed = false;
+          try {
+            const q = JSON.parse(localStorage.getItem('brisketbox_offline_handover_queue') || '[]');
+            hasFailed = Array.isArray(q) && q.some((item: any) => item.status === 'failed');
+          } catch {}
+          return (
+            <div className={`p-3 rounded-xl border text-xs flex items-center justify-between shadow-xs ${
+              hasFailed ? 'bg-rose-50 border-rose-200 text-rose-900' : 'bg-amber-50 border-amber-200 text-amber-900'
+            }`}>
+              <div className="flex items-center gap-2">
+                <Clock className={`w-4 h-4 shrink-0 ${hasFailed ? 'text-rose-500' : 'text-amber-500'}`} />
+                <span>
+                  {hasFailed ? (
+                    <strong className="text-rose-700">Sync failed – re-verify PIN with customer</strong>
+                  ) : (
+                    <><strong>{offlineQueueCount} run(s)</strong> stored locally in offline elevator queue (Pending Sync).</>
+                  )}
+                </span>
+              </div>
+              <button
+                onClick={syncOfflineQueue}
+                className={`px-2.5 py-1 rounded-lg font-black text-[10px] cursor-pointer ${
+                  hasFailed ? 'bg-rose-600 hover:bg-rose-500 text-white' : 'bg-amber-500 hover:bg-amber-400 text-slate-950'
+                }`}
+              >
+                {hasFailed ? 'Retry Sync' : 'Sync Now'}
+              </button>
             </div>
-            <button
-              onClick={syncOfflineQueue}
-              className="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-[10px] cursor-pointer"
-            >
-              Sync Now
-            </button>
-          </div>
-        )}
+          );
+        })()}
 
         {/* View Tabs - Clean Industrial Segmented Bar */}
         <div className="flex border-b border-slate-200 bg-white rounded-xl px-2 shadow-xs">
@@ -1130,23 +1181,34 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                       )}
 
                       {stage === 'ARRIVED_AT_SHOP' && (
-                        <div className="w-full flex gap-2">
-                          <button
-                            onClick={() => {
-                              setSelectedOrder(ord);
-                              startCameraScanner();
-                            }}
-                            className="px-3.5 py-2.5 bg-sky-600 hover:bg-sky-500 text-white font-bold rounded-xl text-xs transition cursor-pointer flex items-center justify-center gap-1.5 shadow-sm"
-                          >
-                            <Camera className="w-3.5 h-3.5" />
-                            <span>Scan Box Camera</span>
-                          </button>
-                          <button
-                            onClick={() => handleAdvanceLifecycle(ord, 'PICKED_UP')}
-                            className="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs transition cursor-pointer shadow-md"
-                          >
-                            Confirm Cold Box Pick Up
-                          </button>
+                        <div className="w-full space-y-2">
+                          <div className="bg-sky-50 border border-sky-200 rounded-xl p-2.5 flex items-center justify-between text-xs">
+                            <div>
+                              <span className="text-[10px] font-bold text-sky-800 uppercase tracking-wide block">Pickup Verification Code</span>
+                              <span className="text-[11px] text-sky-950 font-medium">Read this 4-digit code to the shop partner:</span>
+                            </div>
+                            <span className="font-mono font-black text-sm text-sky-950 bg-white border border-sky-300 px-2.5 py-1 rounded-lg tracking-widest shadow-2xs">
+                              {ord.pickupCode || '••••'}
+                            </span>
+                          </div>
+                          <div className="w-full flex gap-2">
+                            <button
+                              onClick={() => {
+                                setSelectedOrder(ord);
+                                startCameraScanner();
+                              }}
+                              className="px-3.5 py-2.5 bg-sky-600 hover:bg-sky-500 text-white font-bold rounded-xl text-xs transition cursor-pointer flex items-center justify-center gap-1.5 shadow-sm"
+                            >
+                              <Camera className="w-3.5 h-3.5" />
+                              <span>Scan Box Camera</span>
+                            </button>
+                            <button
+                              onClick={() => handleAdvanceLifecycle(ord, 'PICKED_UP')}
+                              className="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs transition cursor-pointer shadow-md"
+                            >
+                              Confirm Cold Box Pick Up
+                            </button>
+                          </div>
                         </div>
                       )}
 

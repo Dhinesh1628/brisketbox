@@ -75,3 +75,11 @@ screenshots/
 test-results/
 playwright-report/
 frontend/image-originals-backup/
+
+# Generated marketing/presentation video & pdf artifacts
+/BrisketBox_*.pdf
+/BrisketBox_*.mp4
+/BrisketBox_*.webm
+/BrisketBox_*.html
+scripts/generate_*.mjs
+

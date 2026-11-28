@@ -804,6 +804,22 @@ export const api = {
     return res.json();
   },
 
+  async handoverPartnerOrder(orderId: string, data: { pickupCode: string }): Promise<any> {
+    const res = await fetch(`${API_BASE}/partner/orders/${orderId}/handover`, {
+      method: 'POST',
+      headers: getHeaders(),
+      body: JSON.stringify(data)
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      const errorObj: any = new Error(err.error || 'Failed to verify rider pickup code');
+      if (err.remainingAttempts !== undefined) errorObj.remainingAttempts = err.remainingAttempts;
+      if (err.remainingSec !== undefined) errorObj.remainingSec = err.remainingSec;
+      throw errorObj;
+    }
+    return res.json();
+  },
+
   // --- ADMIN PORTAL MANAGEMENT ---
   async getAdminRiders(): Promise<any[]> {
     const res = await fetch(`${API_BASE}/admin/riders`, { headers: getHeaders() });

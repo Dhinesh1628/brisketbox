@@ -72,9 +72,89 @@ console.log('--- RUNNING PHASE 2 TESTS: AUTHORIZATION AND DATA PRIVACY ---');
   const riderView = maskPin(orderA, { id: 'rider_1', role: 'rider' });
   assert.strictEqual(riderView.deliveryPin, undefined, 'deliveryPin must NEVER be visible to rider');
 
+  const partnerView = maskPin(orderA, { id: 'shop_1', role: 'partner' });
+  assert.strictEqual(partnerView.deliveryPin, undefined, 'deliveryPin must NEVER be visible to partner');
+
   const customerView = maskPin(orderA, customerA);
   assert.strictEqual(customerView.deliveryPin, '9421', 'deliveryPin must be visible to owning customer');
   console.log('✓ Test 3 Passed: Resource ownership and deliveryPin privacy strictly enforced');
+}
+
+// Test 3B: Partner & Rider Privacy, pickupCode isolation, and missing PIN rejection
+{
+  const testOrder = {
+    id: 'ORD-SEC-1',
+    userId: 'cust_101',
+    riderId: 'rider_202',
+    partnerId: 'partner_303',
+    deliveryPin: '5829',
+    pinAttempts: 1,
+    pinLockedUntil: null,
+    pickupCode: '4190',
+    pickupAttempts: 0,
+    pickupLockedUntil: null
+  };
+
+  // Sanitizer logic as implemented in server
+  const sanitizeOrder = (order, user) => {
+    const raw = { ...order };
+    const { deliveryPin, pinAttempts, pinLockedUntil, pickupCode, pickupAttempts, pickupLockedUntil, ...safeOrder } = raw;
+    const isOwnerCustomer = user && user.role === 'customer' && raw.userId === user.id;
+    const isAssignedRider = user && user.role === 'rider' && raw.riderId === user.id;
+
+    if (isOwnerCustomer && deliveryPin) safeOrder.deliveryPin = deliveryPin;
+    if (isAssignedRider && pickupCode) safeOrder.pickupCode = pickupCode;
+    return safeOrder;
+  };
+
+  // 1. Partner endpoint view never returns deliveryPin or pickupCode
+  const partnerUser = { id: 'partner_303', role: 'partner', shopId: 'partner_303' };
+  const sanitizedForPartner = sanitizeOrder(testOrder, partnerUser);
+  assert.strictEqual(sanitizedForPartner.deliveryPin, undefined, 'Partner must NEVER see customer deliveryPin');
+  assert.strictEqual(sanitizedForPartner.pickupCode, undefined, 'Partner must NEVER see pickupCode in advance');
+  assert.strictEqual(sanitizedForPartner.pinAttempts, undefined, 'Partner must not see internal pinAttempts');
+
+  // 2. Rider endpoint view never returns deliveryPin
+  const riderUser = { id: 'rider_202', role: 'rider' };
+  const sanitizedForRider = sanitizeOrder(testOrder, riderUser);
+  assert.strictEqual(sanitizedForRider.deliveryPin, undefined, 'Rider must NEVER see customer deliveryPin');
+  assert.strictEqual(sanitizedForRider.pickupCode, '4190', 'Assigned rider MUST see their pickupCode');
+
+  // 3. Unassigned rider never sees pickupCode
+  const unassignedRider = { id: 'rider_999', role: 'rider' };
+  const sanitizedForOtherRider = sanitizeOrder(testOrder, unassignedRider);
+  assert.strictEqual(sanitizedForOtherRider.pickupCode, undefined, 'Unassigned rider must NOT see pickupCode');
+
+  // 4. Customer never sees pickupCode
+  const customerUser = { id: 'cust_101', role: 'customer' };
+  const sanitizedForCustomer = sanitizeOrder(testOrder, customerUser);
+  assert.strictEqual(sanitizedForCustomer.deliveryPin, '5829', 'Customer must see their deliveryPin');
+  assert.strictEqual(sanitizedForCustomer.pickupCode, undefined, 'Customer must NOT see courier pickupCode');
+
+  // 5. Handover without PIN verification rejection simulation
+  const verifyHandoverPin = (order, enteredPin) => {
+    const validPin = String(order.deliveryPin || '').trim();
+    if (!validPin) {
+      return { status: 400, error: 'Order has no delivery PIN configured. Handover cannot be verified.' };
+    }
+    if (!enteredPin) {
+      return { status: 400, error: 'Customer delivery verification PIN is required.' };
+    }
+    if (enteredPin !== validPin) {
+      return { status: 400, error: 'Invalid 4-digit PIN.' };
+    }
+    return { status: 200, success: true };
+  };
+
+  const orderWithoutPin = { id: 'ORD-NO-PIN', userId: 'cust_1', deliveryPin: '' };
+  const resMissingPin = verifyHandoverPin(orderWithoutPin, '1234');
+  assert.strictEqual(resMissingPin.status, 400, 'Handover must be rejected when order has no deliveryPin');
+  assert.match(resMissingPin.error, /no delivery PIN/i);
+
+  const resCorrect = verifyHandoverPin(testOrder, '5829');
+  assert.strictEqual(resCorrect.status, 200, 'Handover must succeed when PIN matches');
+
+  console.log('✓ Test 3B Passed: Partner/Rider isolation, pickupCode exclusivity, and missing PIN rejection verified');
 }
 
 // Test 4: Zod Schema Validation

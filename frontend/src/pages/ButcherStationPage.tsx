@@ -497,21 +497,25 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
 
   const handleConfirmHandover = async () => {
     if (!handoverTarget) return;
+    const code = handoverPinInput.trim();
+    if (!code || code.length !== 4) {
+      alert('Please enter the 4-digit pickup code shown on the rider’s app screen.');
+      return;
+    }
     try {
       setIsSubmittingHandover(true);
-      const updated = await api.updatePartnerOrderStatus(handoverTarget.id, {
-        status: 'Out for Delivery',
-        lifecycleStatus: 'PICKED_UP',
-        handoverPinVerified: true,
-        handoverTimestamp: new Date().toISOString()
+      const res = await api.handoverPartnerOrder(handoverTarget.id, {
+        pickupCode: code
       });
+      const updated = res.order || res;
 
       setOrders(prev => prev.map(o => o.id === updated.id ? updated : o));
       playButcherChime();
       showNotification(`✓ Order #${handoverTarget.orderNumber || handoverTarget.id.slice(-6).toUpperCase()} Handed over to Courier!`);
       setHandoverTarget(null);
+      setHandoverPinInput('');
     } catch (err: any) {
-      alert(err.message || 'Handover verification failed');
+      alert(err.message || 'Pickup code verification failed');
     } finally {
       setIsSubmittingHandover(false);
     }
@@ -1824,10 +1828,8 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                           </div>
 
                           <div className="text-right">
-                            <span className="text-[10px] text-gray-500 block">Handover PIN</span>
-                            <span className="font-mono font-bold text-xs text-gray-900 bg-white px-1.5 py-0.5 rounded border border-gray-200">
-                              {order.deliveryPin || '8941'}
-                            </span>
+                            <span className="text-[10px] text-emerald-800 font-bold block">Assigned Courier</span>
+                            <span className="text-[10px] text-gray-500">Verify at Handover</span>
                           </div>
                         </div>
                       )}
@@ -2688,24 +2690,16 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
 
             {/* Handover Verification PIN */}
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-gray-700">Enter Rider Handover PIN</label>
-              <div className="flex items-center gap-2">
-                <input
-                  type="text"
-                  maxLength={4}
-                  value={handoverPinInput}
-                  onChange={(e) => setHandoverPinInput(e.target.value)}
-                  placeholder="e.g. 8941"
-                  className="flex-1 px-3 py-2.5 rounded-xl bg-gray-50 border border-gray-300 text-center font-mono font-bold text-base tracking-widest text-[#0f172a] focus:outline-none focus:border-[#d11243]"
-                />
-                <button
-                  type="button"
-                  onClick={() => setHandoverPinInput(handoverTarget.deliveryPin || '8941')}
-                  className="px-3 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl text-xs font-bold cursor-pointer"
-                >
-                  Auto-Fill PIN
-                </button>
-              </div>
+              <label className="text-xs font-bold text-gray-700">Enter Rider's Pickup Code</label>
+              <p className="text-[11px] text-gray-500">Ask the courier for the 4-digit pickup code displayed on their rider app.</p>
+              <input
+                type="text"
+                maxLength={4}
+                value={handoverPinInput}
+                onChange={(e) => setHandoverPinInput(e.target.value.replace(/\D/g, ''))}
+                placeholder="Enter 4-digit code"
+                className="w-full px-3 py-2.5 rounded-xl bg-gray-50 border border-gray-300 text-center font-mono font-bold text-base tracking-widest text-[#0f172a] focus:outline-none focus:border-[#d11243]"
+              />
             </div>
 
             {/* Confirm Handover Button */}

@@ -565,6 +565,7 @@ app.post('/api/orders', authenticate, async (req, res) => {
   const isCod = paymentMethod === 'cash' || paymentMethod === 'cod';
   const orderNumber = `BB-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
   const deliveryPin = crypto.randomInt(1000, 10000).toString();
+  const pickupCode = crypto.randomInt(1000, 10000).toString();
   const requestedSlotId = (req.body.deliverySlotId || deliverySlot || '').trim();
 
   // Real Delivery Slot: Atomic reservation & validation based on India time (Asia/Kolkata)
@@ -696,12 +697,16 @@ app.post('/api/orders', authenticate, async (req, res) => {
     trackingCode: `BB-TRK-${crypto.randomBytes(3).toString('hex').toUpperCase()}`,
     pinAttempts: 0,
     pinLockedUntil: null,
+    pickupCode,
+    pickupAttempts: 0,
+    pickupLockedUntil: null,
     createdAt: new Date().toISOString(),
     deliveryNotes: deliveryNotes || ''
   };
 
   await createOrder(order);
-  res.status(201).json(order);
+  const { pickupCode: _pc, pickupAttempts: _pa, pickupLockedUntil: _pl, ...safeOrder } = order;
+  res.status(201).json(safeOrder);
 });
 
 // Helper to format consistent privacy-preserving assigned rider details
@@ -738,6 +743,30 @@ function sanitizeAssignedRider(order) {
   return null;
 }
 
+// Strict multi-role order privacy sanitizer:
+// ONLY the owning customer may ever receive deliveryPin.
+// ONLY the assigned rider may ever receive pickupCode.
+function sanitizeOrderForUser(order, user) {
+  if (!order) return null;
+  const raw = (typeof order.toObject === 'function') ? order.toObject() : { ...order };
+  const { deliveryPin, pinAttempts, pinLockedUntil, pickupCode, pickupAttempts, pickupLockedUntil, ...safeOrder } = raw;
+
+  const isOwnerCustomer = Boolean(user && user.role === 'customer' && raw.userId === user.id);
+  const isAssignedRider = Boolean(user && user.role === 'rider' && raw.riderId === user.id);
+
+  if (isOwnerCustomer && deliveryPin) {
+    safeOrder.deliveryPin = deliveryPin;
+  }
+  if (isAssignedRider && pickupCode) {
+    safeOrder.pickupCode = pickupCode;
+  }
+
+  return {
+    ...safeOrder,
+    assignedRider: sanitizeAssignedRider(raw)
+  };
+}
+
 app.get('/api/orders', authenticate, async (req, res) => {
   let filter = {};
   if (req.user.role === 'admin') {
@@ -756,13 +785,7 @@ app.get('/api/orders', authenticate, async (req, res) => {
   }
 
   const orders = await findOrders(filter);
-  const sanitized = orders.map(o => {
-    const { deliveryPin, ...safeOrder } = o;
-    return {
-      ...safeOrder,
-      assignedRider: sanitizeAssignedRider(o)
-    };
-  });
+  const sanitized = orders.map(o => sanitizeOrderForUser(o, req.user));
   res.json(sanitized);
 });
 
@@ -782,16 +805,11 @@ app.get('/api/orders/:id', authenticate, async (req, res) => {
   }
 
   const cooler = order.coolerId ? await findCoolerById(order.coolerId) : null;
-  const { deliveryPin, ...safeOrder } = order;
-
-  if (isOwnerCustomer) {
-    safeOrder.deliveryPin = deliveryPin;
-  }
+  const sanitized = sanitizeOrderForUser(order, req.user);
 
   res.json({
-    ...safeOrder,
-    coolerDetails: cooler,
-    assignedRider: sanitizeAssignedRider(order)
+    ...sanitized,
+    coolerDetails: cooler
   });
 });
 
@@ -911,7 +929,8 @@ app.patch('/api/rider/status', authenticate, requireRole('rider'), requireApprov
 
 app.get('/api/rider/orders', authenticate, requireRole('rider'), requireApproved, async (req, res) => {
   const assigned = await findOrders({ riderId: req.user.id });
-  res.json(assigned);
+  const sanitized = assigned.map(o => sanitizeOrderForUser(o, req.user));
+  res.json(sanitized);
 });
 
 app.patch('/api/rider/orders/:id/lifecycle', authenticate, requireRole('rider'), requireApproved, pinLimiter, validate(riderLifecycleSchema), async (req, res) => {
@@ -940,18 +959,12 @@ app.patch('/api/rider/orders/:id/lifecycle', authenticate, requireRole('rider'),
     });
   }
 
-  // PIN check when completing delivery
-  if (targetStatus === ORDER_LIFECYCLE.DELIVERED) {
-    if (!pin || String(pin).trim() !== String(order.deliveryPin).trim()) {
-      return res.status(400).json({ error: 'Invalid delivery verification PIN. Please request the 4-digit PIN from the customer.' });
-    }
-  }
-
   if (order.riderId && order.riderId !== req.user.id && req.user.role !== 'admin') {
     return res.status(403).json({ error: 'You are not assigned to this delivery run' });
   }
 
-  if (lifecycleStatus === 'DELIVERED') {
+  // DELIVERED lifecycle state must always go through handleOrderHandover for atomic PIN verification & rate limiting
+  if (lifecycleStatus === 'DELIVERED' || targetStatus === ORDER_LIFECYCLE.DELIVERED) {
     return handleOrderHandover(req, res);
   }
 
@@ -995,7 +1008,7 @@ app.patch('/api/rider/orders/:id/lifecycle', authenticate, requireRole('rider'),
   }
 
   const updatedOrder = await updateOrder(order.id, updates);
-  res.json(updatedOrder);
+  res.json(sanitizeOrderForUser(updatedOrder, req.user));
 });
 
 // Cold-chain compliance scan per analytical-scripts/cooler_health.py
@@ -1193,11 +1206,12 @@ app.get('/api/partner/orders', authenticate, requireRole('partner'), requireAppr
   const partnerOrders = await findOrders({
     $or: [{ partnerId: req.user.shopId }, { partnerId: req.user.id }]
   });
-  res.json(partnerOrders);
+  const sanitized = partnerOrders.map(o => sanitizeOrderForUser(o, req.user));
+  res.json(sanitized);
 });
 
-app.patch('/api/partner/orders/:id/status', authenticate, requireRole('partner'), requireApproved, validate(partnerOrderStatusSchema), async (req, res) => {
-  const { status, lifecycleStatus, prepStage, weighedWeight, sealTag, batchLotId, coolerId, itemPrepList, dressingLossLog } = req.body;
+app.post('/api/partner/orders/:id/handover', authenticate, requireRole('partner'), requireApproved, async (req, res) => {
+  const { pickupCode } = req.body;
   const order = await findOrderById(req.params.id);
   if (!order) return res.status(404).json({ error: 'Order not found' });
 
@@ -1205,7 +1219,124 @@ app.patch('/api/partner/orders/:id/status', authenticate, requireRole('partner')
     return res.status(403).json({ error: 'Access denied: You are not the assigned partner shop for this order' });
   }
 
+  const validPickupCode = String(order.pickupCode || '').trim();
+  if (!validPickupCode) {
+    return res.status(400).json({ error: 'Order has no pickup verification code configured. Handover cannot be verified.' });
+  }
+
+  const enteredCode = String(pickupCode || '').trim();
+  if (!enteredCode) {
+    return res.status(400).json({ error: 'Rider pickup verification code is required.' });
+  }
+
+  const nowMs = Date.now();
+  if (order.pickupLockedUntil && new Date(order.pickupLockedUntil).getTime() > nowMs) {
+    const remainingSec = Math.max(1, Math.ceil((new Date(order.pickupLockedUntil).getTime() - nowMs) / 1000));
+    return res.status(429).json({
+      error: `Pickup verification locked due to failed attempts. Please wait ${remainingSec}s before retrying.`,
+      locked: true,
+      remainingSec
+    });
+  }
+
+  if (enteredCode !== validPickupCode) {
+    const attempts = (order.pickupAttempts || 0) + 1;
+    if (attempts >= 3) {
+      await updateOrder(order.id, {
+        pickupAttempts: attempts,
+        pickupLockedUntil: new Date(nowMs + 300000)
+      });
+      return res.status(429).json({
+        error: '3 incorrect pickup code attempts. Security lockout active for 5 minutes. Courier must verify with dispatcher.',
+        locked: true,
+        remainingSec: 300
+      });
+    }
+    await updateOrder(order.id, { pickupAttempts: attempts });
+    return res.status(400).json({
+      error: `Invalid 4-digit pickup code. ${3 - attempts} attempt(s) remaining before security lockout.`,
+      remainingAttempts: 3 - attempts
+    });
+  }
+
+  // Correct pickup code matched!
+  const now = new Date();
+  const nowIso = now.toISOString();
+  const timestamps = { ...(order.lifecycleTimestamps || {}) };
+  timestamps.pickedUpAt = timestamps.pickedUpAt || nowIso;
+
+  if (order.coolerId) {
+    await updateCooler(order.coolerId, { status: 'in_transit' }).catch(() => {});
+  }
+
+  const updated = await updateOrder(order.id, {
+    status: 'Out for Delivery',
+    orderStatus: 'OUT_FOR_DELIVERY',
+    lifecycleStatus: 'OUT_FOR_DELIVERY',
+    handoverPinVerified: true,
+    handoverTimestamp: nowIso,
+    pickupAttempts: 0,
+    pickupLockedUntil: null,
+    lifecycleTimestamps: timestamps
+  });
+
+  res.json({
+    success: true,
+    message: 'Pickup code verified. Order handed over to courier.',
+    order: sanitizeOrderForUser(updated, req.user)
+  });
+});
+
+app.patch('/api/partner/orders/:id/status', authenticate, requireRole('partner'), requireApproved, validate(partnerOrderStatusSchema), async (req, res) => {
+  const { status, lifecycleStatus, prepStage, weighedWeight, sealTag, batchLotId, coolerId, itemPrepList, dressingLossLog, pickupCode } = req.body;
+  const order = await findOrderById(req.params.id);
+  if (!order) return res.status(404).json({ error: 'Order not found' });
+
+  if (req.user.role !== 'admin' && order.partnerId && order.partnerId !== req.user.shopId && order.partnerId !== req.user.id) {
+    return res.status(403).json({ error: 'Access denied: You are not the assigned partner shop for this order' });
+  }
+
+  // If partner is marking handover to courier via status update, require and verify pickupCode
   const targetStatus = normalizeLifecycle(lifecycleStatus || status);
+  if (targetStatus === 'OUT_FOR_DELIVERY' || lifecycleStatus === 'PICKED_UP' || status === 'Out for Delivery') {
+    const validPickupCode = String(order.pickupCode || '').trim();
+    if (!validPickupCode) {
+      return res.status(400).json({ error: 'Order has no pickup verification code configured. Handover cannot be verified.' });
+    }
+    const enteredCode = String(pickupCode || '').trim();
+    if (!enteredCode) {
+      return res.status(400).json({ error: 'Rider pickup verification code is required for handover.' });
+    }
+    const nowMs = Date.now();
+    if (order.pickupLockedUntil && new Date(order.pickupLockedUntil).getTime() > nowMs) {
+      const remainingSec = Math.max(1, Math.ceil((new Date(order.pickupLockedUntil).getTime() - nowMs) / 1000));
+      return res.status(429).json({
+        error: `Pickup verification locked due to failed attempts. Please wait ${remainingSec}s before retrying.`,
+        locked: true,
+        remainingSec
+      });
+    }
+    if (enteredCode !== validPickupCode) {
+      const attempts = (order.pickupAttempts || 0) + 1;
+      if (attempts >= 3) {
+        await updateOrder(order.id, {
+          pickupAttempts: attempts,
+          pickupLockedUntil: new Date(nowMs + 300000)
+        });
+        return res.status(429).json({
+          error: '3 incorrect pickup code attempts. Security lockout active for 5 minutes. Courier must verify with dispatcher.',
+          locked: true,
+          remainingSec: 300
+        });
+      }
+      await updateOrder(order.id, { pickupAttempts: attempts });
+      return res.status(400).json({
+        error: `Invalid 4-digit pickup code. ${3 - attempts} attempt(s) remaining before security lockout.`,
+        remainingAttempts: 3 - attempts
+      });
+    }
+  }
+
   if (!isValidTransition(order.lifecycleStatus, targetStatus)) {
     return res.status(400).json({
       error: `Invalid lifecycle transition from '${order.lifecycleStatus || order.status}' to '${targetStatus}'.`
@@ -1220,18 +1351,23 @@ app.patch('/api/partner/orders/:id/status', authenticate, requireRole('partner')
 
   const now = new Date();
   const nowIso = now.toISOString();
-  const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
 
-  const resolvedLifecycle = (lifecycleStatus === 'READY_FOR_PICKUP' || status === 'Cold Box Packed') ? 'PACKED' : (lifecycleStatus || order.lifecycleStatus || 'PREPARING');
+  let resolvedLifecycle = (lifecycleStatus === 'READY_FOR_PICKUP' || status === 'Cold Box Packed') ? 'PACKED' : (lifecycleStatus || order.lifecycleStatus || 'PREPARING');
+  if (targetStatus === 'OUT_FOR_DELIVERY') {
+    resolvedLifecycle = 'OUT_FOR_DELIVERY';
+  }
 
   const timestamps = { ...(order.lifecycleTimestamps || {}) };
   if (resolvedLifecycle === 'PACKED' || status === 'Cold Box Packed') {
     timestamps.packedAt = timestamps.packedAt || nowIso;
   }
+  if (resolvedLifecycle === 'OUT_FOR_DELIVERY') {
+    timestamps.pickedUpAt = timestamps.pickedUpAt || nowIso;
+  }
 
   const updates = {
     lifecycleStatus: resolvedLifecycle,
-    status: status || 'Cold Box Packed',
+    status: status || (resolvedLifecycle === 'OUT_FOR_DELIVERY' ? 'Out for Delivery' : 'Cold Box Packed'),
     prepStage: prepStage || status,
     partnerId: req.user.shopId || order.partnerId,
     partnerName: req.user.shopName || req.user.name || order.partnerName,
@@ -1245,9 +1381,15 @@ app.patch('/api/partner/orders/:id/status', authenticate, requireRole('partner')
     lifecycleTimestamps: timestamps
   };
 
-  const lossText = dressingLossLog ? ` [Dressing Loss: ${dressingLossLog.lossPercent}% on ${dressingLossLog.carcassType}]` : '';
+  if (targetStatus === 'OUT_FOR_DELIVERY') {
+    updates.pickupAttempts = 0;
+    updates.pickupLockedUntil = null;
+    updates.handoverPinVerified = true;
+    updates.handoverTimestamp = nowIso;
+  }
+
   const updatedOrder = await updateOrder(order.id, updates);
-  res.json(updatedOrder);
+  res.json(sanitizeOrderForUser(updatedOrder, req.user));
 });
 
 // ==========================================
@@ -1391,7 +1533,17 @@ const handleOrderHandover = async (req, res) => {
   const nowMs = nowDate.getTime();
   const isMongo = mongoose.connection && mongoose.connection.readyState === 1;
 
-  if (validPin) {
+  if (!validPin) {
+    return res.status(400).json({
+      error: 'Order has no delivery PIN configured. Handover cannot be verified.'
+    });
+  }
+
+  if (!enteredPin) {
+    return res.status(400).json({
+      error: 'Customer delivery verification PIN is required.'
+    });
+  }
     if (isMongo) {
       // 1. If previous lock has expired, reset pinAttempts and pinLockedUntil atomically
       await Order.updateOne(
@@ -1492,7 +1644,6 @@ const handleOrderHandover = async (req, res) => {
         });
       }
     }
-  }
 
   const now = new Date();
   const nowIso = now.toISOString();
@@ -1634,15 +1785,10 @@ const handleOrderHandover = async (req, res) => {
     }
   }
 
-  const sanitized = { ...updatedOrder };
-  if (req.user && req.user.role !== 'admin' && sanitized.userId !== req.user.id) {
-    delete sanitized.deliveryPin;
-  }
-
   res.json({
     success: true,
     message: 'Delivery handover completed and verified',
-    order: sanitized
+    order: sanitizeOrderForUser(updatedOrder, req.user)
   });
 };
 
@@ -1840,11 +1986,7 @@ const handleUpdateStatus = async (req, res) => {
   if (targetStatus === 'CANCELLED') {
     try {
       const cancelled = await cancelOrder({ orderId: order.id, user: req.user, reason: notes || note || 'Cancelled via status update' });
-      const sanitized = { ...cancelled };
-      if (req.user && req.user.role !== 'admin' && sanitized.userId !== req.user.id) {
-        delete sanitized.deliveryPin;
-      }
-      return res.json(sanitized);
+      return res.json(sanitizeOrderForUser(cancelled, req.user));
     } catch (err) {
       return res.status(err.statusCode || 400).json({ error: err.message });
     }
@@ -1888,12 +2030,7 @@ const handleUpdateStatus = async (req, res) => {
     deliveryExecutive: deliveryExecutive || order.deliveryExecutive
   });
 
-  const sanitized = { ...updatedOrder };
-  if (req.user && req.user.role !== 'admin' && sanitized.userId !== req.user.id) {
-    delete sanitized.deliveryPin;
-  }
-
-  res.json(sanitized);
+  res.json(sanitizeOrderForUser(updatedOrder, req.user));
 };
 
 app.patch('/api/orders/:id/status', authenticate, handleUpdateStatus);
@@ -1908,12 +2045,7 @@ app.post('/api/orders/:id/cancel', authenticate, async (req, res) => {
       reason: req.body?.reason || 'Customer requested cancellation' 
     });
 
-    const sanitized = { ...cancelled };
-    if (req.user && req.user.role !== 'admin' && sanitized.userId !== req.user.id) {
-      delete sanitized.deliveryPin;
-    }
-
-    res.json({ success: true, message: 'Order cancelled successfully', order: sanitized });
+    res.json({ success: true, message: 'Order cancelled successfully', order: sanitizeOrderForUser(cancelled, req.user) });
   } catch (err) {
     res.status(err.statusCode || 400).json({ error: err.message });
   }

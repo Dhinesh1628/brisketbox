@@ -52,7 +52,8 @@ export const canRoleExecuteTransition = (role, fromRaw, toRaw) => {
   if (role === 'partner') {
     return (
       (from === ORDER_LIFECYCLE.CONFIRMED && to === ORDER_LIFECYCLE.PREPARING) ||
-      (from === ORDER_LIFECYCLE.PREPARING && to === ORDER_LIFECYCLE.READY_FOR_PICKUP)
+      (from === ORDER_LIFECYCLE.PREPARING && to === ORDER_LIFECYCLE.READY_FOR_PICKUP) ||
+      (from === ORDER_LIFECYCLE.READY_FOR_PICKUP && to === ORDER_LIFECYCLE.OUT_FOR_DELIVERY)
     );
   }
 

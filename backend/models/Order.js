@@ -149,6 +149,11 @@ const orderSchema = new mongoose.Schema({
   deliveredAt: { type: String, default: null },
   cashCollected: { type: Number, default: 0 },
 
+  // Shop-to-Rider Pickup Verification Security
+  pickupCode: { type: String, default: '' },
+  pickupAttempts: { type: Number, default: 0 },
+  pickupLockedUntil: { type: Date, default: null },
+
   // Cold Box & Reusable Logistics
   coolerId: { type: String, default: null, index: true },
   coolerModel: { type: String, default: null },

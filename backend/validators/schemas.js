@@ -84,7 +84,8 @@ export const partnerOrderStatusSchema = z.object({
   batchLotId: z.string().optional(),
   coolerId: z.string().optional(),
   itemPrepList: z.array(z.any()).optional(),
-  dressingLossLog: z.any().optional()
+  dressingLossLog: z.any().optional(),
+  pickupCode: z.string().optional()
 });
 
 export const coolerReturnRequestSchema = z.object({

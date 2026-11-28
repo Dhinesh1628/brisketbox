@@ -46,9 +46,11 @@ describe('Security Audit & Production Hardening Test Suite', () => {
   let otherCustomerUser;
   let riderUser;
   let adminUser;
+  let partnerUser;
   let customerToken;
   let otherCustomerToken;
   let riderToken;
+  let partnerToken;
   let adminToken;
   let testProduct;
 
@@ -96,10 +98,19 @@ describe('Security Audit & Production Hardening Test Suite', () => {
       email: `admin.audit.${runId}@example.com`,
       role: 'admin'
     };
+    partnerUser = {
+      id: `partner_audit_${runId}`,
+      shopId: `partner_audit_${runId}`,
+      name: 'Audit Master Butcher',
+      email: `partner.audit.${runId}@example.com`,
+      role: 'partner',
+      approvalStatus: 'approved'
+    };
 
     db.insert('users', customerUser);
     db.insert('users', otherCustomerUser);
     db.insert('users', riderUser);
+    db.insert('users', partnerUser);
     db.insert('users', adminUser);
 
     testProduct = {
@@ -114,6 +125,7 @@ describe('Security Audit & Production Hardening Test Suite', () => {
     customerToken = makeToken(customerUser);
     otherCustomerToken = makeToken(otherCustomerUser);
     riderToken = makeToken(riderUser);
+    partnerToken = makeToken(partnerUser);
     adminToken = makeToken(adminUser);
   });
 
@@ -125,6 +137,7 @@ describe('Security Audit & Production Hardening Test Suite', () => {
       db.delete('users', customerUser.id);
       db.delete('users', otherCustomerUser.id);
       db.delete('users', riderUser.id);
+      db.delete('users', partnerUser.id);
       db.delete('users', adminUser.id);
       db.delete('products', testProduct.id);
     } catch (e) {}
@@ -424,5 +437,92 @@ describe('Security Audit & Production Hardening Test Suite', () => {
     });
     assert.equal(couponRes.status, 400);
     assert.match(couponRes.data.error, /sign in/i);
+  });
+
+  it('9. Partner and Rider privacy: partner orders and rider orders never return deliveryPin, missing PIN handover fails, pickupCode visible only to assigned rider', async () => {
+    const testOrderId = `order_priv_${Date.now()}`;
+    const testOrder = {
+      id: testOrderId,
+      orderNumber: testOrderId,
+      userId: customerUser.id,
+      partnerId: partnerUser.id,
+      riderId: riderUser.id,
+      deliveryPin: '7391',
+      pickupCode: '8214',
+      status: 'Ready for Pickup',
+      orderStatus: 'READY_FOR_PICKUP',
+      lifecycleStatus: 'READY_FOR_PICKUP',
+      total: 450,
+      totalAmount: 450,
+      items: [{ productId: testProduct.id, quantity: 1, name: testProduct.name, price: 450 }]
+    };
+    db.insert('orders', testOrder);
+
+    // 1. Partner orders endpoint never returns deliveryPin
+    const partnerRes = await request('/api/partner/orders', {
+      headers: { Authorization: `Bearer ${partnerToken}` }
+    });
+    assert.equal(partnerRes.status, 200);
+    const foundPartnerOrder = partnerRes.data.find(o => o.id === testOrderId);
+    assert.ok(foundPartnerOrder, 'Order must be listed in partner orders');
+    assert.equal(foundPartnerOrder.deliveryPin, undefined, 'Partner MUST NOT receive deliveryPin');
+    assert.equal(foundPartnerOrder.pickupCode, undefined, 'Partner MUST NOT receive pickupCode');
+
+    // 2. Rider orders endpoint never returns deliveryPin
+    const riderRes = await request('/api/rider/orders', {
+      headers: { Authorization: `Bearer ${riderToken}` }
+    });
+    assert.equal(riderRes.status, 200);
+    const foundRiderOrder = riderRes.data.find(o => o.id === testOrderId);
+    assert.ok(foundRiderOrder, 'Order must be listed in rider orders');
+    assert.equal(foundRiderOrder.deliveryPin, undefined, 'Rider MUST NOT receive deliveryPin');
+    assert.equal(foundRiderOrder.pickupCode, '8214', 'Assigned rider MUST receive pickupCode');
+
+    // 3. Customer order details gets deliveryPin, but NOT pickupCode
+    const custRes = await request(`/api/orders/${testOrderId}`, {
+      headers: { Authorization: `Bearer ${customerToken}` }
+    });
+    assert.equal(custRes.status, 200);
+    assert.equal(custRes.data.deliveryPin, '7391', 'Customer MUST receive deliveryPin');
+    assert.equal(custRes.data.pickupCode, undefined, 'Customer MUST NOT receive pickupCode');
+
+    // 4. Handover is rejected when order has no deliveryPin
+    const orderNoPinId = `order_nopin_${Date.now()}`;
+    db.insert('orders', {
+      ...testOrder,
+      id: orderNoPinId,
+      orderNumber: orderNoPinId,
+      status: 'Out for Delivery',
+      orderStatus: 'OUT_FOR_DELIVERY',
+      lifecycleStatus: 'OUT_FOR_DELIVERY',
+      deliveryPin: ''
+    });
+
+    const handoverNoPinRes = await request(`/api/orders/${orderNoPinId}/handover`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${riderToken}` },
+      body: { pin: '7391' }
+    });
+    assert.equal(handoverNoPinRes.status, 400, 'Handover must fail with 400 when order has no PIN');
+    assert.match(handoverNoPinRes.data.error, /no delivery PIN/i);
+
+    // 5. Partner handover endpoint verifies pickupCode correctly
+    const wrongPickupRes = await request(`/api/partner/orders/${testOrderId}/handover`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${partnerToken}` },
+      body: { pickupCode: '9999' }
+    });
+    assert.equal(wrongPickupRes.status, 400, 'Wrong pickup code must be rejected');
+
+    const correctPickupRes = await request(`/api/partner/orders/${testOrderId}/handover`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${partnerToken}` },
+      body: { pickupCode: '8214' }
+    });
+    assert.equal(correctPickupRes.status, 200, 'Correct pickup code must be accepted');
+    assert.equal(correctPickupRes.data.success, true);
+
+    db.delete('orders', testOrderId);
+    db.delete('orders', orderNoPinId);
   });
 });

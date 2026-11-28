@@ -211,6 +211,9 @@ export interface Order {
   deliveryNotes?: string;
   tipAmount?: number;
   deliveryPin?: string;
+  pickupCode?: string;
+  pickupAttempts?: number;
+  pickupLockedUntil?: string | null;
   coolerReturned?: boolean;
   coolerDetails?: Cooler;
   weighedWeight?: string;
