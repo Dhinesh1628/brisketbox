@@ -746,4 +746,70 @@ describe('Security Audit & Production Hardening Test Suite', () => {
     db.delete('users', createdRider.id);
     db.delete('users', createdPartner.id);
   });
+
+  it('13. Fix 1: POST /api/rider/orders/:id/reject authorization and lifecycle gating', async () => {
+    const otherRider = {
+      id: `rider_unassigned_${Date.now()}`,
+      name: 'Other Rider',
+      email: `other.rider.${Date.now()}@example.com`,
+      role: 'rider',
+      approvalStatus: 'approved'
+    };
+    db.insert('users', otherRider);
+    const otherRiderToken = makeToken(otherRider);
+
+    const testOrderId = `order_reject_gate_${Date.now()}`;
+    db.insert('orders', {
+      id: testOrderId,
+      orderNumber: 'BB-REJECT-1',
+      userId: customerUser.id,
+      riderId: riderUser.id,
+      orderStatus: 'PREPARING',
+      lifecycleStatus: 'PREPARING'
+    });
+
+    // 1. Unassigned rider gets 403 Forbidden
+    const unassignedRejectRes = await request(`/api/rider/orders/${testOrderId}/reject`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${otherRiderToken}` },
+      body: { reason: 'I did not receive this offer' }
+    });
+    assert.equal(unassignedRejectRes.status, 403);
+    assert.match(unassignedRejectRes.data.error, /not assigned/i);
+
+    // 2. Rejecting after pickup is rejected (400)
+    db.update('orders', testOrderId, {
+      lifecycleStatus: 'PICKED_UP',
+      orderStatus: 'OUT_FOR_DELIVERY'
+    });
+
+    const postPickupRejectRes = await request(`/api/rider/orders/${testOrderId}/reject`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${riderToken}` },
+      body: { reason: 'Too late to reject' }
+    });
+    assert.equal(postPickupRejectRes.status, 400);
+    assert.match(postPickupRejectRes.data.error, /cannot reject order once picked up/i);
+
+    // 3. Pre-pickup rejection by assigned rider succeeds (200)
+    db.update('orders', testOrderId, {
+      lifecycleStatus: 'READY_FOR_PICKUP',
+      orderStatus: 'PREPARING'
+    });
+
+    const validRejectRes = await request(`/api/rider/orders/${testOrderId}/reject`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${riderToken}` },
+      body: { reason: 'Vehicle puncture before pickup' }
+    });
+    assert.equal(validRejectRes.status, 200);
+    assert.equal(validRejectRes.data.success, true);
+
+    const orderAfterReject = db.findById('orders', testOrderId);
+    assert.equal(orderAfterReject.riderId, null);
+    assert.equal(orderAfterReject.rejectionReason, 'Vehicle puncture before pickup');
+
+    db.delete('orders', testOrderId);
+    db.delete('users', otherRider.id);
+  });
 });

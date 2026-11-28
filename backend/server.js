@@ -1122,6 +1122,18 @@ app.post('/api/rider/orders/:id/reject', authenticate, requireRole('rider'), req
   const order = await findOrderById(req.params.id);
   if (!order) return res.status(404).json({ error: 'Order not found' });
 
+  // 1. Authorization: Only the assigned rider may reject the order offer
+  if (!order.riderId || order.riderId !== req.user.id) {
+    return res.status(403).json({ error: 'Access denied: You are not assigned to this order offer' });
+  }
+
+  // 2. Lifecycle: Only allow rejecting before pickup (lifecycle not yet PICKED_UP/OUT_FOR_DELIVERY/DELIVERED)
+  const currentLifecycle = String(order.lifecycleStatus || order.orderStatus || '').toUpperCase();
+  const lockedStatuses = ['PICKED_UP', 'OUT_FOR_DELIVERY', 'DELIVERED', 'RETURNED_TO_HUB', 'COMPLETED'];
+  if (lockedStatuses.includes(currentLifecycle)) {
+    return res.status(400).json({ error: `Cannot reject order once picked up or in transit (current status: ${currentLifecycle})` });
+  }
+
   // Unassign rider so dispatcher can reassign to another rider
   const updated = await updateOrder(order.id, {
     riderId: null,
