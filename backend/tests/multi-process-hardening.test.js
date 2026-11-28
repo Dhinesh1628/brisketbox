@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import fs from 'node:fs';
-import { pathToFileURL } from 'node:url';
+import { pathToFileURL, fileURLToPath } from 'node:url';
 import crypto from 'node:crypto';
 import mongoose from 'mongoose';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
@@ -124,8 +124,9 @@ describe('Multi-Process Production Hardening & Single Source of Truth Suite', { 
     });
 
     // 3. Spawn TWO SEPARATE NODE PROCESSES running the real server.js
-    const serverPath = path.resolve('backend/server.js');
-    const backendCwd = path.resolve('backend');
+    const testDir = path.dirname(fileURLToPath(import.meta.url));
+    const backendCwd = path.resolve(testDir, '..');
+    const serverPath = path.resolve(backendCwd, 'server.js');
 
     const envA = {
       ...process.env,
@@ -151,7 +152,7 @@ describe('Multi-Process Production Hardening & Single Source of Truth Suite', { 
       NODE_ENV: 'test'
     };
 
-    const mockBootstrapUrl = pathToFileURL(path.resolve('backend/tests/helpers/mockRazorpayBootstrap.js')).href;
+    const mockBootstrapUrl = pathToFileURL(path.resolve(testDir, 'helpers/mockRazorpayBootstrap.js')).href;
 
     console.log('[Test Setup] Spawning Node Process A on port', PORT_A);
     procA = spawn(process.execPath, ['--import', mockBootstrapUrl, serverPath], { cwd: backendCwd, env: envA, stdio: ['ignore', 'pipe', 'pipe'] });

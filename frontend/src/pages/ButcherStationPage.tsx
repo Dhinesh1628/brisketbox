@@ -710,8 +710,8 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
         const next = { ...prev };
         let hasExpired = false;
         newIncomingOrders.forEach(ord => {
-          const createdAtMs = ord.createdAt ? new Date(ord.createdAt).getTime() : Date.now();
-          const elapsedSec = Math.floor((Date.now() - createdAtMs) / 1000);
+          const assignedAtMs = ord.partnerAssignedAt ? new Date(ord.partnerAssignedAt).getTime() : (ord.createdAt ? new Date(ord.createdAt).getTime() : Date.now());
+          const elapsedSec = Math.floor((Date.now() - assignedAtMs) / 1000);
           const rem = Math.max(0, 180 - elapsedSec);
           next[ord.id] = rem;
           if (rem === 0 && prev[ord.id] !== 0) {

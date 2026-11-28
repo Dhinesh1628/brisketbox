@@ -91,6 +91,11 @@ export interface Product {
   featured?: boolean;
   partnerId?: string;
   partnerName?: string;
+  partnerAssignedAt?: string;
+  partnerAcceptedAt?: string;
+  partnerDeclinedAt?: string;
+  partnerDeclineHistory?: Array<{ partnerId: string; reason?: string; at?: string }>;
+  needsReassignment?: boolean;
   inStock?: boolean;
   rating?: number;
   reviewsCount?: number;
@@ -249,6 +254,11 @@ export interface Order {
   riderEta?: string;
   partnerId?: string;
   partnerName?: string;
+  partnerAssignedAt?: string;
+  partnerAcceptedAt?: string;
+  partnerDeclinedAt?: string;
+  partnerDeclineHistory?: Array<{ partnerId: string; reason?: string; at?: string }>;
+  needsReassignment?: boolean;
   lifecycleStatus?: string;
   assignedRider?: {
     fullName?: string;

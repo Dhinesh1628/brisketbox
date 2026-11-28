@@ -738,6 +738,9 @@ app.post('/api/orders', authenticate, async (req, res) => {
     lifecycleStatus: 'CONFIRMED',
     partnerId: null,
     partnerName: null,
+    partnerAssignedAt: null,
+    partnerDeclineHistory: [],
+    needsReassignment: false,
     paymentMethod: walletDeduction > 0 ? `Wallet (₹${walletDeduction}) + ${paymentMethod.toUpperCase()}` : paymentMethod,
     paymentStatus: netPayable === 0 ? 'PAID' : 'PENDING',
     coolerId: assignedCooler?.id || null,
@@ -843,7 +846,8 @@ function sanitizeOrderForUser(order, user) {
 app.get('/api/orders', authenticate, async (req, res) => {
   let filter = {};
   if (req.user.role === 'admin') {
-    // Admin can view all orders
+    // Admin can view all orders; check stale partner orders for reassignment
+    await autoDeclineStalePendingOrders();
   } else if (req.user.role === 'customer') {
     filter = { userId: req.user.id };
   } else if (req.user.role === 'rider') {
@@ -1775,42 +1779,147 @@ app.patch('/api/partner/products/:id/stock', authenticate, requireRole('partner'
   res.json(updated);
 });
 
-export async function autoDeclineStalePendingOrders(partnerId = null) {
-  const query = partnerId
+export function getDeliverySlotStartTime(order) {
+  if (!order) return null;
+  if (order.slotStartTime) {
+    const d = new Date(order.slotStartTime);
+    if (!isNaN(d.getTime())) return d;
+  }
+  const slotStr = order.deliverySlotId || order.deliverySlot || '';
+  if (typeof slotStr === 'string') {
+    // Match YYYY-MM-DD_HH-HH or YYYY-MM-DD_HH
+    const match = slotStr.match(/^(\d{4}-\d{2}-\d{2})_(\d{2})(?:-(\d{2}))?/);
+    if (match) {
+      const datePart = match[1];
+      const startHour = match[2];
+      const d = new Date(`${datePart}T${startHour}:00:00+05:30`);
+      if (!isNaN(d.getTime())) return d;
+    }
+    const parsed = new Date(slotStr);
+    if (!isNaN(parsed.getTime()) && slotStr.includes('-') && slotStr.length >= 10) {
+      return parsed;
+    }
+  }
+  return null;
+}
+
+export async function autoDeclineStalePendingOrders(targetPartnerId = null) {
+  // Only query orders where partnerId matches (never include partnerId: null)
+  const query = targetPartnerId
     ? {
-        $or: [{ partnerId: partnerId }, { partnerId: null }],
+        partnerId: targetPartnerId,
         orderStatus: { $in: ['PENDING', 'Pending', 'CONFIRMED', 'Confirmed'] }
       }
-    : { orderStatus: { $in: ['PENDING', 'Pending', 'CONFIRMED', 'Confirmed'] } };
+    : {
+        partnerId: { $ne: null },
+        orderStatus: { $in: ['PENDING', 'Pending', 'CONFIRMED', 'Confirmed'] }
+      };
 
   const candidateOrders = await findOrders(query);
   const now = Date.now();
   const threeMinutesMs = 3 * 60 * 1000;
+  const thirtyMinutesMs = 30 * 60 * 1000;
+  const sixtyMinutesMs = 60 * 60 * 1000;
 
   for (const order of candidateOrders) {
-    const isUnaccepted = !order.partnerAcceptedAt && !order.prepStartedAt && 
-      (order.lifecycleStatus === 'PENDING' || order.lifecycleStatus === 'CONFIRMED' || !order.lifecycleStatus);
-    const orderCreatedAt = order.createdAt ? new Date(order.createdAt).getTime() : 0;
-    if (isUnaccepted && orderCreatedAt && (now - orderCreatedAt >= threeMinutesMs)) {
+    // Must strictly have both partnerId and partnerAssignedAt set
+    if (!order.partnerId || !order.partnerAssignedAt) {
+      continue;
+    }
+
+    // Must be unaccepted
+    const isUnaccepted = !order.partnerAcceptedAt && !order.prepStartedAt &&
+      (order.lifecycleStatus === 'PENDING' || order.lifecycleStatus === 'CONFIRMED' || !order.lifecycleStatus || order.orderStatus === 'CONFIRMED' || order.orderStatus === 'PENDING');
+
+    if (!isUnaccepted) {
+      continue;
+    }
+
+    // Skip scheduled orders whose delivery slot starts more than 60 minutes from now
+    const slotStart = getDeliverySlotStartTime(order);
+    if (slotStart && (slotStart.getTime() - now > sixtyMinutesMs)) {
+      continue;
+    }
+
+    const assignedAtMs = new Date(order.partnerAssignedAt).getTime();
+    if (isNaN(assignedAtMs)) {
+      continue;
+    }
+
+    // Measure 3 minutes from partnerAssignedAt
+    if (now - assignedAtMs < threeMinutesMs) {
+      continue;
+    }
+
+    const currentPartnerId = order.partnerId;
+    const history = Array.isArray(order.partnerDeclineHistory) ? [...order.partnerDeclineHistory] : [];
+    history.push({
+      partnerId: currentPartnerId,
+      reason: 'timeout_no_response',
+      at: new Date(now).toISOString()
+    });
+
+    const distinctPartners = new Set(history.map(h => h.partnerId)).size;
+    const paidAtMs = order.paidAt ? new Date(order.paidAt).getTime() : (order.createdAt ? new Date(order.createdAt).getTime() : now);
+    const is30MinSincePayment = (now - paidAtMs) >= thirtyMinutesMs;
+
+    if (distinctPartners >= 3 || is30MinSincePayment) {
+      // Cancel properly through unified cancelOrder path so stock, delivery slot, and refund are released
+      const cancelReason = distinctPartners >= 3
+        ? 'Order auto-cancelled: Exceeded maximum partner rejection limit (3 partners timed out).'
+        : 'Order auto-cancelled: 30 minutes passed since payment without shop acceptance.';
+
+      try {
+        await cancelOrder({
+          orderId: order.id,
+          user: { role: 'admin', id: 'system_auto_decline' },
+          reason: cancelReason
+        });
+        await updateOrder(order.id, {
+          partnerDeclineHistory: history,
+          declineReason: 'timeout_no_response',
+          partnerDeclinedAt: new Date(now).toISOString()
+        });
+        broadcastEvent('order.cancelled', {
+          orderId: order.id,
+          status: 'CANCELLED',
+          lifecycleStatus: 'CANCELLED',
+          reason: cancelReason,
+          partnerId: currentPartnerId,
+          userId: order.userId
+        });
+      } catch (err) {
+        console.error(`Failed to cancel order ${order.id} on timeout:`, err);
+      }
+    } else {
+      // Return order to admin dispatch queue for reassignment
       await updateOrder(order.id, {
-        orderStatus: 'DECLINED',
-        lifecycleStatus: 'DECLINED',
-        status: 'Declined',
+        partnerId: null,
+        partnerName: null,
+        partnerAssignedAt: null,
+        partnerDeclineHistory: history,
+        needsReassignment: true,
         declineReason: 'timeout_no_response',
         partnerDeclinedAt: new Date(now).toISOString()
       });
-      broadcastEvent('order.status_changed', {
+
+      broadcastEvent('order.partner_timeout', {
         orderId: order.id,
-        status: 'DECLINED',
-        lifecycleStatus: 'DECLINED',
-        reason: 'timeout_no_response',
-        partnerId: order.partnerId,
-        userId: order.userId
+        status: order.orderStatus,
+        lifecycleStatus: order.lifecycleStatus,
+        needsReassignment: true,
+        previousPartnerId: currentPartnerId,
+        partnerId: currentPartnerId,
+        userId: order.userId,
+        reason: 'timeout_no_response'
       });
     }
   }
 }
 
+// NOTE: On Vercel serverless environments, background timers (setInterval) are best-effort
+// because serverless instances freeze or terminate between requests. The real enforcement
+// guarantees happen on demand: per-request in GET /api/partner/orders and the admin dispatch view.
 if (process.env.NODE_ENV !== 'test') {
   setInterval(() => {
     autoDeclineStalePendingOrders().catch(err => console.error('Periodic order auto-decline error:', err));
@@ -2005,6 +2114,7 @@ app.patch('/api/partner/orders/:id/status', authenticate, requireRole('partner')
     butcherName: req.user.name || order.butcherName,
     itemPrepList: itemPrepList || order.itemPrepList,
     dressingLossLog: dressingLossLog || order.dressingLossLog,
+    partnerAcceptedAt: order.partnerAcceptedAt || nowIso,
     lifecycleTimestamps: timestamps
   };
 
@@ -2109,7 +2219,14 @@ app.patch('/api/admin/orders/:id/assign', authenticate, requireAdmin, async (req
     if (partner) {
       updates.partnerId = partner.shopId || partner.id;
       updates.partnerName = partner.shopName || partner.name;
+      updates.partnerAssignedAt = new Date().toISOString();
+      updates.needsReassignment = false;
     }
+  } else if (partnerId === null) {
+    updates.partnerId = null;
+    updates.partnerName = null;
+    updates.partnerAssignedAt = null;
+    updates.needsReassignment = true;
   }
 
   const updatedOrder = await updateOrder(order.id, updates);

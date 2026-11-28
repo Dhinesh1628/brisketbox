@@ -1090,46 +1090,158 @@ describe('Security Audit & Production Hardening Test Suite', () => {
     otherCustController.abort();
   });
 
-  it('17. Fix 5: Server-side 3-minute auto-decline for stale unaccepted orders', async () => {
-    const staleOrderId = `order_stale_${Date.now()}`;
-    const freshOrderId = `order_fresh_${Date.now()}`;
+  it('17. Fix 5: Server-side order auto-decline and dispatch reassignment hardening', async () => {
     const now = Date.now();
+    const runId = Date.now().toString(36);
 
-    // 4 minutes ago
+    // Create Partner B
+    const partnerUserB = {
+      id: `partner_b_${runId}`,
+      shopId: `shop_b_${runId}`,
+      name: 'Butcher Shop B',
+      email: `partner.b.${runId}@example.com`,
+      role: 'partner',
+      approvalStatus: 'approved'
+    };
+    db.insert('users', partnerUserB);
+    const partnerTokenB = makeToken(partnerUserB);
+
+    // 1. Unassigned paid order older than 3 minutes (createdAt 10m ago, partnerId null)
+    const unassignedPaidOrderId = `order_unassigned_${runId}`;
     db.insert('orders', {
-      id: staleOrderId,
-      orderNumber: 'BB-STALE-1',
-      partnerId: partnerUser.shopId,
+      id: unassignedPaidOrderId,
+      orderNumber: `BB-UNASSIGNED-${runId}`,
+      partnerId: null,
+      partnerAssignedAt: null,
       userId: customerUser.id,
-      orderStatus: 'PENDING',
-      lifecycleStatus: 'PENDING',
-      createdAt: new Date(now - 4 * 60 * 1000).toISOString()
+      orderStatus: 'CONFIRMED',
+      lifecycleStatus: 'CONFIRMED',
+      paymentStatus: 'PAID',
+      totalAmount: 649,
+      createdAt: new Date(now - 10 * 60 * 1000).toISOString()
     });
 
-    // 30 seconds ago
+    // 2. Order assigned to Partner A 4 minutes ago, unaccepted
+    const partnerAOrderId = `order_partner_a_${runId}`;
     db.insert('orders', {
-      id: freshOrderId,
-      orderNumber: 'BB-FRESH-1',
+      id: partnerAOrderId,
+      orderNumber: `BB-PARTNERA-${runId}`,
       partnerId: partnerUser.shopId,
+      partnerAssignedAt: new Date(now - 4 * 60 * 1000).toISOString(),
       userId: customerUser.id,
-      orderStatus: 'PENDING',
-      lifecycleStatus: 'PENDING',
-      createdAt: new Date(now - 30 * 1000).toISOString()
+      orderStatus: 'CONFIRMED',
+      lifecycleStatus: 'CONFIRMED',
+      stockDeducted: true,
+      items: [{ productId: testProduct.id, quantity: 1 }],
+      createdAt: new Date(now - 15 * 60 * 1000).toISOString()
     });
 
-    const res = await request('/api/partner/orders', {
+    // 3. Partner B loads its orders -> does NOT affect Partner A or unassigned orders
+    const resB = await request('/api/partner/orders', {
+      headers: { Authorization: `Bearer ${partnerTokenB}` }
+    });
+    assert.equal(resB.status, 200);
+
+    const partnerABefore = db.findById('orders', partnerAOrderId);
+    assert.equal(partnerABefore.partnerId, partnerUser.shopId, 'Partner B load must not touch Partner A order');
+    assert.equal(partnerABefore.needsReassignment, undefined, 'needsReassignment not set yet');
+
+    const unassignedBefore = db.findById('orders', unassignedPaidOrderId);
+    assert.equal(unassignedBefore.orderStatus, 'CONFIRMED', 'Unassigned order must NOT be declined');
+    assert.equal(unassignedBefore.partnerId, null);
+
+    // 4. Partner A loads its orders -> Partner A order returns to dispatch queue (reassignment)
+    const resA = await request('/api/partner/orders', {
       headers: { Authorization: `Bearer ${partnerToken}` }
     });
-    assert.equal(res.status, 200);
+    assert.equal(resA.status, 200);
 
-    const staleDb = db.findById('orders', staleOrderId);
-    assert.equal(staleDb.orderStatus, 'DECLINED');
-    assert.equal(staleDb.declineReason, 'timeout_no_response');
+    const partnerAAfter = db.findById('orders', partnerAOrderId);
+    assert.equal(partnerAAfter.partnerId, null, 'partnerId cleared for reassignment');
+    assert.equal(partnerAAfter.partnerAssignedAt, null, 'partnerAssignedAt cleared for reassignment');
+    assert.equal(partnerAAfter.needsReassignment, true, 'needsReassignment set to true');
+    assert.equal(partnerAAfter.orderStatus, 'CONFIRMED', 'Must NOT be cancelled on single shop timeout');
+    assert.equal(partnerAAfter.stockDeducted, true, 'Stock must NOT be released on reassignment');
+    assert.equal(Array.isArray(partnerAAfter.partnerDeclineHistory), true);
+    assert.equal(partnerAAfter.partnerDeclineHistory.length, 1);
+    assert.equal(partnerAAfter.partnerDeclineHistory[0].partnerId, partnerUser.shopId);
+    assert.equal(partnerAAfter.partnerDeclineHistory[0].reason, 'timeout_no_response');
 
-    const freshDb = db.findById('orders', freshOrderId);
-    assert.equal(freshDb.orderStatus, 'PENDING');
+    // 5. Scheduled order for slot 5 hours away is NOT touched
+    const futureDate = new Date(now + 5 * 3600 * 1000);
+    const dateStr = futureDate.toISOString().slice(0, 10);
+    const futureHour = String(futureDate.getHours()).padStart(2, '0');
+    const futureEndHour = String((futureDate.getHours() + 2) % 24).padStart(2, '0');
+    const futureSlotId = `${dateStr}_${futureHour}-${futureEndHour}`;
 
-    db.delete('orders', staleOrderId);
-    db.delete('orders', freshOrderId);
+    const scheduledOrderId = `order_scheduled_${runId}`;
+    db.insert('orders', {
+      id: scheduledOrderId,
+      orderNumber: `BB-SCHED-${runId}`,
+      partnerId: partnerUser.shopId,
+      partnerAssignedAt: new Date(now - 5 * 60 * 1000).toISOString(), // assigned 5 mins ago
+      deliverySlotId: futureSlotId,
+      slotStartTime: futureDate.toISOString(),
+      userId: customerUser.id,
+      orderStatus: 'CONFIRMED',
+      lifecycleStatus: 'CONFIRMED',
+      createdAt: new Date(now - 10 * 60 * 1000).toISOString()
+    });
+
+    await request('/api/partner/orders', {
+      headers: { Authorization: `Bearer ${partnerToken}` }
+    });
+
+    const scheduledAfter = db.findById('orders', scheduledOrderId);
+    assert.equal(scheduledAfter.partnerId, partnerUser.shopId, 'Scheduled order 5h away must not be touched');
+    assert.equal(scheduledAfter.needsReassignment || false, false);
+
+    // 6. After 3 partner timeouts, order is cancelled with stock released, slot released, and refund state set
+    const initialProduct = db.findById('products', testProduct.id);
+    const initialStock = initialProduct.stock;
+
+    const order3TimeoutsId = `order_3timeouts_${runId}`;
+    db.insert('orders', {
+      id: order3TimeoutsId,
+      orderNumber: `BB-3TIMEOUT-${runId}`,
+      partnerId: partnerUser.shopId,
+      partnerAssignedAt: new Date(now - 4 * 60 * 1000).toISOString(),
+      userId: customerUser.id,
+      orderStatus: 'CONFIRMED',
+      lifecycleStatus: 'CONFIRMED',
+      paymentStatus: 'PAID',
+      totalAmount: 499,
+      stockDeducted: true,
+      slotReleased: false,
+      deliverySlotId: '2026-11-28_18-20',
+      items: [{ productId: testProduct.id, quantity: 1, name: testProduct.name, price: testProduct.price }],
+      partnerDeclineHistory: [
+        { partnerId: 'partner_shop_1', reason: 'timeout_no_response', at: new Date(now - 12 * 60 * 1000).toISOString() },
+        { partnerId: 'partner_shop_2', reason: 'timeout_no_response', at: new Date(now - 8 * 60 * 1000).toISOString() }
+      ],
+      createdAt: new Date(now - 15 * 60 * 1000).toISOString(),
+      paidAt: new Date(now - 15 * 60 * 1000).toISOString()
+    });
+
+    await request('/api/partner/orders', {
+      headers: { Authorization: `Bearer ${partnerToken}` }
+    });
+
+    const order3After = db.findById('orders', order3TimeoutsId);
+    assert.equal(order3After.orderStatus, 'CANCELLED', 'Order must be CANCELLED after 3 partner timeouts');
+    assert.equal(order3After.stockDeducted, false, 'Stock must be marked un-deducted');
+    assert.equal(order3After.slotReleased, true, 'Delivery slot must be released');
+    assert.equal(order3After.paymentStatus, 'REFUND_PENDING', 'Refund state must be REFUND_PENDING');
+    assert.equal(order3After.refundAmount, 499, 'Refund amount must equal totalAmount');
+
+    const updatedProduct = db.findById('products', testProduct.id);
+    assert.equal(updatedProduct.stock, initialStock + 1, 'Product stock must be restored by cancelOrder');
+
+    // Clean up
+    db.delete('orders', unassignedPaidOrderId);
+    db.delete('orders', partnerAOrderId);
+    db.delete('orders', scheduledOrderId);
+    db.delete('orders', order3TimeoutsId);
+    db.delete('users', partnerUserB.id);
   });
 });
