@@ -40,6 +40,7 @@ import { useAuth } from '../context/AuthContext';
 import { REGION_CONFIG } from '../config/region';
 import { RiderDeliveryMap } from '../components/RiderDeliveryMap';
 import EnableNotificationsButton from '../components/EnableNotificationsButton';
+import OtpLoginForm from '../components/OtpLoginForm';
 import { useOrderEvents } from '../hooks/useOrderEvents';
 import { compressImageTo500KB } from '../utils/imageCompressor';
 import type { Order } from '../types';
@@ -913,6 +914,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                 {isSubmittingAuth ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Bike className="w-4 h-4" />}
                 <span>Access Rider Dashboard</span>
               </button>
+              <OtpLoginForm role="rider" />
             </form>
           ) : (
             <form onSubmit={handleRiderRegister} className="space-y-3 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm text-xs text-slate-800">

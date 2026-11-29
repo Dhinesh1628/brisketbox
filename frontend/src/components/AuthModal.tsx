@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { X, AlertCircle, Lock, Mail, Phone, MapPin, User as UserIcon } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { GoogleSignInButton } from './GoogleSignInButton';
+import OtpLoginForm from './OtpLoginForm';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -248,6 +249,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, defaultRo
             onError={(err) => setError(err)}
           />
         </div>
+
+        {defaultRoleHint !== 'admin' && (
+          <div className="mt-3">
+            <OtpLoginForm role="customer" onSuccess={onClose} />
+          </div>
+        )}
 
       </div>
     </div>

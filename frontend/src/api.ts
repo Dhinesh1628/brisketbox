@@ -984,6 +984,27 @@ export const api = {
   },
 
   // --- ADMIN PORTAL MANAGEMENT ---
+  // --- PHONE OTP LOGIN ---
+  async getOtpConfig(): Promise<{ enabled: boolean }> {
+    const res = await fetch(`${API_BASE}/auth/otp/config`);
+    if (!res.ok) return { enabled: false };
+    return res.json();
+  },
+
+  async sendOtp(phone: string, role: 'customer' | 'rider' | 'partner'): Promise<{ success: boolean; message?: string }> {
+    const res = await fetch(`${API_BASE}/auth/otp/send`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone, role }) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Could not send the code');
+    return data;
+  },
+
+  async verifyOtp(phone: string, code: string, role: 'customer' | 'rider' | 'partner'): Promise<{ user: User; token: string }> {
+    const res = await fetch(`${API_BASE}/auth/otp/verify`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone, code, role }) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Could not verify the code');
+    return data;
+  },
+
   // --- WEB PUSH NOTIFICATIONS ---
   async getPushPublicKey(): Promise<{ enabled: boolean; publicKey: string | null }> {
     const res = await fetch(`${API_BASE}/push/public-key`);

@@ -53,6 +53,7 @@ import { useAuth } from '../context/AuthContext';
 import { REGION_CONFIG } from '../config/region';
 import { useOrderEvents } from '../hooks/useOrderEvents';
 import EnableNotificationsButton from '../components/EnableNotificationsButton';
+import OtpLoginForm from '../components/OtpLoginForm';
 import { compressImageTo500KB } from '../utils/imageCompressor';
 import type { Order, Product } from '../types';
 
@@ -919,6 +920,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                 {isSubmittingAuth ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Scissors className="w-4 h-4" />}
                 <span>Open Terminal</span>
               </button>
+              <OtpLoginForm role="partner" />
             </form>
           ) : (
             <form onSubmit={handlePartnerRegister} className="space-y-3 text-xs">

@@ -44,6 +44,7 @@ import { getPushPublicKey, saveSubscription, removeSubscription, notifyCustomerS
 import { computeWeightAdjustment, splitWeightRefund } from './services/weightBilling.js';
 import { getExpressAvailability } from './services/expressDelivery.js';
 import { customerOrderPolicy } from './services/orderPolicy.js';
+import { isOtpEnabled, sendOtp, verifyOtp, normalizeIndianMobile } from './services/otpService.js';
 import whatsappWebhookRouter from './routes/whatsappWebhook.js';
 import paymentsRouter from './routes/payments.js';
 import analyticsRouter from './routes/analytics.js';
@@ -461,6 +462,71 @@ app.post('/api/auth/register', authLimiter, async (req, res) => {
 });
 
 // Standard Login supporting Email or Mobile number
+// --- Phone + OTP login (MSG91). Hidden in the UI until MSG91 keys are configured. ---
+const OTP_ROLES = ['customer', 'rider', 'partner'];
+
+app.get('/api/auth/otp/config', (req, res) => {
+  res.json({ enabled: isOtpEnabled() });
+});
+
+app.post('/api/auth/otp/send', authLimiter, async (req, res) => {
+  const role = OTP_ROLES.includes(req.body?.role) ? req.body.role : 'customer';
+  const phone = normalizeIndianMobile(req.body?.phone);
+  if (!phone) return res.status(400).json({ error: 'Enter a valid 10-digit Indian mobile number.' });
+  if (!isOtpEnabled()) return res.status(503).json({ error: 'OTP login is not available yet.' });
+
+  // Riders and shops must already be registered. Do not reveal whether a number exists:
+  // reply identically, but only send the SMS (which costs money) to registered numbers.
+  if (role !== 'customer') {
+    const account = await findAccountByPhone(phone, role);
+    if (!account) return res.json({ success: true, message: 'If this number is registered, a code has been sent.' });
+  }
+  const sent = await sendOtp(phone);
+  if (!sent.ok) return res.status(sent.status).json({ error: sent.error });
+  res.json({ success: true, message: role === 'customer' ? 'Code sent.' : 'If this number is registered, a code has been sent.' });
+});
+
+app.post('/api/auth/otp/verify', authLimiter, async (req, res) => {
+  const role = OTP_ROLES.includes(req.body?.role) ? req.body.role : 'customer';
+  const result = await verifyOtp(req.body?.phone, req.body?.code);
+  if (!result.ok) return res.status(result.status).json({ error: result.error });
+
+  let user = await findAccountByPhone(result.phone, role);
+  if (!user && role === 'customer') {
+    // First OTP login for a customer creates the account (phone is the identity).
+    const digits = result.phone.slice(1);
+    user = await createUser({
+      id: `usr_${uuidv4().slice(0, 8)}`,
+      name: 'BrisketBox Customer',
+      email: `${digits}@phone.invalid`,
+      phone: result.phone,
+      role: 'customer',
+      walletBalance: 0,
+      createdAt: new Date().toISOString()
+    });
+  }
+  if (!user) return res.status(404).json({ error: `No ${role === 'partner' ? 'shop' : role} account is registered with this number.` });
+
+  if (role !== 'customer') {
+    const label = role === 'partner' ? 'shop' : 'rider';
+    if (user.approvalStatus === 'pending_approval') return res.status(403).json({ error: `Your ${label} application is still pending approval.`, approvalStatus: 'pending_approval' });
+    if (user.approvalStatus === 'rejected') return res.status(403).json({ error: `Your ${label} application was not approved.`, approvalStatus: 'rejected' });
+    if (user.approvalStatus === 'suspended') return res.status(403).json({ error: `Your ${label} account is suspended.`, approvalStatus: 'suspended' });
+  }
+
+  const token = createToken(user);
+  const { password: _, ...safeUser } = user;
+  res.json({ user: safeUser, token });
+});
+
+/** Account for a phone number in a given role; matches stored numbers in any format (+91, spaces). */
+async function findAccountByPhone(phone, role) {
+  const direct = await findUser({ phone, role });
+  if (direct) return direct;
+  const candidates = await findUsers({ role });
+  return candidates.find(u => normalizeIndianMobile(u.phone) === phone) || null;
+}
+
 app.post('/api/auth/login', authLimiter, async (req, res) => {
   try {
     const { email, password } = req.body || {};
@@ -1022,7 +1088,7 @@ app.post('/api/rider/register', authLimiter, async (req, res) => {
       id: riderId,
       name: String(name).trim(),
       email: cleanEmail,
-      phone: String(phone),
+      phone: normalizePhone(String(phone)),
       password: bcrypt.hashSync(String(password), 10),
       role: 'rider',
       approvalStatus: 'pending_approval',
@@ -1599,7 +1665,7 @@ app.post('/api/partner/register', authLimiter, async (req, res) => {
       shopName: String(shopName).trim(),
       shopId,
       email: cleanEmail,
-      phone: typeof phone === 'string' ? phone : '+91 98000 00000',
+      phone: typeof phone === 'string' && phone.trim() ? normalizePhone(phone) : '',
       password: bcrypt.hashSync(String(password), 10),
       role: 'partner',
       approvalStatus: 'pending_approval',

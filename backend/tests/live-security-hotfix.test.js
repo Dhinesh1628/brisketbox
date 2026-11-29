@@ -224,6 +224,8 @@ describe('Live Security Hotfix & Access Control Suite', () => {
       'GET /api/coupons/active',
       'GET /api/delivery/slots',
       'GET /api/delivery/express',
+      // Tells the login screen whether to offer "Login with OTP"; returns only { enabled }
+      'GET /api/auth/otp/config',
       // VAPID public key: by design public (the browser needs it to create a push subscription)
       'GET /api/push/public-key'
     ]);
