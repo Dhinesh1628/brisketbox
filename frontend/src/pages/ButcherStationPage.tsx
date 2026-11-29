@@ -62,6 +62,12 @@ interface ButcherStationPageProps {
   onBackToStore?: () => void;
 }
 
+/** Packed and waiting for the rider (the server records this as PACKED or READY_FOR_PICKUP). */
+const stageKey = (o: Order) => String(o.lifecycleStatus || o.orderStatus || '').toUpperCase();
+const isPackedStage = (o: Order) => ['PACKED', 'READY_FOR_PICKUP'].includes(stageKey(o)) || o.status === 'Cold Box Packed';
+/** Handed over to the rider (or further along). */
+const isLeftShopStage = (o: Order) => ['PICKED_UP', 'IN_TRANSIT', 'OUT_FOR_DELIVERY', 'ARRIVED', 'ARRIVED_AT_CUSTOMER', 'DELIVERED', 'COOLER_RETURNED'].includes(stageKey(o));
+
 /** Shop's share of each order's value (server: PARTNER_PAYOUT_SHARE in /api/partner/stats). */
 const PARTNER_PAYOUT_SHARE = 0.85;
 
@@ -766,17 +772,9 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
     (o.status && o.status.toLowerCase().includes('preparing'))
   );
 
-  const readyOrders = orders.filter(o => 
-    o.lifecycleStatus === 'READY_FOR_PICKUP' || 
-    o.status === 'Cold Box Packed'
-  );
+  const readyOrders = orders.filter(o => isPackedStage(o));
 
-  const pickedUpOrders = orders.filter(o => 
-    o.lifecycleStatus === 'PICKED_UP' || 
-    o.lifecycleStatus === 'IN_TRANSIT' || 
-    o.lifecycleStatus === 'OUT_FOR_DELIVERY' || 
-    o.lifecycleStatus === 'DELIVERED'
-  );
+  const pickedUpOrders = orders.filter(o => isLeftShopStage(o));
 
   // Filtered orders according to search & quick chips
   const filteredOrders = orders.filter(o => {
@@ -2001,8 +1999,8 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                   const prepMins = getOrderPrepTime(order.id);
                   const isNew = (!order.lifecycleStatus || order.lifecycleStatus === 'CONFIRMED' || order.lifecycleStatus === 'PENDING') && order.status !== 'Cold Box Packed';
                   const isPreparing = order.lifecycleStatus === 'PREPARING';
-                  const isReady = order.lifecycleStatus === 'READY_FOR_PICKUP' || order.status === 'Cold Box Packed';
-                  const isPickedUp = order.lifecycleStatus === 'PICKED_UP' || order.lifecycleStatus === 'DELIVERED';
+                  const isReady = isPackedStage(order);
+                  const isPickedUp = isLeftShopStage(order);
 
                   return (
                     <div 
@@ -2041,9 +2039,13 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                           <div className="text-base font-black text-[#0f172a]">
                             ₹{(order.total || order.totalAmount || 0).toLocaleString('en-IN')}
                           </div>
-                          <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded">
-                            {order.paymentMethod === 'cod' ? 'Cash on Delivery' : 'Paid Online'}
-                          </span>
+                          {(() => {
+                            const isCod = /cod|cash/i.test(String(order.paymentMethod || ''));
+                            const paid = order.paymentStatus === 'PAID';
+                            const [label, tone] = isCod ? ['Cash on delivery', 'text-amber-800 bg-amber-50']
+                              : paid ? ['Paid online', 'text-emerald-700 bg-emerald-50'] : ['Payment pending', 'text-gray-600 bg-gray-100'];
+                            return <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${tone}`}>{label}</span>;
+                          })()}
                         </div>
                       </div>
 

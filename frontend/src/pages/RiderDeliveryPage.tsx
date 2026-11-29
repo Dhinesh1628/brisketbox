@@ -2073,7 +2073,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                 ₹{RIDER_PAY_PER_DELIVERY}
               </div>
               <span className="text-[11px] font-bold text-slate-600 block">
-                {activeOffer.paymentMethod?.toLowerCase().includes('cod') ? 'Cash on Delivery Collection' : 'Prepaid Online Order'}
+                {/cod|cash/i.test(String(activeOffer.paymentMethod || '')) ? 'Cash on Delivery Collection' : 'Prepaid Online Order'}
               </span>
             </div>
 
