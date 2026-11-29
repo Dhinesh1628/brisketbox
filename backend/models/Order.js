@@ -193,6 +193,11 @@ const orderSchema = new mongoose.Schema({
   riderRejectHistory: { type: [mongoose.Schema.Types.Mixed], default: [] },
   // Customer's post-delivery rating: { riderRating, shopRating, comment, at }
   customerRating: { type: mongoose.Schema.Types.Mixed, default: null },
+  // Butcher's per-item prep/weighing checklist (was dropped by strict mode) and waste log
+  itemPrepList: { type: [mongoose.Schema.Types.Mixed], default: undefined },
+  dressingLossLog: { type: mongoose.Schema.Types.Mixed, default: null },
+  // Underweight refund: { amount, codReduced, walletCredited, items[], at }
+  weightAdjustment: { type: mongoose.Schema.Types.Mixed, default: null },
   // Previously written by the server but dropped by strict mode:
   riderAcceptedAt: { type: Date, default: null },
   rejectionReason: { type: String, default: null },

@@ -40,7 +40,8 @@ import { fileURLToPath } from 'url';
 import { db } from './db.js';
 import { connectMongoDB, getMongoStatus } from './mongo.js';
 import { assignFleetRiderForOrder, assignPartnerForOrder } from './dispatch.js';
-import { getPushPublicKey, saveSubscription, removeSubscription, notifyCustomerStatus, notifyOrderDispatched, notifyPartnerNewOrder, notifyRiderNewRun, flushPendingPushes, sendTestNotification } from './services/pushService.js';
+import { getPushPublicKey, saveSubscription, removeSubscription, notifyCustomerStatus, notifyOrderDispatched, notifyPartnerNewOrder, notifyRiderNewRun, flushPendingPushes, sendTestNotification, pushToUsers } from './services/pushService.js';
+import { computeWeightAdjustment, splitWeightRefund } from './services/weightBilling.js';
 import whatsappWebhookRouter from './routes/whatsappWebhook.js';
 import paymentsRouter from './routes/payments.js';
 import analyticsRouter from './routes/analytics.js';
@@ -2277,7 +2278,41 @@ app.patch('/api/partner/orders/:id/status', authenticate, requireRole('partner')
     updates.handoverTimestamp = nowIso;
   }
 
+  // Bill by actual packed weight: when the box is packed, refund any underweight line (once).
+  let weightRefund = null;
+  if (resolvedLifecycle === 'PACKED' && !order.weightAdjustment && Array.isArray(itemPrepList)) {
+    const { amount, items } = computeWeightAdjustment(order, itemPrepList);
+    if (amount > 0) {
+      const { codReduced, walletCredited } = splitWeightRefund(order, amount);
+      if (walletCredited > 0) {
+        await creditWallet({
+          userId: order.userId,
+          amount: walletCredited,
+          idempotencyKey: `weight-adjust-${order.id}`,
+          orderId: order.id,
+          title: 'Weight adjustment refund',
+          description: `Order #${order.orderNumber || order.id} was packed under the ordered weight`
+        });
+      }
+      if (codReduced > 0) {
+        const due = Math.round(Number(order.totalAmount ?? order.total) || 0);
+        updates.totalAmount = due - codReduced;
+        updates.total = due - codReduced;
+      }
+      weightRefund = { amount, codReduced, walletCredited, items, at: nowIso };
+      updates.weightAdjustment = weightRefund;
+    }
+  }
+
   const updatedOrder = await updateOrder(order.id, updates);
+  if (weightRefund) {
+    pushToUsers([updatedOrder.userId], {
+      title: 'Weight adjusted in your favour',
+      body: `Order #${updatedOrder.orderNumber || updatedOrder.id} was packed slightly under weight. ₹${weightRefund.amount} ${weightRefund.walletCredited > 0 ? 'refunded to your BrisketBox wallet' : 'taken off your cash-on-delivery amount'}.`,
+      url: '/tracking',
+      tag: `weight-${updatedOrder.id}`
+    });
+  }
   broadcastEvent('order.status_changed', {
     orderId: updatedOrder.id,
     status: updatedOrder.orderStatus,

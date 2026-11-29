@@ -612,6 +612,8 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
     } else if (firstItem?.netWeight?.includes('250g')) {
       target = 250;
     }
+    // Whole line on the scale: pack size x quantity (e.g. 2 x 500g = 1000g).
+    target = target * (Number(firstItem?.quantity) || 1);
     setTargetGrams(target);
     setWeighedGrams(typeof order.weighedWeight === 'number' ? order.weighedWeight : target);
     setColdBoxId(order.coolerId || '');
@@ -638,12 +640,14 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
       else if (itemLower.includes('prawn')) b = 'LOT-PRAWNS-CR-112';
       else if (itemLower.includes('chicken')) b = 'LOT-CHICKEN-FARM-201';
 
+      // Target is the whole line (pack size x quantity); the butcher enters what was actually packed.
+      const lineTarget = tGrams * (Number(it.quantity) || 1);
       return {
         productId: it.productId || `prod_${idx}`,
         name: it.name,
         quantity: it.quantity,
-        targetGrams: tGrams,
-        weighedGrams: tGrams,
+        targetGrams: lineTarget,
+        weighedGrams: lineTarget,
         batchLotId: b,
         cutStyle: it.cutStyle || 'Master Cut',
         isDone: idx === 0
@@ -671,8 +675,14 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
         sealTag: freshSealTag || undefined,
         batchLotId: selectedBatch,
         coolerId: coldBoxId,
-        itemPrepList: lineItemChecklist
+        // Single-item orders use the main scale reading for that item.
+        itemPrepList: lineItemChecklist.length === 1
+          ? [{ ...lineItemChecklist[0], weighedGrams }]
+          : lineItemChecklist
       });
+      if (updated.weightAdjustment?.amount) {
+        showNotification(`Packed under the ordered weight: ₹${updated.weightAdjustment.amount} refunded to the customer.`);
+      }
 
       setOrders(prev => prev.map(o => o.id === updated.id ? updated : o));
       playButcherChime();
@@ -3093,8 +3103,24 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                         <span className={`text-xs font-bold block ${it.isDone ? 'text-emerald-200 line-through' : 'text-white'}`}>
                           {it.quantity}x {it.name}
                         </span>
-                        <span className="text-[11px] text-gray-400">
-                          {it.cutStyle} • Target: {it.targetGrams}g • Weighed: {it.weighedGrams}g
+                        <span className="text-[11px] text-gray-400 flex items-center gap-1.5 flex-wrap">
+                          {it.cutStyle} • Target: {it.targetGrams}g • Weighed:
+                          <input
+                            type="number"
+                            inputMode="numeric"
+                            min={0}
+                            aria-label={`Weighed grams for ${it.name}`}
+                            value={it.weighedGrams}
+                            onClick={e => e.stopPropagation()}
+                            onChange={e => {
+                              const g = Math.max(0, Math.round(Number(e.target.value) || 0));
+                              setLineItemChecklist(prev => prev.map((x, i) => (i === idx ? { ...x, weighedGrams: g } : x)));
+                            }}
+                            className="w-20 px-1.5 py-0.5 rounded bg-slate-800 border border-slate-600 text-white font-mono text-[11px]"
+                          />g
+                          {it.weighedGrams < it.targetGrams * 0.98 && (
+                            <span className="text-amber-300 font-bold">Underweight: customer refunded the difference</span>
+                          )}
                         </span>
                       </div>
                     </div>

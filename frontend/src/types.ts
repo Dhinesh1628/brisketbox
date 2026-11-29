@@ -260,6 +260,13 @@ export interface Order {
   partnerId?: string;
   partnerName?: string;
   customerRating?: { riderRating: number | null; shopRating: number | null; comment?: string; at?: string } | null;
+  weightAdjustment?: {
+    amount: number;
+    codReduced: number;
+    walletCredited: number;
+    items: { productId: string; name: string; orderedGrams: number; packedGrams: number; refund: number }[];
+    at: string;
+  } | null;
   partnerAssignedAt?: string;
   partnerAcceptedAt?: string;
   partnerDeclinedAt?: string;
