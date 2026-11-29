@@ -92,7 +92,7 @@ export default function AdminDocumentsModal({ userId, userName, onClose }: Props
                       ) : !src ? (
                         <span className="text-[11px] text-rose-600">Could not load this file</span>
                       ) : isPdf ? (
-                        <a href={src} target="_blank" rel="noopener noreferrer" download={`${d.docType}.pdf`} className="flex items-center gap-1.5 text-xs font-bold text-blue-600">
+                        <a href={src} target="_blank" rel="noopener noreferrer" download={`${d.docType}.pdf`} className="flex items-center gap-1.5 text-xs font-bold text-[var(--ac-text)]">
                           <FileText className="w-5 h-5" /> Open PDF <ExternalLink className="w-3 h-3" />
                         </a>
                       ) : (

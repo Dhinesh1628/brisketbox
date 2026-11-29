@@ -10,12 +10,15 @@ import type { CoolerHealthReport, FleetHealthOverview } from '../types';
 
 interface CoolerHealthCheckerProps {
   initialQr?: string;
+  /** Real registered boxes, offered as one-tap shortcuts. */
+  boxes?: { id: string; qrCode?: string; status?: string }[];
   onOpenScanner?: () => void;
   className?: string;
 }
 
 export const CoolerHealthChecker: React.FC<CoolerHealthCheckerProps> = ({
-  initialQr = 'BRISKETBOX-BOX-BLR-417',
+  initialQr = '',
+  boxes = [],
   onOpenScanner,
   className = ''
 }) => {
@@ -27,13 +30,8 @@ export const CoolerHealthChecker: React.FC<CoolerHealthCheckerProps> = ({
   const [overview, setOverview] = useState<FleetHealthOverview | null>(null);
   const [actionNotice, setActionNotice] = useState<string | null>(null);
 
-  const sampleBoxes = [
-    { id: 'BOX-BLR-417', qr: 'BRISKETBOX-BOX-BLR-417', label: 'BOX-417 (Standard Delivery)', grade: 'A' },
-    { id: 'BOX-BLR-103', qr: 'BRISKETBOX-BOX-BLR-103', label: 'BOX-103 (Breach Anomaly)', grade: 'D' },
-    { id: 'BOX-BLR-633', qr: 'BRISKETBOX-BOX-BLR-633', label: 'BOX-633 (Central Depot Stock)', grade: 'A' },
-    { id: 'BOX-BLR-182', qr: 'BRISKETBOX-BOX-BLR-182', label: 'BOX-182 (In-Transit EV)', grade: 'A' },
-    { id: 'BOX-BLR-983', qr: 'SAGAR-BOX-BLR-983', label: 'BOX-983 (Available Reserve)', grade: 'A' },
-  ];
+  // One-tap shortcuts for the store's real registered boxes (none are invented).
+  const quickBoxes = boxes.slice(0, 8).map(b => ({ id: b.id, qr: b.qrCode || b.id, label: b.id, status: b.status }));
 
   const loadOverview = async () => {
     try {
@@ -84,7 +82,7 @@ export const CoolerHealthChecker: React.FC<CoolerHealthCheckerProps> = ({
   const getGradeColor = (grade: string) => {
     switch (grade) {
       case 'A': return 'text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 border-emerald-200 dark:border-emerald-800';
-      case 'B': return 'text-sky-700 dark:text-sky-400 bg-sky-50 dark:bg-sky-950/60 border-sky-200 dark:border-sky-800';
+      case 'B': return 'text-[var(--ac-text)] dark:text-[var(--ac-text)] bg-[var(--ac-raised)] dark:bg-[var(--ac-raised)] border-[var(--ac-border-strong)] dark:border-[var(--ac-border-strong)]';
       case 'C': return 'text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/60 border-amber-200 dark:border-amber-800';
       case 'D': return 'text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/60 border-rose-200 dark:border-rose-800';
       default: return 'text-gray-700 dark:text-gray-300 bg-gray-50 dark:bg-slate-800 border-gray-200 dark:border-slate-700';
@@ -94,22 +92,21 @@ export const CoolerHealthChecker: React.FC<CoolerHealthCheckerProps> = ({
   return (
     <div className={`space-y-4 ${className}`}>
       {/* 1. Header Banner & Fleet KPI Bar */}
-      <div className="bg-gradient-to-r from-slate-900 via-sky-950 to-indigo-950 rounded-2xl p-5 text-white shadow-md border border-sky-800/40 relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-96 h-96 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none" />
+      <div className="bg-[var(--ac-surface)] rounded-2xl p-5 text-[var(--ac-text-strong)] border border-[var(--ac-border)] relative overflow-hidden">
         
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 relative z-10">
           <div>
             <div className="flex items-center gap-2">
-              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-cyan-400/20 text-cyan-300 border border-cyan-400/30 flex items-center gap-1">
+              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-[var(--ac-raised)] text-[var(--ac-text)] border border-[var(--ac-border-strong)] flex items-center gap-1">
                 <Cpu className="w-3 h-3" />
-                Script #3 Engine • BrisketBox Fleet Telemetry
+                Cold box health
               </span>
-              <span className="text-[10px] text-gray-400">Cold Chain Status</span>
+              <span className="text-[10px] text-[var(--ac-muted)]">Cold Chain Status</span>
             </div>
-            <h2 className="text-xl font-black tracking-tight text-white mt-1 flex items-center gap-2">
+            <h2 className="text-xl font-black tracking-tight text-[var(--ac-text-strong)] mt-1 flex items-center gap-2">
               Cooler Health & Cold-Chain Compliance Checker
             </h2>
-            <p className="text-xs text-gray-300 max-w-2xl mt-0.5">
+            <p className="text-xs text-[var(--ac-muted)] max-w-2xl mt-0.5">
               Tracks individual cold boxes by QR code for thermal compliance, sensor anomalies, return turnaround latency, and aging lifecycle wear.
             </p>
           </div>
@@ -118,7 +115,7 @@ export const CoolerHealthChecker: React.FC<CoolerHealthCheckerProps> = ({
             {onOpenScanner && (
               <button
                 onClick={onOpenScanner}
-                className="px-3.5 py-2 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white rounded-xl font-bold text-xs flex items-center gap-2 shadow-sm transition cursor-pointer"
+                className="px-3.5 py-2 bg-gradient-to-r from-[#3f3f46] to-[#3f3f46] hover:from-[#52525b] hover:to-[#52525b] text-white rounded-xl font-bold text-xs flex items-center gap-2 shadow-sm transition cursor-pointer"
               >
                 <Camera className="w-4 h-4" />
                 <span>Camera QR Scanner</span>
@@ -126,7 +123,7 @@ export const CoolerHealthChecker: React.FC<CoolerHealthCheckerProps> = ({
             )}
             <button
               onClick={() => { loadOverview(); if (report?.cooler?.id) runDiagnostic(report.cooler.id); }}
-              className="p-2 bg-white/10 hover:bg-white/20 text-white rounded-xl text-xs transition cursor-pointer border border-white/20"
+              className="p-2 bg-[var(--ac-raised)] hover:bg-[var(--ac-border)] text-[var(--ac-text-strong)] rounded-xl text-xs transition cursor-pointer border border-[var(--ac-border)]"
               title="Refresh Telemetry"
             >
               <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
@@ -136,30 +133,30 @@ export const CoolerHealthChecker: React.FC<CoolerHealthCheckerProps> = ({
 
         {/* Overview KPI Mini-Tiles */}
         {overview?.summary && (
-          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2.5 mt-4 pt-4 border-t border-white/10 text-xs">
-            <div className="bg-white/5 backdrop-blur-xs p-2.5 rounded-xl border border-white/10">
-              <span className="text-[10px] text-gray-400 block font-bold uppercase tracking-wider">Total Fleet</span>
-              <span className="text-lg font-black text-white">{overview.summary.total} Boxes</span>
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2.5 mt-4 pt-4 border-t border-[var(--ac-border)] text-xs">
+            <div className="bg-[var(--ac-raised)] backdrop-blur-xs p-2.5 rounded-xl border border-[var(--ac-border)]">
+              <span className="text-[10px] text-[var(--ac-muted)] block font-bold uppercase tracking-wider">Total Fleet</span>
+              <span className="text-lg font-black text-[var(--ac-text-strong)]">{overview.summary.total} Boxes</span>
             </div>
-            <div className="bg-white/5 backdrop-blur-xs p-2.5 rounded-xl border border-white/10">
+            <div className="bg-[var(--ac-raised)] backdrop-blur-xs p-2.5 rounded-xl border border-[var(--ac-border)]">
               <span className="text-[10px] text-emerald-400 block font-bold uppercase tracking-wider">Grade A Optimal</span>
               <span className="text-lg font-black text-emerald-300">{overview.summary.optimal} Active</span>
             </div>
-            <div className="bg-white/5 backdrop-blur-xs p-2.5 rounded-xl border border-white/10">
-              <span className="text-[10px] text-cyan-400 block font-bold uppercase tracking-wider">Chilled Compliant</span>
-              <span className="text-lg font-black text-cyan-300">{overview.summary.complianceRatePct}%</span>
+            <div className="bg-[var(--ac-raised)] backdrop-blur-xs p-2.5 rounded-xl border border-[var(--ac-border)]">
+              <span className="text-[10px] text-[var(--ac-text)] block font-bold uppercase tracking-wider">Chilled Compliant</span>
+              <span className="text-lg font-black text-[var(--ac-text)]">{overview.summary.complianceRatePct}%</span>
             </div>
-            <div className="bg-white/5 backdrop-blur-xs p-2.5 rounded-xl border border-white/10">
+            <div className="bg-[var(--ac-raised)] backdrop-blur-xs p-2.5 rounded-xl border border-[var(--ac-border)]">
               <span className="text-[10px] text-rose-400 block font-bold uppercase tracking-wider">Thermal Defects</span>
               <span className="text-lg font-black text-rose-300">{overview.summary.tempDefects} Breaches</span>
             </div>
-            <div className="bg-white/5 backdrop-blur-xs p-2.5 rounded-xl border border-white/10">
+            <div className="bg-[var(--ac-raised)] backdrop-blur-xs p-2.5 rounded-xl border border-[var(--ac-border)]">
               <span className="text-[10px] text-amber-400 block font-bold uppercase tracking-wider">Aging Alerts (&gt;15x)</span>
               <span className="text-lg font-black text-amber-300">{overview.summary.agingAlerts} Worn</span>
             </div>
-            <div className="bg-white/5 backdrop-blur-xs p-2.5 rounded-xl border border-white/10">
-              <span className="text-[10px] text-indigo-400 block font-bold uppercase tracking-wider">Avg Return TAT</span>
-              <span className="text-lg font-black text-indigo-300">{overview.summary.avgFleetReturnHours}h</span>
+            <div className="bg-[var(--ac-raised)] backdrop-blur-xs p-2.5 rounded-xl border border-[var(--ac-border)]">
+              <span className="text-[10px] text-[var(--ac-text)] block font-bold uppercase tracking-wider">Avg Return TAT</span>
+              <span className="text-lg font-black text-[var(--ac-text)]">{overview.summary.avgFleetReturnHours}h</span>
             </div>
           </div>
         )}
@@ -177,45 +174,46 @@ export const CoolerHealthChecker: React.FC<CoolerHealthCheckerProps> = ({
               type="text"
               value={searchQr}
               onChange={(e) => setSearchQr(e.target.value)}
-              placeholder="Enter QR Code or Box Tag (e.g. BRISKETBOX-BOX-BLR-417, BOX-BLR-103, 417)..."
-              className="w-full pl-10 pr-4 py-2.5 bg-gray-50 dark:bg-slate-800/80 border border-gray-200 dark:border-slate-700 rounded-xl text-xs font-mono font-medium text-gray-900 dark:text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-sky-500 transition"
+              placeholder="Enter a box QR code or box ID"
+              className="w-full pl-10 pr-4 py-2.5 bg-gray-50 dark:bg-slate-800/80 border border-gray-200 dark:border-slate-700 rounded-xl text-xs font-mono font-medium text-gray-900 dark:text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[var(--ac-border-strong)] transition"
             />
           </div>
           <button
             type="submit"
             disabled={loading}
-            className="w-full sm:w-auto px-5 py-2.5 bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer shadow-xs shrink-0"
+            className="w-full sm:w-auto px-5 py-2.5 bg-[#3f3f46] hover:bg-[#52525b] disabled:opacity-50 text-white rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer shadow-xs shrink-0"
           >
             {loading ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Search className="w-4 h-4" />}
             <span>Run Health Check</span>
           </button>
         </form>
 
-        {/* Quick Sample Selector */}
+        {/* Quick select: real registered boxes only */}
+        {quickBoxes.length === 0 ? (
+          <div className="pt-1 text-[11px] text-gray-500 dark:text-gray-400">
+            No cold boxes registered yet. Register a box, then scan or type its QR code here.
+          </div>
+        ) : (
         <div className="flex items-center gap-1.5 flex-wrap pt-1">
           <span className="text-[11px] font-bold text-gray-500 dark:text-gray-400 mr-1 flex items-center gap-1">
             <QrCode className="w-3.5 h-3.5 text-gray-400" />
             Quick Inspect:
           </span>
-          {sampleBoxes.map((box) => (
+          {quickBoxes.map((box) => (
             <button
               key={box.id}
               onClick={() => { setSearchQr(box.qr); runDiagnostic(box.qr); }}
               className={`px-2.5 py-1 rounded-lg text-[11px] font-mono font-bold transition cursor-pointer border flex items-center gap-1.5 ${
                 searchQr.toUpperCase().includes(box.id)
-                  ? 'bg-sky-500 text-white border-sky-600 shadow-2xs'
+                  ? 'bg-[#3f3f46] text-white border-[#3f3f46] shadow-2xs'
                   : 'bg-gray-100 hover:bg-gray-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-slate-700'
               }`}
             >
               <span>{box.label}</span>
-              <span className={`px-1 py-0.2 rounded text-[9px] font-black ${
-                box.grade === 'A' ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300' : 'bg-rose-500/20 text-rose-700 dark:text-rose-300'
-              }`}>
-                {box.grade}
-              </span>
             </button>
           ))}
         </div>
+        )}
       </div>
 
       {/* 3. Action Notice & Errors */}
@@ -248,7 +246,7 @@ export const CoolerHealthChecker: React.FC<CoolerHealthCheckerProps> = ({
           <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-5 shadow-2xs">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
               <div className="flex items-start gap-3.5">
-                <div className="p-3 rounded-2xl bg-sky-50 dark:bg-sky-950/80 border border-sky-200 dark:border-sky-800 text-sky-600 dark:text-sky-400 shrink-0">
+                <div className="p-3 rounded-2xl bg-[var(--ac-raised)] dark:bg-[var(--ac-raised)] border border-[var(--ac-border-strong)] dark:border-[var(--ac-border-strong)] text-[var(--ac-text)] dark:text-[var(--ac-text)] shrink-0">
                   <QrCode className="w-8 h-8" />
                 </div>
                 <div>
@@ -318,14 +316,13 @@ export const CoolerHealthChecker: React.FC<CoolerHealthCheckerProps> = ({
             <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-5 shadow-2xs space-y-3.5">
               <div className="flex items-center justify-between pb-3 border-b border-gray-100 dark:border-slate-800">
                 <div className="flex items-center gap-2">
-                  <div className="p-2 rounded-xl bg-cyan-50 dark:bg-cyan-950 text-cyan-600 dark:text-cyan-400">
+                  <div className="p-2 rounded-xl bg-[var(--ac-raised)] dark:bg-[var(--ac-raised)] text-[var(--ac-text)] dark:text-[var(--ac-text)]">
                     <Thermometer className="w-4 h-4" />
                   </div>
                   <div>
                     <h4 className="font-extrabold text-xs text-gray-950 dark:text-white">
                       Cold Chain Temperature Compliance
                     </h4>
-                    <span className="text-[10px] text-gray-500">Script #3: compliance_scan.py Logic</span>
                   </div>
                 </div>
 
@@ -373,13 +370,13 @@ export const CoolerHealthChecker: React.FC<CoolerHealthCheckerProps> = ({
               {/* Temperature Metrics Summary */}
               {report.tempCheck.summary && (
                 <div className="grid grid-cols-3 gap-2 text-center text-xs">
-                  <div className="p-2 rounded-xl bg-sky-50 dark:bg-sky-950/50 border border-sky-100 dark:border-sky-900">
+                  <div className="p-2 rounded-xl bg-[var(--ac-raised)] dark:bg-[var(--ac-raised)] border border-[var(--ac-border-strong)] dark:border-[var(--ac-border-strong)]">
                     <span className="text-[10px] text-gray-500 dark:text-gray-400 font-bold uppercase block">Lowest</span>
-                    <span className="text-sm font-black text-sky-700 dark:text-sky-300">{report.tempCheck.summary.lowest}°C</span>
+                    <span className="text-sm font-black text-[var(--ac-text)] dark:text-[var(--ac-text)]">{report.tempCheck.summary.lowest}°C</span>
                   </div>
-                  <div className="p-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-100 dark:border-indigo-900">
+                  <div className="p-2 rounded-xl bg-[var(--ac-raised)] dark:bg-[var(--ac-raised)] border border-[var(--ac-border-strong)] dark:border-[var(--ac-border-strong)]">
                     <span className="text-[10px] text-gray-500 dark:text-gray-400 font-bold uppercase block">Average</span>
-                    <span className="text-sm font-black text-indigo-700 dark:text-indigo-300">{report.tempCheck.summary.average}°C</span>
+                    <span className="text-sm font-black text-[var(--ac-text)] dark:text-[var(--ac-text)]">{report.tempCheck.summary.average}°C</span>
                   </div>
                   <div className="p-2 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-100 dark:border-amber-900">
                     <span className="text-[10px] text-gray-500 dark:text-gray-400 font-bold uppercase block">Highest</span>
@@ -432,14 +429,13 @@ export const CoolerHealthChecker: React.FC<CoolerHealthCheckerProps> = ({
             <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-5 shadow-2xs space-y-3.5">
               <div className="flex items-center justify-between pb-3 border-b border-gray-100 dark:border-slate-800">
                 <div className="flex items-center gap-2">
-                  <div className="p-2 rounded-xl bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400">
+                  <div className="p-2 rounded-xl bg-[var(--ac-raised)] dark:bg-[var(--ac-raised)] text-[var(--ac-text)] dark:text-[var(--ac-text)]">
                     <RotateCcw className="w-4 h-4" />
                   </div>
                   <div>
                     <h4 className="font-extrabold text-xs text-gray-950 dark:text-white">
                       Fleet Turnaround & Return Window Status
                     </h4>
-                    <span className="text-[10px] text-gray-500">Script #3: fleet_scan.py Logic</span>
                   </div>
                 </div>
 
@@ -509,7 +505,7 @@ export const CoolerHealthChecker: React.FC<CoolerHealthCheckerProps> = ({
                   </div>
                   <div className="p-2.5 rounded-xl bg-gray-50 dark:bg-slate-800 border border-gray-100 dark:border-slate-700">
                     <span className="text-[10px] text-gray-500 uppercase font-bold block">Recovery Rate</span>
-                    <span className="text-sm font-black text-indigo-600 dark:text-indigo-400">
+                    <span className="text-sm font-black text-[var(--ac-text)] dark:text-[var(--ac-text)]">
                       {report.fleetDetails.history.recoveryRatePct}%
                     </span>
                   </div>
@@ -583,7 +579,7 @@ export const CoolerHealthChecker: React.FC<CoolerHealthCheckerProps> = ({
                   <button
                     onClick={() => handleAction('recommission', 'Reconditioned with new gasket seal')}
                     disabled={actionLoading}
-                    className="px-3 py-1.5 bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white rounded-lg font-bold text-xs flex items-center gap-1.5 transition cursor-pointer"
+                    className="px-3 py-1.5 bg-[#3f3f46] hover:bg-[#52525b] disabled:opacity-50 text-white rounded-lg font-bold text-xs flex items-center gap-1.5 transition cursor-pointer"
                   >
                     <Check className="w-3.5 h-3.5" />
                     <span>Recommission Box</span>

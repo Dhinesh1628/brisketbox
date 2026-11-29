@@ -157,7 +157,7 @@ export const RiderAnalyticsDashboard: React.FC = () => {
           <div className="p-3 bg-gray-50 dark:bg-slate-800/50 rounded-xl border border-gray-100 dark:border-slate-800">
             <div className="flex items-center justify-between text-gray-400 mb-1">
               <span className="text-[11px] font-medium">COD In Fleet Hand</span>
-              <IndianRupee className="w-3.5 h-3.5 text-blue-500" />
+              <IndianRupee className="w-3.5 h-3.5 text-[var(--ac-text)]" />
             </div>
             <div className="text-lg font-black text-gray-900 dark:text-white">
               ₹{(overview.totalCodCashInHand || 0).toLocaleString('en-IN')}
@@ -170,7 +170,7 @@ export const RiderAnalyticsDashboard: React.FC = () => {
           <div className="p-3 bg-gray-50 dark:bg-slate-800/50 rounded-xl border border-gray-100 dark:border-slate-800">
             <div className="flex items-center justify-between text-gray-400 mb-1">
               <span className="text-[11px] font-medium">Peak Dispatch</span>
-              <TrendingUp className="w-3.5 h-3.5 text-purple-500" />
+              <TrendingUp className="w-3.5 h-3.5 text-[var(--ac-text)]" />
             </div>
             <div className="text-sm font-black text-gray-900 dark:text-white truncate">
               {demand.peakHours?.[0]?.label ? `${demand.peakHours[0].label} peak` : 'No data yet'}
@@ -520,7 +520,7 @@ export const RiderAnalyticsDashboard: React.FC = () => {
                       <span className="text-gray-500">~{h.perDay} orders/day ({h.totalOrders} total)</span>
                     </div>
                     <div className="flex items-center gap-2">
-                      <span className="px-2 py-0.5 rounded-lg text-[10px] font-black bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300">
+                      <span className="px-2 py-0.5 rounded-lg text-[10px] font-black bg-[var(--ac-raised)] dark:bg-[var(--ac-raised)] text-[var(--ac-text)] dark:text-[var(--ac-text)]">
                         {h.ridersNeeded} Rider{h.ridersNeeded > 1 ? 's' : ''} needed
                       </span>
                     </div>
@@ -669,7 +669,7 @@ export const RiderAnalyticsDashboard: React.FC = () => {
                 <div className="text-right">
                   <span className={`px-2 py-1 rounded-lg text-[10px] font-black ${
                     rider.governmentVerified
-                      ? 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300'
+                      ? 'bg-[var(--ac-raised)] text-[var(--ac-text)] dark:bg-[var(--ac-raised)] dark:text-[var(--ac-text)]'
                       : 'bg-gray-100 text-gray-600 dark:bg-slate-800 dark:text-gray-400'
                   }`}>
                     {rider.governmentVerified ? 'DigiLocker Verified' : 'Manual Upload'}

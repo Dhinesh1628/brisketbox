@@ -215,11 +215,33 @@
 
 
 
-/* Admin "carbon" theme: inside the admin hub, Tailwind's navy slate shades and mid-grey text are
-   remapped to the neutral carbon palette, so older panels and modals (payouts, documents, scanner)
-   render in the same tokens as the new layout. Scoped to .admin-carbon only. */
+/* Admin hub theme. Colours are CSS variables so the hub can switch between dark ("carbon") and
+   light. In dark mode, Tailwind's navy slate shades and mid-grey text are also remapped to the
+   neutral palette, so older panels and modals render in the same tokens. Scoped to the admin only. */
 .admin-carbon {
   color-scheme: dark;
+  --ac-bg: #0d0d0f;
+  --ac-chrome: #131316;
+  --ac-surface: #18181c;
+  --ac-raised: #202025;
+  --ac-border: #26262c;
+  --ac-border-strong: #33333b;
+  --ac-text-strong: #f4f4f5;
+  --ac-text: #d4d4d8;
+  --ac-muted: #a1a1aa;
+  --ac-faint: #71717a;
+  --ac-red-text: #f87171;
+  --ac-red-bg: #241318;
+  --ac-red-border: #3f1d24;
+  --ac-green-text: #34d399;
+  --ac-green-bg: #14241c;
+  --ac-green-border: #1e3d2c;
+  --ac-amber-text: #fbbf24;
+  --ac-amber-bg: #261e12;
+  --ac-amber-border: #423218;
+}
+
+.admin-carbon:not(.admin-light) {
   --color-slate-950: #0d0d0f;
   --color-slate-900: #18181c;
   --color-slate-800: #202025;
@@ -227,6 +249,29 @@
   --color-slate-600: #33333b;
   --color-slate-500: #52525b;
   --color-gray-500: #a1a1aa;
+}
+
+.admin-carbon.admin-light {
+  color-scheme: light;
+  --ac-bg: #f4f4f5;
+  --ac-chrome: #ffffff;
+  --ac-surface: #ffffff;
+  --ac-raised: #f4f4f5;
+  --ac-border: #e4e4e7;
+  --ac-border-strong: #d4d4d8;
+  --ac-text-strong: #18181b;
+  --ac-text: #3f3f46;
+  --ac-muted: #52525b;
+  --ac-faint: #71717a;
+  --ac-red-text: #be123c;
+  --ac-red-bg: #fff1f2;
+  --ac-red-border: #fecdd3;
+  --ac-green-text: #047857;
+  --ac-green-bg: #ecfdf5;
+  --ac-green-border: #a7f3d0;
+  --ac-amber-text: #b45309;
+  --ac-amber-bg: #fffbeb;
+  --ac-amber-border: #fde68a;
 }
 
 .no-scrollbar { scrollbar-width: none; }
