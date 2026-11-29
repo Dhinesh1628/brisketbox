@@ -519,6 +519,10 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
   const selectedOrderIdRef = useRef<string | null>(null);
   selectedOrderIdRef.current = selectedOrder?.id ?? null;
   const isRiderOrAdmin = user?.role === 'rider' || user?.role === 'admin';
+  // Called from the Retry tap so iOS sees the location request inside a user gesture.
+  const requestFixNowRef = useRef<(() => void) | null>(null);
+  const isIOS = typeof navigator !== 'undefined'
+    && (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
 
   // Real GPS Location Streamer (No simulation / random math jitter)
   useEffect(() => {
@@ -573,6 +577,11 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
       maximumAge: 10000,
       timeout: 20000
     });
+    requestFixNowRef.current = () => navigator.geolocation.getCurrentPosition(handleFix, handleError, {
+      enableHighAccuracy: true,
+      maximumAge: 0,
+      timeout: 20000
+    });
 
     // Warn only after 30s without a fix, counted from the last fix or from going online.
     const monitor = setInterval(() => {
@@ -591,6 +600,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
 
     return () => {
       navigator.geolocation.clearWatch(watchId);
+      requestFixNowRef.current = null;
       clearInterval(monitor);
       clearInterval(ping);
     };
@@ -1353,17 +1363,24 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
             <div className="flex items-center gap-2">
               <AlertCircle className={`w-4 h-4 shrink-0 ${gpsError ? 'text-amber-600' : 'text-rose-600'}`} />
               <span>
-                {gpsError === 'denied'
-                  ? 'Location permission is blocked. Tap the lock icon next to the address bar → Site settings → Location → Allow, then tap Retry. On a phone, also turn on Location in system settings.'
-                  : gpsError === 'unsupported'
-                    ? 'This browser cannot share location. Open the rider app in Chrome or Safari on your phone.'
-                    : 'No location fix for over 30s. Turn on device Location / high-accuracy mode, or move near a window or open sky.'}
+                {gpsError === 'unsupported'
+                  ? 'This browser cannot share location. Open the rider app in Chrome or Safari on your phone.'
+                  : isIOS && (gpsError === 'denied' || !lastGpsPing)
+                    ? 'iPhone is not sharing location. Settings → Privacy & Security → Location Services: turn it On, then tap Safari Websites → "While Using the App" and turn on Precise Location. Then fully close BrisketBox, reopen it and tap Retry → Allow.'
+                    : gpsError === 'denied'
+                      ? 'Location permission is blocked. Tap the lock icon next to the address bar → Site settings → Location → Allow, then tap Retry. On a phone, also turn on Location in system settings.'
+                      : 'No location fix for over 30s. Turn on device Location / high-accuracy mode, or move near a window or open sky.'}
               </span>
             </div>
             {gpsError === 'unsupported' ? null : (
               <button
                 type="button"
-                onClick={() => { setGpsError(null); setGpsSignalLost(false); setGpsRetryKey(k => k + 1); }}
+                onClick={() => {
+                  requestFixNowRef.current?.();
+                  setGpsError(null);
+                  setGpsSignalLost(false);
+                  setGpsRetryKey(k => k + 1);
+                }}
                 className={`shrink-0 text-[10px] uppercase font-mono px-2 py-1 rounded ${gpsError ? 'bg-amber-200 text-amber-900' : 'bg-rose-200 text-rose-900'}`}
               >
                 Retry
