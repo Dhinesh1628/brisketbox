@@ -43,6 +43,7 @@ import { assignFleetRiderForOrder, assignPartnerForOrder } from './dispatch.js';
 import { getPushPublicKey, saveSubscription, removeSubscription, notifyCustomerStatus, notifyOrderDispatched, notifyPartnerNewOrder, notifyRiderNewRun, flushPendingPushes, sendTestNotification, pushToUsers } from './services/pushService.js';
 import { computeWeightAdjustment, splitWeightRefund } from './services/weightBilling.js';
 import { getExpressAvailability } from './services/expressDelivery.js';
+import { customerOrderPolicy } from './services/orderPolicy.js';
 import whatsappWebhookRouter from './routes/whatsappWebhook.js';
 import paymentsRouter from './routes/payments.js';
 import analyticsRouter from './routes/analytics.js';
@@ -874,6 +875,10 @@ function sanitizeOrderForUser(order, user) {
 
   if (isOwnerCustomer && deliveryPin) {
     safeOrder.deliveryPin = deliveryPin;
+  }
+  if (isOwnerCustomer) {
+    // What the customer may do right now (drives the Cancel / Reschedule buttons and their messages).
+    safeOrder.customerPolicy = customerOrderPolicy(raw);
   }
   if (isAssignedRider && pickupCode) {
     safeOrder.pickupCode = pickupCode;
@@ -3069,7 +3074,15 @@ app.post('/api/orders/:id/rate', authenticate, async (req, res) => {
 
 app.post('/api/orders/:id/cancel', authenticate, async (req, res) => {
   try {
-    const cancelled = await cancelOrder({ 
+    // Customers follow the cancellation policy; admins (and system jobs) do not.
+    if (req.user.role === 'customer') {
+      const order = await findOrderById(req.params.id);
+      if (!order) return res.status(404).json({ error: 'Order not found' });
+      if (order.userId !== req.user.id) return res.status(403).json({ error: 'Access denied: You are not authorized to cancel this order.' });
+      const policy = customerOrderPolicy(order);
+      if (!policy.canCancel) return res.status(400).json({ error: policy.cancelReason, policy });
+    }
+    const cancelled = await cancelOrder({
       orderId: req.params.id, 
       user: req.user, 
       reason: req.body?.reason || 'Customer requested cancellation' 
@@ -3079,6 +3092,42 @@ app.post('/api/orders/:id/cancel', authenticate, async (req, res) => {
   } catch (err) {
     res.status(err.statusCode || 400).json({ error: err.message });
   }
+});
+
+// Reschedule a scheduled order to another slot (customer policy: until 2 h before the slot, max 2 times).
+app.post('/api/orders/:id/reschedule', authenticate, async (req, res) => {
+  const order = await findOrderById(req.params.id);
+  if (!order) return res.status(404).json({ error: 'Order not found' });
+  if (req.user.role !== 'customer' || order.userId !== req.user.id) {
+    return res.status(403).json({ error: 'Only the customer who placed this order can reschedule it' });
+  }
+  const policy = customerOrderPolicy(order);
+  if (!policy.canReschedule) return res.status(400).json({ error: policy.rescheduleReason, policy });
+
+  const newSlotId = typeof req.body?.deliverySlotId === 'string' ? req.body.deliverySlotId.trim() : '';
+  if (!newSlotId) return res.status(400).json({ error: 'Choose a new delivery slot' });
+  if (newSlotId === order.deliverySlotId) return res.status(400).json({ error: 'That is already your delivery slot' });
+
+  const ref = order.orderNumber || order.id;
+  let reserved;
+  try {
+    // Order is already confirmed (paid or COD), so book the new slot as confirmed.
+    reserved = (await reserveDeliverySlot({ slotId: newSlotId, orderId: ref, orderNumber: ref, userId: req.user.id, isCod: true })).slot;
+  } catch (slotErr) {
+    return res.status(400).json({ error: slotErr.message });
+  }
+  if (order.deliverySlotId) {
+    await releaseDeliverySlot({ slotId: order.deliverySlotId, orderId: ref, isConfirmed: true }).catch(() => {});
+  }
+
+  const updated = await updateOrder(order.id, {
+    deliverySlotId: reserved.id,
+    deliverySlot: reserved.label,
+    slotStartTime: null,
+    rescheduleCount: (Number(order.rescheduleCount) || 0) + 1
+  });
+  broadcastEvent('order.status_changed', { orderId: updated.id, orderNumber: updated.orderNumber, partnerId: updated.partnerId, riderId: updated.riderId });
+  res.json({ success: true, order: sanitizeOrderForUser(updated, req.user), policy: customerOrderPolicy(updated) });
 });
 
 // Customer Concierge Support & Contact Form Submission (Anti-Spam Rate Limited)

@@ -30,6 +30,7 @@ import { useCart } from '../context/CartContext';
 import { api } from '../api';
 import type { Order, Cooler, CoolerReturn, Product, WalletTransaction } from '../types';
 import { generateAndPrintInvoice } from '../utils/invoiceGenerator';
+import RescheduleModal from '../components/RescheduleModal';
 
 interface CustomerDashboardPageProps {
   onNavigateToTracking: (orderId?: string) => void;
@@ -49,6 +50,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
   const [orders, setOrders] = useState<Order[]>([]);
   const [loadingOrders, setLoadingOrders] = useState(true);
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
+  const [rescheduleFor, setRescheduleFor] = useState<Order | null>(null);
 
   // Coolers State
   const [coolers, setCoolers] = useState<Cooler[]>([]);
@@ -363,7 +365,10 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
               {orders.map((ord) => {
                 const isDelivered = ord.orderStatus === 'DELIVERED' || ord.status === 'Delivered';
                 const isCancelled = ord.orderStatus === 'CANCELLED' || ord.status === 'Cancelled';
-                const canCancel = !isDelivered && !isCancelled && ord.orderStatus !== 'PACKED' && ord.orderStatus !== 'OUT_FOR_DELIVERY';
+                // The server decides (Licious-style policy); fall back to the old stage check for older responses.
+                const policy = ord.customerPolicy;
+                const canCancel = policy ? policy.canCancel : (!isDelivered && !isCancelled && ord.orderStatus !== 'PACKED' && ord.orderStatus !== 'OUT_FOR_DELIVERY');
+                const canReschedule = Boolean(policy?.canReschedule);
 
                 return (
                   <div 
@@ -466,14 +471,27 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                           Reorder
                         </button>
 
+                        {canReschedule && (
+                          <button
+                            onClick={() => setRescheduleFor(ord)}
+                            className="px-3 py-1.5 rounded-lg bg-gray-50 dark:bg-slate-800 text-gray-800 dark:text-gray-200 hover:bg-gray-100 text-[11px] font-bold transition cursor-pointer border border-gray-200 dark:border-slate-700"
+                          >
+                            Reschedule
+                          </button>
+                        )}
+
                         {/* Cancel Button (if eligible) */}
                         {canCancel && (
                           <button
                             onClick={() => handleCancelOrder(ord.id)}
+                            title={policy?.cancelUntil ? `Free cancellation until ${new Date(policy.cancelUntil).toLocaleString([], { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' })}` : undefined}
                             className="px-3 py-1.5 rounded-lg bg-red-50 dark:bg-red-950/40 text-red-600 hover:bg-red-100 text-[11px] font-bold transition cursor-pointer border border-red-200 dark:border-red-900"
                           >
                             Cancel
                           </button>
+                        )}
+                        {!canCancel && !isDelivered && !isCancelled && policy?.cancelReason && (
+                          <span className="text-[10px] text-gray-500 max-w-[220px] leading-snug">{policy.cancelReason}</span>
                         )}
                       </div>
                     </div>
@@ -1139,6 +1157,14 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
             </div>
           </div>
         </div>
+      )}
+
+      {rescheduleFor && (
+        <RescheduleModal
+          order={rescheduleFor}
+          onClose={() => setRescheduleFor(null)}
+          onDone={async () => { setRescheduleFor(null); await fetchOrders(); }}
+        />
       )}
 
     </div>

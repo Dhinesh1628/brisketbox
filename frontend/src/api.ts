@@ -307,6 +307,19 @@ export const api = {
     return res.json();
   },
 
+  async rescheduleOrder(orderId: string, deliverySlotId: string): Promise<{ success: boolean; order: Order }> {
+    const res = await fetch(`${API_BASE}/orders/${encodeURIComponent(orderId)}/reschedule`, {
+      method: 'POST',
+      headers: getHeaders(),
+      body: JSON.stringify({ deliverySlotId })
+    });
+    if (!res.ok) {
+      const e = await res.json().catch(() => ({}));
+      throw new Error(e.error || 'Could not reschedule this order');
+    }
+    return res.json();
+  },
+
   async rateOrder(orderId: string, rating: { riderRating?: number; shopRating?: number; comment?: string }): Promise<{ success: boolean; order: Order }> {
     const res = await fetch(`${API_BASE}/orders/${encodeURIComponent(orderId)}/rate`, {
       method: 'POST',

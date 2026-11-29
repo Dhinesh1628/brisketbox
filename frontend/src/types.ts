@@ -230,6 +230,13 @@ export interface Order {
   expressFee?: number;
   promisedBy?: string | null;
   rescheduleCount?: number;
+  customerPolicy?: {
+    canCancel: boolean;
+    cancelReason: string | null;
+    canReschedule: boolean;
+    rescheduleReason: string | null;
+    cancelUntil: string | null;
+  };
   trackingCode: string;
   createdAt: string;
   deliveryNotes?: string;
