@@ -299,6 +299,19 @@ export const api = {
     return res.json();
   },
 
+  async rateOrder(orderId: string, rating: { riderRating?: number; shopRating?: number; comment?: string }): Promise<{ success: boolean; order: Order }> {
+    const res = await fetch(`${API_BASE}/orders/${encodeURIComponent(orderId)}/rate`, {
+      method: 'POST',
+      headers: getHeaders(),
+      body: JSON.stringify(rating)
+    });
+    if (!res.ok) {
+      const e = await res.json().catch(() => ({}));
+      throw new Error(e.error || 'Could not save your rating');
+    }
+    return res.json();
+  },
+
   async cancelOrder(orderId: string): Promise<{ success: boolean; message: string; order: Order }> {
     const res = await fetch(`${API_BASE}/orders/${orderId}/cancel`, {
       method: 'POST',

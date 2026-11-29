@@ -1660,6 +1660,8 @@ app.get('/api/partner/me', authenticate, requireRole('partner'), (req, res) => {
   safePartner.fssaiDocUrl = req.user.fssaiDocUrl || '';
   safePartner.approvalStatus = req.user.approvalStatus || 'approved';
   safePartner.acceptingOrders = req.user.acceptingOrders !== false;
+  safePartner.ratingCount = req.user.ratingCount || 0;
+  safePartner.rating = safePartner.ratingCount > 0 ? req.user.rating : null;
   res.json(safePartner);
 });
 
@@ -2957,6 +2959,60 @@ app.patch('/api/orders/:id/status', authenticate, handleUpdateStatus);
 app.put('/api/orders/:id/status', authenticate, handleUpdateStatus);
 
 // Customer Order Cancellation (Unified Cancellation Service)
+// --- Delivery ratings: the customer rates the rider and the shop once, after delivery ---
+const isStarRating = (v) => Number.isInteger(v) && v >= 1 && v <= 5;
+const addToAverage = (avg, count, value) => {
+  const n = Number(count) || 0;
+  const current = n > 0 && Number.isFinite(Number(avg)) ? Number(avg) : 0;
+  return { rating: Math.round(((current * n + value) / (n + 1)) * 100) / 100, ratingCount: n + 1 };
+};
+
+app.post('/api/orders/:id/rate', authenticate, async (req, res) => {
+  const order = await findOrderById(req.params.id);
+  if (!order) return res.status(404).json({ error: 'Order not found' });
+  if (req.user.role !== 'customer' || order.userId !== req.user.id) {
+    return res.status(403).json({ error: 'Only the customer who placed this order can rate it' });
+  }
+  const stage = String(order.lifecycleStatus || order.orderStatus || '').toUpperCase();
+  if (stage !== 'DELIVERED' && stage !== 'COMPLETED') {
+    return res.status(400).json({ error: 'You can rate an order after it has been delivered' });
+  }
+  if (order.customerRating) {
+    return res.status(409).json({ error: 'This order has already been rated' });
+  }
+
+  const { riderRating, shopRating } = req.body || {};
+  const comment = typeof req.body?.comment === 'string' ? req.body.comment.trim().slice(0, 500) : '';
+  if (riderRating === undefined && shopRating === undefined) {
+    return res.status(400).json({ error: 'Rate the rider, the shop, or both (1 to 5 stars)' });
+  }
+  if ((riderRating !== undefined && !isStarRating(riderRating)) || (shopRating !== undefined && !isStarRating(shopRating))) {
+    return res.status(400).json({ error: 'Ratings must be whole numbers from 1 to 5' });
+  }
+
+  const customerRating = {
+    riderRating: riderRating ?? null,
+    shopRating: shopRating ?? null,
+    comment,
+    at: new Date().toISOString()
+  };
+  // Record on the order first so a retry can never count the same rating twice.
+  const updatedOrder = await updateOrder(order.id, { customerRating });
+
+  if (riderRating !== undefined && order.riderId) {
+    const rider = await findUserById(order.riderId);
+    if (rider) await updateUser(rider.id, addToAverage(rider.rating, rider.ratingCount, riderRating));
+  }
+  if (shopRating !== undefined && order.partnerId) {
+    const owners = await findUsers({ role: 'partner' });
+    for (const p of owners.filter(u => u.shopId === order.partnerId || u.id === order.partnerId)) {
+      await updateUser(p.id, addToAverage(p.rating, p.ratingCount, shopRating));
+    }
+  }
+
+  res.json({ success: true, order: sanitizeOrderForUser(updatedOrder, req.user) });
+});
+
 app.post('/api/orders/:id/cancel', authenticate, async (req, res) => {
   try {
     const cancelled = await cancelOrder({ 

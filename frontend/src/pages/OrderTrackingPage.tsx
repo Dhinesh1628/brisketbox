@@ -24,6 +24,7 @@ import { useAuth } from '../context/AuthContext';
 import { generateAndPrintInvoice } from '../utils/invoiceGenerator';
 import { getOrderDeliveryPin } from '../utils/pinHelper';
 import EnableNotificationsButton from '../components/EnableNotificationsButton';
+import RateDeliveryCard from '../components/RateDeliveryCard';
 
 interface OrderTrackingPageProps {
   onNavigateToReturns: () => void;
@@ -617,6 +618,17 @@ export const OrderTrackingPage: React.FC<OrderTrackingPageProps> = ({ onNavigate
               </div>
             );
           })()}
+
+          {/* Post-delivery rating (once per order) */}
+          {['DELIVERED', 'COMPLETED'].includes(String(currentOrder.lifecycleStatus || currentOrder.orderStatus || '').toUpperCase()) && (
+            <RateDeliveryCard
+              order={currentOrder}
+              onRated={(o) => {
+                setOrders(prev => prev.map(x => (x.id === o.id ? { ...x, ...o } : x)));
+                setSelectedOrder(prev => (prev && prev.id === o.id ? { ...prev, ...o } : prev));
+              }}
+            />
+          )}
 
           {/* Delivery Partner Details (Only Real Assigned Data) */}
           <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-3xl border border-gray-200 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">

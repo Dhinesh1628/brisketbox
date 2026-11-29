@@ -191,6 +191,8 @@ const orderSchema = new mongoose.Schema({
   partnerDeclineHistory: { type: [mongoose.Schema.Types.Mixed], default: [] },
   needsReassignment: { type: Boolean, default: false, index: true },
   riderRejectHistory: { type: [mongoose.Schema.Types.Mixed], default: [] },
+  // Customer's post-delivery rating: { riderRating, shopRating, comment, at }
+  customerRating: { type: mongoose.Schema.Types.Mixed, default: null },
   // Previously written by the server but dropped by strict mode:
   riderAcceptedAt: { type: Date, default: null },
   rejectionReason: { type: String, default: null },

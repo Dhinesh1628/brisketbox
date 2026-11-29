@@ -259,6 +259,7 @@ export interface Order {
   riderEta?: string;
   partnerId?: string;
   partnerName?: string;
+  customerRating?: { riderRating: number | null; shopRating: number | null; comment?: string; at?: string } | null;
   partnerAssignedAt?: string;
   partnerAcceptedAt?: string;
   partnerDeclinedAt?: string;
