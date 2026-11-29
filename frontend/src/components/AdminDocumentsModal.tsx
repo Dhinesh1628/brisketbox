@@ -56,24 +56,24 @@ export default function AdminDocumentsModal({ userId, userName, onClose }: Props
 
   return (
     <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4" onClick={onClose} role="dialog" aria-modal="true" aria-label={`Documents for ${userName}`}>
-      <div className="bg-white dark:bg-slate-900 rounded-2xl w-full max-w-3xl max-h-[90vh] overflow-y-auto shadow-xl" onClick={e => e.stopPropagation()}>
-        <div className="sticky top-0 bg-white dark:bg-slate-900 p-4 border-b border-gray-100 dark:border-slate-800 flex items-center justify-between">
+      <div className="bg-[var(--ac-surface)] border border-[var(--ac-border)] rounded-md w-full max-w-3xl max-h-[90vh] overflow-y-auto shadow-2xl text-[var(--ac-text)]" onClick={e => e.stopPropagation()}>
+        <div className="sticky top-0 bg-[var(--ac-surface)] p-4 border-b border-[var(--ac-border)] flex items-center justify-between z-10">
           <div>
-            <div className="font-extrabold text-sm text-gray-950 dark:text-white">Submitted documents</div>
-            <div className="text-[11px] text-gray-500">{userName}</div>
+            <div className="font-semibold text-sm text-[var(--ac-text-strong)]">Submitted documents</div>
+            <div className="text-xs text-[var(--ac-muted)]">{userName}</div>
           </div>
-          <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800 cursor-pointer" aria-label="Close">
+          <button onClick={onClose} className="p-1.5 rounded hover:bg-[var(--ac-raised)] text-[var(--ac-muted)] hover:text-[var(--ac-text-strong)] transition cursor-pointer" aria-label="Close">
             <X className="w-4 h-4" />
           </button>
         </div>
 
         <div className="p-4">
-          {error && <div className="text-xs text-rose-600 font-bold">{error}</div>}
+          {error && <div className="text-xs text-[var(--ac-red-text)] font-semibold">{error}</div>}
           {!error && docs === null && (
-            <div className="flex items-center gap-2 text-xs text-gray-500"><Loader2 className="w-4 h-4 animate-spin" /> Loading documents…</div>
+            <div className="flex items-center gap-2 text-xs text-[var(--ac-muted)]"><Loader2 className="w-4 h-4 animate-spin" /> Loading documents…</div>
           )}
           {docs && docs.length === 0 && (
-            <div className="text-xs text-gray-500">No documents were uploaded with this application. Ask the applicant to re-register with documents before approving.</div>
+            <div className="text-xs text-[var(--ac-muted)]">No documents were uploaded with this application. Ask the applicant to re-register with documents before approving.</div>
           )}
           {docs && docs.length > 0 && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -81,18 +81,18 @@ export default function AdminDocumentsModal({ userId, userName, onClose }: Props
                 const src = data[d.id];
                 const isPdf = (d.mimeType || '').includes('pdf') || (src || '').startsWith('data:application/pdf');
                 return (
-                  <div key={d.id} className="border border-gray-200 dark:border-slate-700 rounded-xl overflow-hidden">
-                    <div className="px-3 py-2 bg-gray-50 dark:bg-slate-800 text-[11px] font-bold flex items-center justify-between">
+                  <div key={d.id} className="border border-[var(--ac-border)] rounded-md overflow-hidden bg-[var(--ac-surface)]">
+                    <div className="px-3 py-2 bg-[var(--ac-raised)] text-xs font-semibold text-[var(--ac-text-strong)] border-b border-[var(--ac-border)] flex items-center justify-between">
                       <span>{DOC_LABELS[d.docType] || d.docType}</span>
-                      {d.fileSize ? <span className="text-gray-400 font-normal">{Math.round(d.fileSize / 1024)} KB</span> : null}
+                      {d.fileSize ? <span className="text-[var(--ac-muted)] font-normal text-[11px] font-mono">{Math.round(d.fileSize / 1024)} KB</span> : null}
                     </div>
-                    <div className="h-56 flex items-center justify-center bg-gray-100 dark:bg-slate-950">
+                    <div className="h-56 flex items-center justify-center bg-[var(--ac-bg)]">
                       {src === undefined ? (
-                        <Loader2 className="w-5 h-5 animate-spin text-gray-400" />
+                        <Loader2 className="w-5 h-5 animate-spin text-[var(--ac-muted)]" />
                       ) : !src ? (
-                        <span className="text-[11px] text-rose-600">Could not load this file</span>
+                        <span className="text-xs text-[var(--ac-red-text)]">Could not load this file</span>
                       ) : isPdf ? (
-                        <a href={src} target="_blank" rel="noopener noreferrer" download={`${d.docType}.pdf`} className="flex items-center gap-1.5 text-xs font-bold text-[var(--ac-text)]">
+                        <a href={src} target="_blank" rel="noopener noreferrer" download={`${d.docType}.pdf`} className="flex items-center gap-1.5 text-xs font-medium text-[var(--ac-text-strong)] hover:underline">
                           <FileText className="w-5 h-5" /> Open PDF <ExternalLink className="w-3 h-3" />
                         </a>
                       ) : (

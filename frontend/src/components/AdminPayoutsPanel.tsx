@@ -60,68 +60,93 @@ export default function AdminPayoutsPanel() {
   };
 
   return (
-    <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-2xs text-xs">
-      <div className="p-4 border-b border-gray-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+    <div className="bg-[var(--ac-surface)] rounded-md border border-[var(--ac-border)] text-xs">
+      <div className="p-4 border-b border-[var(--ac-border)] flex flex-wrap items-center justify-between gap-2">
         <div>
-          <div className="font-extrabold text-sm text-gray-950 dark:text-white">Payout requests</div>
-          <div className="text-[11px] text-gray-500">Pay the shop by UPI or bank transfer, then mark it paid with the transaction reference.</div>
+          <div className="font-semibold text-sm text-[var(--ac-text-strong)]">Payout requests</div>
+          <div className="text-xs text-[var(--ac-muted)]">Pay the shop by UPI or bank transfer, then mark it paid with the transaction reference.</div>
         </div>
-        <div className="flex gap-1" role="tablist">
+        <div className="flex items-center gap-1 bg-[var(--ac-raised)] p-0.5 rounded-md border border-[var(--ac-border)]" role="tablist">
           {(['PENDING', 'ALL'] as const).map(f => (
-            <button key={f} role="tab" aria-selected={filter === f} onClick={() => setFilter(f)}
-              className={`px-2.5 py-1 rounded-lg font-bold text-[11px] cursor-pointer ${filter === f ? 'bg-gray-900 text-white dark:bg-white dark:text-gray-900' : 'bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300'}`}>
+            <button
+              key={f}
+              role="tab"
+              aria-selected={filter === f}
+              onClick={() => setFilter(f)}
+              className={`px-3 py-1 rounded text-xs font-semibold transition cursor-pointer ${
+                filter === f
+                  ? 'bg-[var(--ac-surface)] text-[var(--ac-text-strong)] border border-[var(--ac-border)] shadow-xs'
+                  : 'text-[var(--ac-muted)] hover:text-[var(--ac-text-strong)]'
+              }`}
+            >
               {f === 'PENDING' ? 'To pay' : 'All'}
             </button>
           ))}
         </div>
       </div>
 
-      {error && <div className="px-4 pt-3 text-rose-600 font-bold">{error}</div>}
-      {payouts === null && <div className="p-4 text-gray-500">Loading…</div>}
-      {payouts && payouts.length === 0 && <div className="p-4 text-gray-500">{filter === 'PENDING' ? 'Nothing to pay right now.' : 'No payout requests yet.'}</div>}
+      {error && <div className="px-4 pt-3 text-[var(--ac-red-text)] font-semibold">{error}</div>}
+      {payouts === null && <div className="p-4 text-[var(--ac-muted)]">Loading…</div>}
+      {payouts && payouts.length === 0 && <div className="p-4 text-[var(--ac-muted)]">{filter === 'PENDING' ? 'Nothing to pay right now.' : 'No payout requests yet.'}</div>}
 
       {payouts && payouts.length > 0 && (
-        <div className="divide-y divide-gray-100 dark:divide-slate-800">
+        <div className="divide-y divide-[var(--ac-border)]">
           {payouts.map(p => (
             <div key={p.id} className="p-4 space-y-2">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
-                  <div className="font-black text-sm text-gray-950 dark:text-white">₹{Number(p.amount).toLocaleString('en-IN')}</div>
-                  <div className="text-gray-600 dark:text-gray-300 font-bold">{p.partnerName || p.partnerId}</div>
-                  <div className="text-[11px] text-gray-500 font-mono">
+                  <div className="font-mono font-semibold text-sm text-[var(--ac-text-strong)]">₹{Number(p.amount).toLocaleString('en-IN')}</div>
+                  <div className="text-[var(--ac-text)] font-medium">{p.partnerName || p.partnerId}</div>
+                  <div className="text-[11px] text-[var(--ac-muted)] font-mono">
                     {p.upiId ? `UPI: ${p.upiId}` : ''}
                     {p.upiId && p.bankAccountNumber ? ' · ' : ''}
                     {p.bankAccountNumber ? `${p.bankName || 'Bank'} A/C ${p.bankAccountNumber}${p.bankIfsc ? ` · IFSC ${p.bankIfsc}` : ''}` : ''}
                     {!p.upiId && !p.bankAccountNumber ? 'No payout account on file' : ''}
                   </div>
-                  <div className="text-[10px] text-gray-400">Requested {p.createdAt ? new Date(p.createdAt).toLocaleString() : ''}</div>
-                  {p.status === 'PROCESSED' && <div className="text-[11px] text-emerald-700 font-bold">Paid · ref {p.paymentReference}</div>}
-                  {p.status === 'REJECTED' && <div className="text-[11px] text-rose-700 font-bold">Rejected · {p.adminNotes}</div>}
+                  <div className="text-[10px] text-[var(--ac-muted)]">Requested {p.createdAt ? new Date(p.createdAt).toLocaleString() : ''}</div>
+                  {p.status === 'PROCESSED' && <div className="text-xs text-[var(--ac-green-text)] font-semibold">Paid · ref {p.paymentReference}</div>}
+                  {p.status === 'REJECTED' && <div className="text-xs text-[var(--ac-red-text)] font-semibold">Rejected · {p.adminNotes}</div>}
                 </div>
                 {p.status === 'PENDING' && (
                   <div className="flex gap-1.5">
-                    <button onClick={() => { setActing({ id: p.id, mode: 'pay' }); setText(''); setError(null); }}
-                      className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold text-[11px] cursor-pointer">Mark paid</button>
-                    <button onClick={() => { setActing({ id: p.id, mode: 'reject' }); setText(''); setError(null); }}
-                      className="px-2.5 py-1 bg-rose-600 hover:bg-rose-700 text-white rounded-lg font-bold text-[11px] cursor-pointer">Reject</button>
+                    <button
+                      onClick={() => { setActing({ id: p.id, mode: 'pay' }); setText(''); setError(null); }}
+                      className="px-2.5 py-1 rounded border border-[var(--ac-green-border)] text-[var(--ac-green-text)] hover:bg-[var(--ac-green-bg)] font-semibold text-xs transition cursor-pointer"
+                    >
+                      Mark paid
+                    </button>
+                    <button
+                      onClick={() => { setActing({ id: p.id, mode: 'reject' }); setText(''); setError(null); }}
+                      className="px-2.5 py-1 rounded border border-[var(--ac-red-border)] text-[var(--ac-red-text)] hover:bg-[var(--ac-red-bg)] font-semibold text-xs transition cursor-pointer"
+                    >
+                      Reject
+                    </button>
                   </div>
                 )}
               </div>
 
               {acting?.id === p.id && (
-                <div className="flex flex-wrap items-center gap-2 bg-gray-50 dark:bg-slate-800 p-2.5 rounded-xl">
+                <div className="flex flex-wrap items-center gap-2 bg-[var(--ac-raised)] border border-[var(--ac-border)] p-2.5 rounded-md">
                   <input
                     autoFocus
                     value={text}
                     onChange={e => setText(e.target.value)}
                     placeholder={acting.mode === 'pay' ? 'UPI / bank transaction reference' : 'Reason for rejecting'}
-                    className="flex-1 min-w-[180px] px-2.5 py-1.5 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900"
+                    className="flex-1 min-w-[180px] px-2.5 py-1.5 rounded border border-[var(--ac-border)] bg-[var(--ac-surface)] text-[var(--ac-text-strong)] placeholder:text-[var(--ac-muted)]"
                   />
-                  <button disabled={busy || !text.trim()} onClick={submit}
-                    className="px-3 py-1.5 bg-gray-900 dark:bg-white text-white dark:text-gray-900 rounded-lg font-bold text-[11px] cursor-pointer disabled:opacity-50">
+                  <button
+                    disabled={busy || !text.trim()}
+                    onClick={submit}
+                    className="px-3 py-1.5 bg-[var(--ac-surface)] border border-[var(--ac-border)] text-[var(--ac-text-strong)] hover:bg-[var(--ac-raised)] rounded font-semibold text-xs cursor-pointer disabled:opacity-50 shadow-xs"
+                  >
                     {busy ? 'Saving…' : acting.mode === 'pay' ? 'Confirm paid' : 'Confirm reject'}
                   </button>
-                  <button onClick={() => setActing(null)} className="px-2 py-1.5 text-gray-500 font-bold text-[11px] cursor-pointer">Cancel</button>
+                  <button
+                    onClick={() => setActing(null)}
+                    className="px-2.5 py-1.5 text-[var(--ac-muted)] hover:text-[var(--ac-text-strong)] font-medium text-xs cursor-pointer"
+                  >
+                    Cancel
+                  </button>
                 </div>
               )}
             </div>

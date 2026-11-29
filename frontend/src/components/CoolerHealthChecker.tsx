@@ -81,11 +81,11 @@ export const CoolerHealthChecker: React.FC<CoolerHealthCheckerProps> = ({
 
   const getGradeColor = (grade: string) => {
     switch (grade) {
-      case 'A': return 'text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 border-emerald-200 dark:border-emerald-800';
-      case 'B': return 'text-[var(--ac-text)] dark:text-[var(--ac-text)] bg-[var(--ac-raised)] dark:bg-[var(--ac-raised)] border-[var(--ac-border-strong)] dark:border-[var(--ac-border-strong)]';
-      case 'C': return 'text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/60 border-amber-200 dark:border-amber-800';
-      case 'D': return 'text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/60 border-rose-200 dark:border-rose-800';
-      default: return 'text-gray-700 dark:text-gray-300 bg-gray-50 dark:bg-slate-800 border-gray-200 dark:border-slate-700';
+      case 'A': return 'text-[var(--ac-green-text)] font-semibold';
+      case 'B': return 'text-[var(--ac-text-strong)] font-semibold';
+      case 'C': return 'text-[var(--ac-amber-text)] font-semibold';
+      case 'D': return 'text-[var(--ac-red-text)] font-semibold';
+      default: return 'text-[var(--ac-muted)] font-medium';
     }
   };
 
@@ -218,23 +218,23 @@ export const CoolerHealthChecker: React.FC<CoolerHealthCheckerProps> = ({
 
       {/* 3. Action Notice & Errors */}
       {actionNotice && (
-        <div className="p-3 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-900 text-emerald-800 dark:text-emerald-200 rounded-xl text-xs flex items-center justify-between">
+        <div className="p-3 bg-[var(--ac-surface)] border border-[var(--ac-green-border)] text-[var(--ac-green-text)] rounded-md text-xs flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+            <CheckCircle2 className="w-4 h-4 text-[var(--ac-green-text)] shrink-0" />
             <span className="font-semibold">{actionNotice}</span>
           </div>
-          <button onClick={() => setActionNotice(null)} className="text-gray-400 hover:text-gray-600">
+          <button onClick={() => setActionNotice(null)} className="text-[var(--ac-muted)] hover:text-[var(--ac-text-strong)] cursor-pointer">
             <XCircle className="w-4 h-4" />
           </button>
         </div>
       )}
 
       {error && (
-        <div className="p-4 bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-900 text-rose-800 dark:text-rose-200 rounded-xl text-xs flex items-center gap-2.5">
-          <AlertTriangle className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0" />
+        <div className="p-3 bg-[var(--ac-surface)] border border-[var(--ac-red-border)] text-[var(--ac-red-text)] rounded-md text-xs flex items-center gap-2.5">
+          <AlertTriangle className="w-4 h-4 text-[var(--ac-red-text)] shrink-0" />
           <div>
-            <p className="font-bold">Cooler Diagnostic Error</p>
-            <p className="text-[11px] opacity-90">{error}</p>
+            <p className="font-semibold">Cooler Diagnostic Error</p>
+            <p className="text-[11px] text-[var(--ac-muted)]">{error}</p>
           </div>
         </div>
       )}
@@ -243,26 +243,26 @@ export const CoolerHealthChecker: React.FC<CoolerHealthCheckerProps> = ({
       {report && report.found && (
         <div className="space-y-4">
           {/* Top Profile Card */}
-          <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-5 shadow-2xs">
+          <div className="bg-[var(--ac-surface)] border border-[var(--ac-border)] rounded-md p-5 shadow-2xs">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
               <div className="flex items-start gap-3.5">
-                <div className="p-3 rounded-2xl bg-[var(--ac-raised)] dark:bg-[var(--ac-raised)] border border-[var(--ac-border-strong)] dark:border-[var(--ac-border-strong)] text-[var(--ac-text)] dark:text-[var(--ac-text)] shrink-0">
+                <div className="p-3 rounded-md bg-[var(--ac-raised)] border border-[var(--ac-border)] text-[var(--ac-text-strong)] shrink-0">
                   <QrCode className="w-8 h-8" />
                 </div>
                 <div>
                   <div className="flex items-center gap-2 flex-wrap">
-                    <h3 className="text-lg font-black font-mono text-gray-950 dark:text-white">
+                    <h3 className="text-lg font-mono font-semibold text-[var(--ac-text-strong)]">
                       {report.cooler.id}
                     </h3>
-                    <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-slate-700">
+                    <span className="px-2 py-0.5 rounded text-[10px] font-mono font-medium bg-[var(--ac-raised)] text-[var(--ac-muted)] border border-[var(--ac-border)]">
                       {report.cooler.qrCode}
                     </span>
-                    <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wide border ${
+                    <span className={`text-xs font-semibold uppercase ${
                       report.cooler.status === 'available'
-                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950 dark:text-emerald-300 dark:border-emerald-800'
+                        ? 'text-[var(--ac-green-text)]'
                         : report.cooler.status === 'damaged' || report.cooler.status === 'maintenance'
-                        ? 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950 dark:text-rose-300 dark:border-rose-800'
-                        : 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950 dark:text-amber-300 dark:border-amber-800'
+                        ? 'text-[var(--ac-red-text)]'
+                        : 'text-[var(--ac-amber-text)]'
                     }`}>
                       {report.cooler.status.replace('_', ' ')}
                     </span>
@@ -332,10 +332,10 @@ export const CoolerHealthChecker: React.FC<CoolerHealthCheckerProps> = ({
               </div>
 
               {/* Verdict Banner */}
-              <div className={`p-3.5 rounded-xl border ${
+              <div className={`p-3.5 rounded-md border ${
                 report.tempCheck.verdict.status === 'CORRECT'
-                  ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-100'
-                  : 'bg-rose-50 dark:bg-rose-950/60 border-rose-200 dark:border-rose-800 text-rose-900 dark:text-rose-100'
+                  ? 'bg-[var(--ac-surface)] border-[var(--ac-green-border)] text-[var(--ac-green-text)]'
+                  : 'bg-[var(--ac-surface)] border-[var(--ac-red-border)] text-[var(--ac-red-text)]'
               }`}>
                 <div className="flex items-start gap-2.5">
                   {report.tempCheck.verdict.status === 'CORRECT' ? (
@@ -407,10 +407,10 @@ export const CoolerHealthChecker: React.FC<CoolerHealthCheckerProps> = ({
                             <td className="py-1.5 px-3 font-mono font-medium">{r.time}</td>
                             <td className="py-1.5 px-3 font-mono font-bold">{r.temp.toFixed(1)}°C</td>
                             <td className="py-1.5 px-3">
-                              <span className={`px-1.5 py-0.2 rounded text-[9px] font-black ${
+                              <span className={`text-xs font-semibold ${
                                 r.status === 'OK'
-                                  ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
-                                  : 'bg-rose-50 text-rose-700 dark:bg-rose-950 dark:text-rose-300'
+                                  ? 'text-[var(--ac-green-text)]'
+                                  : 'text-[var(--ac-red-text)]'
                               }`}>
                                 {r.status}
                               </span>
@@ -445,12 +445,12 @@ export const CoolerHealthChecker: React.FC<CoolerHealthCheckerProps> = ({
               </div>
 
               {/* Decision Badge */}
-              <div className={`p-3.5 rounded-xl border ${
+              <div className={`p-3.5 rounded-md border ${
                 report.fleetDetails.decision.status === 'ELIGIBLE'
-                  ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-100'
+                  ? 'bg-[var(--ac-surface)] border-[var(--ac-green-border)] text-[var(--ac-green-text)]'
                   : report.fleetDetails.decision.status === 'WAIT'
-                  ? 'bg-amber-50 dark:bg-amber-950/60 border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-100'
-                  : 'bg-rose-50 dark:bg-rose-950/60 border-rose-200 dark:border-rose-800 text-rose-900 dark:text-rose-100'
+                  ? 'bg-[var(--ac-surface)] border-[var(--ac-amber-border)] text-[var(--ac-amber-text)]'
+                  : 'bg-[var(--ac-surface)] border-[var(--ac-red-border)] text-[var(--ac-red-text)]'
               }`}>
                 <div className="flex items-start gap-2.5">
                   <Clock className="w-5 h-5 shrink-0 mt-0.5 opacity-90" />
@@ -551,7 +551,7 @@ export const CoolerHealthChecker: React.FC<CoolerHealthCheckerProps> = ({
                 <button
                   onClick={() => handleAction('sanitize', 'Sanitization cycle + new ice bricks')}
                   disabled={actionLoading}
-                  className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-lg font-bold text-xs flex items-center gap-1.5 transition cursor-pointer shadow-2xs"
+                  className="px-3 py-1.5 bg-transparent hover:bg-emerald-500/10 text-[var(--ac-green-text)] border border-[var(--ac-green-border)] disabled:opacity-50 rounded-md font-semibold text-xs flex items-center gap-1.5 transition cursor-pointer"
                 >
                   <Sparkles className="w-3.5 h-3.5" />
                   <span>Log Sanitization</span>
@@ -560,7 +560,7 @@ export const CoolerHealthChecker: React.FC<CoolerHealthCheckerProps> = ({
                 <button
                   onClick={() => handleAction('flag_damage', 'Worn silicone seal or insulation leak')}
                   disabled={actionLoading}
-                  className="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white rounded-lg font-bold text-xs flex items-center gap-1.5 transition cursor-pointer shadow-2xs"
+                  className="px-3 py-1.5 bg-transparent hover:bg-rose-500/10 text-[var(--ac-red-text)] border border-[var(--ac-red-border)] disabled:opacity-50 rounded-md font-semibold text-xs flex items-center gap-1.5 transition cursor-pointer"
                 >
                   <AlertTriangle className="w-3.5 h-3.5" />
                   <span>Flag Gasket/Lid Breakdown</span>

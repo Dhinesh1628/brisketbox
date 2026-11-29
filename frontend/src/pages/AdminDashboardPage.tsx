@@ -1351,7 +1351,7 @@ export const AdminDashboardPage: React.FC = () => {
                       {p.category}
                     </span>
                     {(p.stock || 0) < 10 && (
-                      <span className="absolute bottom-2 left-2 px-2 py-0.5 rounded bg-rose-600 text-white font-bold text-[10px]">
+                      <span className="absolute bottom-2 left-2 px-2 py-0.5 rounded bg-black/80 text-rose-400 font-semibold text-[10px]">
                         Low Stock: {p.stock}
                       </span>
                     )}
@@ -1415,21 +1415,21 @@ export const AdminDashboardPage: React.FC = () => {
         <div className="space-y-5">
           {/* Low Stock Alert Box */}
           {lowStockProducts.length > 0 && (
-            <div className="p-4 bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 rounded-md space-y-3">
+            <div className="p-4 bg-[var(--ac-surface)] border border-[var(--ac-amber-border)] rounded-md space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-amber-900 dark:text-amber-200 font-extrabold text-xs">
-                  <AlertTriangle className="w-4 h-4 text-amber-600" />
+                <div className="flex items-center gap-2 text-[var(--ac-amber-text)] font-semibold text-xs">
+                  <AlertTriangle className="w-4 h-4 text-[var(--ac-amber-text)]" />
                   <span>Low Stock Critical Alerts ({lowStockProducts.length} Items under 10 units)</span>
                 </div>
                 <button
                   onClick={handleBulkRestockLow}
-                  className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg font-bold text-xs cursor-pointer shadow-xs flex items-center gap-1.5"
+                  className="px-3 py-1.5 bg-transparent hover:bg-amber-500/10 text-[var(--ac-amber-text)] border border-[var(--ac-amber-border)] rounded font-semibold text-xs cursor-pointer transition flex items-center gap-1.5"
                 >
                   <Zap className="w-3.5 h-3.5" />
                   <span>Restock All Low SKUs to 30 Units</span>
                 </button>
               </div>
-              <p className="text-[11px] text-amber-800 dark:text-amber-300">
+              <p className="text-xs text-[var(--ac-muted)]">
                 The following products require depot restocking to prevent customer checkout stockouts:
               </p>
               <div className="flex flex-wrap gap-2 pt-1">
@@ -1555,7 +1555,7 @@ export const AdminDashboardPage: React.FC = () => {
             </div>
             <button
               onClick={handleExportData}
-              className="px-3 py-1.5 bg-[#3f3f46] hover:bg-[#52525b] text-white rounded-lg font-bold text-xs flex items-center gap-1.5 self-start md:self-center cursor-pointer"
+              className="px-3 py-1.5 bg-[var(--ac-surface)] hover:bg-[var(--ac-raised)] border border-[var(--ac-border)] text-[var(--ac-text-strong)] rounded-md font-semibold text-xs flex items-center gap-1.5 self-start md:self-center cursor-pointer transition shadow-xs"
             >
               <Download className="w-3.5 h-3.5" />
               <span>Export Payments Report</span>
@@ -1745,14 +1745,14 @@ export const AdminDashboardPage: React.FC = () => {
                   setScannedCoolerId(undefined);
                   setScannerOpen(true);
                 }}
-                className="px-3 py-1.5 bg-gradient-to-r from-[#3f3f46] to-[#3f3f46] hover:from-[#52525b] hover:to-[#52525b] text-white rounded-xl font-bold text-xs flex items-center gap-1.5 cursor-pointer shadow-xs transition"
+                className="px-3 py-1.5 bg-[var(--ac-surface)] hover:bg-[var(--ac-raised)] border border-[var(--ac-border)] text-[var(--ac-text-strong)] rounded-md font-semibold text-xs flex items-center gap-1.5 cursor-pointer shadow-xs transition"
               >
                 <Camera className="w-3.5 h-3.5" />
                 <span>Camera QR Scanner</span>
               </button>
               <button
                 onClick={() => setShowAddCoolerModal(true)}
-                className="px-3 py-1.5 bg-[#3f3f46] hover:bg-[#52525b] text-white rounded-xl font-bold text-xs flex items-center gap-1 cursor-pointer"
+                className="px-3 py-1.5 bg-[var(--ac-surface)] hover:bg-[var(--ac-raised)] border border-[var(--ac-border)] text-[var(--ac-text-strong)] rounded-md font-semibold text-xs flex items-center gap-1 cursor-pointer shadow-xs transition"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Register Cooler</span>
@@ -1853,7 +1853,7 @@ export const AdminDashboardPage: React.FC = () => {
                     setScannedCoolerId(undefined);
                     setScannerOpen(true);
                   }}
-                  className="px-3.5 py-1.5 bg-gradient-to-r from-[#3f3f46] to-[#3f3f46] hover:from-[#52525b] hover:to-[#52525b] text-white rounded-lg font-bold text-xs flex items-center gap-1.5 cursor-pointer shadow-xs transition"
+                  className="px-3.5 py-1.5 bg-[var(--ac-surface)] hover:bg-[var(--ac-raised)] border border-[var(--ac-border)] text-[var(--ac-text-strong)] rounded-md font-semibold text-xs flex items-center gap-1.5 cursor-pointer shadow-xs transition"
                 >
                   <Camera className="w-3.5 h-3.5" />
                   <QrCode className="w-3.5 h-3.5" />
@@ -1861,7 +1861,7 @@ export const AdminDashboardPage: React.FC = () => {
                 </button>
                 <button
                   onClick={() => setShowAddCoolerModal(true)}
-                  className="px-3 py-1.5 bg-[#3f3f46] hover:bg-[#52525b] text-white rounded-lg font-bold text-xs flex items-center gap-1 cursor-pointer"
+                  className="px-3 py-1.5 bg-[var(--ac-surface)] hover:bg-[var(--ac-raised)] border border-[var(--ac-border)] text-[var(--ac-text-strong)] rounded-md font-semibold text-xs flex items-center gap-1 cursor-pointer shadow-xs transition"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>Register Cooler</span>
@@ -1920,7 +1920,7 @@ export const AdminDashboardPage: React.FC = () => {
                           ) : (
                             <button
                               onClick={() => handleSanitizeCooler(c.id)}
-                              className="px-2 py-1 bg-[#3f3f46] hover:bg-[#52525b] text-white rounded font-bold text-[10px] cursor-pointer shadow-xs transition"
+                              className="px-2 py-1 bg-[var(--ac-surface)] hover:bg-[var(--ac-raised)] border border-[var(--ac-border)] text-[var(--ac-text-strong)] rounded font-semibold text-[10px] cursor-pointer shadow-xs transition"
                             >
                               UV Sanitize
                             </button>
@@ -2016,7 +2016,7 @@ export const AdminDashboardPage: React.FC = () => {
                               ) : (
                                 <button
                                   onClick={() => handleReturnStatusUpdate(ret.id, 'refunded', ret.refundPreference || 'wallet')}
-                                  className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] cursor-pointer shadow-xs transition"
+                                  className="px-2.5 py-1 bg-transparent hover:bg-emerald-500/10 text-[var(--ac-green-text)] border border-[var(--ac-green-border)] rounded font-semibold text-xs cursor-pointer transition"
                                 >
                                   {isWallet ? 'Credit Wallet' : 'Approve Return'}
                                 </button>
@@ -2563,14 +2563,14 @@ export const AdminDashboardPage: React.FC = () => {
                 {selectedOrder.coldBoxRefundStatus !== 'REFUNDED' && (
                   <button
                     onClick={() => handleExecuteColdBoxRefund(selectedOrder.id)}
-                    className="px-3.5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl font-bold cursor-pointer"
+                    className="px-3.5 py-2 bg-transparent hover:bg-emerald-500/10 text-[var(--ac-green-text)] border border-[var(--ac-green-border)] rounded-md font-semibold text-xs cursor-pointer transition"
                   >
                     Refund ₹250 Deposit
                   </button>
                 )}
                 <button
                   onClick={() => setSelectedOrder(null)}
-                  className="px-3.5 py-2 bg-gray-200 bg-[var(--ac-raised)] text-[var(--ac-text)] rounded-xl font-bold cursor-pointer"
+                  className="px-3.5 py-2 bg-[var(--ac-raised)] hover:bg-[var(--ac-border)] border border-[var(--ac-border)] text-[var(--ac-text)] rounded-md font-semibold text-xs cursor-pointer transition"
                 >
                   Close
                 </button>
@@ -2659,7 +2659,7 @@ export const AdminDashboardPage: React.FC = () => {
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-[#3f3f46] hover:bg-[#52525b] text-white rounded-xl font-bold cursor-pointer shadow-xs"
+                  className="px-4 py-2 bg-[var(--ac-surface)] hover:bg-[var(--ac-raised)] border border-[var(--ac-border)] text-[var(--ac-text-strong)] rounded-md font-semibold text-xs cursor-pointer shadow-xs transition"
                 >
                   Confirm & Dispatch
                 </button>
@@ -2996,7 +2996,7 @@ export const AdminDashboardPage: React.FC = () => {
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-[#3f3f46] hover:bg-[#52525b] text-white rounded-xl font-bold cursor-pointer shadow-xs"
+                  className="px-4 py-2 bg-[var(--ac-surface)] hover:bg-[var(--ac-raised)] border border-[var(--ac-border)] text-[var(--ac-text-strong)] rounded-md font-semibold text-xs cursor-pointer shadow-xs transition"
                 >
                   Register Box
                 </button>

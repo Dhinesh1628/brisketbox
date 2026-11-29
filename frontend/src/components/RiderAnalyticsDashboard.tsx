@@ -67,24 +67,24 @@ export const RiderAnalyticsDashboard: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Top Header & Dataset Switcher */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 p-5 shadow-2xs">
+      <div className="bg-[var(--ac-surface)] rounded-md border border-[var(--ac-border)] p-5">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-red-50 dark:bg-red-950/40 text-[#d11243] border border-red-100 dark:border-red-900/50">
+            <div className="p-2.5 rounded-md bg-[var(--ac-raised)] text-[var(--ac-text-strong)] border border-[var(--ac-border)]">
               <Bike className="w-6 h-6" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="text-base font-extrabold text-gray-950 dark:text-white">
+                <h2 className="text-base font-semibold text-[var(--ac-text-strong)]">
                   Rider Delivery Fleet & Cold Box Reports
                 </h2>
-                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${source === 'live'
-                  ? 'bg-emerald-100 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800'
-                  : 'bg-amber-100 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800'}`}>
+                <span className={`text-xs font-semibold ${source === 'live'
+                  ? 'text-[var(--ac-green-text)]'
+                  : 'text-[var(--ac-amber-text)]'}`}>
                   {source === 'live' ? 'Live data' : 'Sample data, not real'}
                 </span>
               </div>
-              <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+              <p className="text-xs text-[var(--ac-muted)] mt-0.5">
                 Delivery performance, cold box temperatures, hub order demand, and cash in hand.
               </p>
             </div>
@@ -92,23 +92,23 @@ export const RiderAnalyticsDashboard: React.FC = () => {
 
           {/* Dataset Switcher & Refresh Button */}
           <div className="flex items-center gap-2 self-start md:self-auto">
-            <div className="bg-gray-100 dark:bg-slate-800 p-1 rounded-xl flex items-center text-xs">
+            <div className="bg-[var(--ac-raised)] border border-[var(--ac-border)] p-0.5 rounded-md flex items-center text-xs">
               <button
                 onClick={() => setSource('benchmark')}
-                className={`px-3 py-1.5 rounded-lg font-bold transition-all ${
+                className={`px-3 py-1 rounded text-xs font-semibold transition-all cursor-pointer ${
                   source === 'benchmark'
-                    ? 'bg-white dark:bg-slate-900 text-[#d11243] shadow-xs'
-                    : 'text-gray-500 hover:text-gray-900 dark:text-gray-400'
+                    ? 'bg-[var(--ac-surface)] text-[var(--ac-text-strong)] border border-[var(--ac-border)] shadow-xs'
+                    : 'text-[var(--ac-muted)] hover:text-[var(--ac-text-strong)]'
                 }`}
               >
                 Sample data (test set)
               </button>
               <button
                 onClick={() => setSource('live')}
-                className={`px-3 py-1.5 rounded-lg font-bold transition-all ${
+                className={`px-3 py-1 rounded text-xs font-semibold transition-all cursor-pointer ${
                   source === 'live'
-                    ? 'bg-white dark:bg-slate-900 text-[#d11243] shadow-xs'
-                    : 'text-gray-500 hover:text-gray-900 dark:text-gray-400'
+                    ? 'bg-[var(--ac-surface)] text-[var(--ac-text-strong)] border border-[var(--ac-border)] shadow-xs'
+                    : 'text-[var(--ac-muted)] hover:text-[var(--ac-text-strong)]'
                 }`}
               >
                 Your live data
@@ -118,7 +118,7 @@ export const RiderAnalyticsDashboard: React.FC = () => {
             <button
               onClick={() => fetchAnalytics(source)}
               disabled={loading}
-              className="p-2 rounded-xl border border-gray-200 dark:border-slate-800 hover:bg-gray-50 dark:hover:bg-slate-800 text-gray-600 dark:text-gray-300 transition-colors"
+              className="p-2 rounded-md border border-[var(--ac-border)] bg-[var(--ac-surface)] hover:bg-[var(--ac-raised)] text-[var(--ac-muted)] hover:text-[var(--ac-text-strong)] transition-colors cursor-pointer"
               title="Refresh Analytics"
             >
               <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
@@ -209,71 +209,38 @@ export const RiderAnalyticsDashboard: React.FC = () => {
       </div>
 
       {/* Sub Tabs Navigation */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1 text-xs">
-        <button
-          onClick={() => setActiveSubTab('report')}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold transition-all shrink-0 ${
-            activeSubTab === 'report'
-              ? 'bg-[#d11243] text-white shadow-2xs'
-              : 'bg-white dark:bg-slate-900 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-slate-800 hover:bg-gray-50'
-          }`}
-        >
-          <Clock className="w-3.5 h-3.5" />
-          <span>1. Rider Delivery Times ({riderReport.riders?.length || 0})</span>
-        </button>
-
-        <button
-          onClick={() => setActiveSubTab('diagnosis')}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold transition-all shrink-0 ${
-            activeSubTab === 'diagnosis'
-              ? 'bg-[#d11243] text-white shadow-2xs'
-              : 'bg-white dark:bg-slate-900 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-slate-800 hover:bg-gray-50'
-          }`}
-        >
-          <Thermometer className="w-3.5 h-3.5" />
-          <span>2. Cooler Box vs Rider Check</span>
-          {diagnosis.suspectCoolersCount > 0 && (
-            <span className="px-1.5 py-0.2 bg-amber-400 text-amber-950 font-black rounded-full text-[10px]">
-              {diagnosis.suspectCoolersCount}
-            </span>
-          )}
-        </button>
-
-        <button
-          onClick={() => setActiveSubTab('demand')}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold transition-all shrink-0 ${
-            activeSubTab === 'demand'
-              ? 'bg-[#d11243] text-white shadow-2xs'
-              : 'bg-white dark:bg-slate-900 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-slate-800 hover:bg-gray-50'
-          }`}
-        >
-          <BarChart3 className="w-3.5 h-3.5" />
-          <span>3. Area Demand & Peak Hours</span>
-        </button>
-
-        <button
-          onClick={() => setActiveSubTab('cash')}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold transition-all shrink-0 ${
-            activeSubTab === 'cash'
-              ? 'bg-[#d11243] text-white shadow-2xs'
-              : 'bg-white dark:bg-slate-900 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-slate-800 hover:bg-gray-50'
-          }`}
-        >
-          <IndianRupee className="w-3.5 h-3.5" />
-          <span>4. Cash on Delivery (COD)</span>
-        </button>
-
-        <button
-          onClick={() => setActiveSubTab('identity')}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold transition-all shrink-0 ${
-            activeSubTab === 'identity'
-              ? 'bg-[#d11243] text-white shadow-2xs'
-              : 'bg-white dark:bg-slate-900 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-slate-800 hover:bg-gray-50'
-          }`}
-        >
-          <ShieldCheck className="w-3.5 h-3.5" />
-          <span>5. Rider ID & License Check</span>
-        </button>
+      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs" role="tablist">
+        {[
+          { key: 'report', label: `1. Rider Delivery Times (${riderReport.riders?.length || 0})`, icon: Clock },
+          { key: 'diagnosis', label: '2. Cooler Box vs Rider Check', icon: Thermometer, badge: diagnosis.suspectCoolersCount },
+          { key: 'demand', label: '3. Area Demand & Peak Hours', icon: BarChart3 },
+          { key: 'cash', label: '4. Cash on Delivery (COD)', icon: IndianRupee },
+          { key: 'identity', label: '5. Rider ID & License Check', icon: ShieldCheck }
+        ].map(tab => {
+          const Icon = tab.icon;
+          const isActive = activeSubTab === tab.key;
+          return (
+            <button
+              key={tab.key}
+              role="tab"
+              aria-selected={isActive}
+              onClick={() => setActiveSubTab(tab.key as any)}
+              className={`flex items-center gap-2 px-3 py-1.5 rounded-md text-xs font-semibold transition-all shrink-0 cursor-pointer border ${
+                isActive
+                  ? 'bg-[var(--ac-surface)] text-[var(--ac-text-strong)] border-[var(--ac-border-strong)] shadow-xs'
+                  : 'bg-transparent text-[var(--ac-muted)] border-transparent hover:text-[var(--ac-text-strong)] hover:bg-[var(--ac-raised)]'
+              }`}
+            >
+              <Icon className="w-3.5 h-3.5" />
+              <span>{tab.label}</span>
+              {Boolean(tab.badge && tab.badge > 0) && (
+                <span className="text-[10px] font-semibold text-[var(--ac-amber-text)]">
+                  ({tab.badge})
+                </span>
+              )}
+            </button>
+          );
+        })}
       </div>
 
       {/* ========================================================================= */}
@@ -333,12 +300,12 @@ export const RiderAnalyticsDashboard: React.FC = () => {
                       <span className="text-[10px] text-gray-400 block">{rider.lateDeliveries} late</span>
                     </td>
                     <td className="py-3 px-3 text-center">
-                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
+                      <span className={`text-xs font-semibold uppercase ${
                         rider.stage === 'GOOD'
-                          ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800'
+                          ? 'text-[var(--ac-green-text)]'
                           : rider.stage === 'WATCH'
-                          ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-400 border border-amber-200 dark:border-amber-800'
-                          : 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-400 border border-rose-200 dark:border-rose-800'
+                          ? 'text-[var(--ac-amber-text)]'
+                          : 'text-[var(--ac-red-text)]'
                       }`}>
                         {rider.stage}
                       </span>
@@ -413,7 +380,7 @@ export const RiderAnalyticsDashboard: React.FC = () => {
                       <div className="flex items-center gap-2">
                         <span className="font-black text-gray-950 dark:text-white">{c.coolerId}</span>
                         {c.suspect && (
-                          <span className="px-1.5 py-0.2 rounded text-[9px] font-black bg-rose-600 text-white uppercase">
+                          <span className="text-[11px] font-semibold text-[var(--ac-red-text)] uppercase">
                             DEFECTIVE / REPAIR
                           </span>
                         )}
@@ -453,7 +420,7 @@ export const RiderAnalyticsDashboard: React.FC = () => {
                       <div className="flex items-center gap-2">
                         <span className="font-black text-gray-950 dark:text-white">{r.name}</span>
                         {r.suspect && (
-                          <span className="px-1.5 py-0.2 rounded text-[9px] font-black bg-amber-500 text-white uppercase">
+                          <span className="text-[11px] font-semibold text-[var(--ac-amber-text)] uppercase">
                             DELAY AT FAULT
                           </span>
                         )}
@@ -628,14 +595,14 @@ export const RiderAnalyticsDashboard: React.FC = () => {
                 Checks 12-digit Aadhaar number format, PAN individual card details, and checks for reused IDs across riders.
               </p>
             </div>
-            <div className="flex items-center gap-2 text-xs">
-              <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-400 font-bold">
+            <div className="flex items-center gap-3 text-xs">
+              <span className="font-semibold text-[var(--ac-green-text)]">
                 {idCheck.summary?.passed || 0} Passed
               </span>
-              <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-400 font-bold">
+              <span className="font-semibold text-[var(--ac-amber-text)]">
                 {idCheck.summary?.review || 0} Review
               </span>
-              <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-400 font-bold">
+              <span className="font-semibold text-[var(--ac-red-text)]">
                 {idCheck.summary?.failed || 0} Failed
               </span>
             </div>
@@ -647,12 +614,12 @@ export const RiderAnalyticsDashboard: React.FC = () => {
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
                     <span className="font-bold text-gray-900 dark:text-white text-sm">{rider.name}</span>
-                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
+                    <span className={`text-xs font-semibold uppercase ${
                       rider.status === 'PASSED'
-                        ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-400'
+                        ? 'text-[var(--ac-green-text)]'
                         : rider.status === 'REVIEW'
-                        ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-400'
-                        : 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-400'
+                        ? 'text-[var(--ac-amber-text)]'
+                        : 'text-[var(--ac-red-text)]'
                     }`}>
                       {rider.status}
                     </span>

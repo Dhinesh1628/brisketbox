@@ -274,22 +274,22 @@
   --ac-amber-border: #fcd34d;
 }
 
-/* Force high contrast and prevent dark-mode leaks inside admin-light */
+/* Force high contrast inside admin-light */
+.admin-carbon.admin-light {
+  color: var(--ac-text);
+  background-color: var(--ac-bg);
+}
+
 .admin-carbon.admin-light table,
 .admin-carbon.admin-light tbody,
 .admin-carbon.admin-light td,
 .admin-carbon.admin-light th {
-  color: var(--ac-text) !important;
-}
-
-.admin-carbon.admin-light [class*="dark:text-gray-"],
-.admin-carbon.admin-light [class*="dark:text-slate-"] {
-  color: inherit !important;
+  color: var(--ac-text);
 }
 
 .admin-carbon.admin-light .text-gray-400,
 .admin-carbon.admin-light .text-gray-500 {
-  color: var(--ac-muted) !important;
+  color: var(--ac-muted);
 }
 
 .no-scrollbar { scrollbar-width: none; }
