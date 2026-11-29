@@ -130,7 +130,9 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
   const [isGpsStreaming, setIsGpsStreaming] = useState(true);
   const [lastGpsPing, setLastGpsPing] = useState<string | null>(null);
   const [gpsSignalLost, setGpsSignalLost] = useState(false);
-  const [lastFixTime, setLastFixTime] = useState<number | null>(null);
+  // 'denied' = location permission blocked, 'unsupported' = no Geolocation API; null = normal
+  const [gpsError, setGpsError] = useState<'denied' | 'unsupported' | null>(null);
+  const [gpsRetryKey, setGpsRetryKey] = useState(0);
   const [currentCoords, setCurrentCoords] = useState<{ lat: number; lng: number }>({
     lat: 12.9716,
     lng: 77.5946
@@ -509,68 +511,88 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
     }
   };
 
-  // GPS Loss Detection Monitor (>30 seconds without fix)
-  useEffect(() => {
-    if (!isOnline || !isGpsStreaming) {
-      setGpsSignalLost(false);
-      return;
-    }
-    const checkTimer = setInterval(() => {
-      if (lastFixTime && (Date.now() - lastFixTime > 30000)) {
-        setGpsSignalLost(true);
-      } else if (!lastFixTime) {
-        setGpsSignalLost(true);
-      } else {
-        setGpsSignalLost(false);
-      }
-    }, 5000);
-    return () => clearInterval(checkTimer);
-  }, [isOnline, isGpsStreaming, lastFixTime]);
+  // Refs so the GPS watcher and upload timer are NOT torn down on every location update.
+  const lastFixTimeRef = useRef<number | null>(null);
+  const realCoordsRef = useRef<{ lat: number; lng: number } | null>(null); // null until a real fix arrives
+  const selectedOrderIdRef = useRef<string | null>(null);
+  selectedOrderIdRef.current = selectedOrder?.id ?? null;
+  const isRiderOrAdmin = user?.role === 'rider' || user?.role === 'admin';
 
   // Real GPS Location Streamer (No simulation / random math jitter)
   useEffect(() => {
-    let watchId: number | null = null;
-    let pingInterval: any = null;
-
-    if (isGpsStreaming && isOnline && (user?.role === 'rider' || user?.role === 'admin')) {
-      if ('geolocation' in navigator) {
-        watchId = navigator.geolocation.watchPosition(
-          (pos) => {
-            const coords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-            setCurrentCoords(coords);
-            const now = Date.now();
-            setLastFixTime(now);
-            setGpsSignalLost(false);
-            setLastGpsPing(new Date(now).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
-          },
-          (err) => {
-            console.warn('Geolocation error:', err.message);
-            setGpsSignalLost(true);
-          },
-          { enableHighAccuracy: true, maximumAge: 10000, timeout: 15000 }
-        );
-      } else {
-        setGpsSignalLost(true);
-      }
-
-      // Stream location to server every ~10s while the rider is ONLINE
-      pingInterval = setInterval(() => {
-        if (currentCoords.lat && currentCoords.lng) {
-          api.updateRiderOnlineLocation({ lat: currentCoords.lat, lng: currentCoords.lng }).catch(() => {});
-          if (selectedOrder) {
-            api.updateRiderLocation(selectedOrder.id, currentCoords).catch(() => {});
-          }
-        }
-      }, 10000);
+    if (!isGpsStreaming || !isOnline || !isRiderOrAdmin) {
+      setGpsSignalLost(false);
+      setGpsError(null);
+      return;
+    }
+    if (!('geolocation' in navigator)) {
+      setGpsError('unsupported');
+      return;
     }
 
-    return () => {
-      if (watchId !== null && 'geolocation' in navigator) {
-        navigator.geolocation.clearWatch(watchId);
-      }
-      if (pingInterval) clearInterval(pingInterval);
+    setGpsError(null);
+    setGpsSignalLost(false);
+    const streamStartedAt = Date.now();
+    let fallbackInFlight = false;
+
+    const handleFix = (pos: GeolocationPosition) => {
+      const coords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+      const now = Date.now();
+      realCoordsRef.current = coords;
+      lastFixTimeRef.current = now;
+      setCurrentCoords(coords);
+      setGpsSignalLost(false);
+      setGpsError(null);
+      setLastGpsPing(new Date(now).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
     };
-  }, [isGpsStreaming, isOnline, selectedOrder, user, currentCoords]);
+
+    const handleError = (err: GeolocationPositionError) => {
+      if (err.code === err.PERMISSION_DENIED) {
+        setGpsError('denied');
+        return;
+      }
+      // TIMEOUT / POSITION_UNAVAILABLE: high-accuracy GPS often times out on laptops and indoors.
+      // Try a one-off lower-accuracy (Wi-Fi / cell) fix; the 30s monitor decides when to warn.
+      if (!fallbackInFlight) {
+        fallbackInFlight = true;
+        navigator.geolocation.getCurrentPosition(
+          (pos) => { fallbackInFlight = false; handleFix(pos); },
+          (fallbackErr) => {
+            fallbackInFlight = false;
+            if (fallbackErr.code === fallbackErr.PERMISSION_DENIED) setGpsError('denied');
+          },
+          { enableHighAccuracy: false, maximumAge: 60000, timeout: 20000 }
+        );
+      }
+    };
+
+    const watchId = navigator.geolocation.watchPosition(handleFix, handleError, {
+      enableHighAccuracy: true,
+      maximumAge: 10000,
+      timeout: 20000
+    });
+
+    // Warn only after 30s without a fix, counted from the last fix or from going online.
+    const monitor = setInterval(() => {
+      const since = lastFixTimeRef.current ?? streamStartedAt;
+      setGpsSignalLost(Date.now() - since > 30000);
+    }, 5000);
+
+    // Upload location every ~10s, but only real fixes, never the default placeholder coords.
+    const ping = setInterval(() => {
+      const coords = realCoordsRef.current;
+      if (!coords) return;
+      api.updateRiderOnlineLocation(coords).catch(() => {});
+      const orderId = selectedOrderIdRef.current;
+      if (orderId) api.updateRiderLocation(orderId, coords).catch(() => {});
+    }, 10000);
+
+    return () => {
+      navigator.geolocation.clearWatch(watchId);
+      clearInterval(monitor);
+      clearInterval(ping);
+    };
+  }, [isGpsStreaming, isOnline, isRiderOrAdmin, gpsRetryKey]);
 
   // Handler: Rider Login
   const handleRiderLogin = async (e: React.FormEvent) => {
@@ -1322,13 +1344,27 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
       <main className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 pt-5 pb-28 space-y-4 min-w-0">
 
         {/* GPS Signal Lost Warning Banner */}
-        {gpsSignalLost && isOnline && (
-          <div className="p-3 bg-rose-50 border border-rose-300 text-rose-800 rounded-2xl text-xs font-bold flex items-center justify-between gap-2 animate-pulse">
+        {isOnline && (gpsError || gpsSignalLost) && (
+          <div className={`p-3 border rounded-2xl text-xs font-bold flex items-center justify-between gap-2 ${gpsError ? 'bg-amber-50 border-amber-300 text-amber-900' : 'bg-rose-50 border-rose-300 text-rose-800 animate-pulse'}`}>
             <div className="flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-              <span>GPS signal lost (no location fix for &gt;30s). Check device location permissions or move under open sky.</span>
+              <AlertCircle className={`w-4 h-4 shrink-0 ${gpsError ? 'text-amber-600' : 'text-rose-600'}`} />
+              <span>
+                {gpsError === 'denied'
+                  ? 'Location permission is blocked. Tap the lock icon next to the address bar → Site settings → Location → Allow, then tap Retry. On a phone, also turn on Location in system settings.'
+                  : gpsError === 'unsupported'
+                    ? 'This browser cannot share location. Open the rider app in Chrome or Safari on your phone.'
+                    : 'No location fix for over 30s. Turn on device Location / high-accuracy mode, or move near a window or open sky.'}
+              </span>
             </div>
-            <span className="text-[10px] uppercase font-mono bg-rose-200 text-rose-900 px-2 py-0.5 rounded">Searching GPS...</span>
+            {gpsError === 'unsupported' ? null : (
+              <button
+                type="button"
+                onClick={() => { setGpsError(null); setGpsSignalLost(false); setGpsRetryKey(k => k + 1); }}
+                className={`shrink-0 text-[10px] uppercase font-mono px-2 py-1 rounded ${gpsError ? 'bg-amber-200 text-amber-900' : 'bg-rose-200 text-rose-900'}`}
+              >
+                Retry
+              </button>
+            )}
           </div>
         )}
 
