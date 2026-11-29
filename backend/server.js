@@ -282,6 +282,10 @@ const contactLimiter = rateLimit({
   message: { error: 'Too many contact messages submitted. Please try again later.' }
 });
 
+// Registration forms carry KYC photos (base64), so they get a larger allowance than the default
+// (still under Vercel's 4.5 MB request cap). The general parser below skips already-parsed bodies.
+app.use(['/api/rider/register', '/api/partner/register'], express.json({ limit: '4mb' }));
+
 // 5. Body parser with Raw body retention for cryptographic Webhook signature verification
 app.use(express.json({
   limit: '2mb',
@@ -1031,7 +1035,18 @@ app.post('/api/rider/register', authLimiter, async (req, res) => {
     const cleanEmail = email.trim().toLowerCase();
     const existing = await findUser({ email: cleanEmail });
     if (existing) {
-      return res.status(409).json({ error: 'An account with this email already exists' });
+      // Resubmitting after a dropped connection: the first attempt already went through.
+      if (existing.role === 'rider' && existing.password && bcrypt.compareSync(password, existing.password)) {
+        const status = existing.approvalStatus || 'pending_approval';
+        return res.status(200).json({
+          alreadySubmitted: true,
+          approvalStatus: status,
+          message: status === 'approved'
+            ? 'Your rider account is already approved. Please sign in.'
+            : 'We already received your application. It is pending Operations approval.'
+        });
+      }
+      return res.status(409).json({ error: 'An account with this email already exists. Try signing in instead.' });
     }
 
     const cleanPhone = String(phone).replace(/\D/g, '');

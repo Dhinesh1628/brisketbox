@@ -1,12 +1,18 @@
 /**
- * Compresses an image file client-side to ensure it is under 500KB before upload.
+ * Compresses an image file client-side before upload. Phone photos are re-encoded as JPEG and
+ * shrunk (quality first, then dimensions) until the base64 data URL is under `maxKB`, so several
+ * documents still fit in one registration request.
  */
-export async function compressImageTo500KB(file: File): Promise<string> {
+const DEFAULT_MAX_KB = 300;
+
+export async function compressImageTo500KB(file: File, maxKB = DEFAULT_MAX_KB): Promise<string> {
+  const maxChars = Math.round(maxKB * 1024 * 1.37); // base64 + data-URL overhead
+
   if (!file.type.startsWith('image/')) {
-    // Non-image files (e.g. PDF) are read as base64
+    // Non-image files (e.g. PDF) are read as base64 unchanged.
     return new Promise((resolve, reject) => {
-      if (file.size > 500 * 1024) {
-        return reject(new Error('Document size exceeds 500KB limit. Please upload a smaller file.'));
+      if (file.size * 1.37 > maxChars) {
+        return reject(new Error(`This file is over ${maxKB} KB. Please upload a photo of the document instead.`));
       }
       const reader = new FileReader();
       reader.onload = () => resolve(reader.result as string);
@@ -20,41 +26,30 @@ export async function compressImageTo500KB(file: File): Promise<string> {
     reader.onerror = reject;
     reader.onload = (e) => {
       const img = new Image();
-      img.onerror = reject;
+      img.onerror = () => reject(new Error('Could not read this image. Please take the photo again or choose a JPG/PNG.'));
       img.onload = () => {
-        let width = img.width;
-        let height = img.height;
-        const maxDimension = 1200;
-
-        if (width > maxDimension || height > maxDimension) {
-          if (width > height) {
-            height = Math.round((height * maxDimension) / width);
-            width = maxDimension;
-          } else {
-            width = Math.round((width * maxDimension) / height);
-            height = maxDimension;
-          }
-        }
-
+        let maxDimension = 1280;
         const canvas = document.createElement('canvas');
-        canvas.width = width;
-        canvas.height = height;
         const ctx = canvas.getContext('2d');
         if (!ctx) {
-          return resolve(e.target?.result as string);
-        }
-        ctx.drawImage(img, 0, 0, width, height);
-
-        let quality = 0.8;
-        let dataUrl = canvas.toDataURL('image/jpeg', quality);
-
-        // Approximate base64 size check (under 500KB binary ~= 680,000 chars base64)
-        const maxChars = 500 * 1024 * 1.33;
-        while (dataUrl.length > maxChars && quality > 0.2) {
-          quality -= 0.15;
-          dataUrl = canvas.toDataURL('image/jpeg', quality);
+          return reject(new Error('Image processing is not supported on this browser.'));
         }
 
+        let dataUrl = '';
+        for (let pass = 0; pass < 6; pass++) {
+          const scale = Math.min(1, maxDimension / Math.max(img.width, img.height));
+          canvas.width = Math.max(1, Math.round(img.width * scale));
+          canvas.height = Math.max(1, Math.round(img.height * scale));
+          ctx.fillStyle = '#fff';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+          for (let quality = 0.8; quality >= 0.4; quality -= 0.1) {
+            dataUrl = canvas.toDataURL('image/jpeg', quality);
+            if (dataUrl.length <= maxChars) return resolve(dataUrl);
+          }
+          maxDimension = Math.round(maxDimension * 0.75);
+        }
         resolve(dataUrl);
       };
       img.src = e.target?.result as string;

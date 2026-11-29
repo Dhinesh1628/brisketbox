@@ -635,7 +635,9 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
 
     try {
       const res = await api.riderRegister(regForm);
-      setRegSuccess('Application submitted! Your account is Pending Operations Approval.');
+      setRegSuccess(res.alreadySubmitted
+        ? res.message
+        : 'Application submitted! Your account is Pending Operations Approval.');
       // Update session with pending rider
       if (res.rider) {
         setAuthSession(res.rider, 'temp_token_pending');

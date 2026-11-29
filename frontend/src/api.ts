@@ -660,6 +660,9 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data)
     });
+    if (res.status === 413) {
+      throw new Error('The document photos are too large to upload. Please re-select them (they will be compressed) and submit again.');
+    }
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
       throw new Error(err.error || 'Rider registration failed');
