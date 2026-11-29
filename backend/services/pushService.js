@@ -88,27 +88,57 @@ async function keepAlive(promise) {
   return promise;
 }
 
+// Sends still in flight. Serverless platforms may freeze the function as soon as the response is
+// written, so the response middleware (flushPendingPushes) waits for these first, capped in time.
+const pending = new Set();
+
+/** Await in-flight push sends, at most `maxMs`. Resolves immediately when nothing is pending. */
+export async function flushPendingPushes(maxMs = 3000) {
+  if (pending.size === 0) return;
+  await Promise.race([
+    Promise.allSettled([...pending]),
+    new Promise(r => setTimeout(r, maxMs))
+  ]);
+}
+
+const endpointHost = (endpoint) => { try { return new URL(endpoint).host; } catch { return 'unknown'; } };
+
+/** Deliver one payload to the given subscriptions; returns a per-device result (never throws). */
+async function deliver(subs, payload) {
+  return Promise.all(subs.map(async (s) => {
+    try {
+      const res = await sender({ endpoint: s.endpoint, keys: s.keys }, payload);
+      return { ok: true, host: endpointHost(s.endpoint), statusCode: res?.statusCode ?? 201 };
+    } catch (err) {
+      // 404/410: the browser revoked the subscription; forget it.
+      if (err && (err.statusCode === 404 || err.statusCode === 410)) await dropEndpoint(s.endpoint).catch(() => {});
+      console.warn('[Push] send failed:', endpointHost(s.endpoint), err?.statusCode || '', err?.body || err?.message || '');
+      return { ok: false, host: endpointHost(s.endpoint), statusCode: err?.statusCode ?? null, message: String(err?.body || err?.message || 'send failed').slice(0, 300) };
+    }
+  }));
+}
+
 /** Send one notification to every device of the given users. Never throws. */
 export function pushToUsers(userIds, { title, body, url = '/', tag }) {
   const ids = [...new Set((userIds || []).filter(Boolean))];
   if (!enabled || ids.length === 0) return Promise.resolve(0);
   const payload = JSON.stringify({ title, body, url, tag });
   const work = (async () => {
-    let sent = 0;
-    const subs = await subsForUsers(ids);
-    await Promise.all(subs.map(async (s) => {
-      try {
-        await sender({ endpoint: s.endpoint, keys: s.keys }, payload);
-        sent++;
-      } catch (err) {
-        // 404/410: the browser revoked the subscription; forget it.
-        if (err && (err.statusCode === 404 || err.statusCode === 410)) await dropEndpoint(s.endpoint).catch(() => {});
-        else console.warn('[Push] send failed:', err?.statusCode || err?.message);
-      }
-    }));
-    return sent;
+    const results = await deliver(await subsForUsers(ids), payload);
+    return results.filter(r => r.ok).length;
   })().catch(err => { console.warn('[Push] error:', err.message); return 0; });
+  pending.add(work);
+  work.finally(() => pending.delete(work));
   return keepAlive(work);
+}
+
+/** Diagnostic: send a test notification to the caller's own devices and report what happened. */
+export async function sendTestNotification(userId) {
+  if (!enabled) return { enabled: false, subscriptions: 0, results: [] };
+  const subs = await subsForUsers([userId]);
+  const payload = JSON.stringify({ title: 'BrisketBox test', body: 'Notifications are working on this device.', url: '/', tag: 'push-test' });
+  const results = await deliver(subs, payload);
+  return { enabled: true, subscriptions: subs.length, results };
 }
 
 /** Users who operate a partner shop key (orders store partnerId = shopId || user id). */

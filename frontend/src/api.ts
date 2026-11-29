@@ -948,6 +948,15 @@ export const api = {
     }
   },
 
+  async sendTestPush(): Promise<{ enabled: boolean; subscriptions: number; results: { ok: boolean; host: string; statusCode: number | null; message?: string }[] }> {
+    const res = await fetch(`${API_BASE}/push/test`, { method: 'POST', headers: getHeaders() });
+    if (!res.ok) {
+      const e = await res.json().catch(() => ({}));
+      throw new Error(e.error || `HTTP ${res.status}`);
+    }
+    return res.json();
+  },
+
   async unsubscribePush(endpoint: string): Promise<void> {
     await fetch(`${API_BASE}/push/unsubscribe`, {
       method: 'POST',

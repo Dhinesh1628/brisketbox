@@ -145,6 +145,59 @@ describe('Push notifications, admin documents, rating and rider-location privacy
     assert.ok(sent.some(s => s.endpoint === sub('rider').endpoint && /New delivery run/.test(s.title)));
   });
 
+  it('the response is held until the push has actually been sent (serverless freeze safety)', async () => {
+    // Slow push service: 600 ms per send. No flush() here: the response itself must wait.
+    const slowSent = [];
+    __setPushSenderForTests(async (s, payload) => {
+      await new Promise(r => setTimeout(r, 600));
+      slowSent.push({ endpoint: s.endpoint, ...JSON.parse(payload) });
+    });
+    try {
+      const id = `n_slow_${run}`;
+      orderIds.push(id);
+      db.insert('orders', { id, userId: users.customer.id, riderId: users.rider.id, orderStatus: 'READY_FOR_PICKUP', lifecycleStatus: 'READY_FOR_PICKUP', deliveryPin: '5555', pickupCode: '6666' });
+      const t0 = Date.now();
+      const res = await request(`/api/rider/orders/${id}/lifecycle`, {
+        method: 'PATCH', headers: auth(users.rider), body: { lifecycleStatus: 'OUT_FOR_DELIVERY', status: 'Out for Delivery' }
+      });
+      const elapsed = Date.now() - t0;
+      assert.equal(res.status, 200);
+      assert.ok(slowSent.some(s => s.endpoint === sub('customer').endpoint), 'push delivered before the response returned');
+      assert.ok(elapsed >= 550, `response waited for the push (${elapsed} ms)`);
+
+      // A request with no push pending is not delayed.
+      const t1 = Date.now();
+      await request('/api/push/public-key');
+      assert.ok(Date.now() - t1 < 500, 'no delay when nothing is pending');
+    } finally {
+      __setPushSenderForTests(async (s, payload) => { sent.push({ endpoint: s.endpoint, ...JSON.parse(payload) }); });
+    }
+  });
+
+  it('test endpoint reports delivery per device, including push-service rejections', async () => {
+    const ok = await request('/api/push/test', { method: 'POST', headers: auth(users.rider) });
+    assert.equal(ok.status, 200);
+    assert.equal(ok.data.enabled, true);
+    assert.equal(ok.data.subscriptions, 1);
+    assert.deepEqual(ok.data.results.map(r => r.ok), [true]);
+    assert.equal(ok.data.results[0].host, 'push.example.com');
+
+    __setPushSenderForTests(async () => { const e = new Error('Received unexpected response code'); e.statusCode = 403; e.body = 'BadJwtToken'; throw e; });
+    try {
+      const bad = await request('/api/push/test', { method: 'POST', headers: auth(users.rider) });
+      assert.equal(bad.data.results[0].ok, false);
+      assert.equal(bad.data.results[0].statusCode, 403);
+      assert.match(bad.data.results[0].message, /BadJwtToken/);
+    } finally {
+      __setPushSenderForTests(async (s, payload) => { sent.push({ endpoint: s.endpoint, ...JSON.parse(payload) }); });
+    }
+
+    const none = await request('/api/push/test', { method: 'POST', headers: auth(users.admin) });
+    assert.equal(none.status, 200);
+    const anon = await request('/api/push/test', { method: 'POST' });
+    assert.equal(anon.status, 401);
+  });
+
   it('unsubscribe stops notifications for that device', async () => {
     const res = await request('/api/push/unsubscribe', { method: 'POST', headers: auth(users.customer), body: { endpoint: sub('customer').endpoint } });
     assert.equal(res.status, 200);

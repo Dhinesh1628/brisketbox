@@ -30,6 +30,9 @@ export default function EnableNotificationsButton({ className = '', compactOnMob
   const [state, setState] = useState<State>('checking');
   const [publicKey, setPublicKey] = useState<string | null>(null);
   const [showIosHelp, setShowIosHelp] = useState(false);
+  const [showMenu, setShowMenu] = useState(false);
+  // Shown under the button: why enabling failed, or what the test send returned.
+  const [message, setMessage] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -69,13 +72,38 @@ export default function EnableNotificationsButton({ className = '', compactOnMob
         (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(publicKey) }));
       await api.subscribePush(sub.toJSON());
       setState('on');
-    } catch (err) {
+      setMessage({ tone: 'ok', text: 'Notifications on. Tap the bell and choose "Send test notification" to check.' });
+    } catch (err: any) {
       console.warn('Enable notifications failed:', err);
       setState('off');
+      setMessage({ tone: 'error', text: `Could not turn on notifications: ${err?.message || err}` });
+    }
+  };
+
+  const sendTest = async () => {
+    setShowMenu(false);
+    setMessage({ tone: 'ok', text: 'Sending test notification…' });
+    try {
+      const r = await api.sendTestPush();
+      if (!r.enabled) return setMessage({ tone: 'error', text: 'Push is not configured on the server.' });
+      if (r.subscriptions === 0) {
+        setState('off');
+        return setMessage({ tone: 'error', text: 'This device is not registered on the server. Tap the bell to enable notifications again.' });
+      }
+      const failed = r.results.filter(x => !x.ok);
+      if (failed.length === 0) {
+        return setMessage({ tone: 'ok', text: `Sent to ${r.results.length} device(s). It should appear within a few seconds. If not, check iPhone Settings → Notifications → BrisketBox.` });
+      }
+      const f = failed[0];
+      setMessage({ tone: 'error', text: `Push service ${f.host} rejected it${f.statusCode ? ` (HTTP ${f.statusCode})` : ''}: ${f.message || 'unknown error'}` });
+    } catch (err: any) {
+      setMessage({ tone: 'error', text: `Test failed: ${err?.message || err}` });
     }
   };
 
   const disable = async () => {
+    setShowMenu(false);
+    setMessage(null);
     setState('working');
     try {
       const reg = await navigator.serviceWorker.getRegistration('/');
@@ -126,16 +154,43 @@ export default function EnableNotificationsButton({ className = '', compactOnMob
       </span>
     );
   }
+  const popover = 'fixed inset-x-3 top-20 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-72 z-50 p-3 rounded-xl bg-white border border-gray-200 shadow-lg text-xs sm:text-[11px] font-medium text-left leading-relaxed';
+  const messageBox = message && (
+    <span role="status" className={`${popover} ${message.tone === 'error' ? 'text-rose-700' : 'text-gray-700'}`}>
+      {message.text}
+      <button type="button" onClick={() => setMessage(null)} className="block mt-2 font-bold text-gray-500 underline cursor-pointer">Dismiss</button>
+    </span>
+  );
+
   if (state === 'on') {
     return (
-      <button type="button" onClick={disable} aria-label="Notifications on" className={`${base} bg-emerald-50 border-emerald-200 text-emerald-800 hover:bg-emerald-100`} title="You'll get alerts even when this tab is closed. Click to turn off.">
-        <BellRing className="w-3.5 h-3.5" /> {label('Notifications on')}
-      </button>
+      <span className="relative inline-flex">
+        <button
+          type="button"
+          onClick={() => { setMessage(null); setShowMenu(v => !v); }}
+          aria-expanded={showMenu}
+          aria-label="Notifications on"
+          className={`${base} bg-emerald-50 border-emerald-200 text-emerald-800 hover:bg-emerald-100`}
+          title="You'll get alerts even when this app is closed"
+        >
+          <BellRing className="w-3.5 h-3.5" /> {label('Notifications on')}
+        </button>
+        {showMenu && (
+          <span role="menu" className={`${popover} flex flex-col gap-1.5`}>
+            <button type="button" role="menuitem" onClick={sendTest} className="text-left px-2 py-1.5 rounded-lg hover:bg-gray-100 font-bold text-gray-800 cursor-pointer">Send test notification</button>
+            <button type="button" role="menuitem" onClick={disable} className="text-left px-2 py-1.5 rounded-lg hover:bg-gray-100 font-bold text-rose-700 cursor-pointer">Turn off notifications</button>
+          </span>
+        )}
+        {!showMenu && messageBox}
+      </span>
     );
   }
   return (
-    <button type="button" onClick={enable} disabled={state === 'working'} aria-label="Enable notifications" title="Get alerts even when this app is closed" className={`${base} bg-amber-50 border-amber-300 text-amber-900 hover:bg-amber-100 disabled:opacity-60`}>
-      <Bell className="w-3.5 h-3.5" /> {label(state === 'working' ? 'Enabling…' : 'Enable notifications')}
-    </button>
+    <span className="relative inline-flex">
+      <button type="button" onClick={enable} disabled={state === 'working'} aria-label="Enable notifications" title="Get alerts even when this app is closed" className={`${base} bg-amber-50 border-amber-300 text-amber-900 hover:bg-amber-100 disabled:opacity-60`}>
+        <Bell className="w-3.5 h-3.5" /> {label(state === 'working' ? 'Enabling…' : 'Enable notifications')}
+      </button>
+      {messageBox}
+    </span>
   );
 }

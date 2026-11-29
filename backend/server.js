@@ -40,7 +40,7 @@ import { fileURLToPath } from 'url';
 import { db } from './db.js';
 import { connectMongoDB, getMongoStatus } from './mongo.js';
 import { assignFleetRiderForOrder, assignPartnerForOrder } from './dispatch.js';
-import { getPushPublicKey, saveSubscription, removeSubscription, notifyCustomerStatus, notifyOrderDispatched, notifyPartnerNewOrder, notifyRiderNewRun } from './services/pushService.js';
+import { getPushPublicKey, saveSubscription, removeSubscription, notifyCustomerStatus, notifyOrderDispatched, notifyPartnerNewOrder, notifyRiderNewRun, flushPendingPushes, sendTestNotification } from './services/pushService.js';
 import whatsappWebhookRouter from './routes/whatsappWebhook.js';
 import paymentsRouter from './routes/payments.js';
 import analyticsRouter from './routes/analytics.js';
@@ -285,6 +285,18 @@ app.use(express.json({
   }
 }));
 app.use(express.urlencoded({ extended: true, limit: '2mb' }));
+
+// Push notifications are queued just before a handler responds. On Vercel the function can be
+// frozen the moment the response is sent, cutting off delivery, so hold JSON responses until any
+// pending pushes finish (capped at 3s; no delay at all when nothing is pending).
+app.use((req, res, next) => {
+  const originalJson = res.json.bind(res);
+  res.json = (body) => {
+    flushPendingPushes(3000).then(() => originalJson(body), () => originalJson(body));
+    return res;
+  };
+  next();
+});
 
 // Ensure MongoDB connection is established for serverless / cold-start requests
 if (process.env.VERCEL || (process.env.NODE_ENV === 'production' && process.env.NODE_ENV !== 'test')) {
@@ -1429,6 +1441,12 @@ app.post('/api/push/subscribe', authenticate, async (req, res) => {
   } catch (err) {
     res.status(err.statusCode || 500).json({ error: err.message || 'Failed to save subscription' });
   }
+});
+
+// Diagnostic: push a test notification to the caller's own devices and report the push service's answer.
+app.post('/api/push/test', authenticate, async (req, res) => {
+  const result = await sendTestNotification(req.user.id);
+  res.json(result);
 });
 
 app.post('/api/push/unsubscribe', authenticate, async (req, res) => {
