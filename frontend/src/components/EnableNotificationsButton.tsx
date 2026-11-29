@@ -15,6 +15,13 @@ const isStandalone = () =>
 const supported = () =>
   typeof window !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 
+function bufferToBase64Url(buf: ArrayBuffer | null | undefined) {
+  if (!buf) return '';
+  let bin = '';
+  new Uint8Array(buf).forEach(b => { bin += String.fromCharCode(b); });
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
 function urlBase64ToUint8Array(base64: string) {
   const padding = '='.repeat((4 - (base64.length % 4)) % 4);
   const raw = atob((base64 + padding).replace(/-/g, '+').replace(/_/g, '/'));
@@ -47,7 +54,21 @@ export default function EnableNotificationsButton({ className = '', compactOnMob
         setPublicKey(cfg.publicKey);
         if (Notification.permission === 'denied') return setState('denied');
         const reg = await navigator.serviceWorker.getRegistration('/');
-        const sub = reg ? await reg.pushManager.getSubscription() : null;
+        let sub = reg ? await reg.pushManager.getSubscription() : null;
+        // Server keys were changed since this device subscribed: the old subscription can never
+        // receive pushes again, so replace it with one tied to the current key.
+        if (sub && reg && bufferToBase64Url(sub.options?.applicationServerKey) !== cfg.publicKey) {
+          await sub.unsubscribe().catch(() => {});
+          sub = null;
+          if (Notification.permission === 'granted') {
+            sub = await reg.pushManager
+              .subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(cfg.publicKey) })
+              .catch(() => null);
+          }
+          if (!sub && !cancelled) {
+            setMessage({ tone: 'error', text: 'Notification settings were updated on the server. Tap the bell once to turn notifications back on.' });
+          }
+        }
         if (sub) {
           // Re-send in case the server lost it or this browser is now used by another account.
           await api.subscribePush(sub.toJSON()).catch(() => {});
@@ -86,6 +107,12 @@ export default function EnableNotificationsButton({ className = '', compactOnMob
     try {
       const r = await api.sendTestPush();
       if (!r.enabled) return setMessage({ tone: 'error', text: 'Push is not configured on the server.' });
+      if (r.config && !r.config.keyPairMatches) {
+        return setMessage({ tone: 'error', text: 'Server setup problem: VAPID_PRIVATE_KEY does not belong to VAPID_PUBLIC_KEY. Generate a new pair (both keys from the same run), set both in Vercel, redeploy, then reopen the app.' });
+      }
+      if (r.config && !r.config.subjectOk) {
+        return setMessage({ tone: 'error', text: 'Server setup problem: VAPID_SUBJECT must be https://your-site or mailto:you@example.com.' });
+      }
       if (r.subscriptions === 0) {
         setState('off');
         return setMessage({ tone: 'error', text: 'This device is not registered on the server. Tap the bell to enable notifications again.' });

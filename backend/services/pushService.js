@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import mongoose from 'mongoose';
 import * as webpush from 'web-push';
 import { PushSubscription } from '../models/PushSubscription.js';
@@ -9,12 +10,36 @@ import { db } from '../db.js';
  * Enabled only when VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY are set; otherwise every call is a no-op.
  * Generate keys once with:  npx web-push generate-vapid-keys
  */
-const PUBLIC_KEY = process.env.VAPID_PUBLIC_KEY || '';
-const PRIVATE_KEY = process.env.VAPID_PRIVATE_KEY || '';
-const SUBJECT = process.env.VAPID_SUBJECT || 'mailto:support@brisketbox.app';
+// Values pasted into a dashboard often pick up spaces, line breaks or quotes; strip them.
+const cleanEnv = (v) => String(v || '').trim().replace(/^["']+|["']+$/g, '').trim();
+const PUBLIC_KEY = cleanEnv(process.env.VAPID_PUBLIC_KEY);
+const PRIVATE_KEY = cleanEnv(process.env.VAPID_PRIVATE_KEY);
+const SUBJECT = cleanEnv(process.env.VAPID_SUBJECT) || 'https://brisketbox.vercel.app';
+
+/**
+ * Config self-check without revealing secrets: does the private key actually produce the public
+ * key we hand to browsers, and is the subject a valid mailto:/https: URL? A mismatch is the usual
+ * cause of Apple's 403 "BadJwtToken".
+ */
+function checkVapidConfig() {
+  let keyPairMatches = false;
+  try {
+    const ecdh = crypto.createECDH('prime256v1');
+    ecdh.setPrivateKey(Buffer.from(PRIVATE_KEY, 'base64url'));
+    keyPairMatches = ecdh.getPublicKey('base64url', 'uncompressed') === PUBLIC_KEY;
+  } catch {
+    keyPairMatches = false;
+  }
+  const subjectOk = /^mailto:[^\s@]+@[^\s@]+$/.test(SUBJECT) || /^https:\/\/[^\s]+$/.test(SUBJECT);
+  return { keyPairMatches, subjectOk };
+}
 
 let enabled = false;
+let configCheck = { keyPairMatches: false, subjectOk: false };
 if (PUBLIC_KEY && PRIVATE_KEY) {
+  configCheck = checkVapidConfig();
+  if (!configCheck.keyPairMatches) console.warn('[Push] VAPID_PRIVATE_KEY does not match VAPID_PUBLIC_KEY; pushes will be rejected (BadJwtToken).');
+  if (!configCheck.subjectOk) console.warn('[Push] VAPID_SUBJECT must be a mailto: address or an https:// URL.');
   try {
     webpush.setVapidDetails(SUBJECT, PUBLIC_KEY, PRIVATE_KEY);
     enabled = true;
@@ -22,6 +47,7 @@ if (PUBLIC_KEY && PRIVATE_KEY) {
     console.warn('[Push] Invalid VAPID configuration, push disabled:', err.message);
   }
 }
+export const getPushConfigCheck = () => ({ ...configCheck });
 
 let publicKey = PUBLIC_KEY;
 export const isPushEnabled = () => enabled;
@@ -138,7 +164,7 @@ export async function sendTestNotification(userId) {
   const subs = await subsForUsers([userId]);
   const payload = JSON.stringify({ title: 'BrisketBox test', body: 'Notifications are working on this device.', url: '/', tag: 'push-test' });
   const results = await deliver(subs, payload);
-  return { enabled: true, subscriptions: subs.length, results };
+  return { enabled: true, subscriptions: subs.length, results, config: getPushConfigCheck() };
 }
 
 /** Users who operate a partner shop key (orders store partnerId = shopId || user id). */

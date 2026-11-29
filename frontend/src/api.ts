@@ -948,7 +948,7 @@ export const api = {
     }
   },
 
-  async sendTestPush(): Promise<{ enabled: boolean; subscriptions: number; results: { ok: boolean; host: string; statusCode: number | null; message?: string }[] }> {
+  async sendTestPush(): Promise<{ enabled: boolean; subscriptions: number; results: { ok: boolean; host: string; statusCode: number | null; message?: string }[]; config?: { keyPairMatches: boolean; subjectOk: boolean } }> {
     const res = await fetch(`${API_BASE}/push/test`, { method: 'POST', headers: getHeaders() });
     if (!res.ok) {
       const e = await res.json().catch(() => ({}));
