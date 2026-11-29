@@ -160,6 +160,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
     range: string;
     gross: number;
     netPayout: number;
+    availableBalance?: number;
     orderCount: number;
     avgOrderValue: number;
     onTimeRate: number | null;
@@ -1121,7 +1122,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
             <div className="flex justify-between items-center">
               <span className="text-slate-500">FSSAI License:</span>
               <span className="font-mono text-slate-800 font-medium">
-                {user.fssaiNumber ? `Lic: ${user.fssaiNumber}` : 'Document Under Audit'}
+                {user.fssaiNumber ? `Lic: ${user.fssaiNumber}` : 'Not provided'}
               </span>
             </div>
             <div className="flex justify-between items-center">
@@ -1136,31 +1137,38 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
             
             <div className="flex items-center justify-between py-1 border-b border-gray-100">
               <span className="flex items-center gap-1.5 text-slate-600">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
-                <span>FSSAI License & Certificate</span>
+                {Boolean(user.fssaiNumber) ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> : <Clock className="w-3.5 h-3.5 text-amber-500" />}
+                <span>FSSAI licence number</span>
               </span>
-              <span className="text-emerald-700 font-semibold text-[11px] bg-emerald-50 px-2 py-0.5 rounded-md">
-                Submitted ({user.fssaiNumber || '14-Digit'})
+              <span className={`font-semibold text-[11px] px-2 py-0.5 rounded-md ${Boolean(user.fssaiNumber) ? 'text-emerald-700 bg-emerald-50' : 'text-amber-800 bg-amber-50'}`}>
+                {Boolean(user.fssaiNumber) ? user.fssaiNumber : 'Not provided'}
               </span>
             </div>
-
             <div className="flex items-center justify-between py-1 border-b border-gray-100">
               <span className="flex items-center gap-1.5 text-slate-600">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
-                <span>Cold Storage & Hygiene Audit</span>
+                {Boolean((user as any).fssaiDocId || (user as any).fssaiDocUrl) ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> : <Clock className="w-3.5 h-3.5 text-amber-500" />}
+                <span>FSSAI certificate photo</span>
               </span>
-              <span className="text-amber-700 font-semibold text-[11px] bg-amber-50 px-2 py-0.5 rounded-md">
-                In Review
+              <span className={`font-semibold text-[11px] px-2 py-0.5 rounded-md ${Boolean((user as any).fssaiDocId || (user as any).fssaiDocUrl) ? 'text-emerald-700 bg-emerald-50' : 'text-amber-800 bg-amber-50'}`}>
+                {Boolean((user as any).fssaiDocId || (user as any).fssaiDocUrl) ? 'Uploaded' : 'Not uploaded'}
               </span>
             </div>
-
+            <div className="flex items-center justify-between py-1 border-b border-gray-100">
+              <span className="flex items-center gap-1.5 text-slate-600">
+                {Boolean(user.upiId || user.bankAccountNumber) ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> : <Clock className="w-3.5 h-3.5 text-amber-500" />}
+                <span>Payout details (UPI / bank)</span>
+              </span>
+              <span className={`font-semibold text-[11px] px-2 py-0.5 rounded-md ${Boolean(user.upiId || user.bankAccountNumber) ? 'text-emerald-700 bg-emerald-50' : 'text-amber-800 bg-amber-50'}`}>
+                {Boolean(user.upiId || user.bankAccountNumber) ? 'Added' : 'Not added'}
+              </span>
+            </div>
             <div className="flex items-center justify-between py-1">
               <span className="flex items-center gap-1.5 text-slate-600">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
-                <span>Bank Account Payout Setup</span>
+                {false ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> : <Clock className="w-3.5 h-3.5 text-amber-500" />}
+                <span>Operations review</span>
               </span>
-              <span className="text-emerald-700 font-semibold text-[11px] bg-emerald-50 px-2 py-0.5 rounded-md">
-                Configured
+              <span className={`font-semibold text-[11px] px-2 py-0.5 rounded-md ${false ? 'text-emerald-700 bg-emerald-50' : 'text-amber-800 bg-amber-50'}`}>
+                {false ? '' : 'In progress'}
               </span>
             </div>
           </div>
@@ -2373,7 +2381,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                       <div>
                         <div className="flex items-center gap-1.5">
                           <span className="text-base font-black text-[#0f172a]">{prod.stock || 0}</span>
-                          <span className="text-xs font-semibold text-gray-600">kg available</span>
+                          <span className="text-xs font-semibold text-gray-600">packs in stock</span>
                         </div>
                         {isOutOfStock ? (
                           <span className="text-[10px] font-bold text-rose-700 flex items-center gap-1">
@@ -2422,7 +2430,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                         </button>
 
                         <span className="text-xs font-black text-[#0f172a] min-w-16 text-center">
-                          {adjustingStockId === prod.id ? '...' : `${prod.stock || 0} kg`}
+                          {adjustingStockId === prod.id ? '...' : `${prod.stock || 0} packs`}
                         </span>
 
                         <button
@@ -2479,21 +2487,19 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
               </div>
               <div className="flex-1">
                 <span className="text-[10px] font-bold text-emerald-800 tracking-wider uppercase block">
-                  NEXT SETTLEMENT PAYOUT
+                  PAYOUTS GO TO
                 </span>
                 <p className="text-xs font-bold text-emerald-950">
                   {partnerProfile?.bankAccountMasked || user?.bankAccountNumber ? (
-                    <>Tomorrow, 6:00 AM • {partnerProfile?.bankName || user?.bankName || 'Direct Deposit'} <span className="font-mono">{partnerProfile?.bankAccountMasked || `****${user?.bankAccountNumber?.slice(-4)}`}</span></>
+                    <>{partnerProfile?.bankName || user?.bankName || 'Bank account'} <span className="font-mono">{partnerProfile?.bankAccountMasked || `****${user?.bankAccountNumber?.slice(-4)}`}</span></>
                   ) : partnerProfile?.upiId || user?.upiId ? (
-                    <>Tomorrow, 6:00 AM • UPI VPA <span className="font-mono">{partnerProfile?.upiId || user.upiId}</span></>
+                    <>UPI <span className="font-mono">{partnerProfile?.upiId || user.upiId}</span></>
                   ) : (
                     <span className="text-amber-800">No payout account linked • Add payout account</span>
                   )}
                 </p>
+                <p className="text-[11px] text-emerald-900/80 mt-0.5">Request a payout below; BrisketBox pays it and marks it paid.</p>
               </div>
-              <span className="text-[10px] font-bold bg-white text-emerald-800 border border-emerald-200 px-2 py-0.5 rounded">
-                Auto Direct Deposit
-              </span>
             </div>
 
             {/* Hero Financial Card */}
@@ -2501,23 +2507,26 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-semibold text-gray-500">Available Balance</span>
-                  <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold flex items-center gap-1">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" />
-                    <span>Ready for Payout</span>
-                  </span>
+                  {(partnerStats?.availableBalance ?? 0) > 0 && (
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold flex items-center gap-1">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" />
+                      <span>Ready for Payout</span>
+                    </span>
+                  )}
                 </div>
                 <div className="text-3xl font-black text-[#0f172a] tracking-tight">
-                  ₹{partnerStats ? partnerStats.netPayout.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : netPayout.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  ₹{(partnerStats?.availableBalance ?? 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </div>
+                <p className="text-[11px] text-gray-500">Your {Math.round(PARTNER_PAYOUT_SHARE * 100)}% share of delivered orders, minus payouts already requested.</p>
               </div>
 
               {/* Instant Transfer CTA */}
               <div className="space-y-2">
                 <button
                   onClick={async () => {
-                    const amount = partnerStats ? partnerStats.netPayout : netPayout;
+                    const amount = partnerStats?.availableBalance ?? 0;
                     if (!amount || amount <= 0) {
-                      showNotification('No settlement balance available for transfer.');
+                      showNotification('Nothing to withdraw yet: earnings become available once orders are delivered.');
                       return;
                     }
                     try {
@@ -2606,7 +2615,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                     ₹{partnerStats ? partnerStats.avgOrderValue.toLocaleString('en-IN') : (orders.length > 0 ? Math.round(todayTotalRevenue / orders.length) : '0')}
                   </span>
                   <span className="text-[10px] text-emerald-600 font-bold block">
-                    {orders.length > 0 ? 'Verified Payout' : '—'}
+                    per order
                   </span>
                 </div>
               </div>
@@ -2628,9 +2637,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                       </div>
                       <div className="text-right">
                         <span className="font-bold text-[#0f172a] block">₹{Math.round(row.raw * PARTNER_PAYOUT_SHARE).toLocaleString('en-IN')}</span>
-                        <span className="px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-800 text-[9px] font-black">
-                          {row.active ? 'PENDING 6AM' : 'SETTLED'}
-                        </span>
+                        <span className="text-[10px] text-gray-500">your share</span>
                       </div>
                     </div>
                   ))
@@ -2693,16 +2700,12 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
               {/* Station Credentials */}
               <div className="pt-3 border-t border-gray-100 space-y-2 text-xs">
                 <div className="flex justify-between py-1">
-                  <span className="text-gray-500">Station License ID:</span>
-                  <span className="font-mono font-bold text-[#0f172a]">{user.shopId || `STATION-${REGION_CONFIG.boxPrefix.split('-')[1] || 'HUB'}-417`}</span>
+                  <span className="text-gray-500">Shop ID:</span>
+                  <span className="font-mono font-bold text-[#0f172a]">{user.shopId || user.id}</span>
                 </div>
                 <div className="flex justify-between py-1">
                   <span className="text-gray-500">FSSAI Number:</span>
-                  <span className="font-mono text-emerald-700 font-bold">{user.fssaiNumber || 'Verified'}</span>
-                </div>
-                <div className="flex justify-between py-1">
-                  <span className="text-gray-500">Cold Chain Storage:</span>
-                  <span className="text-emerald-700 font-bold">Chilled Storage</span>
+                  <span className={`font-mono font-bold ${user.fssaiNumber ? 'text-[#0f172a]' : 'text-amber-700'}`}>{user.fssaiNumber || 'Not provided'}</span>
                 </div>
               </div>
             </div>

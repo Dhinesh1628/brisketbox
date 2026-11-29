@@ -1784,6 +1784,20 @@ app.patch('/api/partner/store-status', authenticate, requireRole('partner'), req
   res.json({ success: true, acceptingOrders });
 });
 
+/** What a shop can withdraw right now: its share of delivered orders minus pending/paid payout requests. */
+async function computePartnerBalance(user) {
+  const partnerId = user.shopId || user.id;
+  const partnerOrders = await findOrders({ $or: [{ partnerId: user.shopId }, { partnerId: user.id }] });
+  const deliveredGross = partnerOrders
+    .filter(o => o.orderStatus === 'DELIVERED' || o.lifecycleStatus === 'DELIVERED')
+    .reduce((sum, o) => sum + (o.totalAmount || o.total || 0), 0);
+  const totalNetPayout = Math.round(deliveredGross * PARTNER_PAYOUT_SHARE * 100) / 100;
+  const committedPayouts = (await findPayoutRequests({ partnerId }))
+    .filter(p => p.status === 'PENDING' || p.status === 'PAID' || p.status === 'PROCESSED')
+    .reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+  return { totalNetPayout, committedPayouts, availableBalance: Math.max(0, Math.round((totalNetPayout - committedPayouts) * 100) / 100) };
+}
+
 app.get('/api/partner/stats', authenticate, requireRole('partner'), requireApproved, async (req, res) => {
   try {
     const range = (req.query.range || 'week').toLowerCase();
@@ -1877,10 +1891,12 @@ app.get('/api/partner/stats', authenticate, requireRole('partner'), requireAppro
       item.height = `${pct}%`;
     });
 
+    const { availableBalance } = await computePartnerBalance(req.user);
     res.json({
       range,
       gross,
       netPayout,
+      availableBalance,
       orderCount,
       avgOrderValue,
       onTimeRate,
@@ -1909,23 +1925,9 @@ app.post('/api/partner/payout-requests', authenticate, requireRole('partner'), r
     return res.status(400).json({ error: 'Add a payout account first' });
   }
 
-  // Compute available balance: Delivered-order net payout minus existing PENDING/PAID payout requests
+  // Available balance: shop share of delivered orders minus payout requests already pending/paid
   const partnerId = req.user.shopId || req.user.id;
-  const partnerOrders = await findOrders({
-    $or: [{ partnerId: req.user.shopId }, { partnerId: req.user.id }]
-  });
-  const deliveredOrders = partnerOrders.filter(o => 
-    (o.orderStatus === 'DELIVERED' || o.lifecycleStatus === 'DELIVERED')
-  );
-  const deliveredGross = deliveredOrders.reduce((sum, o) => sum + (o.totalAmount || o.total || 0), 0);
-  const totalNetPayout = Math.round(deliveredGross * 0.85 * 100) / 100;
-
-  const existingPayouts = await findPayoutRequests({ partnerId });
-  const committedPayouts = existingPayouts
-    .filter(p => p.status === 'PENDING' || p.status === 'PAID' || p.status === 'PROCESSED')
-    .reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
-
-  const availableBalance = Math.max(0, Math.round((totalNetPayout - committedPayouts) * 100) / 100);
+  const { availableBalance } = await computePartnerBalance(req.user);
 
   if (numAmount > availableBalance) {
     return res.status(400).json({

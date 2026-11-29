@@ -1195,31 +1195,29 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
             
             <div className="flex items-center justify-between py-1 border-b border-slate-100">
               <span className="flex items-center gap-1.5 text-slate-600">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
-                <span>Driving License (DL)</span>
+                {Boolean((user as any).licenseDocId || (user as any).licenseDocUrl) ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> : <Clock className="w-3.5 h-3.5 text-amber-500" />}
+                <span>Driving licence photo</span>
               </span>
-              <span className="text-emerald-700 font-semibold text-[11px] bg-emerald-50 px-2 py-0.5 rounded-md">
-                Submitted ({user.licenseNumber || 'Under Audit'})
+              <span className={`font-semibold text-[11px] px-2 py-0.5 rounded-md ${Boolean((user as any).licenseDocId || (user as any).licenseDocUrl) ? 'text-emerald-700 bg-emerald-50' : 'text-amber-800 bg-amber-50'}`}>
+                {Boolean((user as any).licenseDocId || (user as any).licenseDocUrl) ? 'Uploaded' : 'Not uploaded'}
               </span>
             </div>
-
             <div className="flex items-center justify-between py-1 border-b border-slate-100">
               <span className="flex items-center gap-1.5 text-slate-600">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
-                <span>Vehicle Registration (RC)</span>
+                {Boolean((user as any).rcDocId || (user as any).rcDocUrl) ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> : <Clock className="w-3.5 h-3.5 text-amber-500" />}
+                <span>Vehicle RC photo</span>
               </span>
-              <span className="text-emerald-700 font-semibold text-[11px] bg-emerald-50 px-2 py-0.5 rounded-md">
-                Submitted
+              <span className={`font-semibold text-[11px] px-2 py-0.5 rounded-md ${Boolean((user as any).rcDocId || (user as any).rcDocUrl) ? 'text-emerald-700 bg-emerald-50' : 'text-amber-800 bg-amber-50'}`}>
+                {Boolean((user as any).rcDocId || (user as any).rcDocUrl) ? 'Uploaded' : 'Not uploaded'}
               </span>
             </div>
-
             <div className="flex items-center justify-between py-1">
               <span className="flex items-center gap-1.5 text-slate-600">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
-                <span>Identity Selfie / Portrait</span>
+                {Boolean((user as any).selfieDocId || (user as any).selfieDocUrl) ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> : <Clock className="w-3.5 h-3.5 text-amber-500" />}
+                <span>Selfie / ID photo</span>
               </span>
-              <span className="text-emerald-700 font-semibold text-[11px] bg-emerald-50 px-2 py-0.5 rounded-md">
-                Submitted
+              <span className={`font-semibold text-[11px] px-2 py-0.5 rounded-md ${Boolean((user as any).selfieDocId || (user as any).selfieDocUrl) ? 'text-emerald-700 bg-emerald-50' : 'text-amber-800 bg-amber-50'}`}>
+                {Boolean((user as any).selfieDocId || (user as any).selfieDocUrl) ? 'Uploaded' : 'Not uploaded'}
               </span>
             </div>
           </div>
