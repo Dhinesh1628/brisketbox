@@ -99,6 +99,19 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
   // Master Store Operations State (Figma: Live Order Acceptance Master Toggle)
   const [isStoreOnline, setIsStoreOnline] = useState(true);
 
+  // Payout requests history (paid manually by BrisketBox admin, with a transfer reference)
+  const [showPayoutHistory, setShowPayoutHistory] = useState(false);
+  const [payoutHistory, setPayoutHistory] = useState<any[] | null>(null);
+  const loadPayoutHistory = async () => {
+    setPayoutHistory(null);
+    try {
+      setPayoutHistory(await api.getPartnerPayoutRequests());
+    } catch {
+      setPayoutHistory([]);
+      showNotification('Could not load payout history.');
+    }
+  };
+
   // Active Partner Dashboard Tabs (Figma: Dashboard, Orders, Inventory, Earnings, Station)
   const [partnerTab, setPartnerTab] = useState<'dashboard' | 'orders' | 'inventory' | 'earnings' | 'station'>('dashboard');
   
@@ -2503,7 +2516,8 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                         bankIfsc: partnerProfile?.bankIfsc || user?.bankIfsc,
                         upiId: partnerProfile?.upiId || user?.upiId
                       });
-                      showNotification(`✓ Payout request of ₹${amount.toLocaleString('en-IN')} submitted (Status: PENDING approval).`);
+                      showNotification(`✓ Payout request of ₹${amount.toLocaleString('en-IN')} sent. BrisketBox will transfer it and notify you with the reference.`);
+                      if (showPayoutHistory) loadPayoutHistory();
                     } catch (err: any) {
                       showNotification(err.message || 'Payout request failed.');
                     } finally {
@@ -2514,16 +2528,43 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                   className="w-full py-3 bg-[#d11243] hover:bg-[#b80f3b] text-white rounded-xl text-xs font-bold transition cursor-pointer shadow-sm flex items-center justify-center gap-2 disabled:opacity-50"
                 >
                   <DollarSign className="w-4 h-4" />
-                  <span>{isSubmittingPayout ? 'Submitting Payout...' : 'Instant Transfer to Bank'}</span>
+                  <span>{isSubmittingPayout ? 'Submitting…' : 'Request Payout'}</span>
                 </button>
 
                 <button
-                  onClick={() => showNotification('Opening settlement ledger history...')}
+                  onClick={() => {
+                    const next = !showPayoutHistory;
+                    setShowPayoutHistory(next);
+                    if (next) loadPayoutHistory();
+                  }}
+                  aria-expanded={showPayoutHistory}
                   className="w-full py-2.5 border border-[#d11243] text-[#d11243] hover:bg-rose-50 rounded-xl text-xs font-bold transition cursor-pointer flex items-center justify-center gap-1"
                 >
-                  <span>View All Past Payouts & History</span>
-                  <ChevronRight className="w-3.5 h-3.5" />
+                  <span>{showPayoutHistory ? 'Hide Payout History' : 'View Payout History'}</span>
+                  <ChevronRight className={`w-3.5 h-3.5 transition ${showPayoutHistory ? 'rotate-90' : ''}`} />
                 </button>
+
+                {showPayoutHistory && (
+                  <div className="border border-gray-100 rounded-xl divide-y divide-gray-100 text-xs">
+                    {payoutHistory === null && <div className="p-3 text-gray-500">Loading…</div>}
+                    {payoutHistory && payoutHistory.length === 0 && <div className="p-3 text-gray-500">No payout requests yet.</div>}
+                    {payoutHistory && payoutHistory.map((p: any) => (
+                      <div key={p.id} className="p-3 flex items-start justify-between gap-2">
+                        <div>
+                          <div className="font-bold text-gray-900">₹{Number(p.amount).toLocaleString('en-IN')}</div>
+                          <div className="text-[10px] text-gray-500">
+                            Requested {p.createdAt ? new Date(p.createdAt).toLocaleDateString([], { day: 'numeric', month: 'short' }) : ''}
+                            {p.status === 'PROCESSED' && p.paymentReference ? ` · Ref ${p.paymentReference}` : ''}
+                            {p.status === 'REJECTED' && p.adminNotes ? ` · ${p.adminNotes}` : ''}
+                          </div>
+                        </div>
+                        <span className={`text-[10px] font-black px-2 py-0.5 rounded-full ${p.status === 'PROCESSED' ? 'bg-emerald-100 text-emerald-800' : p.status === 'REJECTED' ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800'}`}>
+                          {p.status === 'PROCESSED' ? 'PAID' : p.status}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               {/* Quick Sub-metrics Row */}

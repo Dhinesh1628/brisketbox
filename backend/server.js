@@ -99,6 +99,7 @@ import {
   createContact,
   findPayoutRequests,
   createPayoutRequest,
+  updatePayoutRequestIfStatus,
   findUserDocuments,
   createUserDocument
 } from './services/dataAccess.js';
@@ -2366,6 +2367,52 @@ app.get('/api/admin/users/:id/documents/:docId', authenticate, requireAdmin, asy
   const doc = docs[0];
   if (!doc) return res.status(404).json({ error: 'Document not found' });
   res.json(doc);
+});
+
+// --- Payouts (manual settlement): admin pays by UPI/bank outside the app, then records it here ---
+const maskAccount = (acct) => (acct ? `****${String(acct).slice(-4)}` : '');
+
+app.get('/api/admin/payout-requests', authenticate, requireAdmin, async (req, res) => {
+  const status = typeof req.query.status === 'string' ? req.query.status.toUpperCase() : null;
+  const all = await findPayoutRequests(status ? { status } : {});
+  // Admin needs the full account details to make the transfer; IFSC/UPI are shown as stored.
+  res.json(all.map(({ _id, __v, ...p }) => p));
+});
+
+app.patch('/api/admin/payout-requests/:id', authenticate, requireAdmin, async (req, res) => {
+  const action = String(req.body?.status || '').toUpperCase();
+  const reference = typeof req.body?.paymentReference === 'string' ? req.body.paymentReference.trim().slice(0, 100) : '';
+  const note = typeof req.body?.adminNotes === 'string' ? req.body.adminNotes.trim().slice(0, 300) : '';
+  if (action !== 'PROCESSED' && action !== 'REJECTED') {
+    return res.status(400).json({ error: "status must be 'PROCESSED' (paid) or 'REJECTED'" });
+  }
+  if (action === 'PROCESSED' && reference.length < 4) {
+    return res.status(400).json({ error: 'Enter the UPI / bank transaction reference of the payment you made' });
+  }
+  if (action === 'REJECTED' && !note) {
+    return res.status(400).json({ error: 'Give a reason so the shop knows why the payout was rejected' });
+  }
+
+  const updated = await updatePayoutRequestIfStatus(req.params.id, 'PENDING', {
+    status: action,
+    paymentReference: action === 'PROCESSED' ? reference : '',
+    adminNotes: note,
+    processedBy: req.user.id,
+    processedAt: new Date().toISOString()
+  });
+  if (!updated) {
+    const existing = (await findPayoutRequests({ id: req.params.id }))[0];
+    if (!existing) return res.status(404).json({ error: 'Payout request not found' });
+    return res.status(409).json({ error: `This payout is already ${existing.status}` });
+  }
+
+  const owners = (await findUsers({ role: 'partner' })).filter(u => u.shopId === updated.partnerId || u.id === updated.partnerId);
+  pushToUsers(owners.map(u => u.id), action === 'PROCESSED'
+    ? { title: 'Payout sent', body: `₹${updated.amount} has been paid to ${maskAccount(updated.bankAccountNumber) || updated.upiId || 'your account'} (ref ${reference}).`, url: '/partner', tag: `payout-${updated.id}` }
+    : { title: 'Payout request rejected', body: `Your ₹${updated.amount} payout request was rejected: ${note}`, url: '/partner', tag: `payout-${updated.id}` });
+
+  const { _id, __v, ...clean } = updated;
+  res.json({ success: true, payoutRequest: clean });
 });
 
 app.get('/api/admin/riders', authenticate, requireAdmin, async (req, res) => {

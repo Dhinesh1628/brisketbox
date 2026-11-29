@@ -277,6 +277,17 @@ export async function findPayoutRequests(filter = {}) {
   return (db.get('payoutRequests') || []).filter(matchFilter(filter));
 }
 
+/** Update one payout request only if it is still in `fromStatus` (prevents double processing). */
+export async function updatePayoutRequestIfStatus(id, fromStatus, updates) {
+  ensureOnline();
+  if (isMongo()) {
+    return await PayoutRequest.findOneAndUpdate({ id, status: fromStatus }, { $set: updates }, { new: true }).lean();
+  }
+  const current = (db.get('payoutRequests') || []).find(p => p.id === id);
+  if (!current || current.status !== fromStatus) return null;
+  return db.update('payoutRequests', id, updates);
+}
+
 export async function createPayoutRequest(doc) {
   ensureOnline();
   if (isMongo()) {

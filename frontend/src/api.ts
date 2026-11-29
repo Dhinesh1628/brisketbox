@@ -1020,6 +1020,26 @@ export const api = {
     });
   },
 
+  async getAdminPayoutRequests(status?: string): Promise<any[]> {
+    const q = status ? `?status=${encodeURIComponent(status)}` : '';
+    const res = await fetch(`${API_BASE}/admin/payout-requests${q}`, { headers: getHeaders() });
+    if (!res.ok) throw new Error('Failed to load payout requests');
+    return res.json();
+  },
+
+  async settleAdminPayout(id: string, data: { status: 'PROCESSED' | 'REJECTED'; paymentReference?: string; adminNotes?: string }): Promise<any> {
+    const res = await fetch(`${API_BASE}/admin/payout-requests/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      headers: getHeaders(),
+      body: JSON.stringify(data)
+    });
+    if (!res.ok) {
+      const e = await res.json().catch(() => ({}));
+      throw new Error(e.error || 'Failed to update payout');
+    }
+    return res.json();
+  },
+
   async getUserDocuments(userId: string): Promise<any[]> {
     const res = await fetch(`${API_BASE}/admin/users/${encodeURIComponent(userId)}/documents`, { headers: getHeaders() });
     if (!res.ok) throw new Error('Failed to load documents');

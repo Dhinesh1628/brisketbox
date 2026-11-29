@@ -17,6 +17,9 @@ const payoutRequestSchema = new mongoose.Schema({
     index: true 
   },
   adminNotes: { type: String, default: '' },
+  // Manual settlement: the UPI/bank reference of the transfer the admin made, and who recorded it
+  paymentReference: { type: String, default: '' },
+  processedBy: { type: String, default: '' },
   processedAt: { type: Date, default: null }
 }, {
   timestamps: true,

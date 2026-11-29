@@ -45,6 +45,7 @@ import { ColdBoxScannerModal } from '../components/ColdBoxScannerModal';
 import { CoolerHealthChecker } from '../components/CoolerHealthChecker';
 import { RiderAnalyticsDashboard } from '../components/RiderAnalyticsDashboard';
 import AdminDocumentsModal from '../components/AdminDocumentsModal';
+import AdminPayoutsPanel from '../components/AdminPayoutsPanel';
 
 export const AdminDashboardPage: React.FC = () => {
   const { user } = useAuth();
@@ -2214,6 +2215,8 @@ export const AdminDashboardPage: React.FC = () => {
               </table>
             </div>
           </div>
+
+          <AdminPayoutsPanel />
         </div>
       )}
 
