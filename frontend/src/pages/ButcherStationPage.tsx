@@ -1210,7 +1210,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
 
           {/* Quick Header Controls */}
           <div className="flex items-center gap-2 shrink-0">
-            <EnableNotificationsButton className="hidden md:inline-flex" />
+            <EnableNotificationsButton compactOnMobile />
             
             {/* Live Order Acceptance Master Toggle (Figma Node: 1165:763) */}
             <div 

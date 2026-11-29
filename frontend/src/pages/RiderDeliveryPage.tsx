@@ -1285,7 +1285,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
           </div>
 
           <div className="flex items-center gap-2">
-            <EnableNotificationsButton className="hidden sm:inline-flex" />
+            <EnableNotificationsButton compactOnMobile />
             {/* Audio Dispatch Chime Toggle */}
             <button
               onClick={() => {

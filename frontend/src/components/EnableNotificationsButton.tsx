@@ -1,8 +1,16 @@
 import { useEffect, useState } from 'react';
-import { Bell, BellOff, BellRing } from 'lucide-react';
+import { Bell, BellOff, BellRing, Share } from 'lucide-react';
 import { api } from '../api';
 
-type State = 'checking' | 'unsupported' | 'unavailable' | 'denied' | 'off' | 'on' | 'working';
+type State = 'checking' | 'unsupported' | 'unavailable' | 'ios-install' | 'denied' | 'off' | 'on' | 'working';
+
+// iPhone/iPad only support web push inside a site added to the Home Screen (iOS 16.4+).
+const isIOS = () =>
+  typeof navigator !== 'undefined' &&
+  (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
+const isStandalone = () =>
+  typeof window !== 'undefined' &&
+  (window.matchMedia?.('(display-mode: standalone)').matches || (navigator as any).standalone === true);
 
 const supported = () =>
   typeof window !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
@@ -18,18 +26,21 @@ function urlBase64ToUint8Array(base64: string) {
  * so this is a button rather than an automatic prompt. Hidden entirely when the browser has no
  * push support or the server has no push keys configured.
  */
-export default function EnableNotificationsButton({ className = '' }: { className?: string }) {
+export default function EnableNotificationsButton({ className = '', compactOnMobile = false }: { className?: string; compactOnMobile?: boolean }) {
   const [state, setState] = useState<State>('checking');
   const [publicKey, setPublicKey] = useState<string | null>(null);
+  const [showIosHelp, setShowIosHelp] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      if (!supported()) return setState('unsupported');
       try {
         const cfg = await api.getPushPublicKey();
         if (cancelled) return;
         if (!cfg.enabled || !cfg.publicKey) return setState('unavailable');
+        // In iPhone Safari push is unavailable until the site is opened from the Home Screen.
+        if (isIOS() && !isStandalone()) return setState('ios-install');
+        if (!supported()) return setState('unsupported');
         setPublicKey(cfg.publicKey);
         if (Notification.permission === 'denied') return setState('denied');
         const reg = await navigator.serviceWorker.getRegistration('/');
@@ -81,24 +92,50 @@ export default function EnableNotificationsButton({ className = '' }: { classNam
   if (state === 'checking' || state === 'unsupported' || state === 'unavailable') return null;
 
   const base = `inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-bold border transition cursor-pointer ${className}`;
+  // In tight headers, show only the bell icon on phones; the text appears from the sm breakpoint up.
+  const label = (text: string) => (compactOnMobile ? <span className="hidden sm:inline">{text}</span> : text);
+
+  if (state === 'ios-install') {
+    return (
+      <span className="relative inline-flex">
+        <button
+          type="button"
+          onClick={() => setShowIosHelp(v => !v)}
+          aria-expanded={showIosHelp}
+          aria-label="How to get notifications on iPhone"
+          className={`${base} bg-amber-50 border-amber-300 text-amber-900 hover:bg-amber-100`}
+        >
+          <Bell className="w-3.5 h-3.5" /> {label('Get alerts on iPhone')}
+        </button>
+        {showIosHelp && (
+          <span role="note" className="fixed inset-x-3 top-20 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-64 z-50 p-3 rounded-xl bg-white border border-gray-200 shadow-lg text-xs sm:text-[11px] font-medium text-gray-700 text-left leading-relaxed">
+            iPhone sends notifications only from the Home Screen app:
+            <span className="block mt-1.5">1. Tap <Share className="inline w-3.5 h-3.5 -mt-0.5" /> <b>Share</b> in Safari</span>
+            <span className="block">2. Choose <b>Add to Home Screen</b></span>
+            <span className="block">3. Open <b>BrisketBox</b> from the Home Screen, sign in, and tap <b>Enable notifications</b></span>
+          </span>
+        )}
+      </span>
+    );
+  }
 
   if (state === 'denied') {
     return (
-      <span className={`${base} bg-gray-50 border-gray-200 text-gray-500 cursor-help`} title="Notifications are blocked. Allow them in your browser's site settings (lock icon next to the address bar).">
-        <BellOff className="w-3.5 h-3.5" /> Notifications blocked
+      <span aria-label="Notifications blocked" className={`${base} bg-gray-50 border-gray-200 text-gray-500 cursor-help`} title="Notifications are blocked. Allow them in your browser's site settings (lock icon next to the address bar).">
+        <BellOff className="w-3.5 h-3.5" /> {label('Notifications blocked')}
       </span>
     );
   }
   if (state === 'on') {
     return (
-      <button type="button" onClick={disable} className={`${base} bg-emerald-50 border-emerald-200 text-emerald-800 hover:bg-emerald-100`} title="You'll get alerts even when this tab is closed. Click to turn off.">
-        <BellRing className="w-3.5 h-3.5" /> Notifications on
+      <button type="button" onClick={disable} aria-label="Notifications on" className={`${base} bg-emerald-50 border-emerald-200 text-emerald-800 hover:bg-emerald-100`} title="You'll get alerts even when this tab is closed. Click to turn off.">
+        <BellRing className="w-3.5 h-3.5" /> {label('Notifications on')}
       </button>
     );
   }
   return (
-    <button type="button" onClick={enable} disabled={state === 'working'} className={`${base} bg-amber-50 border-amber-300 text-amber-900 hover:bg-amber-100 disabled:opacity-60`}>
-      <Bell className="w-3.5 h-3.5" /> {state === 'working' ? 'Enabling…' : 'Enable notifications'}
+    <button type="button" onClick={enable} disabled={state === 'working'} aria-label="Enable notifications" title="Get alerts even when this app is closed" className={`${base} bg-amber-50 border-amber-300 text-amber-900 hover:bg-amber-100 disabled:opacity-60`}>
+      <Bell className="w-3.5 h-3.5" /> {label(state === 'working' ? 'Enabling…' : 'Enable notifications')}
     </button>
   );
 }
