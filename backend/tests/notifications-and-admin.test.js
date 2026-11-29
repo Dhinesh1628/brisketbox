@@ -175,12 +175,18 @@ describe('Push notifications, admin documents, rating and rider-location privacy
   });
 
   it('test endpoint reports delivery per device, including push-service rejections', async () => {
+    sent.length = 0;
     const ok = await request('/api/push/test', { method: 'POST', headers: auth(users.rider) });
     assert.equal(ok.status, 200);
     assert.equal(ok.data.enabled, true);
     assert.equal(ok.data.subscriptions, 1);
     assert.deepEqual(ok.data.results.map(r => r.ok), [true]);
     assert.equal(ok.data.results[0].host, 'push.example.com');
+    // Tapping the test opens the user's own portal, not the customer homepage.
+    assert.equal(sent.find(s => s.endpoint === sub('rider').endpoint)?.url, '/rider');
+    sent.length = 0;
+    await request('/api/push/test', { method: 'POST', headers: auth(users.partner) });
+    assert.equal(sent.find(s => s.endpoint === sub('partner').endpoint)?.url, '/partner');
 
     __setPushSenderForTests(async () => { const e = new Error('Received unexpected response code'); e.statusCode = 403; e.body = 'BadJwtToken'; throw e; });
     try {

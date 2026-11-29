@@ -159,10 +159,14 @@ export function pushToUsers(userIds, { title, body, url = '/', tag }) {
 }
 
 /** Diagnostic: send a test notification to the caller's own devices and report what happened. */
-export async function sendTestNotification(userId) {
+const HOME_FOR_ROLE = { partner: '/partner', rider: '/rider', admin: '/admin', customer: '/tracking' };
+
+export async function sendTestNotification(userId, role) {
   if (!enabled) return { enabled: false, subscriptions: 0, results: [] };
   const subs = await subsForUsers([userId]);
-  const payload = JSON.stringify({ title: 'BrisketBox test', body: 'Notifications are working on this device.', url: '/', tag: 'push-test' });
+  // Tapping the test opens the user's own portal, the same place their real alerts open.
+  const url = HOME_FOR_ROLE[role] || '/';
+  const payload = JSON.stringify({ title: 'BrisketBox test', body: 'Notifications are working on this device.', url, tag: 'push-test' });
   const results = await deliver(subs, payload);
   return { enabled: true, subscriptions: subs.length, results, config: getPushConfigCheck() };
 }

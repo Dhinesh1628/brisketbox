@@ -1445,7 +1445,7 @@ app.post('/api/push/subscribe', authenticate, async (req, res) => {
 
 // Diagnostic: push a test notification to the caller's own devices and report the push service's answer.
 app.post('/api/push/test', authenticate, async (req, res) => {
-  const result = await sendTestNotification(req.user.id);
+  const result = await sendTestNotification(req.user.id, req.user.role);
   res.json(result);
 });
 

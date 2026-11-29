@@ -30,8 +30,15 @@ self.addEventListener('notificationclick', (event) => {
     const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     for (const client of windows) {
       if (client.url.startsWith(self.location.origin)) {
-        await client.focus();
-        if ('navigate' in client) await client.navigate(target);
+        await client.focus().catch(() => {});
+        if (client.url === target) return;
+        // navigate() only works for pages this worker controls and can fail quietly on iOS;
+        // also ask the page to navigate itself (handled in main.tsx).
+        let navigated = false;
+        if ('navigate' in client) {
+          navigated = await client.navigate(target).then(c => Boolean(c), () => false);
+        }
+        if (!navigated) client.postMessage({ type: 'brisketbox:navigate', url: target });
         return;
       }
     }
