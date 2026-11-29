@@ -113,6 +113,7 @@ validateProductionEnv();
 const app = express();
 const PORT = process.env.PORT || 5000;
 const RIDER_PAY_PER_DELIVERY = 50; // keep in sync with frontend/src/config/support.ts
+const PARTNER_PAYOUT_SHARE = 0.85; // shop's share of order value; keep in sync with ButcherStationPage
 
 process.on('uncaughtException', (err) => {
   console.error('[Server Error: Uncaught Exception]:', err?.message || err);
@@ -1826,10 +1827,10 @@ app.get('/api/partner/stats', authenticate, requireRole('partner'), requireAppro
     });
 
     const gross = currentOrders.reduce((sum, o) => sum + (o.totalAmount || o.total || 0), 0);
-    const netPayout = Math.round(gross * 0.85 * 100) / 100; // 85% payout to partner
+    const netPayout = Math.round(gross * PARTNER_PAYOUT_SHARE * 100) / 100; // shop's share of sales
     const orderCount = currentOrders.length;
     const avgOrderValue = orderCount > 0 ? Math.round(gross / orderCount) : 0;
-    const onTimeRate = 98.4;
+    const onTimeRate = null; // not measured yet: no prep deadline is recorded per order
 
     const prevGross = prevOrders.reduce((sum, o) => sum + (o.totalAmount || o.total || 0), 0);
     let percentChange = 0;

@@ -116,8 +116,9 @@ describe('Push notifications, admin documents, rating and rider-location privacy
     assert.equal(mine.data.riderLocation, null, 'location hidden before out-for-delivery');
 
     sent.length = 0;
-    const move = await request(`/api/rider/orders/${id}/lifecycle`, {
-      method: 'PATCH', headers: auth(users.rider), body: { lifecycleStatus: 'OUT_FOR_DELIVERY', status: 'Out for Delivery' }
+    // The order leaves the shop when the butcher enters the rider's pickup code.
+    const move = await request(`/api/partner/orders/${id}/handover`, {
+      method: 'POST', headers: auth(users.partner), body: { pickupCode: '1234' }
     });
     assert.equal(move.status, 200, JSON.stringify(move.data));
     await flush();
@@ -155,10 +156,10 @@ describe('Push notifications, admin documents, rating and rider-location privacy
     try {
       const id = `n_slow_${run}`;
       orderIds.push(id);
-      db.insert('orders', { id, userId: users.customer.id, riderId: users.rider.id, orderStatus: 'READY_FOR_PICKUP', lifecycleStatus: 'READY_FOR_PICKUP', deliveryPin: '5555', pickupCode: '6666' });
+      db.insert('orders', { id, userId: users.customer.id, riderId: users.rider.id, partnerId: users.partner.shopId, orderStatus: 'READY_FOR_PICKUP', lifecycleStatus: 'READY_FOR_PICKUP', deliveryPin: '5555', pickupCode: '6666' });
       const t0 = Date.now();
-      const res = await request(`/api/rider/orders/${id}/lifecycle`, {
-        method: 'PATCH', headers: auth(users.rider), body: { lifecycleStatus: 'OUT_FOR_DELIVERY', status: 'Out for Delivery' }
+      const res = await request(`/api/partner/orders/${id}/handover`, {
+        method: 'POST', headers: auth(users.partner), body: { pickupCode: '6666' }
       });
       const elapsed = Date.now() - t0;
       assert.equal(res.status, 200);
@@ -209,9 +210,9 @@ describe('Push notifications, admin documents, rating and rider-location privacy
     assert.equal(res.status, 200);
     const id = `n_unsub_${run}`;
     orderIds.push(id);
-    db.insert('orders', { id, userId: users.customer.id, riderId: users.rider.id, orderStatus: 'READY_FOR_PICKUP', lifecycleStatus: 'READY_FOR_PICKUP', deliveryPin: '1111', pickupCode: '2222' });
+    db.insert('orders', { id, userId: users.customer.id, riderId: users.rider.id, partnerId: users.partner.shopId, orderStatus: 'READY_FOR_PICKUP', lifecycleStatus: 'READY_FOR_PICKUP', deliveryPin: '1111', pickupCode: '2222' });
     sent.length = 0;
-    await request(`/api/rider/orders/${id}/lifecycle`, { method: 'PATCH', headers: auth(users.rider), body: { lifecycleStatus: 'OUT_FOR_DELIVERY', status: 'Out for Delivery' } });
+    await request(`/api/partner/orders/${id}/handover`, { method: 'POST', headers: auth(users.partner), body: { pickupCode: '2222' } });
     await flush();
     assert.ok(!sent.some(s => s.endpoint === sub('customer').endpoint));
   });
@@ -247,5 +248,14 @@ describe('Push notifications, admin documents, rating and rider-location privacy
     db.update('users', users.rider.id, { rating: 4.6, ratingCount: 12 });
     const rated = await request('/api/rider/me', { headers: auth(users.rider) });
     assert.equal(rated.data.rating, 4.6);
+  });
+});
+
+describe('Pickup handover is verified by the shop', () => {
+  it('a rider cannot mark a packed order as picked up or out for delivery by themselves', async () => {
+    const { canRoleExecuteTransition } = await import('../services/orderStateMachine.js');
+    assert.equal(canRoleExecuteTransition('rider', 'PACKED', 'PICKED_UP'), false);
+    assert.equal(canRoleExecuteTransition('rider', 'READY_FOR_PICKUP', 'OUT_FOR_DELIVERY'), false);
+    assert.equal(canRoleExecuteTransition('partner', 'READY_FOR_PICKUP', 'OUT_FOR_DELIVERY'), true);
   });
 });

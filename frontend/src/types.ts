@@ -243,6 +243,7 @@ export interface Order {
   tipAmount?: number;
   deliveryPin?: string;
   pickupCode?: string;
+  riderAcceptedAt?: string | null;
   pickupAttempts?: number;
   pickupLockedUntil?: string | null;
   coolerReturned?: boolean;

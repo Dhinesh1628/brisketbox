@@ -107,7 +107,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ onCheckout }) => {
               </div>
               <div className="flex items-center gap-1.5 text-xs text-emerald-700 dark:text-emerald-400 font-semibold mt-0.5">
                 <Zap className="w-3.5 h-3.5 fill-emerald-600 text-emerald-600 dark:fill-emerald-400 dark:text-emerald-400" />
-                <span>Express Chilled Delivery</span>
+                <span>Chilled delivery</span>
               </div>
             </div>
             <button
@@ -338,15 +338,15 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ onCheckout }) => {
                     <Clock className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                     <div>
                       <div className="font-bold text-neutral-900 dark:text-white">
-                        Express Chilled Delivery
+                        Delivery
                       </div>
                       <div className="text-neutral-500 dark:text-neutral-400">
                         {slotsData ? (
                           slotsData.hasTodaySlots
-                            ? 'Today • Live courier dispatch'
-                            : 'Tomorrow • Next available courier dispatch'
+                            ? 'Slots available today: pick one at checkout'
+                            : 'Next slots are tomorrow: pick one at checkout'
                         ) : (
-                          'Today • Live courier dispatch'
+                          'Pick a delivery slot at checkout'
                         )}
                       </div>
                     </div>

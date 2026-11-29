@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { 
   ArrowRight, 
   Check, 
@@ -19,6 +19,8 @@ import type { Product } from '../types';
 interface HeroSectionProps {
   onExploreCuts: () => void;
   onNavigateToReturns: () => void;
+  /** Live catalogue: banner prices, discounts and stock come from here, never from the static copy. */
+  products?: Product[];
 }
 
 interface BannerSlide {
@@ -170,8 +172,21 @@ const HERO_SLIDES: BannerSlide[] = [
 
 export const HeroSection: React.FC<HeroSectionProps> = ({
   onExploreCuts,
-  onNavigateToReturns
+  onNavigateToReturns,
+  products = []
 }) => {
+  // Banner copy and photos are fixed, but price, MRP and stock always come from the live product.
+  // Slides whose product isn't in the live catalogue are not shown.
+  const slides = useMemo(() => {
+    const merged = HERO_SLIDES.flatMap(s => {
+      const live = products.find(p => p.id === s.id);
+      if (!live) return [];
+      const price = Number(live.price) || 0;
+      const mrp = Number(live.mrp) > price ? Number(live.mrp) : price;
+      return [{ ...s, price, mrp, productData: live, inStock: (live.stock ?? 0) > 0 }];
+    });
+    return merged;
+  }, [products]);
   const { addItem } = useCart();
   const { playPopSound } = useSound();
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -181,7 +196,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
   const [slideProgress, setSlideProgress] = useState(0);
   const [touchStart, setTouchStart] = useState<number | null>(null);
 
-  const currentSlide = HERO_SLIDES[currentIndex];
+  const currentSlide = slides[Math.min(currentIndex, Math.max(0, slides.length - 1))];
 
   // Reset cooked view whenever slide changes
   useEffect(() => {
@@ -199,7 +214,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
     const timer = setInterval(() => {
       setSlideProgress((prev) => {
         if (prev >= 100) {
-          setCurrentIndex((current) => (current + 1) % HERO_SLIDES.length);
+          setCurrentIndex((current) => (slides.length ? (current + 1) % slides.length : 0));
           return 0;
         }
         return prev + (100 / totalTicks);
@@ -211,12 +226,12 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
 
   const handleNext = () => {
     setSlideProgress(0);
-    setCurrentIndex((prev) => (prev + 1) % HERO_SLIDES.length);
+    setCurrentIndex((prev) => (slides.length ? (prev + 1) % slides.length : 0));
   };
 
   const handlePrev = () => {
     setSlideProgress(0);
-    setCurrentIndex((prev) => (prev - 1 + HERO_SLIDES.length) % HERO_SLIDES.length);
+    setCurrentIndex((prev) => slides.length ? (prev - 1 + slides.length) % slides.length : 0);
   };
 
   // Keyboard navigation
@@ -255,6 +270,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
 
   const handleAddToCart = (e: React.MouseEvent) => {
     e.stopPropagation();
+    if (!currentSlide?.inStock) return;
     playPopSound();
     addItem(
       currentSlide.productData,
@@ -269,6 +285,9 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
   };
 
   const isTouchDevice = typeof window !== 'undefined' && ('ontouchstart' in window || navigator.maxTouchPoints > 0);
+
+  // No banner products in the live catalogue (or still loading): show nothing rather than made-up prices.
+  if (!currentSlide) return null;
 
   return (
     <div className="space-y-3.5">
@@ -344,12 +363,16 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                 <span className="text-2xl sm:text-3xl font-black text-white">
                   ₹{currentSlide.price}
                 </span>
-                <span className="text-xs sm:text-sm text-neutral-400 line-through">
-                  ₹{currentSlide.mrp}
-                </span>
-                <span className="text-xs font-bold text-emerald-400 bg-emerald-950/60 px-2 py-0.5 rounded border border-emerald-800">
-                  {Math.round(((currentSlide.mrp - currentSlide.price) / currentSlide.mrp) * 100)}% OFF
-                </span>
+                {currentSlide.mrp > currentSlide.price && (
+                  <>
+                    <span className="text-xs sm:text-sm text-neutral-400 line-through">
+                      ₹{currentSlide.mrp}
+                    </span>
+                    <span className="text-xs font-bold text-emerald-400 bg-emerald-950/60 px-2 py-0.5 rounded border border-emerald-800">
+                      {Math.round(((currentSlide.mrp - currentSlide.price) / currentSlide.mrp) * 100)}% OFF
+                    </span>
+                  </>
+                )}
                 <span className="text-xs text-neutral-400 font-semibold">
                   / {currentSlide.unit}
                 </span>
@@ -480,7 +503,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
         {/* Bento Timeline Navigator */}
         <div className="relative z-10 border-t border-white/10 bg-black/40 backdrop-blur-md px-4 sm:px-6 py-2.5">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            {HERO_SLIDES.map((slide, idx) => {
+            {slides.map((slide, idx) => {
               const isActive = idx === currentIndex;
               return (
                 <button
@@ -521,7 +544,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                       </div>
                       <div className="text-xs text-neutral-400 font-semibold flex items-center gap-1.5">
                         <span>₹{slide.price}</span>
-                        <span className="text-emerald-400">In Stock</span>
+                        <span className={slide.inStock ? 'text-emerald-400' : 'text-rose-300'}>{slide.inStock ? 'In stock' : 'Out of stock'}</span>
                       </div>
                     </div>
                   </div>

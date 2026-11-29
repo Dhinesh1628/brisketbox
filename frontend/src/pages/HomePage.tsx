@@ -60,6 +60,7 @@ export const HomePage: React.FC<HomePageProps> = ({
     <div className="space-y-6 sm:space-y-8 pb-12">
       {/* 1. HERO SECTION (Shorter on mobile, lighter bg on mobile, dark on desktop) */}
       <HeroSection 
+        products={products}
         onExploreCuts={() => onNavigateToCatalog()}
         onNavigateToReturns={onNavigateToReturns}
       />

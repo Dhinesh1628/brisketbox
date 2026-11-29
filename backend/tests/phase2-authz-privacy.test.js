@@ -39,7 +39,7 @@ console.log('--- RUNNING PHASE 2 TESTS: AUTHORIZATION AND DATA PRIVACY ---');
   // Rider cannot transition confirmed to preparing
   assert.strictEqual(canRoleExecuteTransition('rider', 'CONFIRMED', 'PREPARING'), false, 'Rider cannot move to PREPARING');
   // Rider can transition to OUT_FOR_DELIVERY and DELIVERED
-  assert.strictEqual(canRoleExecuteTransition('rider', 'READY_FOR_PICKUP', 'OUT_FOR_DELIVERY'), true, 'Rider can dispatch');
+  assert.strictEqual(canRoleExecuteTransition('rider', 'READY_FOR_PICKUP', 'OUT_FOR_DELIVERY'), false, 'Rider cannot self-dispatch: pickup goes through the partner handover code');
   assert.strictEqual(canRoleExecuteTransition('rider', 'OUT_FOR_DELIVERY', 'DELIVERED'), true, 'Rider can deliver');
 
   // Customer cannot transition orders to delivered or preparing

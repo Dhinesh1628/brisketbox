@@ -61,8 +61,9 @@ export const canRoleExecuteTransition = (role, fromRaw, toRaw) => {
   }
 
   if (role === 'rider') {
+    // Leaving the shop (READY_FOR_PICKUP -> OUT_FOR_DELIVERY) is not a rider action: it happens only
+    // through the partner handover, where the butcher enters the rider's pickup code.
     return (
-      (from === ORDER_LIFECYCLE.READY_FOR_PICKUP && to === ORDER_LIFECYCLE.OUT_FOR_DELIVERY) ||
       (from === ORDER_LIFECYCLE.OUT_FOR_DELIVERY && to === ORDER_LIFECYCLE.ARRIVED) ||
       (from === ORDER_LIFECYCLE.OUT_FOR_DELIVERY && to === ORDER_LIFECYCLE.DELIVERED) ||
       (from === ORDER_LIFECYCLE.OUT_FOR_DELIVERY && to === ORDER_LIFECYCLE.RETURNED_TO_HUB) ||

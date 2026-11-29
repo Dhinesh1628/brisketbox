@@ -737,7 +737,7 @@ export const OrderTrackingPage: React.FC<OrderTrackingPageProps> = ({ onNavigate
                 <div className="flex justify-between text-gray-600 dark:text-gray-400 text-xs">
                   <span>Delivery Fee:</span>
                   <span className="font-bold text-emerald-700 dark:text-emerald-400">
-                    {currentOrder.shippingFee === 0 ? 'FREE' : `₹${currentOrder.shippingFee}`}
+                    {currentOrder.shippingFee == null ? '—' : currentOrder.shippingFee === 0 ? 'FREE' : `₹${currentOrder.shippingFee}`}
                   </span>
                 </div>
                 <div className="pt-2 border-t border-gray-200 dark:border-slate-700 flex justify-between font-black text-sm">

@@ -62,6 +62,9 @@ interface ButcherStationPageProps {
   onBackToStore?: () => void;
 }
 
+/** Shop's share of each order's value (server: PARTNER_PAYOUT_SHARE in /api/partner/stats). */
+const PARTNER_PAYOUT_SHARE = 0.85;
+
 export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackToStore }) => {
   const { user, setAuthSession, logout } = useAuth();
 
@@ -159,7 +162,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
     netPayout: number;
     orderCount: number;
     avgOrderValue: number;
-    onTimeRate: number;
+    onTimeRate: number | null;
     percentChange: number;
     dailyBreakdown: Array<{ day: string; val: string; height: string; active: boolean; raw: number }>;
   } | null>(null);
@@ -818,7 +821,10 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
     .filter(o => o.status !== 'Cancelled by Store')
     .reduce((sum, o) => sum + (o.total || o.totalAmount || 0), 0);
 
-  const netPayout = Math.round(todayTotalRevenue * 0.92);
+  // Shop's share of sales (must match PARTNER_PAYOUT_SHARE on the server).
+  const netPayout = Math.round(todayTotalRevenue * PARTNER_PAYOUT_SHARE);
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
 
   // =========================================================================
   // AUTHENTICATION & ONBOARDING GATE (When not authenticated as Partner/Admin)
@@ -1432,7 +1438,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
                 <h1 className="text-xl font-bold text-[#0f172a] flex items-center gap-2 pl-0.5">
-                  <span className="truncate">Good morning, {user.name ? user.name.split(' ')[0] : 'Master Butcher'}!</span>
+                  <span className="truncate">{greeting}, {user.name ? user.name.split(' ')[0] : 'there'}!</span>
                 </h1>
                 <p className="text-xs text-gray-500">
                   {user.address || 'Partner Butcher Station'}
@@ -1477,7 +1483,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                     <span className="text-rose-100">Net Estimated Payout: </span>
                     <span className="font-bold text-white">₹{netPayout.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                   </div>
-                  <span className="text-[11px] text-rose-200">Direct Payout at 6:00 AM</span>
+                  <span className="text-[11px] text-rose-200">Paid when you request a payout</span>
                 </div>
               </div>
             </div>
@@ -1535,7 +1541,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                   {readyOrders.length + pickedUpOrders.length} Ready
                 </div>
                 <div className="text-[10px] text-emerald-700 font-bold truncate">
-                  {partnerStats ? `${partnerStats.onTimeRate}% on-time` : (readyOrders.length > 0 ? '100% on-time' : '—')}
+                  {pickedUpOrders.length} handed to riders
                 </div>
               </div>
             </div>
@@ -1600,7 +1606,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                 </div>
                 <div className="mt-2">
                   <div className="font-bold text-xs text-[#0f172a]">Payout Details</div>
-                  <div className="text-[11px] text-gray-500">Next Payout, Tomorrow</div>
+                  <div className="text-[11px] text-gray-500">Request a payout anytime</div>
                 </div>
               </div>
 
@@ -1613,11 +1619,12 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                   <div className="w-9 h-9 rounded-lg bg-gray-100 flex items-center justify-center text-gray-700">
                     <Scale className="w-5 h-5" />
                   </div>
-                  <span className="w-2 h-2 rounded-full bg-emerald-500" />
                 </div>
                 <div className="mt-2">
-                  <div className="font-bold text-xs text-[#0f172a]">Store Scale Tare</div>
-                  <div className="text-[11px] text-emerald-700 font-bold">Butcher Desk Calibrated</div>
+                  <div className="font-bold text-xs text-[#0f172a]">Weighing scale</div>
+                  <div className="text-[11px] text-gray-500">
+                    {scaleConnectionStatus === 'hardware' ? 'USB scale connected' : 'Enter weights by hand'}
+                  </div>
                 </div>
               </div>
             </div>
@@ -1682,7 +1689,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                             <div className="text-sm font-black text-[#0f172a]">
                               ₹{(order.total || order.totalAmount || 0).toLocaleString('en-IN')}
                             </div>
-                            <span className="text-[10px] text-gray-500 font-bold">Express Courier</span>
+                            <span className="text-[10px] text-gray-500 font-bold">{order.deliveryType === 'express' ? 'Express delivery' : 'Scheduled delivery'}</span>
                           </div>
                         </div>
 
@@ -1813,7 +1820,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                       })()}
                     </span>
                   </div>
-                  <span>{partnerStats ? partnerStats.orderCount : orders.length} cuts packed</span>
+                  <span>{partnerStats ? partnerStats.orderCount : orders.length} orders this period</span>
                 </div>
               </div>
             </div>
@@ -1821,8 +1828,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
             {/* Recent Dispatches Live Feed (Figma Node: 1165:965) */}
             <div className="bg-white rounded-xl p-4 border border-gray-200 shadow-2xs space-y-3">
               <div className="flex items-center justify-between">
-                <h2 className="text-sm font-bold text-[#0f172a]">Recent Dispatches</h2>
-                <span className="text-[10px] font-bold text-gray-400 uppercase">Live Feed</span>
+                <h2 className="text-sm font-bold text-[#0f172a]">Recent Orders</h2>
               </div>
 
               <div className="divide-y divide-gray-100">
@@ -1847,15 +1853,17 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                       <div className="font-bold text-[#0f172a]">
                         ₹{(o.total || o.totalAmount || 0).toLocaleString('en-IN')}
                       </div>
-                      <span className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
-                        o.lifecycleStatus === 'DELIVERED' 
-                          ? 'bg-gray-100 text-gray-600'
-                          : o.lifecycleStatus === 'READY_FOR_PICKUP'
-                          ? 'bg-blue-50 text-blue-700'
-                          : 'bg-emerald-50 text-emerald-700'
-                      }`}>
-                        {o.lifecycleStatus === 'DELIVERED' ? 'Delivered' : o.lifecycleStatus === 'READY_FOR_PICKUP' ? 'Ready to Pickup' : 'On the way'}
-                      </span>
+                      {(() => {
+                        const st = String(o.orderStatus || o.lifecycleStatus || '').toUpperCase();
+                        const [label, tone] =
+                          st === 'DELIVERED' || st === 'COOLER_RETURNED' ? ['Delivered', 'bg-gray-100 text-gray-600']
+                          : st === 'CANCELLED' ? ['Cancelled', 'bg-rose-50 text-rose-700']
+                          : ['OUT_FOR_DELIVERY', 'ARRIVED', 'PICKED_UP'].includes(st) ? ['On the way', 'bg-emerald-50 text-emerald-700']
+                          : st === 'PACKED' || st === 'READY_FOR_PICKUP' ? ['Packed, awaiting rider', 'bg-amber-50 text-amber-800']
+                          : st === 'PREPARING' || st === 'QUALITY_CHECK' ? ['Cutting', 'bg-amber-50 text-amber-800']
+                          : ['New order', 'bg-rose-50 text-[#d11243]'];
+                        return <span className={`text-[10px] font-black px-2 py-0.5 rounded-full ${tone}`}>{label}</span>;
+                      })()}
                     </div>
                   </div>
                 ))}
@@ -2619,7 +2627,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                         <span className="text-[11px] text-gray-500">Gross: {row.val}</span>
                       </div>
                       <div className="text-right">
-                        <span className="font-bold text-[#0f172a] block">₹{Math.round(row.raw * 0.85).toLocaleString('en-IN')}</span>
+                        <span className="font-bold text-[#0f172a] block">₹{Math.round(row.raw * PARTNER_PAYOUT_SHARE).toLocaleString('en-IN')}</span>
                         <span className="px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-800 text-[9px] font-black">
                           {row.active ? 'PENDING 6AM' : 'SETTLED'}
                         </span>

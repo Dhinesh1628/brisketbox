@@ -30,6 +30,7 @@ import { useCart } from '../context/CartContext';
 import { api } from '../api';
 import type { Order, Cooler, CoolerReturn, Product, WalletTransaction } from '../types';
 import { generateAndPrintInvoice } from '../utils/invoiceGenerator';
+import { orderStatusLabel } from '../utils/orderStatusLabel';
 import RescheduleModal from '../components/RescheduleModal';
 
 interface CustomerDashboardPageProps {
@@ -265,7 +266,10 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
               </p>
               <div className="flex items-center gap-2 mt-2 text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold">
                 <ShieldCheck className="w-3.5 h-3.5" />
-                <span>Cold-Chain Verified Member • {orders.length} Orders Completed</span>
+                <span>{(() => {
+                  const delivered = orders.filter(o => ['DELIVERED', 'COOLER_RETURNED'].includes(String(o.orderStatus || o.status || '').toUpperCase())).length;
+                  return `${orders.length} order${orders.length === 1 ? '' : 's'} • ${delivered} delivered`;
+                })()}</span>
               </div>
             </div>
           </div>
@@ -381,12 +385,12 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                         <span className="font-black text-sm text-gray-950 dark:text-white">
                           #{ord.orderNumber || ord.id}
                         </span>
-                        <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${
+                        <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${
                           isDelivered ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800' :
                           isCancelled ? 'bg-red-50 dark:bg-red-950/60 text-red-800 dark:text-red-300 border border-red-200 dark:border-red-800' :
                           'bg-amber-50 dark:bg-amber-950/60 text-amber-900 dark:text-amber-300 border border-amber-200 dark:border-amber-800'
                         }`}>
-                          {ord.orderStatus || ord.status}
+                          {orderStatusLabel(ord.orderStatus || ord.status)}
                         </span>
                         <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
                           ord.paymentStatus === 'PAID' ? 'bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300' :

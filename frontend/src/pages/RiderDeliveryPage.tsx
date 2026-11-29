@@ -50,6 +50,24 @@ interface RiderDeliveryPageProps {
   onBackToStore?: () => void;
 }
 
+/** What the rider should do next, derived from the order's real server stage. */
+function riderStageOf(ord: Order): string {
+  const raw = String(ord.lifecycleStatus || ord.orderStatus || '').toUpperCase();
+  if (raw === 'ARRIVED' || raw === 'ARRIVED_AT_CUSTOMER') return 'ARRIVED_AT_CUSTOMER';
+  if (raw === 'OUT_FOR_DELIVERY' || raw === 'PICKED_UP') return 'OUT_FOR_DELIVERY';
+  if (!ord.riderAcceptedAt) return 'AWAITING_ACCEPT';
+  if (raw === 'PACKED' || raw === 'READY_FOR_PICKUP') return 'READY_AT_SHOP';
+  return 'SHOP_PREPARING';
+}
+
+const RIDER_STAGE_LABEL: Record<string, string> = {
+  AWAITING_ACCEPT: 'New run',
+  SHOP_PREPARING: 'Shop preparing',
+  READY_AT_SHOP: 'Ready for pickup',
+  OUT_FOR_DELIVERY: 'On the way',
+  ARRIVED_AT_CUSTOMER: 'At doorstep',
+};
+
 export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToStore }) => {
   const { user, setAuthSession, logout } = useAuth();
   
@@ -365,7 +383,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
         const pendingOffer = data.find(o => 
           !o.riderAcceptedAt && 
           !processedOfferIdsRef.current.has(o.id) && 
-          (o.orderStatus === 'CONFIRMED' || o.orderStatus === 'PREPARING' || o.orderStatus === 'READY_FOR_PICKUP')
+          ['CONFIRMED', 'PREPARING', 'QUALITY_CHECK', 'PACKED', 'READY_FOR_PICKUP'].includes(String(o.orderStatus || o.lifecycleStatus || '').toUpperCase())
         );
         if (pendingOffer && !activeOffer) {
           setActiveOffer(pendingOffer);
@@ -1286,22 +1304,19 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
       {/* Top Rider Partner Header */}
       <header className="sticky top-0 z-40 bg-white border-b border-slate-200/90 text-slate-900 shadow-xs px-4 sm:px-6 py-2.5">
         <div className="max-w-4xl w-full mx-auto flex items-center justify-between gap-3 min-w-0">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#d11243] to-rose-700 flex items-center justify-center font-black text-white shadow-md">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-9 h-9 shrink-0 rounded-xl bg-gradient-to-br from-[#d11243] to-rose-700 flex items-center justify-center font-black text-white shadow-md">
               <Bike className="w-5 h-5" />
             </div>
-            <div>
-              <div className="flex items-center gap-1.5">
-                <span className="font-black text-sm tracking-tight text-slate-900">{user.name}</span>
-                <span className="px-1.5 py-0.2 rounded bg-rose-50 text-[#d11243] border border-rose-200 text-[10px] font-mono font-bold">
-                  {user.id ? `RD-${user.id.slice(-4).toUpperCase()}` : 'RD-819'}
-                </span>
-              </div>
-              <p className="text-[11px] text-slate-500 font-medium">{user.vehicleType || 'EV Cold Fleet'} • Hub Depot</p>
+            <div className="min-w-0">
+              <span className="font-black text-sm tracking-tight text-slate-900 block truncate">{user.name}</span>
+              <p className="text-[11px] text-slate-500 font-medium truncate">
+                {[user.vehicleType, user.vehicleNumber].filter(Boolean).join(' • ') || 'Delivery rider'}
+              </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <EnableNotificationsButton compactOnMobile />
             {/* Audio Dispatch Chime Toggle */}
             <button
@@ -1317,21 +1332,21 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
               {soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
             </button>
 
-            {/* Offline/Online Network Indicator */}
-            <div className={`px-2 py-1 rounded-xl text-[10px] font-bold border flex items-center gap-1 ${
-              isOffline ? 'bg-amber-50 text-amber-800 border-amber-300' : 'bg-slate-100 text-slate-600 border-slate-200'
-            }`}>
-              {isOffline ? <WifiOff className="w-3 h-3 text-amber-400" /> : <Wifi className="w-3 h-3 text-emerald-600" />}
-              <span>{isOffline ? 'Elevator/Offline' : '4G Online'}</span>
-            </div>
+            {/* Network indicator: only shown when the phone has actually lost internet */}
+            {isOffline && (
+              <div className="px-2 py-1 rounded-xl text-[10px] font-bold border flex items-center gap-1 bg-amber-50 text-amber-800 border-amber-300">
+                <WifiOff className="w-3 h-3 text-amber-600" />
+                <span>No internet</span>
+              </div>
+            )}
 
-            {/* GPS Signal Status Indicator */}
+            {/* GPS status (the banner below explains any problem; on phones the banner alone is shown) */}
             {isOnline && (
-              <div className={`px-2 py-1 rounded-xl text-[10px] font-bold border flex items-center gap-1 ${
-                gpsSignalLost ? 'bg-rose-50 text-rose-700 border-rose-300 animate-pulse' : 'bg-slate-100 text-slate-600 border-slate-200'
+              <div className={`hidden sm:flex px-2 py-1 rounded-xl text-[10px] font-bold border items-center gap-1 ${
+                gpsError || gpsSignalLost ? 'bg-rose-50 text-rose-700 border-rose-300' : lastGpsPing ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-600 border-slate-200'
               }`}>
-                <Navigation className={`w-3 h-3 ${gpsSignalLost ? 'text-rose-600' : 'text-blue-600'}`} />
-                <span>{gpsSignalLost ? 'GPS Signal Lost' : (lastGpsPing ? `GPS ${lastGpsPing}` : 'GPS Active')}</span>
+                <Navigation className="w-3 h-3" />
+                <span>{gpsError ? 'Location off' : gpsSignalLost ? 'GPS lost' : lastGpsPing ? `GPS ${lastGpsPing}` : 'Finding GPS…'}</span>
               </div>
             )}
 
@@ -1340,11 +1355,11 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
               onClick={handleToggleOnline}
               className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition flex items-center gap-1.5 cursor-pointer border ${
                 isOnline
-                  ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300'
-                  : 'bg-gray-800 border-gray-700 text-gray-400'
+                  ? 'bg-emerald-50 border-emerald-300 text-emerald-700'
+                  : 'bg-slate-100 border-slate-300 text-slate-600'
               }`}
             >
-              <span className={`w-2 h-2 rounded-full ${isOnline ? 'bg-emerald-400 animate-pulse' : 'bg-gray-500'}`} />
+              <span className={`w-2 h-2 rounded-full ${isOnline ? 'bg-emerald-500' : 'bg-slate-400'}`} />
               <span>{isOnline ? 'ONLINE' : 'OFFLINE'}</span>
             </button>
 
@@ -1516,7 +1531,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
               </div>
             ) : (
               activeOrders.map((ord) => {
-                const stage = ord.lifecycleStatus || 'OUT_FOR_DELIVERY';
+                const stage = riderStageOf(ord);
 
                 return (
                   <div 
@@ -1530,7 +1545,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                             #{ord.orderNumber || ord.id}
                           </span>
                           <span className="px-2 py-0.5 rounded-full bg-rose-50 text-[#d11243] border border-rose-200 text-[10px] font-black uppercase">
-                            {stage.replace(/_/g, ' ')}
+                            {RIDER_STAGE_LABEL[stage] || stage.replace(/_/g, ' ')}
                           </span>
                         </div>
                         <p className="text-xs text-slate-500 mt-0.5">
@@ -1538,19 +1553,18 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                         </p>
                       </div>
 
-                      <div className="text-right">
-                        <span className="text-[10px] text-slate-500 block">Cold Box</span>
-                        <span className="font-mono text-emerald-700 font-bold text-xs bg-slate-50 border border-slate-200 px-2 py-0.5 rounded">{ord.coolerId}</span>
-                      </div>
+                      {ord.coolerId && (
+                        <div className="text-right">
+                          <span className="text-[10px] text-slate-500 block">Cold Box</span>
+                          <span className="font-mono text-emerald-700 font-bold text-xs bg-slate-50 border border-slate-200 px-2 py-0.5 rounded">{ord.coolerId}</span>
+                        </div>
+                      )}
                     </div>
 
                     {/* Embedded In-App OpenStreetMap Leaflet Map */}
                     <div className="space-y-1">
                       <div className="flex items-center justify-between text-[11px] font-bold text-slate-500">
-                        <span>Route Overview (Hub ➔ Customer)</span>
-                        <span className="text-[10px] text-sky-700 bg-sky-50 px-2 py-0.5 rounded border border-sky-200">
-                          Live In-App Map
-                        </span>
+                        <span>Route to customer</span>
                       </div>
                       <RiderDeliveryMap
                         riderCoords={currentCoords}
@@ -1601,75 +1615,43 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                       )}
                     </div>
 
-                    {/* 8-Stage Dynamic Action Buttons */}
-                    <div className="pt-1 flex flex-wrap gap-2">
-                      {stage === 'ORDER_ASSIGNED' && (
-                        <button
-                          onClick={() => handleAdvanceLifecycle(ord, 'RIDER_ACCEPTED')}
-                          className="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs transition cursor-pointer shadow-md"
-                        >
-                          Accept Delivery Run
-                        </button>
-                      )}
-
-                      {stage === 'RIDER_ACCEPTED' && (
-                        <button
-                          onClick={() => handleAdvanceLifecycle(ord, 'PREPARING_PICKUP')}
-                          className="flex-1 py-2.5 bg-sky-600 hover:bg-sky-500 text-white font-bold rounded-xl text-xs transition cursor-pointer"
-                        >
-                          Head to Partner Shop
-                        </button>
-                      )}
-
-                      {stage === 'PREPARING_PICKUP' && (
-                        <button
-                          onClick={() => handleAdvanceLifecycle(ord, 'ARRIVED_AT_SHOP')}
-                          className="flex-1 py-2.5 bg-amber-600 hover:bg-amber-500 text-white font-bold rounded-xl text-xs transition cursor-pointer"
-                        >
-                          Arrived at Partner Shop
-                        </button>
-                      )}
-
-                      {stage === 'ARRIVED_AT_SHOP' && (
-                        <div className="w-full space-y-2">
-                          <div className="bg-sky-50 border border-sky-200 rounded-xl p-2.5 flex items-center justify-between text-xs">
-                            <div>
-                              <span className="text-[10px] font-bold text-sky-800 uppercase tracking-wide block">Pickup Verification Code</span>
-                              <span className="text-[11px] text-sky-950 font-medium">Read this 4-digit code to the shop partner:</span>
-                            </div>
-                            <span className="font-mono font-black text-sm text-sky-950 bg-white border border-sky-300 px-2.5 py-1 rounded-lg tracking-widest shadow-2xs">
-                              {ord.pickupCode || '••••'}
+                    {/* Next step for the rider, driven by the real order stage */}
+                    {(stage === 'SHOP_PREPARING' || stage === 'READY_AT_SHOP') && (
+                      <div className={`rounded-xl p-3 text-xs border ${stage === 'READY_AT_SHOP' ? 'bg-emerald-50 border-emerald-200' : 'bg-amber-50 border-amber-200'}`}>
+                        <div className="flex items-center justify-between gap-3">
+                          <div className="min-w-0">
+                            <span className={`text-[10px] font-black uppercase tracking-wide block ${stage === 'READY_AT_SHOP' ? 'text-emerald-800' : 'text-amber-800'}`}>
+                              {stage === 'READY_AT_SHOP' ? 'Packed: ready for pickup' : 'Shop is preparing this order'}
+                            </span>
+                            <span className="text-[11px] text-slate-700 font-medium block mt-0.5">
+                              {stage === 'READY_AT_SHOP'
+                                ? `Show this code to the butcher at ${ord.partnerName || 'the shop'}. The run starts as soon as they enter it.`
+                                : `Head to ${ord.partnerName || 'the shop'}. When it is packed, show this code to the butcher.`}
                             </span>
                           </div>
-                          <div className="w-full flex gap-2">
-                            <button
-                              onClick={() => {
-                                setSelectedOrder(ord);
-                                startCameraScanner();
-                              }}
-                              className="px-3.5 py-2.5 bg-sky-600 hover:bg-sky-500 text-white font-bold rounded-xl text-xs transition cursor-pointer flex items-center justify-center gap-1.5 shadow-sm"
-                            >
-                              <Camera className="w-3.5 h-3.5" />
-                              <span>Scan Box Camera</span>
-                            </button>
-                            <button
-                              onClick={() => handleAdvanceLifecycle(ord, 'PICKED_UP')}
-                              className="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs transition cursor-pointer shadow-md"
-                            >
-                              Confirm Cold Box Pick Up
-                            </button>
-                          </div>
+                          <span className="shrink-0 font-mono font-black text-lg text-slate-900 bg-white border border-slate-300 px-3 py-1 rounded-lg tracking-[0.3em] shadow-2xs">
+                            {ord.pickupCode || '••••'}
+                          </span>
                         </div>
-                      )}
+                      </div>
+                    )}
 
-                      {stage === 'PICKED_UP' && (
-                        <button
-                          onClick={() => handleAdvanceLifecycle(ord, 'OUT_FOR_DELIVERY')}
-                          className="flex-1 py-2.5 bg-[#d11243] hover:bg-[#b80f3b] text-white font-bold rounded-xl text-xs transition cursor-pointer shadow-md flex items-center justify-center gap-1.5"
-                        >
-                          <Navigation className="w-3.5 h-3.5" />
-                          <span>Start Run to Customer</span>
-                        </button>
+                    <div className="pt-1 flex flex-wrap gap-2">
+                      {stage === 'AWAITING_ACCEPT' && (
+                        <>
+                          <button
+                            onClick={() => handleAcceptOffer(ord.id)}
+                            className="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs transition cursor-pointer shadow-md"
+                          >
+                            Accept Delivery Run
+                          </button>
+                          <button
+                            onClick={() => handleRejectOffer(ord.id)}
+                            className="px-3 py-2.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 font-bold rounded-xl text-xs transition cursor-pointer"
+                          >
+                            Decline
+                          </button>
+                        </>
                       )}
 
                       {stage === 'OUT_FOR_DELIVERY' && (
@@ -1682,13 +1664,15 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                         </button>
                       )}
 
-                      {stage === 'ARRIVED_AT_CUSTOMER' && (
+                      {(stage === 'ARRIVED_AT_CUSTOMER' || stage === 'OUT_FOR_DELIVERY') && (
                         <button
                           onClick={() => handleOpenHandover(ord)}
-                          className="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs transition cursor-pointer shadow-md flex items-center justify-center gap-1.5"
+                          className={stage === 'ARRIVED_AT_CUSTOMER'
+                            ? 'flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs transition cursor-pointer shadow-md flex items-center justify-center gap-1.5'
+                            : 'px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 font-bold rounded-xl text-xs transition cursor-pointer flex items-center gap-1.5'}
                         >
                           <Lock className="w-3.5 h-3.5" />
-                          <span>Verify Customer PIN & Complete Handover</span>
+                          <span>{stage === 'ARRIVED_AT_CUSTOMER' ? 'Verify Customer PIN & Complete Handover' : 'Doorstep Handover'}</span>
                         </button>
                       )}
 
@@ -1704,16 +1688,6 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                         >
                           <AlertCircle className="w-3.5 h-3.5 text-amber-700" />
                           <span>Customer Unreachable?</span>
-                        </button>
-                      )}
-
-                      {/* Fallback button if status was direct out for delivery */}
-                      {stage !== 'ARRIVED_AT_CUSTOMER' && stage !== 'ORDER_ASSIGNED' && (
-                        <button
-                          onClick={() => handleOpenHandover(ord)}
-                          className="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 font-bold rounded-xl text-xs transition cursor-pointer"
-                        >
-                          Doorstep Handover
                         </button>
                       )}
                     </div>
@@ -2077,9 +2051,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                 <span className="w-3 h-3 rounded-full bg-emerald-500 animate-ping" />
                 <h3 className="font-black text-lg text-slate-900">New Delivery Offer!</h3>
               </div>
-              <span className="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 font-black text-xs">
-                Active Ping
-              </span>
+
             </div>
 
             {/* Countdown Bar */}
@@ -2112,16 +2084,15 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
               <div className="flex items-start gap-2.5">
                 <Store className="w-4 h-4 text-[#d11243] shrink-0 mt-0.5" />
                 <div>
-                  <span className="text-[10px] text-slate-500 font-bold uppercase block">Pickup Location (1.8 km)</span>
-                  <span className="font-extrabold text-slate-900 block">{activeOffer.partnerName || `${REGION_CONFIG.hubName}`}</span>
-                  <span className="text-[11px] text-slate-600">Fresh pack station, chilled container ready</span>
+                  <span className="text-[10px] text-slate-500 font-bold uppercase block">Pickup from</span>
+                  <span className="font-extrabold text-slate-900 block">{activeOffer.partnerName || 'Partner shop'}</span>
                 </div>
               </div>
 
               <div className="border-t border-slate-200/80 pt-2 flex items-start gap-2.5">
                 <MapPin className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
                 <div>
-                  <span className="text-[10px] text-slate-500 font-bold uppercase block">Customer Drop (3.4 km)</span>
+                  <span className="text-[10px] text-slate-500 font-bold uppercase block">Deliver to</span>
                   <span className="font-extrabold text-slate-900 block">{activeOffer.customerName}</span>
                   <span className="text-[11px] text-slate-600">{activeOffer.deliveryAddress}</span>
                 </div>
@@ -2141,7 +2112,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                 onClick={() => handleAcceptOffer(activeOffer.id)}
                 className="py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs transition cursor-pointer shadow-lg shadow-emerald-600/30 text-center animate-pulse"
               >
-                Accept Order (₹)
+                Accept Order
               </button>
             </div>
           </div>
