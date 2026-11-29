@@ -35,6 +35,29 @@ export async function connectMongoDB(maxRetries = (process.env.NODE_ENV === 'tes
     return cached.conn;
   }
 
+  // A warm serverless instance whose connection dropped still holds the old, already-resolved
+  // connect promise. Awaiting it again would hand back the dead connection forever and every
+  // request would fail with "Database connection is offline" until the instance is recycled.
+  if (cached.conn) {
+    const state = mongoose.connection.readyState;
+    if (state === 2) {
+      // Driver is already reconnecting on its own: give it a short window before forcing a new connect.
+      try {
+        await Promise.race([
+          mongoose.connection.asPromise(),
+          new Promise((_, reject) => setTimeout(() => reject(new Error('reconnect wait timed out')), 3000))
+        ]);
+        if (mongoose.connection.readyState === 1) return cached.conn;
+      } catch {
+        // fall through to a fresh connect
+      }
+    }
+    console.warn(`[MongoDB] Cached connection is not usable (readyState=${mongoose.connection.readyState}); reconnecting.`);
+    cached.conn = null;
+    cached.promise = null;
+    await mongoose.disconnect().catch(() => {});
+  }
+
   let attempt = 0;
   while (attempt < maxRetries) {
     attempt++;
@@ -54,7 +77,11 @@ export async function connectMongoDB(maxRetries = (process.env.NODE_ENV === 'tes
     }
 
     try {
-      cached.conn = await cached.promise;
+      const conn = await cached.promise;
+      if (mongoose.connection.readyState !== 1) {
+        throw new Error(`connection not ready after connect (readyState=${mongoose.connection.readyState})`);
+      }
+      cached.conn = conn;
       return cached.conn;
     } catch (err) {
       cached.promise = null;
