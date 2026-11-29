@@ -681,7 +681,7 @@ export const OrderTrackingPage: React.FC<OrderTrackingPageProps> = ({ onNavigate
                 <span>Your Items ({(currentOrder.items || []).length})</span>
               </h4>
               <span className="text-xs font-extrabold text-[#d11243] dark:text-rose-400">
-                Total: ₹{currentOrder.total} ({currentOrder.paymentMethod || 'Online'})
+                Total: ₹{currentOrder.total} ({currentOrder.paymentMethod || 'payment method not recorded'})
               </span>
             </div>
 

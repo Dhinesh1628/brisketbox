@@ -632,7 +632,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                         #{ord.orderNumber || ord.id}
                       </td>
                       <td className="py-3 px-3 font-medium text-gray-700 dark:text-gray-300">
-                        {ord.paymentMethod || 'Razorpay Online'}
+                        {ord.paymentMethod || 'Not recorded'}
                       </td>
                       <td className="py-3 px-3 font-mono text-gray-500">
                         {ord.razorpayPaymentId || ord.razorpayOrderId || 'COD_VERIFIED'}

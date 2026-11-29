@@ -55,6 +55,7 @@ import { useOrderEvents } from '../hooks/useOrderEvents';
 import EnableNotificationsButton from '../components/EnableNotificationsButton';
 import OtpLoginForm from '../components/OtpLoginForm';
 import { compressImageTo500KB } from '../utils/imageCompressor';
+import { SUPPORT_EMAIL } from '../config/support';
 import type { Order, Product } from '../types';
 
 interface ButcherStationPageProps {
@@ -1158,19 +1159,21 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
             </div>
           </div>
 
-          {/* Support Helpline */}
-          <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-left text-[11px] text-amber-900 w-full flex items-center justify-between">
-            <div>
-              <div className="font-bold">Need Fast-Track Activation?</div>
-              <div className="text-amber-700">Vendor Desk: +91 80 4567 8900</div>
+          {/* Support contact (shown only when VITE_SUPPORT_EMAIL is configured) */}
+          {SUPPORT_EMAIL && (
+          <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-left text-[11px] text-amber-900 w-full flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <div className="font-bold">Questions about your application?</div>
+              <div className="text-amber-700 break-all">{SUPPORT_EMAIL}</div>
             </div>
             <a
-              href="tel:+918045678900"
-              className="px-2.5 py-1 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-lg text-xs"
+              href={`mailto:${SUPPORT_EMAIL}`}
+              className="shrink-0 px-2.5 py-1 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-lg text-xs"
             >
-              Call Desk
+              Email us
             </a>
           </div>
+          )}
 
           <div className="flex gap-2 w-full pt-2">
             <button
@@ -2014,7 +2017,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                           <div className="flex items-center gap-2 text-xs text-gray-500 mt-1">
                             <span className="font-semibold text-gray-800">{order.customerName}</span>
                             <span>•</span>
-                            <span>{order.customerPhone || '+91 98800 00000'}</span>
+                            <span>{order.customerPhone || 'Phone not provided'}</span>
                           </div>
                         </div>
 
@@ -2246,11 +2249,11 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
             <div className="flex items-center gap-2 overflow-x-auto pb-1">
               {[
                 { name: 'All', count: products.length },
-                { name: 'Beef & Steaks', count: products.filter(p => p.category === 'Beef & Steaks').length || 18 },
-                { name: 'Mutton & Lamb', count: products.filter(p => p.category === 'Mutton & Lamb').length || 12 },
-                { name: 'Chicken & Poultry', count: products.filter(p => p.category === 'Chicken & Poultry').length || 16 },
-                { name: 'Fish & Seafood', count: products.filter(p => p.category === 'Fish & Seafood').length || 10 },
-                { name: 'Eggs', count: products.filter(p => p.category === 'Eggs').length || 8 }
+                { name: 'Beef & Steaks', count: products.filter(p => p.category === 'Beef & Steaks').length },
+                { name: 'Mutton & Lamb', count: products.filter(p => p.category === 'Mutton & Lamb').length },
+                { name: 'Chicken & Poultry', count: products.filter(p => p.category === 'Chicken & Poultry').length },
+                { name: 'Fish & Seafood', count: products.filter(p => p.category === 'Fish & Seafood').length },
+                { name: 'Eggs', count: products.filter(p => p.category === 'Eggs').length }
               ].map(cat => (
                 <button
                   key={cat.name}

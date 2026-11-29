@@ -1,6 +1,7 @@
 import React, { useRef } from 'react';
 import { X } from 'lucide-react';
 import { useFocusTrap } from '../hooks/useFocusTrap';
+import { SUPPORT_EMAIL } from '../config/support';
 
 interface LegalModalProps {
   type: 'tos' | 'privacy' | null;
@@ -68,7 +69,7 @@ export const LegalModal: React.FC<LegalModalProps> = ({ type, onClose }) => {
               <strong>3. Payment Security:</strong> We do not store debit/credit card numbers or UPI PINs. Transactions are processed through RBI-licensed payment gateways.
             </p>
             <p>
-              <strong>4. Account Deletion & Rights:</strong> Under the Digital Personal Data Protection Act (DPDP), you can request complete erasure of your profile and address history by contacting support@brisketbox.in.
+              <strong>4. Account Deletion & Rights:</strong> Under the Digital Personal Data Protection Act (DPDP), you can request complete erasure of your profile and address history by contacting {SUPPORT_EMAIL || 'BrisketBox support through the Contact form'}.
             </p>
           </div>
         )}

@@ -92,7 +92,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     let disc = 0;
     if (matched.type === 'percentage') {
-      const calc = Math.round((subtotal * (matched.discountPercent || 10)) / 100);
+      const calc = Math.round((subtotal * (matched.discountPercent || 0)) / 100);
       disc = Math.min(calc, matched.maxDiscount || calc, subtotal);
     } else {
       disc = Math.min(matched.discount || 0, subtotal);

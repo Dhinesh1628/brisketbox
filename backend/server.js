@@ -112,6 +112,7 @@ validateProductionEnv();
 
 const app = express();
 const PORT = process.env.PORT || 5000;
+const RIDER_PAY_PER_DELIVERY = 50; // keep in sync with frontend/src/config/support.ts
 
 process.on('uncaughtException', (err) => {
   console.error('[Server Error: Uncaught Exception]:', err?.message || err);
@@ -1209,10 +1210,9 @@ app.get('/api/rider/me', authenticate, requireRole('rider'), async (req, res) =>
     });
 
     const deliveriesToday = deliveredToday.length;
-    const calculatedEarnings = deliveriesToday > 0 ? (deliveriesToday * 50 + 150) : 0;
-    const earningsToday = typeof req.user.earningsToday === 'number' && req.user.earningsToday > 0
-      ? Math.max(req.user.earningsToday, calculatedEarnings)
-      : calculatedEarnings;
+    // Flat pay per delivered order, worked out from today's deliveries (no hidden bonus, and no
+    // stale stored total carried over from earlier days).
+    const earningsToday = deliveriesToday * RIDER_PAY_PER_DELIVERY;
 
     safeRider.deliveriesToday = deliveriesToday;
     safeRider.totalDeliveries = deliveredOrders.length || req.user.totalDeliveries || 0;

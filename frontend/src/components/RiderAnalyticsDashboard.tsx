@@ -174,7 +174,7 @@ export const RiderAnalyticsDashboard: React.FC = () => {
               {demand.peakHours?.[0]?.label || '7 PM'} Peak
             </div>
             <div className="text-[10px] text-gray-500 mt-0.5">
-              Need {demand.summary?.ridersNeededAtPeak || 2} riders/hub
+              {demand.summary?.ridersNeededAtPeak != null ? `Need ${demand.summary.ridersNeededAtPeak} riders/hub` : 'Not enough data yet'}
             </div>
           </div>
 
@@ -383,7 +383,7 @@ export const RiderAnalyticsDashboard: React.FC = () => {
                     • <strong>Rider Check:</strong> Checked using good coolers only. Riders whose deliveries warm up even with good coolers are flagged for slow delivery or stops on the road.
                   </p>
                   <p>
-                    • <strong>Trip Duration:</strong> Extended transit trips had a <strong>{diagnosis.tripImpact?.longTripsBreachPct || 28.9}% failure rate</strong>, compared to only <strong>{diagnosis.tripImpact?.shortTripsBreachPct || 2.4}%</strong> for prompt transit.
+                    • <strong>Trip Duration:</strong> Extended transit trips had a <strong>{diagnosis.tripImpact?.longTripsBreachPct ?? '—'}% failure rate</strong>, compared to only <strong>{diagnosis.tripImpact?.shortTripsBreachPct ?? '—'}%</strong> for prompt transit.
                   </p>
                 </div>
               </div>
@@ -435,7 +435,7 @@ export const RiderAnalyticsDashboard: React.FC = () => {
             <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 p-4 shadow-2xs">
               <h4 className="font-extrabold text-gray-950 dark:text-white text-xs mb-3 flex items-center justify-between">
                 <span>Rider Cold-Chain Handling (Clean Boxes Only)</span>
-                <span className="text-[10px] text-gray-400">Fleet normal: {diagnosis.fleetNormalBreachRate || 7.4}%</span>
+                <span className="text-[10px] text-gray-400">Fleet normal: {diagnosis.fleetNormalBreachRate ?? '—'}%</span>
               </h4>
               <div className="space-y-2 max-h-[380px] overflow-y-auto pr-1">
                 {diagnosis.riders?.map((r: any) => (

@@ -1,5 +1,6 @@
 import type { Order } from '../types';
 import { getOrderDeliveryPin } from './pinHelper';
+import { SUPPORT_EMAIL } from '../config/support';
 
 export function generateAndPrintInvoice(order: Order) {
   const invoiceWindow = window.open('', '_blank', 'width=850,height=900');
@@ -71,8 +72,8 @@ export function generateAndPrintInvoice(order: Order) {
           <div class="party">
             <h4>Billed By:</h4>
             <strong>BrisketBox Fresh Meats & Seafood</strong><br>
-            Cold-Chain Operations & Delivery<br>
-            Support: concierge@brisketbox.in
+            Cold-Chain Operations & Delivery${SUPPORT_EMAIL ? `<br>
+            Support: ${SUPPORT_EMAIL}` : ''}
           </div>
           <div class="party">
             <h4>Billed To:</h4>
@@ -135,7 +136,7 @@ export function generateAndPrintInvoice(order: Order) {
               <span>₹${order.total || order.totalAmount}</span>
             </div>
             <div style="font-size: 10px; color: #64748b; margin-top: 4px;">
-              Payment Method: <strong>${order.paymentMethod || 'Razorpay Online'}</strong><br>
+              Payment Method: <strong>${order.paymentMethod || 'Not recorded'}</strong><br>
               ${order.razorpayPaymentId ? `Razorpay Payment ID: <strong>${order.razorpayPaymentId}</strong>` : ''}
             </div>
           </div>

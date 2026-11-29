@@ -43,6 +43,7 @@ import EnableNotificationsButton from '../components/EnableNotificationsButton';
 import OtpLoginForm from '../components/OtpLoginForm';
 import { useOrderEvents } from '../hooks/useOrderEvents';
 import { compressImageTo500KB } from '../utils/imageCompressor';
+import { SUPPORT_EMAIL, RIDER_PAY_PER_DELIVERY } from '../config/support';
 import type { Order } from '../types';
 
 interface RiderDeliveryPageProps {
@@ -67,8 +68,8 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
     password: '',
     address: `Bengaluru, ${REGION_CONFIG.city || 'Karnataka'}`,
     vehicleType: 'Electric 2-Wheeler (EV)',
-    vehicleNumber: 'KA-04-EV-',
-    licenseNumber: 'DL-042026',
+    vehicleNumber: '',
+    licenseNumber: '',
     licenseDocImage: '',
     rcDocImage: '',
     selfieImage: '',
@@ -793,7 +794,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
       }
       playOrderChime();
       setOrders(prev => prev.map(o => o.id === updated.id ? updated : o));
-      showNotification('✓ Verified Delivery! ₹50 credited to your shift earnings.');
+      showNotification(`✓ Verified Delivery! ₹${RIDER_PAY_PER_DELIVERY} added to your shift earnings.`);
       
       setTimeout(() => {
         setSelectedOrder(null);
@@ -1224,19 +1225,21 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
             </div>
           </div>
 
-          {/* Support Hotline */}
-          <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-left text-[11px] text-blue-900 w-full flex items-center justify-between">
-            <div>
-              <div className="font-bold">Need Help or Urgent Dispatch?</div>
-              <div className="text-blue-700">Hub Hotline: +91 80 4567 8900</div>
+          {/* Support contact (shown only when VITE_SUPPORT_EMAIL is configured) */}
+          {SUPPORT_EMAIL && (
+          <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-left text-[11px] text-blue-900 w-full flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <div className="font-bold">Need help with your application?</div>
+              <div className="text-blue-700 break-all">{SUPPORT_EMAIL}</div>
             </div>
             <a
-              href="tel:+918045678900"
-              className="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg text-xs"
+              href={`mailto:${SUPPORT_EMAIL}`}
+              className="shrink-0 px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg text-xs"
             >
-              Call Hub
+              Email us
             </a>
           </div>
+          )}
 
           <div className="flex gap-2 w-full pt-2">
             <button
@@ -1531,7 +1534,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                           </span>
                         </div>
                         <p className="text-xs text-slate-500 mt-0.5">
-                          {(ord.items || []).length} Pack(s) • ₹{ord.total} • {ord.paymentMethod || 'Prepaid'}
+                          {(ord.items || []).length} Pack(s) • ₹{ord.total} • {ord.paymentMethod || 'Payment not recorded'}
                         </p>
                       </div>
 
@@ -1737,7 +1740,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                         <div className="text-[11px] text-gray-400">{ord.customerName} • {ord.deliveryAddress.slice(0, 30)}...</div>
                       </div>
                       <div className="text-right">
-                        <span className="font-black text-emerald-600 block">+₹50</span>
+                        <span className="font-black text-emerald-600 block">+₹{RIDER_PAY_PER_DELIVERY}</span>
                         <span className="text-[10px] text-gray-500">Delivered</span>
                       </div>
                     </div>
@@ -1775,7 +1778,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                   <CheckCircle2 className="w-8 h-8" />
                 </div>
                 <h4 className="text-base font-black text-white">Delivery Verified & Complete!</h4>
-                <p className="text-xs text-slate-500">Cold box recorded. ₹50 added to your rider payout.</p>
+                <p className="text-xs text-slate-500">Cold box recorded.</p>
               </div>
             ) : (
               <div className="space-y-4">
@@ -2095,9 +2098,9 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
 
             {/* Payout Hero */}
             <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-center space-y-1">
-              <span className="text-[10px] text-emerald-800 uppercase font-black tracking-wider block">Estimated Partner Payout</span>
+              <span className="text-[10px] text-emerald-800 uppercase font-black tracking-wider block">Your Payout for This Delivery</span>
               <div className="text-3xl font-black font-mono text-emerald-700">
-                ₹{Math.max(50, Math.round((activeOffer.total || 500) * 0.1) + 25)}
+                ₹{RIDER_PAY_PER_DELIVERY}
               </div>
               <span className="text-[11px] font-bold text-slate-600 block">
                 {activeOffer.paymentMethod?.toLowerCase().includes('cod') ? 'Cash on Delivery Collection' : 'Prepaid Online Order'}

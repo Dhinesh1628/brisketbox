@@ -1,5 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { useFocusTrap } from '../hooks/useFocusTrap';
+import { SUPPORT_EMAIL, SUPPORT_PHONE } from '../config/support';
 import { 
   X, 
   Send, 
@@ -24,7 +25,7 @@ interface ContactModalProps {
 export const ContactModal: React.FC<ContactModalProps> = ({ isOpen, onClose, initialTopic }) => {
   const modalRef = useRef<HTMLDivElement>(null);
   useFocusTrap(isOpen, modalRef, onClose);
-  const supportPhone = import.meta.env.VITE_SUPPORT_PHONE || '';
+  const supportPhone = SUPPORT_PHONE;
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
@@ -58,11 +59,11 @@ export const ContactModal: React.FC<ContactModalProps> = ({ isOpen, onClose, ini
         message
       });
 
-      setTicketNumber(res.ticketId || `TKT-${Math.floor(10000 + Math.random() * 90000)}`);
+      if (!res.ticketId) throw new Error('Your message could not be saved. Please try again.');
+      setTicketNumber(res.ticketId);
     } catch (err: any) {
-      // Fallback ticket generator for offline / test resilience
-      const fallbackTicket = `TKT-${Math.floor(10000 + Math.random() * 90000)}`;
-      setTicketNumber(fallbackTicket);
+      // Never show a made-up ticket number: tell the customer it did not go through.
+      setError(err?.message || 'Your message could not be sent. Please try again.');
     } finally {
       setSubmitting(false);
     }
@@ -156,7 +157,8 @@ export const ContactModal: React.FC<ContactModalProps> = ({ isOpen, onClose, ini
           <form onSubmit={handleSubmit} className="space-y-4">
             
             {/* Quick Contact Chips Strip */}
-            <div className={`grid ${supportPhone ? 'grid-cols-2' : 'grid-cols-1'} gap-2 text-xs`}>
+            {(supportPhone || SUPPORT_EMAIL) && (
+            <div className={`grid ${supportPhone && SUPPORT_EMAIL ? 'grid-cols-2' : 'grid-cols-1'} gap-2 text-xs`}>
               {supportPhone && (
                 <a
                   href={`tel:${supportPhone}`}
@@ -170,17 +172,20 @@ export const ContactModal: React.FC<ContactModalProps> = ({ isOpen, onClose, ini
                 </a>
               )}
 
+              {SUPPORT_EMAIL && (
               <a
-                href="mailto:support@brisketbox.in"
+                href={`mailto:${SUPPORT_EMAIL}`}
                 className="p-2.5 rounded-xl bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 flex items-center gap-2 hover:border-[#d11243] transition"
               >
                 <Mail className="w-3.5 h-3.5 text-blue-500" />
                 <div>
-                  <span className="text-[10px] text-gray-400 block">Domain Email</span>
-                  <span className="font-bold text-gray-900 dark:text-gray-200">support@brisketbox.in</span>
+                  <span className="text-[10px] text-gray-400 block">Email</span>
+                  <span className="font-bold text-gray-900 dark:text-gray-200 break-all">{SUPPORT_EMAIL}</span>
                 </div>
               </a>
+              )}
             </div>
+            )}
 
             {/* Topic Selector */}
             <div className="space-y-1">
