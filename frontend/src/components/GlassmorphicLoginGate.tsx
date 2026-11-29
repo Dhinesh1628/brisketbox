@@ -2,6 +2,7 @@ import React, { useState, useRef } from 'react';
 import { User as UserIcon, Lock, Mail, Phone, MapPin, Eye, EyeOff, Sparkles, Shield, ArrowRight, Check } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { GoogleSignInButton } from './GoogleSignInButton';
+import OtpLoginForm from './OtpLoginForm';
 import { useFocusTrap } from '../hooks/useFocusTrap';
 
 interface GlassmorphicLoginGateProps {
@@ -387,7 +388,13 @@ export const GlassmorphicLoginGate: React.FC<GlassmorphicLoginGateProps> = ({
             />
           </div>
 
-
+          {/* Mobile OTP sign-in for customers. Renders nothing until SMS (MSG91) is configured on the
+              server; the first OTP login with a new number creates the customer account. */}
+          {roleHint !== 'admin' && (
+            <div className="mt-3">
+              <OtpLoginForm role="customer" tone="dark" onSuccess={() => { if (onCloseModal) onCloseModal(); }} />
+            </div>
+          )}
 
           {/* Toggle Register / Login Link (not shown on the staff-only admin login) */}
           {roleHint !== 'admin' && (
