@@ -33,7 +33,7 @@ import {
   Percent,
   Search,
   Filter,
-  DollarSign,
+  IndianRupee,
   TrendingUp,
   Phone,
   Bike,
@@ -1394,7 +1394,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                   : 'bg-white hover:bg-gray-100 text-gray-700 border border-gray-200'
               }`}
             >
-              <DollarSign className="w-4 h-4" />
+              <IndianRupee className="w-4 h-4" />
               <span>Earnings & Payouts</span>
             </button>
 
@@ -1594,7 +1594,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
               >
                 <div className="flex items-center justify-between">
                   <div className="w-9 h-9 rounded-lg bg-blue-100 flex items-center justify-center text-blue-700">
-                    <DollarSign className="w-5 h-5" />
+                    <IndianRupee className="w-5 h-5" />
                   </div>
                   <ArrowUpRight className="w-4 h-4 text-gray-400" />
                 </div>
@@ -2532,7 +2532,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                   disabled={isSubmittingPayout || (partnerStats ? partnerStats.netPayout <= 0 : netPayout <= 0)}
                   className="w-full py-3 bg-[#d11243] hover:bg-[#b80f3b] text-white rounded-xl text-xs font-bold transition cursor-pointer shadow-sm flex items-center justify-center gap-2 disabled:opacity-50"
                 >
-                  <DollarSign className="w-4 h-4" />
+                  <IndianRupee className="w-4 h-4" />
                   <span>{isSubmittingPayout ? 'Submitting…' : 'Request Payout'}</span>
                 </button>
 
@@ -2750,7 +2750,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
             partnerTab === 'earnings' ? 'text-[#d11243]' : 'text-gray-500 hover:text-black'
           }`}
         >
-          <DollarSign className="w-5 h-5" />
+          <IndianRupee className="w-5 h-5" />
           <span className="text-[10px] font-bold">Earnings</span>
         </button>
 

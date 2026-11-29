@@ -5,7 +5,7 @@ import {
   Trash2, 
   Search, 
   Filter, 
-  DollarSign, 
+  IndianRupee, 
   ShoppingBag, 
   Clock, 
   CheckCircle2, 
@@ -824,7 +824,7 @@ export const AdminDashboardPage: React.FC = () => {
             <div className="p-4 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl shadow-2xs space-y-1">
               <div className="flex items-center justify-between text-gray-500 dark:text-gray-400">
                 <span>Total Sales</span>
-                <DollarSign className="w-4 h-4 text-emerald-600" />
+                <IndianRupee className="w-4 h-4 text-emerald-600" />
               </div>
               <div className="text-2xl font-black text-gray-950 dark:text-white">
                 ₹{totalRevenue.toLocaleString('en-IN')}

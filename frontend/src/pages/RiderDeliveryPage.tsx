@@ -16,7 +16,7 @@ import {
   Package, 
   ChevronRight,
   Store,
-  DollarSign,
+  IndianRupee,
   Compass,
   ArrowLeft,
   Sparkles,
@@ -1491,7 +1491,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                 : 'border-transparent text-slate-500 hover:text-slate-800'
             }`}
           >
-            <DollarSign className="w-4 h-4" />
+            <IndianRupee className="w-4 h-4" />
             <span>Delivery History ({deliveredOrders.length})</span>
           </button>
         </div>

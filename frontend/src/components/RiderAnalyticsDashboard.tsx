@@ -4,7 +4,7 @@ import {
   Clock, 
   AlertTriangle, 
   CheckCircle2, 
-  DollarSign, 
+  IndianRupee, 
   MapPin, 
   ShieldCheck, 
   TrendingUp, 
@@ -155,7 +155,7 @@ export const RiderAnalyticsDashboard: React.FC = () => {
           <div className="p-3 bg-gray-50 dark:bg-slate-800/50 rounded-xl border border-gray-100 dark:border-slate-800">
             <div className="flex items-center justify-between text-gray-400 mb-1">
               <span className="text-[11px] font-medium">COD In Fleet Hand</span>
-              <DollarSign className="w-3.5 h-3.5 text-blue-500" />
+              <IndianRupee className="w-3.5 h-3.5 text-blue-500" />
             </div>
             <div className="text-lg font-black text-gray-900 dark:text-white">
               ₹{(overview.totalCodCashInHand || 0).toLocaleString('en-IN')}
@@ -257,7 +257,7 @@ export const RiderAnalyticsDashboard: React.FC = () => {
               : 'bg-white dark:bg-slate-900 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-slate-800 hover:bg-gray-50'
           }`}
         >
-          <DollarSign className="w-3.5 h-3.5" />
+          <IndianRupee className="w-3.5 h-3.5" />
           <span>4. Cash on Delivery (COD)</span>
         </button>
 
