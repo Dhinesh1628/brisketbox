@@ -331,8 +331,8 @@ test.describe('UX Polish & 3-Colour System Integrity', () => {
     const drawer = page.locator('div[role="dialog"][aria-label="Shopping Cart"]').first();
     await expect(drawer).toBeVisible();
 
-    // Check express chilled delivery banner is visible in cart
-    await expect(drawer.locator('text=Express Chilled Delivery').first()).toBeVisible();
+    // Cart shows the chilled-delivery banner (express is only chosen at checkout, so the cart doesn't claim it)
+    await expect(drawer.locator('text=Chilled delivery').first()).toBeVisible();
 
     // Click Continue to Checkout
     const checkoutBtn = drawer.locator('button:has-text("Continue")').first();
