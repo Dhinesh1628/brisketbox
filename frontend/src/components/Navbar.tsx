@@ -674,7 +674,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         <div className="flex items-center justify-between h-14 sm:h-16 gap-1.5 sm:gap-3 lg:gap-4">
           
           {/* Brand Logo & Location */}
-          <div className="flex items-center gap-1.5 sm:gap-3 lg:gap-4 min-w-0 shrink">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 lg:gap-4 shrink-0">
             <div 
               onClick={() => setCurrentTab('catalog')} 
               className="flex items-center cursor-pointer shrink-0 py-1"
@@ -682,23 +682,23 @@ export const Navbar: React.FC<NavbarProps> = ({
               <img 
                 src="/images/logo.webp" 
                 alt="BrisketBox - Freshness, Sealed with Flavour" 
-                className="h-7.5 sm:h-11 w-auto max-w-[145px] sm:max-w-[210px] object-contain hover:opacity-95 transition dark:hidden" 
+                className="h-7.5 sm:h-9 lg:h-10 w-auto max-w-[130px] sm:max-w-[170px] lg:max-w-[200px] object-contain hover:opacity-95 transition dark:hidden" 
               />
               <img 
                 src="/images/logo-dark.webp" 
                 alt="BrisketBox - Freshness, Sealed with Flavour" 
-                className="h-7.5 sm:h-11 w-auto max-w-[145px] sm:max-w-[210px] object-contain hover:opacity-95 transition hidden dark:block" 
+                className="h-7.5 sm:h-9 lg:h-10 w-auto max-w-[130px] sm:max-w-[170px] lg:max-w-[200px] object-contain hover:opacity-95 transition hidden dark:block" 
               />
             </div>
 
             {/* Location Selector Button (Visible on sm+ screens; on mobile it has a dedicated row below) */}
             <button
               onClick={onOpenLocationModal}
-              className="hidden sm:flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 h-9 sm:h-10 rounded-xl bg-white dark:bg-slate-800/90 border border-gray-200 dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-700 text-xs transition cursor-pointer text-left group shrink-0 sm:max-w-[260px] lg:max-w-[300px] shadow-2xs overflow-hidden"
+              className="hidden sm:flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 h-9 sm:h-10 rounded-xl bg-white dark:bg-slate-800/90 border border-gray-200 dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-700 text-xs transition cursor-pointer text-left group shrink-0 max-w-[170px] md:max-w-[210px] lg:max-w-[260px] xl:max-w-[300px] shadow-2xs overflow-hidden"
               title="Click to enter custom delivery address or detect location"
               type="button"
             >
-              <div className="w-5 h-5 sm:w-7 sm:h-7 rounded-lg bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 flex items-center justify-center group-hover:scale-105 transition-transform shrink-0">
+              <div className="w-5 h-5 sm:w-6 sm:h-6 lg:w-7 lg:h-7 rounded-lg bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 flex items-center justify-center group-hover:scale-105 transition-transform shrink-0">
                 <MapPin className="w-2.5 sm:w-3.5 h-2.5 sm:h-3.5" />
               </div>
               <div className="leading-tight overflow-hidden min-w-0 flex-1">
@@ -706,19 +706,19 @@ export const Navbar: React.FC<NavbarProps> = ({
                   <span className="font-extrabold text-gray-900 dark:text-white group-hover:text-black dark:group-hover:text-white transition-colors truncate text-xs">Delivering to {getLocationHeading()}</span>
                   <ChevronDown className="w-3 h-3 text-gray-400 group-hover:text-black dark:group-hover:text-white transition-transform group-hover:translate-y-0.5 shrink-0" />
                 </div>
-                <div className="hidden sm:flex items-center gap-1 mt-0.5">
-                  <span className="text-gray-500 dark:text-gray-400 font-medium truncate max-w-[80px] sm:max-w-[130px] lg:max-w-[160px] text-xs">
+                <div className="hidden md:flex items-center gap-1 mt-0.5">
+                  <span className="text-gray-500 dark:text-gray-400 font-medium truncate max-w-[70px] md:max-w-[95px] lg:max-w-[130px] xl:max-w-[160px] text-xs">
                     {getLocationSubtitle()}
                   </span>
-                  <span className="w-1 h-1 rounded-full bg-emerald-500 shrink-0" />
-                  <span className="text-xs text-emerald-700 dark:text-emerald-400 font-bold whitespace-nowrap shrink-0">Express Dispatch</span>
+                  <span className="w-1 h-1 rounded-full bg-emerald-500 shrink-0 hidden lg:inline-block" />
+                  <span className="text-xs text-emerald-700 dark:text-emerald-400 font-bold whitespace-nowrap shrink-0 hidden lg:inline-block">Express Dispatch</span>
                 </div>
               </div>
             </button>
           </div>
 
           {/* Swiggy-Grade Search Bar - Center Zone */}
-          <div ref={searchContainerRef} className="hidden sm:flex flex-1 min-w-[220px] max-w-xl mx-2 lg:mx-4 relative z-10">
+          <div ref={searchContainerRef} className="hidden sm:flex flex-1 min-w-[160px] md:min-w-[190px] lg:min-w-[220px] max-w-xl mx-1.5 sm:mx-2 lg:mx-4 relative z-10">
             <div className="relative w-full">
               <Search className={`w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none transition-colors z-10 ${
                 isSearchFocused ? 'text-neutral-900 dark:text-white' : 'text-gray-500 dark:text-gray-400'
@@ -764,7 +764,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             
             {/* Categories Flyout Menu */}
-            <div ref={categoriesDropdownRef} className="relative hidden md:block">
+            <div ref={categoriesDropdownRef} className="relative hidden lg:block">
               <button
                 type="button"
                 onClick={() => setCategoriesMenuOpen(!categoriesMenuOpen)}
