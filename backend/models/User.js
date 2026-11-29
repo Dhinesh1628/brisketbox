@@ -79,6 +79,11 @@ const userSchema = new mongoose.Schema({
   idDocType: { type: String, default: '' },
   assignedHub: { type: String, default: '' },
   isOnline: { type: Boolean, default: false },
+  // Partner shop store toggle: false = paused, dispatcher sends it no new orders
+  acceptingOrders: { type: Boolean, default: true },
+  // Rider's last reported GPS fix (was previously dropped by strict mode)
+  lastLocation: { type: mongoose.Schema.Types.Mixed, default: null },
+  lastLocationAt: { type: Date, default: null },
   rating: { type: Number, default: 4.9 },
   earningsToday: { type: Number, default: 0 },
   deliveriesToday: { type: Number, default: 0 },

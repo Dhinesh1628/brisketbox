@@ -190,6 +190,13 @@ const orderSchema = new mongoose.Schema({
   partnerDeclinedAt: { type: Date, default: null },
   partnerDeclineHistory: { type: [mongoose.Schema.Types.Mixed], default: [] },
   needsReassignment: { type: Boolean, default: false, index: true },
+  riderRejectHistory: { type: [mongoose.Schema.Types.Mixed], default: [] },
+  // Previously written by the server but dropped by strict mode:
+  riderAcceptedAt: { type: Date, default: null },
+  rejectionReason: { type: String, default: null },
+  declineReason: { type: String, default: null },
+  handoverPinVerified: { type: Boolean, default: false },
+  handoverTimestamp: { type: Date, default: null },
   weighedWeight: { type: Number, default: null },
   batchLotId: { type: String, default: null },
   sealTag: { type: String, default: null },
