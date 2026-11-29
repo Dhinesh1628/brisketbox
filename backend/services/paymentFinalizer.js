@@ -7,7 +7,7 @@ import { PaymentEvent } from '../models/PaymentEvent.js';
 import { CouponUsage } from '../models/CouponUsage.js';
 import { deductStock, releaseStock } from './stockService.js';
 import { creditWallet, debitWallet } from './walletService.js';
-import { assignFleetRiderForOrder } from '../dispatch.js';
+import { assignFleetRiderForOrder, assignPartnerForOrder } from '../dispatch.js';
 import { confirmDeliverySlotHold, releaseDeliverySlot } from './deliverySlotService.js';
 
 /**
@@ -259,6 +259,13 @@ export async function finalizePayment({
         claimed.riderId = riderInfo.riderId;
         claimed.riderName = riderInfo.riderName;
         claimed.deliveryExecutive = riderInfo.deliveryExecutive;
+        if (!claimed.partnerId) {
+          const partnerInfo = await assignPartnerForOrder(session);
+          claimed.partnerId = partnerInfo.partnerId;
+          claimed.partnerName = partnerInfo.partnerName;
+          claimed.partnerAssignedAt = partnerInfo.partnerAssignedAt;
+          claimed.needsReassignment = !partnerInfo.partnerId;
+        }
         claimed.coolerId = coolerInfo.coolerId || claimed.coolerId;
         claimed.coolerModel = coolerInfo.coolerModel || claimed.coolerModel;
         claimed.orderStatus = 'CONFIRMED';
@@ -414,6 +421,13 @@ export async function finalizePayment({
   order.riderId = riderInfo.riderId;
   order.riderName = riderInfo.riderName;
   order.deliveryExecutive = riderInfo.deliveryExecutive;
+  if (!order.partnerId) {
+    const partnerInfo = await assignPartnerForOrder();
+    order.partnerId = partnerInfo.partnerId;
+    order.partnerName = partnerInfo.partnerName;
+    order.partnerAssignedAt = partnerInfo.partnerAssignedAt;
+    order.needsReassignment = !partnerInfo.partnerId;
+  }
   order.coolerId = coolerInfo.coolerId || order.coolerId;
   order.coolerModel = coolerInfo.coolerModel || order.coolerModel;
   order.orderStatus = 'CONFIRMED';

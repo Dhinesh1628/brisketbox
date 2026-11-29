@@ -39,7 +39,7 @@ import fs from 'fs';
 import { fileURLToPath } from 'url';
 import { db } from './db.js';
 import { connectMongoDB, getMongoStatus } from './mongo.js';
-import { assignFleetRiderForOrder } from './dispatch.js';
+import { assignFleetRiderForOrder, assignPartnerForOrder } from './dispatch.js';
 import whatsappWebhookRouter from './routes/whatsappWebhook.js';
 import paymentsRouter from './routes/payments.js';
 import analyticsRouter from './routes/analytics.js';
@@ -711,6 +711,8 @@ app.post('/api/orders', authenticate, async (req, res) => {
   const now = new Date();
   const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
   const assignedRider = await assignFleetRiderForOrder();
+  // Auto-dispatch to an available partner shop (falls back to admin queue if none is accepting orders)
+  const assignedPartner = await assignPartnerForOrder();
 
   const order = {
     id: orderNumber,
@@ -736,11 +738,11 @@ app.post('/api/orders', authenticate, async (req, res) => {
     status: 'Preparing',
     orderStatus: 'CONFIRMED',
     lifecycleStatus: 'CONFIRMED',
-    partnerId: null,
-    partnerName: null,
-    partnerAssignedAt: null,
+    partnerId: assignedPartner.partnerId,
+    partnerName: assignedPartner.partnerName,
+    partnerAssignedAt: assignedPartner.partnerAssignedAt,
     partnerDeclineHistory: [],
-    needsReassignment: false,
+    needsReassignment: !assignedPartner.partnerId,
     paymentMethod: walletDeduction > 0 ? `Wallet (₹${walletDeduction}) + ${paymentMethod.toUpperCase()}` : paymentMethod,
     paymentStatus: netPayable === 0 ? 'PAID' : 'PENDING',
     coolerId: assignedCooler?.id || null,
@@ -1090,6 +1092,31 @@ app.patch('/api/rider/status', authenticate, requireRole('rider'), requireApprov
   const { online } = req.body;
   const updated = await updateUser(req.user.id, { online: !!online, isOnline: !!online });
   const { password: _, ...safeRider } = updated;
+
+  // Going online picks up the oldest run that is waiting for a rider (placed while nobody was
+  // available), skipping runs this rider already rejected. One run per toggle keeps load fair.
+  if (online) {
+    const waiting = (await findOrders({ orderStatus: { $in: ['CONFIRMED', 'PREPARING', 'READY_FOR_PICKUP'] } }))
+      .filter(o => !o.riderId && !(o.riderRejectHistory || []).some(h => h.riderId === req.user.id))
+      .sort((a, b) => new Date(a.createdAt || 0) - new Date(b.createdAt || 0));
+    const run = waiting[0];
+    if (run) {
+      const name = req.user.name || 'Delivery Partner';
+      await updateOrder(run.id, {
+        riderId: req.user.id,
+        riderFullName: name,
+        riderName: name.split(' ')[0],
+        riderPhone: req.user.phone || '',
+        riderVehicle: req.user.vehicleType
+          ? `${req.user.vehicleType}${req.user.vehicleNumber ? ` (${req.user.vehicleNumber})` : ''}`
+          : (req.user.vehicleNumber || null),
+        deliveryExecutive: name
+      });
+      broadcastEvent('order.assigned', { orderId: run.id, riderId: req.user.id, offerRiderId: req.user.id, partnerId: run.partnerId, userId: run.userId });
+      safeRider.pickedUpWaitingOrderId = run.id;
+    }
+  }
+
   res.json(safeRider);
 });
 
@@ -1254,19 +1281,43 @@ app.post('/api/rider/orders/:id/reject', authenticate, requireRole('rider'), req
     return res.status(400).json({ error: `Cannot reject order once picked up or in transit (current status: ${currentLifecycle})` });
   }
 
-  // Unassign rider so dispatcher can reassign to another rider
-  const updated = await updateOrder(order.id, {
-    riderId: null,
-    riderName: null,
-    riderFullName: null,
-    riderPhone: null,
-    riderVehicle: null,
+  // Offer the run to the next rider, never to one who already rejected it.
+  // Falls back to the admin dispatch queue when nobody else is available.
+  const rejectHistory = [
+    ...(Array.isArray(order.riderRejectHistory) ? order.riderRejectHistory : []),
+    { riderId: req.user.id, reason: req.body.reason || 'Declined or timed out by courier partner', at: new Date().toISOString() }
+  ];
+  const nextRider = await assignFleetRiderForOrder(null, {
+    excludeRiderIds: rejectHistory.map(h => h.riderId)
+  });
+  await updateOrder(order.id, {
+    riderId: nextRider.riderId,
+    riderName: nextRider.riderName,
+    riderFullName: nextRider.riderFullName,
+    riderPhone: nextRider.riderPhone,
+    riderVehicle: nextRider.riderVehicle,
+    deliveryExecutive: nextRider.deliveryExecutive,
     riderLocation: null,
+    riderAcceptedAt: null,
     assignedRider: null,
+    riderRejectHistory: rejectHistory,
     rejectionReason: req.body.reason || 'Declined or timed out by courier partner'
   });
-  broadcastEvent('order.assigned', { orderId: order.id, riderId: null, unassigned: true });
-  res.json({ success: true, message: 'Order offer rejected and returned to dispatch queue' });
+  broadcastEvent('order.assigned', {
+    orderId: order.id,
+    riderId: nextRider.riderId,
+    offerRiderId: nextRider.riderId,
+    unassigned: !nextRider.riderId,
+    partnerId: order.partnerId,
+    userId: order.userId
+  });
+  res.json({
+    success: true,
+    reassigned: Boolean(nextRider.riderId),
+    message: nextRider.riderId
+      ? 'Order offer rejected and offered to the next available rider'
+      : 'Order offer rejected and returned to dispatch queue'
+  });
 });
 
 app.post('/api/orders/:id/call', authenticate, requireRole('rider', 'partner', 'admin'), async (req, res) => {
@@ -1538,7 +1589,19 @@ app.get('/api/partner/me', authenticate, requireRole('partner'), (req, res) => {
   safePartner.fssaiDocId = req.user.fssaiDocId || '';
   safePartner.fssaiDocUrl = req.user.fssaiDocUrl || '';
   safePartner.approvalStatus = req.user.approvalStatus || 'approved';
+  safePartner.acceptingOrders = req.user.acceptingOrders !== false;
   res.json(safePartner);
+});
+
+// Store "Online / Paused" toggle. Paused shops receive no new auto-dispatched orders;
+// orders already assigned to them stay with them.
+app.patch('/api/partner/store-status', authenticate, requireRole('partner'), requireApproved, async (req, res) => {
+  const { acceptingOrders } = req.body || {};
+  if (typeof acceptingOrders !== 'boolean') {
+    return res.status(400).json({ error: 'acceptingOrders must be true or false' });
+  }
+  await updateUser(req.user.id, { acceptingOrders });
+  res.json({ success: true, acceptingOrders });
 });
 
 app.get('/api/partner/stats', authenticate, requireRole('partner'), requireApproved, async (req, res) => {
@@ -1897,13 +1960,17 @@ export async function autoDeclineStalePendingOrders(targetPartnerId = null) {
         console.error(`Failed to cancel order ${order.id} on timeout:`, err);
       }
     } else {
-      // Return order to admin dispatch queue for reassignment
+      // Offer the order to the next available shop (never one that already timed out on it).
+      // Only if no shop is available does it fall back to the admin dispatch queue.
+      const nextPartner = await assignPartnerForOrder(null, {
+        excludePartnerIds: history.map(h => h.partnerId)
+      });
       await updateOrder(order.id, {
-        partnerId: null,
-        partnerName: null,
-        partnerAssignedAt: null,
+        partnerId: nextPartner.partnerId,
+        partnerName: nextPartner.partnerName,
+        partnerAssignedAt: nextPartner.partnerAssignedAt,
         partnerDeclineHistory: history,
-        needsReassignment: true,
+        needsReassignment: !nextPartner.partnerId,
         declineReason: 'timeout_no_response',
         partnerDeclinedAt: new Date(now).toISOString()
       });
@@ -1912,12 +1979,19 @@ export async function autoDeclineStalePendingOrders(targetPartnerId = null) {
         orderId: order.id,
         status: order.orderStatus,
         lifecycleStatus: order.lifecycleStatus,
-        needsReassignment: true,
+        needsReassignment: !nextPartner.partnerId,
         previousPartnerId: currentPartnerId,
         partnerId: currentPartnerId,
         userId: order.userId,
         reason: 'timeout_no_response'
       });
+      if (nextPartner.partnerId) {
+        broadcastEvent('order.assigned', {
+          orderId: order.id,
+          partnerId: nextPartner.partnerId,
+          userId: order.userId
+        });
+      }
     }
   }
 }

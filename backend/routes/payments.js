@@ -1,4 +1,5 @@
 import express from 'express';
+import { assignFleetRiderForOrder, assignPartnerForOrder } from '../dispatch.js';
 import crypto from 'crypto';
 import Razorpay from 'razorpay';
 import mongoose from 'mongoose';
@@ -229,6 +230,7 @@ router.post('/create-order', async (req, res) => {
       }
 
       const assignedRider = await assignFleetRiderForOrder();
+      const assignedPartner = await assignPartnerForOrder();
       const order = await createOrderRecord({
         orderNumber,
         user,
@@ -255,6 +257,7 @@ router.post('/create-order', async (req, res) => {
         stockDeducted: true,
         walletDebited: true,
         assignedRider,
+        assignedPartner,
         guestToken
       });
 
@@ -309,6 +312,7 @@ router.post('/create-order', async (req, res) => {
       }
 
       const assignedRider = await assignFleetRiderForOrder();
+      const assignedPartner = await assignPartnerForOrder();
       const order = await createOrderRecord({
         orderNumber,
         user,
@@ -335,6 +339,7 @@ router.post('/create-order', async (req, res) => {
         stockDeducted: true,
         walletDebited: walletDeduction > 0,
         assignedRider,
+        assignedPartner,
         guestToken
       });
 
@@ -1024,38 +1029,6 @@ router.post('/refund-coldbox', authenticate, requireAdmin, async (req, res) => {
   }
 });
 
-// Helper functions for fleet assignment
-async function assignFleetRiderForOrder() {
-  const isMongo = mongoose.connection && mongoose.connection.readyState === 1;
-  let riders = [];
-  if (isMongo) {
-    riders = await User.find({ role: 'rider', approvalStatus: 'approved' }).lean();
-  } else {
-    riders = (db.get('users') || []).filter(u => u.role === 'rider' && u.approvalStatus === 'approved');
-  }
-
-  if (riders.length > 0) {
-    const selected = riders[0];
-    return {
-      riderId: selected.id,
-      riderName: selected.name ? selected.name.split(' ')[0] : 'Rider',
-      riderFullName: selected.name || 'Fleet Delivery Executive',
-      riderPhone: selected.phone || '',
-      riderVehicle: selected.vehicleType ? `${selected.vehicleType} (${selected.vehicleNumber || 'KA-04-EV'})` : 'EV 2-Wheeler',
-      deliveryExecutive: `${selected.name || 'Fleet Executive'}${selected.phone ? ` (${selected.phone})` : ''}`
-    };
-  }
-
-  return {
-    riderId: null,
-    riderName: null,
-    riderFullName: null,
-    riderPhone: null,
-    riderVehicle: null,
-    deliveryExecutive: null
-  };
-}
-
 async function createOrderRecord(params) {
   const {
     orderNumber,
@@ -1083,6 +1056,7 @@ async function createOrderRecord(params) {
     razorpayOrderId = '',
     amountInPaise = 0,
     assignedRider = null,
+    assignedPartner = null,
     stockDeducted = false,
     walletDebited = false,
     guestToken = null
@@ -1151,8 +1125,10 @@ async function createOrderRecord(params) {
     status: orderStatus === 'CONFIRMED' ? 'Order Confirmed' : 'Pending Payment',
     orderStatus: orderStatus || 'PENDING_PAYMENT',
     lifecycleStatus: orderStatus || 'PENDING_PAYMENT',
-    partnerId: null,
-    partnerName: null,
+    partnerId: assignedPartner?.partnerId || null,
+    partnerName: assignedPartner?.partnerName || null,
+    partnerAssignedAt: assignedPartner?.partnerAssignedAt || null,
+    needsReassignment: orderStatus === 'CONFIRMED' && !assignedPartner?.partnerId,
     paymentMethod,
     paymentStatus: paymentStatus || 'PENDING',
     razorpayOrderId,

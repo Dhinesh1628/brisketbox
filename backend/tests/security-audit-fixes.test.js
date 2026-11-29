@@ -837,9 +837,30 @@ describe('Security Audit & Production Hardening Test Suite', () => {
     assert.equal(validRejectRes.status, 200);
     assert.equal(validRejectRes.data.success, true);
 
+    // 4. The run is offered to another rider automatically, never back to the one who rejected it
     const orderAfterReject = db.findById('orders', testOrderId);
-    assert.equal(orderAfterReject.riderId, null);
+    assert.equal(validRejectRes.data.reassigned, true, 'another approved rider exists, so the run must be re-offered');
+    assert.ok(orderAfterReject.riderId, 'run must be offered to the next rider');
+    assert.notEqual(orderAfterReject.riderId, riderUser.id, 'must not be re-offered to the rejecting rider');
     assert.equal(orderAfterReject.rejectionReason, 'Vehicle puncture before pickup');
+    assert.deepEqual(orderAfterReject.riderRejectHistory.map(h => h.riderId), [riderUser.id]);
+
+    // 5. If every rider rejects, no rider is ever offered the run twice and it lands in the admin queue
+    const seen = new Set([riderUser.id]);
+    let current = db.findById('orders', testOrderId);
+    for (let guard = 0; current.riderId && guard < 50; guard++) {
+      assert.ok(!seen.has(current.riderId), `rider ${current.riderId} was offered the run twice`);
+      seen.add(current.riderId);
+      const nextRiderUser = db.findById('users', current.riderId);
+      const res = await request(`/api/rider/orders/${testOrderId}/reject`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${makeToken(nextRiderUser)}` },
+        body: { reason: 'Busy' }
+      });
+      assert.equal(res.status, 200);
+      current = db.findById('orders', testOrderId);
+    }
+    assert.equal(current.riderId, null, 'after all riders reject, the run returns to the dispatch queue');
 
     db.delete('orders', testOrderId);
     db.delete('users', otherRider.id);
@@ -1150,16 +1171,17 @@ describe('Security Audit & Production Hardening Test Suite', () => {
     assert.equal(unassignedBefore.orderStatus, 'CONFIRMED', 'Unassigned order must NOT be declined');
     assert.equal(unassignedBefore.partnerId, null);
 
-    // 4. Partner A loads its orders -> Partner A order returns to dispatch queue (reassignment)
+    // 4. Partner A loads its orders -> Partner A's stale order is offered to the next shop automatically
     const resA = await request('/api/partner/orders', {
       headers: { Authorization: `Bearer ${partnerToken}` }
     });
     assert.equal(resA.status, 200);
 
     const partnerAAfter = db.findById('orders', partnerAOrderId);
-    assert.equal(partnerAAfter.partnerId, null, 'partnerId cleared for reassignment');
-    assert.equal(partnerAAfter.partnerAssignedAt, null, 'partnerAssignedAt cleared for reassignment');
-    assert.equal(partnerAAfter.needsReassignment, true, 'needsReassignment set to true');
+    assert.ok(partnerAAfter.partnerId, 'order must be offered to another available shop');
+    assert.notEqual(partnerAAfter.partnerId, partnerUser.shopId, 'never re-offered to the shop that timed out');
+    assert.ok(partnerAAfter.partnerAssignedAt, 'new 3-minute window starts for the new shop');
+    assert.equal(partnerAAfter.needsReassignment, false, 'no admin action needed when another shop took it');
     assert.equal(partnerAAfter.orderStatus, 'CONFIRMED', 'Must NOT be cancelled on single shop timeout');
     assert.equal(partnerAAfter.stockDeducted, true, 'Stock must NOT be released on reassignment');
     assert.equal(Array.isArray(partnerAAfter.partnerDeclineHistory), true);
@@ -1258,13 +1280,19 @@ describe('Security Audit & Production Hardening Test Suite', () => {
       paidAt: new Date(now - 24 * 3600 * 1000).toISOString()
     });
 
+    // Pause every other shop so no one else can take it: it must fall back to the admin queue.
+    const otherShops = db.get('users').filter(u => u.role === 'partner' && u.id !== partnerUser.id && u.acceptingOrders !== false);
+    otherShops.forEach(u => db.update('users', u.id, { acceptingOrders: false }));
+
     await request('/api/partner/orders', {
       headers: { Authorization: `Bearer ${partnerToken}` }
     });
 
+    otherShops.forEach(u => db.update('users', u.id, { acceptingOrders: true }));
+
     const paidEarlyAfter = db.findById('orders', paidEarlyOrderId);
     assert.equal(paidEarlyAfter.orderStatus, 'CONFIRMED', 'Early-paid scheduled order must NOT be cancelled on first timeout');
-    assert.equal(paidEarlyAfter.needsReassignment, true, 'Early-paid scheduled order must return to dispatch queue');
+    assert.equal(paidEarlyAfter.needsReassignment, true, 'With no other shop accepting, order returns to dispatch queue');
     assert.equal(paidEarlyAfter.partnerId, null);
     assert.equal(paidEarlyAfter.paymentStatus, 'PAID', 'No refund on reassignment');
 
@@ -1275,5 +1303,107 @@ describe('Security Audit & Production Hardening Test Suite', () => {
     db.delete('orders', order3TimeoutsId);
     db.delete('orders', paidEarlyOrderId);
     db.delete('users', partnerUserB.id);
+  });
+
+  it('18. Auto-dispatch: store pause is persisted and a new COD order is routed to a live shop', async () => {
+    // Pause every shop except partnerUser, then pause partnerUser via the API.
+    const others = db.get('users').filter(u => u.role === 'partner' && u.id !== partnerUser.id && u.acceptingOrders !== false);
+    others.forEach(u => db.update('users', u.id, { acceptingOrders: false }));
+
+    try {
+      const bad = await request('/api/partner/store-status', {
+        method: 'PATCH', headers: { Authorization: `Bearer ${partnerToken}` }, body: { acceptingOrders: 'no' }
+      });
+      assert.equal(bad.status, 400);
+
+      const pause = await request('/api/partner/store-status', {
+        method: 'PATCH', headers: { Authorization: `Bearer ${partnerToken}` }, body: { acceptingOrders: false }
+      });
+      assert.equal(pause.status, 200);
+      assert.equal(db.findById('users', partnerUser.id).acceptingOrders, false, 'pause persisted server-side');
+
+      const me = await request('/api/partner/me', { headers: { Authorization: `Bearer ${partnerToken}` } });
+      assert.equal(me.data.acceptingOrders, false);
+
+      // Customers cannot toggle a shop
+      const forbidden = await request('/api/partner/store-status', {
+        method: 'PATCH', headers: { Authorization: `Bearer ${customerToken}` }, body: { acceptingOrders: true }
+      });
+      assert.equal(forbidden.status, 403);
+
+      // With every shop paused, a COD order goes to the admin dispatch queue
+      const placeOrder = () => request('/api/orders', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${customerToken}` },
+        body: { items: [{ productId: testProduct.id, quantity: 1 }], paymentMethod: 'cash', deliveryAddress: 'Dispatch test lane' }
+      });
+      const queued = await placeOrder();
+      assert.equal(queued.status, 201, JSON.stringify(queued.data));
+      const queuedOrder = db.findById('orders', (queued.data.order || queued.data).id);
+      assert.equal(queuedOrder.partnerId, null);
+      assert.equal(queuedOrder.needsReassignment, true);
+
+      // Shop goes live -> the next COD order is auto-assigned to it, no admin step needed
+      await request('/api/partner/store-status', {
+        method: 'PATCH', headers: { Authorization: `Bearer ${partnerToken}` }, body: { acceptingOrders: true }
+      });
+      const routed = await placeOrder();
+      assert.equal(routed.status, 201, JSON.stringify(routed.data));
+      const routedOrder = db.findById('orders', (routed.data.order || routed.data).id);
+      assert.equal(routedOrder.partnerId, partnerUser.shopId);
+      assert.ok(routedOrder.partnerAssignedAt);
+      assert.equal(routedOrder.needsReassignment, false);
+
+      // ...and it shows up in that shop's own order list
+      const list = await request('/api/partner/orders', { headers: { Authorization: `Bearer ${partnerToken}` } });
+      assert.ok(list.data.some(o => o.id === routedOrder.id), 'routed order visible to the shop');
+
+      db.delete('orders', queuedOrder.id);
+      db.delete('orders', routedOrder.id);
+    } finally {
+      others.forEach(u => db.update('users', u.id, { acceptingOrders: true }));
+      db.update('users', partnerUser.id, { acceptingOrders: true });
+    }
+  });
+
+  it('19. A rider going online picks up the oldest run waiting for a rider, never one they rejected', async () => {
+    const runId = Date.now().toString(36);
+    const now = Date.now();
+    const rejectedRun = { id: `wait_rej_${runId}`, userId: customerUser.id, partnerId: partnerUser.shopId, riderId: null,
+      orderStatus: 'CONFIRMED', lifecycleStatus: 'CONFIRMED', createdAt: new Date(now - 30 * 60000).toISOString(),
+      riderRejectHistory: [{ riderId: riderUser.id, reason: 'Busy', at: new Date(now - 20 * 60000).toISOString() }] };
+    const oldest = { id: `wait_old_${runId}`, userId: customerUser.id, partnerId: partnerUser.shopId, riderId: null,
+      orderStatus: 'PREPARING', lifecycleStatus: 'PREPARING', createdAt: new Date(now - 25 * 60000).toISOString() };
+    const newer = { id: `wait_new_${runId}`, userId: customerUser.id, partnerId: partnerUser.shopId, riderId: null,
+      orderStatus: 'CONFIRMED', lifecycleStatus: 'CONFIRMED', createdAt: new Date(now - 5 * 60000).toISOString() };
+    const cancelled = { id: `wait_cxl_${runId}`, userId: customerUser.id, riderId: null,
+      orderStatus: 'CANCELLED', lifecycleStatus: 'CANCELLED', createdAt: new Date(now - 60 * 60000).toISOString() };
+    [rejectedRun, oldest, newer, cancelled].forEach(o => db.insert('orders', o));
+    // Older waiting orders left by other tests must not interfere
+    const stale = db.get('orders').filter(o => !o.riderId && ['CONFIRMED', 'PREPARING', 'READY_FOR_PICKUP'].includes(o.orderStatus)
+      && ![rejectedRun.id, oldest.id, newer.id].includes(o.id));
+    stale.forEach(o => db.update('orders', o.id, { riderId: 'parked_for_test' }));
+
+    try {
+      const res = await request('/api/rider/status', {
+        method: 'PATCH', headers: { Authorization: `Bearer ${riderToken}` }, body: { online: true }
+      });
+      assert.equal(res.status, 200);
+      assert.equal(res.data.pickedUpWaitingOrderId, oldest.id);
+      assert.equal(db.findById('orders', oldest.id).riderId, riderUser.id);
+      assert.equal(db.findById('orders', rejectedRun.id).riderId, null, 'never re-offered a run the rider rejected');
+      assert.equal(db.findById('orders', newer.id).riderId, null, 'one run per toggle');
+      assert.equal(db.findById('orders', cancelled.id).riderId, null);
+
+      // Going offline assigns nothing
+      const off = await request('/api/rider/status', {
+        method: 'PATCH', headers: { Authorization: `Bearer ${riderToken}` }, body: { online: false }
+      });
+      assert.equal(off.data.pickedUpWaitingOrderId, undefined);
+      assert.equal(db.findById('orders', newer.id).riderId, null);
+    } finally {
+      stale.forEach(o => db.update('orders', o.id, { riderId: null }));
+      [rejectedRun, oldest, newer, cancelled].forEach(o => db.delete('orders', o.id));
+    }
   });
 });

@@ -797,6 +797,19 @@ export const api = {
     return res.json();
   },
 
+  async setPartnerStoreStatus(acceptingOrders: boolean): Promise<{ success: boolean; acceptingOrders: boolean }> {
+    const res = await fetch(`${API_BASE}/partner/store-status`, {
+      method: 'PATCH',
+      headers: getHeaders(),
+      body: JSON.stringify({ acceptingOrders })
+    });
+    if (!res.ok) {
+      const e = await res.json().catch(() => ({}));
+      throw new Error(e.error || 'Failed to update store status');
+    }
+    return res.json();
+  },
+
   async getPartnerProfile(): Promise<any> {
     const res = await fetch(`${API_BASE}/partner/me`, { headers: getHeaders() });
     if (!res.ok) throw new Error('Failed to fetch partner shop details');

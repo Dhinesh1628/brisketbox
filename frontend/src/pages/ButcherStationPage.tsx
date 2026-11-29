@@ -385,7 +385,10 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
       }
       if (Array.isArray(prodList)) setProducts(prodList);
       if (stats) setPartnerStats(stats);
-      if (profile) setPartnerProfile(profile);
+      if (profile) {
+        setPartnerProfile(profile);
+        if (typeof profile.acceptingOrders === 'boolean') setIsStoreOnline(profile.acceptingOrders);
+      }
     } catch (err) {
       console.error('Failed to load partner data:', err);
     } finally {
@@ -1209,9 +1212,16 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
             
             {/* Live Order Acceptance Master Toggle (Figma Node: 1165:763) */}
             <div 
-              onClick={() => {
-                setIsStoreOnline(!isStoreOnline);
-                showNotification(isStoreOnline ? 'Store paused from taking new orders.' : 'Store is now LIVE for customer orders!');
+              onClick={async () => {
+                const next = !isStoreOnline;
+                setIsStoreOnline(next);
+                try {
+                  await api.setPartnerStoreStatus(next);
+                  showNotification(next ? 'Store is now LIVE for customer orders!' : 'Store paused: no new orders will be sent to you.');
+                } catch (err: any) {
+                  setIsStoreOnline(!next);
+                  showNotification(`Could not update store status: ${err.message || 'network error'}`);
+                }
               }}
               className="bg-gray-50 hover:bg-gray-100 border border-gray-200 px-3 py-1.5 rounded-xl flex items-center gap-2 cursor-pointer transition select-none shadow-2xs"
             >
