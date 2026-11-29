@@ -485,7 +485,7 @@ export interface AdminMetrics {
   availableCoolers: number;
   pendingReturns: number;
   completedReturns: number;
-  coolerReturnRate: number;
-  coldChainCompliance: number;
+  coolerReturnRate: number | null;
+  coldChainCompliance: number | null;
   productsCount: number;
 }

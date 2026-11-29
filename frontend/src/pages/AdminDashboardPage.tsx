@@ -561,12 +561,21 @@ export const AdminDashboardPage: React.FC = () => {
   };
 
   // Metrics computation:
-  const totalRevenue = orders.reduce((sum, o) => sum + (o.paymentStatus === 'PAID' ? o.total : 0), 0) || (metrics?.totalRevenue || 148500);
-  const totalOrdersCount = orders.length || (metrics?.totalOrders || 142);
+  // All figures below come straight from the loaded orders/customers. No placeholder fallbacks:
+  // an empty store shows 0, never invented numbers.
+  const isCancelled = (o: Order) => (o.orderStatus || o.status || '').toUpperCase() === 'CANCELLED';
+  const paidOrders = orders.filter(o => o.paymentStatus === 'PAID' && !isCancelled(o));
+  const totalRevenue = paidOrders.reduce((sum, o) => sum + (Number(o.total) || 0), 0);
+  const totalOrdersCount = orders.length;
   const pendingOrdersCount = orders.filter(o => !['DELIVERED', 'CANCELLED'].includes((o.orderStatus || o.status || '').toUpperCase())).length;
   const completedOrdersCount = orders.filter(o => (o.orderStatus || o.status || '').toUpperCase() === 'DELIVERED').length;
-  const successfulPaymentsCount = orders.filter(o => o.paymentStatus === 'PAID').length || Math.max(1, totalOrdersCount - 2);
-  const totalCustomersCount = customers.length || new Set(orders.map(o => o.customerEmail || o.userId)).size || 86;
+  const successfulPaymentsCount = paidOrders.length;
+  const totalCustomersCount = customers.length;
+  const activeColdOrders = orders.filter(o => ['OUT_FOR_DELIVERY', 'ARRIVED', 'RIDER_ASSIGNED', 'PICKED_UP']
+    .includes((o.orderStatus || o.status || '').toUpperCase()));
+  const tempReadings = activeColdOrders.filter(o => typeof o.liveTemp === 'number');
+  const tempBreaches = tempReadings.filter(o => (o.liveTemp as number) < 0 || (o.liveTemp as number) > 4);
+  const activeColdBoxes = coolers.filter(c => c.status === 'with_customer' || c.status === 'assigned' || c.status === 'in_transit').length;
 
   // Filtered Orders
   const filteredOrders = orders.filter(o => {
@@ -616,7 +625,7 @@ export const AdminDashboardPage: React.FC = () => {
             </h1>
             <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/70 text-emerald-900 dark:text-emerald-300 text-[10px] font-black border border-emerald-300 dark:border-emerald-800 flex items-center gap-1">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-              100% Live Operations
+              Live data
             </span>
           </div>
           <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
@@ -802,7 +811,6 @@ export const AdminDashboardPage: React.FC = () => {
         >
           <Activity className="w-3.5 h-3.5 text-[#d11243] group-hover:text-white" />
           <span className="font-extrabold">Fleet Reports</span>
-          <span className="px-1.5 py-0.2 bg-emerald-500 text-white rounded text-[10px] font-black">5 Reports</span>
         </button>
       </div>
 
@@ -892,7 +900,7 @@ export const AdminDashboardPage: React.FC = () => {
                 {successfulPaymentsCount}
               </div>
               <span className="text-[10px] text-purple-700 dark:text-purple-400 block">
-                Verified via HMAC SHA256
+                Paid orders (not cancelled)
               </span>
             </div>
           </div>
@@ -902,13 +910,21 @@ export const AdminDashboardPage: React.FC = () => {
             <div className="p-5 bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 shadow-2xs space-y-2">
               <div className="flex items-center justify-between">
                 <span className="font-extrabold text-xs text-gray-900 dark:text-white">Cold Chain Fleet Health</span>
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 font-bold">
-                  On Schedule
+                <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${tempBreaches.length > 0
+                  ? 'bg-rose-50 dark:bg-rose-950 text-rose-700 dark:text-rose-300'
+                  : 'bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-gray-300'}`}>
+                  {activeColdOrders.length} on the road
                 </span>
               </div>
-              <div className="text-3xl font-black text-emerald-600 font-mono">Chilled</div>
+              <div className={`text-3xl font-black font-mono ${tempBreaches.length > 0 ? 'text-rose-600' : tempReadings.length > 0 ? 'text-emerald-600' : 'text-gray-400'}`}>
+                {tempReadings.length === 0
+                  ? 'No readings'
+                  : tempBreaches.length > 0 ? `${tempBreaches.length} out of range` : 'All in range'}
+              </div>
               <p className="text-[11px] text-gray-500 dark:text-gray-400">
-                All active packages within cold chain standard.
+                {tempReadings.length === 0
+                  ? 'No live temperature readings from active deliveries yet.'
+                  : `${tempReadings.length} active deliver${tempReadings.length === 1 ? 'y' : 'ies'} reporting temperature.`}
               </p>
             </div>
 
@@ -920,10 +936,10 @@ export const AdminDashboardPage: React.FC = () => {
                 </span>
               </div>
               <div className="text-3xl font-black text-gray-900 dark:text-white font-mono">
-                {coolers.filter(c => c.status === 'with_customer' || c.status === 'assigned' || c.status === 'in_transit').length || 18} Units
+                {activeColdBoxes} Units
               </div>
               <p className="text-[11px] text-gray-500 dark:text-gray-400">
-                Chilled insulated boxes in transit with active customer deliveries.
+                {activeColdBoxes === 0 ? 'No cold boxes out with customers right now.' : 'Insulated cold boxes currently out with customers.'}
               </p>
             </div>
 

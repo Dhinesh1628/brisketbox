@@ -3912,8 +3912,14 @@ app.get('/api/admin/metrics', authenticate, requireAdmin, async (req, res) => {
     availableCoolers: coolers.filter(c => c.status === 'available').length,
     pendingReturns: returns.filter(r => r.status !== 'refunded').length,
     completedReturns,
-    coolerReturnRate: 96,
-    coldChainCompliance: 99.6,
+    // Real figures only; null when there is no data yet.
+    coolerReturnRate: returns.length > 0 ? Math.round((completedReturns / returns.length) * 100) : null,
+    coldChainCompliance: (() => {
+      const logged = orders.filter(o => Array.isArray(o.tempLog) && o.tempLog.length > 0);
+      if (logged.length === 0) return null;
+      const ok = logged.filter(o => o.tempLog.every(t => t.temp >= 0 && t.temp <= 4)).length;
+      return Number(((ok / logged.length) * 100).toFixed(1));
+    })(),
     productsCount: products.length
   });
 });
