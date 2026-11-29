@@ -39,6 +39,7 @@ import { api } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { REGION_CONFIG } from '../config/region';
 import { RiderDeliveryMap } from '../components/RiderDeliveryMap';
+import EnableNotificationsButton from '../components/EnableNotificationsButton';
 import { useOrderEvents } from '../hooks/useOrderEvents';
 import { compressImageTo500KB } from '../utils/imageCompressor';
 import type { Order } from '../types';
@@ -1284,6 +1285,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
           </div>
 
           <div className="flex items-center gap-2">
+            <EnableNotificationsButton className="hidden sm:inline-flex" />
             {/* Audio Dispatch Chime Toggle */}
             <button
               onClick={() => {
@@ -1529,7 +1531,9 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                       <RiderDeliveryMap
                         riderCoords={currentCoords}
                         customerAddress={ord.deliveryAddress}
-                        shopName={ord.partnerName || 'BrisketBox Partner Station'}
+                        customerCoords={ord.addressDetails?.lat != null ? { lat: Number(ord.addressDetails.lat), lng: Number(ord.addressDetails.lng) } : null}
+                        shopName={ord.partnerName || 'Partner shop'}
+                        riderLabel="You"
                         className="h-44 w-full rounded-xl overflow-hidden border border-slate-200 shadow-2xs"
                       />
                     </div>

@@ -1,0 +1,173 @@
+import mongoose from 'mongoose';
+import * as webpush from 'web-push';
+import { PushSubscription } from '../models/PushSubscription.js';
+import { User } from '../models/User.js';
+import { db } from '../db.js';
+
+/**
+ * Web Push notifications (works with the browser tab closed).
+ * Enabled only when VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY are set; otherwise every call is a no-op.
+ * Generate keys once with:  npx web-push generate-vapid-keys
+ */
+const PUBLIC_KEY = process.env.VAPID_PUBLIC_KEY || '';
+const PRIVATE_KEY = process.env.VAPID_PRIVATE_KEY || '';
+const SUBJECT = process.env.VAPID_SUBJECT || 'mailto:support@brisketbox.app';
+
+let enabled = false;
+if (PUBLIC_KEY && PRIVATE_KEY) {
+  try {
+    webpush.setVapidDetails(SUBJECT, PUBLIC_KEY, PRIVATE_KEY);
+    enabled = true;
+  } catch (err) {
+    console.warn('[Push] Invalid VAPID configuration, push disabled:', err.message);
+  }
+}
+
+let publicKey = PUBLIC_KEY;
+export const isPushEnabled = () => enabled;
+export const getPushPublicKey = () => (enabled ? publicKey : null);
+
+// Test hook: lets tests capture sends without a real push service.
+let sender = (sub, payload) => webpush.sendNotification(sub, payload, { TTL: 300 });
+export function __setPushSenderForTests(fn, { forceEnabled = true, testPublicKey = 'test-public-key' } = {}) {
+  sender = fn;
+  enabled = forceEnabled;
+  publicKey = forceEnabled ? (PUBLIC_KEY || testPublicKey) : PUBLIC_KEY;
+}
+
+const isMongo = () => Boolean(mongoose.connection && mongoose.connection.readyState === 1);
+const memSubs = []; // in-memory fallback (local dev / tests without Mongo)
+
+export async function saveSubscription(user, sub, userAgent = '') {
+  if (!sub || typeof sub.endpoint !== 'string' || !sub.endpoint.startsWith('https://') ||
+      !sub.keys || typeof sub.keys.p256dh !== 'string' || typeof sub.keys.auth !== 'string') {
+    const err = new Error('Invalid push subscription');
+    err.statusCode = 400;
+    throw err;
+  }
+  const doc = { userId: user.id, role: user.role, endpoint: sub.endpoint, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth }, userAgent: String(userAgent).slice(0, 200) };
+  if (isMongo()) {
+    // Re-subscribing from the same browser (or a browser that changed user) re-points the endpoint.
+    await PushSubscription.findOneAndUpdate({ endpoint: sub.endpoint }, { $set: doc }, { upsert: true });
+  } else {
+    const i = memSubs.findIndex(s => s.endpoint === sub.endpoint);
+    if (i >= 0) memSubs[i] = doc; else memSubs.push(doc);
+  }
+}
+
+export async function removeSubscription(userId, endpoint) {
+  if (isMongo()) await PushSubscription.deleteOne({ userId, endpoint });
+  else {
+    const i = memSubs.findIndex(s => s.userId === userId && s.endpoint === endpoint);
+    if (i >= 0) memSubs.splice(i, 1);
+  }
+}
+
+async function subsForUsers(userIds) {
+  if (userIds.length === 0) return [];
+  if (isMongo()) return PushSubscription.find({ userId: { $in: userIds } }).lean();
+  return memSubs.filter(s => userIds.includes(s.userId));
+}
+
+async function dropEndpoint(endpoint) {
+  if (isMongo()) await PushSubscription.deleteOne({ endpoint });
+  else {
+    const i = memSubs.findIndex(s => s.endpoint === endpoint);
+    if (i >= 0) memSubs.splice(i, 1);
+  }
+}
+
+// Keep the serverless function alive until sends finish (Vercel freezes it after the response).
+async function keepAlive(promise) {
+  try {
+    const { waitUntil } = await import('@vercel/functions');
+    waitUntil(promise);
+  } catch {
+    // Not on Vercel: the Node process stays up anyway.
+  }
+  return promise;
+}
+
+/** Send one notification to every device of the given users. Never throws. */
+export function pushToUsers(userIds, { title, body, url = '/', tag }) {
+  const ids = [...new Set((userIds || []).filter(Boolean))];
+  if (!enabled || ids.length === 0) return Promise.resolve(0);
+  const payload = JSON.stringify({ title, body, url, tag });
+  const work = (async () => {
+    let sent = 0;
+    const subs = await subsForUsers(ids);
+    await Promise.all(subs.map(async (s) => {
+      try {
+        await sender({ endpoint: s.endpoint, keys: s.keys }, payload);
+        sent++;
+      } catch (err) {
+        // 404/410: the browser revoked the subscription; forget it.
+        if (err && (err.statusCode === 404 || err.statusCode === 410)) await dropEndpoint(s.endpoint).catch(() => {});
+        else console.warn('[Push] send failed:', err?.statusCode || err?.message);
+      }
+    }));
+    return sent;
+  })().catch(err => { console.warn('[Push] error:', err.message); return 0; });
+  return keepAlive(work);
+}
+
+/** Users who operate a partner shop key (orders store partnerId = shopId || user id). */
+async function partnerUserIds(partnerId) {
+  if (!partnerId) return [];
+  if (isMongo()) {
+    const users = await User.find({ role: 'partner', $or: [{ shopId: partnerId }, { id: partnerId }] }, { id: 1 }).lean();
+    return users.map(u => u.id);
+  }
+  return (db.get('users') || []).filter(u => u.role === 'partner' && (u.shopId === partnerId || u.id === partnerId)).map(u => u.id);
+}
+
+const orderRef = (order) => order.orderNumber || order.id;
+
+/** New order for a shop: they have 3 minutes to accept. */
+export async function notifyPartnerNewOrder(order) {
+  if (!enabled || !order?.partnerId) return 0;
+  return pushToUsers(await partnerUserIds(order.partnerId), {
+    title: 'New order received',
+    body: `Order #${orderRef(order)}: accept within 3 minutes or it moves to another shop.`,
+    url: '/partner',
+    tag: `partner-order-${order.id}`
+  });
+}
+
+/** New delivery run offered to a rider. */
+export function notifyRiderNewRun(order) {
+  if (!order?.riderId) return Promise.resolve(0);
+  return pushToUsers([order.riderId], {
+    title: 'New delivery run',
+    body: `Order #${orderRef(order)} is assigned to you. Open the app to accept.`,
+    url: '/rider',
+    tag: `rider-run-${order.id}`
+  });
+}
+
+const CUSTOMER_MESSAGES = {
+  PREPARING: ['Your order is being prepared', 'The butcher has started cutting and packing your order.'],
+  READY_FOR_PICKUP: ['Packed and ready', 'Your order is sealed in its cold box and waiting for the rider.'],
+  OUT_FOR_DELIVERY: ['Out for delivery', 'Your rider is on the way. Keep your delivery PIN ready.'],
+  ARRIVED: ['Rider has arrived', 'Your rider is at your door. Share your delivery PIN to receive the order.'],
+  DELIVERED: ['Delivered', 'Enjoy your order! Thank you for choosing BrisketBox.'],
+  CANCELLED: ['Order cancelled', 'Your order was cancelled. Any payment will be refunded as per policy.'],
+  RETURNED_TO_HUB: ['Delivery attempt failed', 'We could not reach you. Contact support to reschedule.']
+};
+
+/** Order stage change for the customer. Unknown stages are ignored (no noise). */
+export function notifyCustomerStatus(order, stage) {
+  const msg = CUSTOMER_MESSAGES[String(stage || '').toUpperCase()];
+  if (!msg || !order?.userId) return Promise.resolve(0);
+  return pushToUsers([order.userId], {
+    title: msg[0],
+    body: `Order #${orderRef(order)}: ${msg[1]}`,
+    url: '/tracking',
+    tag: `order-${order.id}`
+  });
+}
+
+/** Called wherever an order is (re)dispatched: tells the assigned shop and rider. */
+export function notifyOrderDispatched(order) {
+  return Promise.all([notifyPartnerNewOrder(order), notifyRiderNewRun(order)]).catch(() => {});
+}

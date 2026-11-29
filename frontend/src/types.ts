@@ -26,9 +26,12 @@ export interface User {
   selfieImage?: string;
   fssaiDocImage?: string;
   online?: boolean;
+  isOnline?: boolean;
+  acceptingOrders?: boolean;
+  rating?: number | null;
+  ratingCount?: number;
   earningsToday?: number;
   deliveriesToday?: number;
-  rating?: number;
   fssaiNumber?: string;
   phone?: string;
   city?: string;
@@ -145,6 +148,8 @@ export interface AddressDetails {
   state?: string;
   pincode?: string;
   instructions?: string;
+  lat?: number;
+  lng?: number;
 }
 
 export interface DeliveryAddress {
@@ -278,7 +283,9 @@ export interface Order {
     lat: number;
     lng: number;
     heading?: number;
-  };
+    speed?: number;
+    timestamp?: string;
+  } | null;
   cashCollected?: number;
   itemPrepList?: Array<{
     productId: string;

@@ -929,6 +929,45 @@ export const api = {
   },
 
   // --- ADMIN PORTAL MANAGEMENT ---
+  // --- WEB PUSH NOTIFICATIONS ---
+  async getPushPublicKey(): Promise<{ enabled: boolean; publicKey: string | null }> {
+    const res = await fetch(`${API_BASE}/push/public-key`);
+    if (!res.ok) return { enabled: false, publicKey: null };
+    return res.json();
+  },
+
+  async subscribePush(subscription: PushSubscriptionJSON): Promise<void> {
+    const res = await fetch(`${API_BASE}/push/subscribe`, {
+      method: 'POST',
+      headers: getHeaders(),
+      body: JSON.stringify({ subscription })
+    });
+    if (!res.ok) {
+      const e = await res.json().catch(() => ({}));
+      throw new Error(e.error || 'Failed to enable notifications');
+    }
+  },
+
+  async unsubscribePush(endpoint: string): Promise<void> {
+    await fetch(`${API_BASE}/push/unsubscribe`, {
+      method: 'POST',
+      headers: getHeaders(),
+      body: JSON.stringify({ endpoint })
+    });
+  },
+
+  async getUserDocuments(userId: string): Promise<any[]> {
+    const res = await fetch(`${API_BASE}/admin/users/${encodeURIComponent(userId)}/documents`, { headers: getHeaders() });
+    if (!res.ok) throw new Error('Failed to load documents');
+    return res.json();
+  },
+
+  async getUserDocument(userId: string, docId: string): Promise<{ data: string }> {
+    const res = await fetch(`${API_BASE}/admin/users/${encodeURIComponent(userId)}/documents/${encodeURIComponent(docId)}`, { headers: getHeaders() });
+    if (!res.ok) throw new Error('Failed to load document');
+    return res.json();
+  },
+
   async getAdminRiders(): Promise<any[]> {
     const res = await fetch(`${API_BASE}/admin/riders`, { headers: getHeaders() });
     if (!res.ok) throw new Error('Failed to fetch riders list');

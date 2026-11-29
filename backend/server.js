@@ -40,6 +40,7 @@ import { fileURLToPath } from 'url';
 import { db } from './db.js';
 import { connectMongoDB, getMongoStatus } from './mongo.js';
 import { assignFleetRiderForOrder, assignPartnerForOrder } from './dispatch.js';
+import { getPushPublicKey, saveSubscription, removeSubscription, notifyCustomerStatus, notifyOrderDispatched, notifyPartnerNewOrder, notifyRiderNewRun } from './services/pushService.js';
 import whatsappWebhookRouter from './routes/whatsappWebhook.js';
 import paymentsRouter from './routes/payments.js';
 import analyticsRouter from './routes/analytics.js';
@@ -134,6 +135,12 @@ function sanitizePayloadForBroadcast(payload) {
 export function broadcastEvent(eventType, rawPayload) {
   const payload = sanitizePayloadForBroadcast(rawPayload);
   const message = `event: ${eventType}\ndata: ${JSON.stringify(payload)}\n\n`;
+
+  // Push notification to the customer on stage changes (works with the tab closed).
+  if ((eventType === 'order.status_changed' || eventType === 'order.cancelled') && payload && payload.userId) {
+    const stage = eventType === 'order.cancelled' ? 'CANCELLED' : (payload.lifecycleStatus || payload.status);
+    notifyCustomerStatus({ id: payload.orderId, orderNumber: payload.orderNumber, userId: payload.userId }, stage);
+  }
 
   for (const client of sseClients) {
     try {
@@ -775,6 +782,7 @@ app.post('/api/orders', authenticate, async (req, res) => {
   };
 
   await createOrder(order);
+  notifyOrderDispatched(order);
   broadcastEvent('order.created', {
     orderId: order.id,
     userId: order.userId,
@@ -837,6 +845,14 @@ function sanitizeOrderForUser(order, user) {
   }
   if (isAssignedRider && pickupCode) {
     safeOrder.pickupCode = pickupCode;
+  }
+
+  // Rider privacy: customers see the rider's live position only while their order is on the road.
+  if (user && user.role === 'customer') {
+    const stage = String(raw.lifecycleStatus || raw.orderStatus || '').toUpperCase();
+    if (stage !== 'OUT_FOR_DELIVERY' && stage !== 'ARRIVED') {
+      safeOrder.riderLocation = null;
+    }
   }
 
   return {
@@ -986,7 +1002,8 @@ app.post('/api/rider/register', authLimiter, async (req, res) => {
       online: false,
       earningsToday: 0,
       deliveriesToday: 0,
-      rating: 4.9,
+      rating: null,
+      ratingCount: 0,
       createdAt: new Date().toISOString()
     };
 
@@ -1081,7 +1098,9 @@ app.get('/api/rider/me', authenticate, requireRole('rider'), async (req, res) =>
     safeRider.deliveriesToday = deliveriesToday;
     safeRider.totalDeliveries = deliveredOrders.length || req.user.totalDeliveries || 0;
     safeRider.earningsToday = earningsToday;
-    safeRider.rating = req.user.rating || 4.9;
+    // Only show a rating backed by real customer ratings; otherwise the app shows "New rider".
+    safeRider.ratingCount = req.user.ratingCount || 0;
+    safeRider.rating = safeRider.ratingCount > 0 ? req.user.rating : null;
   } catch (err) {
     // Keep safeRider as is if query fails
   }
@@ -1247,7 +1266,15 @@ app.patch('/api/rider/orders/:id/lifecycle', authenticate, requireRole('rider'),
   }
 
   const updatedOrder = await updateOrder(order.id, updates);
-  broadcastEvent('order.status_changed', { orderId: order.id, status: targetOrderStatus, lifecycleStatus });
+  broadcastEvent('order.status_changed', {
+    orderId: order.id,
+    orderNumber: order.orderNumber,
+    status: targetOrderStatus,
+    lifecycleStatus,
+    userId: order.userId,
+    partnerId: order.partnerId,
+    riderId: order.riderId
+  });
   res.json(sanitizeOrderForUser(updatedOrder, req.user));
 });
 
@@ -1261,7 +1288,8 @@ app.post('/api/rider/orders/:id/accept', authenticate, requireRole('rider'), req
   const updated = await updateOrder(order.id, {
     riderAcceptedAt: new Date().toISOString()
   });
-  broadcastEvent('order.status_changed', { orderId: order.id, status: order.orderStatus, acceptedBy: req.user.id });
+  // Rider accepting a run is not a customer-facing stage change, so no userId (no customer push).
+  broadcastEvent('order.status_changed', { orderId: order.id, status: order.orderStatus, acceptedBy: req.user.id, riderId: req.user.id, partnerId: order.partnerId });
   res.json({ success: true, message: 'Order offer accepted', order: sanitizeOrderForUser(updated, req.user) });
 });
 
@@ -1303,6 +1331,7 @@ app.post('/api/rider/orders/:id/reject', authenticate, requireRole('rider'), req
     riderRejectHistory: rejectHistory,
     rejectionReason: req.body.reason || 'Declined or timed out by courier partner'
   });
+  if (nextRider.riderId) notifyRiderNewRun({ ...order, riderId: nextRider.riderId });
   broadcastEvent('order.assigned', {
     orderId: order.id,
     riderId: nextRider.riderId,
@@ -1384,6 +1413,29 @@ app.post('/api/orders/:id/call', authenticate, requireRole('rider', 'partner', '
     virtualBridge: `tel:+918047192800,${order.orderNumber || order.id.slice(-4)}`,
     callLoggedAt: callLogEntry.timestamp
   });
+});
+
+// --- Web Push subscriptions ---
+app.get('/api/push/public-key', (req, res) => {
+  const key = getPushPublicKey();
+  res.json({ enabled: Boolean(key), publicKey: key });
+});
+
+app.post('/api/push/subscribe', authenticate, async (req, res) => {
+  if (!getPushPublicKey()) return res.status(503).json({ error: 'Push notifications are not configured on this server.' });
+  try {
+    await saveSubscription(req.user, req.body?.subscription, req.headers['user-agent'] || '');
+    res.status(201).json({ success: true });
+  } catch (err) {
+    res.status(err.statusCode || 500).json({ error: err.message || 'Failed to save subscription' });
+  }
+});
+
+app.post('/api/push/unsubscribe', authenticate, async (req, res) => {
+  const endpoint = req.body?.endpoint;
+  if (typeof endpoint !== 'string') return res.status(400).json({ error: 'endpoint is required' });
+  await removeSubscription(req.user.id, endpoint);
+  res.json({ success: true });
 });
 
 app.get('/api/events', authenticate, (req, res) => {
@@ -1986,6 +2038,7 @@ export async function autoDeclineStalePendingOrders(targetPartnerId = null) {
         reason: 'timeout_no_response'
       });
       if (nextPartner.partnerId) {
+        notifyPartnerNewOrder({ ...order, partnerId: nextPartner.partnerId });
         broadcastEvent('order.assigned', {
           orderId: order.id,
           partnerId: nextPartner.partnerId,
@@ -2222,7 +2275,11 @@ app.patch('/api/partner/orders/:id/status', authenticate, requireRole('partner')
 
 app.get('/api/admin/users/:id/documents', authenticate, requireAdmin, async (req, res) => {
   const docs = await findUserDocuments({ userId: req.params.id });
-  res.json(docs);
+  // List metadata only; the (large) image data is fetched per document on demand.
+  res.json(docs.map(({ data, _id, __v, ...meta }) => ({
+    ...meta,
+    mimeType: typeof data === 'string' && data.startsWith('data:') ? data.slice(5, data.indexOf(';')) : (meta.contentType || 'image/jpeg')
+  })));
 });
 
 app.get('/api/admin/users/:id/documents/:docId', authenticate, requireAdmin, async (req, res) => {
@@ -2281,11 +2338,11 @@ app.patch('/api/admin/orders/:id/assign', authenticate, requireAdmin, async (req
       updates.riderName = rider.name.split(' ')[0];
       updates.riderFullName = rider.name;
       updates.riderPhone = rider.phone;
-      updates.riderVehicle = rider.vehicleType ? `${rider.vehicleType} (${rider.vehicleNumber || ''})` : 'EV 2-Wheeler';
-      updates.deliveryExecutive = `${rider.name} (${rider.phone || ''})`;
-      updates.lifecycleStatus = 'RIDER_ASSIGNED';
-      updates.orderStatus = 'OUT_FOR_DELIVERY';
-      updates.status = 'Out for Delivery';
+      updates.riderVehicle = rider.vehicleType ? `${rider.vehicleType}${rider.vehicleNumber ? ` (${rider.vehicleNumber})` : ''}` : (rider.vehicleNumber || null);
+      updates.deliveryExecutive = `${rider.name}${rider.phone ? ` (${rider.phone})` : ''}`;
+      updates.riderAcceptedAt = null;
+      // Assigning a rider does not move the order forward: the shop still prepares and hands over,
+      // and the rider marks pickup. (Previously this jumped straight to OUT_FOR_DELIVERY.)
       updates.lifecycleTimestamps = {
         ...(order.lifecycleTimestamps || {}),
         assignedAt: new Date().toISOString()
@@ -2309,6 +2366,8 @@ app.patch('/api/admin/orders/:id/assign', authenticate, requireAdmin, async (req
   }
 
   const updatedOrder = await updateOrder(order.id, updates);
+  if (updates.riderId && updates.riderId !== order.riderId) notifyRiderNewRun(updatedOrder);
+  if (updates.partnerId && updates.partnerId !== order.partnerId) notifyPartnerNewOrder(updatedOrder);
   res.json(updatedOrder);
 });
 

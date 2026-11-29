@@ -222,7 +222,9 @@ describe('Live Security Hotfix & Access Control Suite', () => {
       'POST /api/contact',
       'POST /api/iot/coldchain-ping',
       'GET /api/coupons/active',
-      'GET /api/delivery/slots'
+      'GET /api/delivery/slots',
+      // VAPID public key: by design public (the browser needs it to create a push subscription)
+      'GET /api/push/public-key'
     ]);
 
     it('fails if any route other than the explicit public list works without login', async () => {

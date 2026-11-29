@@ -2,136 +2,106 @@ import React, { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 
+type LatLng = { lat: number; lng: number };
+
 interface RiderDeliveryMapProps {
-  riderCoords: { lat: number; lng: number };
-  shopCoords?: { lat: number; lng: number };
-  customerCoords?: { lat: number; lng: number };
+  riderCoords: LatLng;
+  /** Only drawn when known. Never substitute a guessed location. */
+  shopCoords?: LatLng | null;
+  customerCoords?: LatLng | null;
   shopName?: string;
   customerAddress?: string;
+  /** Popup text for the rider marker, e.g. "You" in the rider app, the rider's name for customers. */
+  riderLabel?: string;
   className?: string;
 }
 
+const isValid = (c?: LatLng | null): c is LatLng =>
+  !!c && Number.isFinite(c.lat) && Number.isFinite(c.lng) && !(c.lat === 0 && c.lng === 0);
+
+// Popup content is HTML; anything user-supplied (addresses, shop names) must be escaped.
+const esc = (s: string) =>
+  s.replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch] as string));
+
+const dotIcon = (bg: string, glow: string, emoji: string, size: number) => L.divIcon({
+  className: 'custom-map-icon',
+  html: `<div style="background-color:${bg};width:${size}px;height:${size}px;border-radius:50%;display:flex;align-items:center;justify-content:center;box-shadow:0 0 10px ${glow};border:2px solid white;"><span style="font-size:${Math.round(size / 2)}px;">${emoji}</span></div>`,
+  iconSize: [size, size],
+  iconAnchor: [size / 2, size / 2]
+});
+
 export const RiderDeliveryMap: React.FC<RiderDeliveryMapProps> = ({
   riderCoords,
-  shopCoords = { lat: 12.9784, lng: 77.6408 },
-  customerCoords = { lat: 12.9698, lng: 77.6499 },
-  shopName = 'BrisketBox Hub Station',
-  customerAddress = 'Customer Destination',
+  shopCoords,
+  customerCoords,
+  shopName = 'Partner shop',
+  customerAddress = 'Delivery address',
+  riderLabel = 'Rider',
   className = 'h-64 w-full rounded-2xl overflow-hidden'
 }) => {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<L.Map | null>(null);
   const riderMarkerRef = useRef<L.Marker | null>(null);
+  const hasFitRef = useRef(false);
 
   useEffect(() => {
     if (!mapContainerRef.current) return;
 
-    // Fix default marker icon assets for Leaflet in Vite
-    delete (L.Icon.Default.prototype as any)._getIconUrl;
-    L.Icon.Default.mergeOptions({
-      iconRetinaUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png',
-      iconUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',
-      shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
-    });
-
-    // Custom DivIcons for crisp delivery app visuals
-    const riderIcon = L.divIcon({
-      className: 'custom-rider-icon',
-      html: `
-        <div style="background-color: #0284c7; width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 10px rgba(2, 132, 199, 0.6); border: 2px solid white;">
-          <span style="font-size: 16px;">🛵</span>
-        </div>
-      `,
-      iconSize: [32, 32],
-      iconAnchor: [16, 16]
-    });
-
-    const shopIcon = L.divIcon({
-      className: 'custom-shop-icon',
-      html: `
-        <div style="background-color: #d11243; width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 8px rgba(209, 18, 67, 0.5); border: 2px solid white;">
-          <span style="font-size: 14px;">🥩</span>
-        </div>
-      `,
-      iconSize: [30, 30],
-      iconAnchor: [15, 15]
-    });
-
-    const customerIcon = L.divIcon({
-      className: 'custom-customer-icon',
-      html: `
-        <div style="background-color: #059669; width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 8px rgba(5, 150, 105, 0.5); border: 2px solid white;">
-          <span style="font-size: 14px;">📍</span>
-        </div>
-      `,
-      iconSize: [30, 30],
-      iconAnchor: [15, 15]
-    });
-
-    // Initialize Map instance
-    const centerLat = (riderCoords.lat + customerCoords.lat) / 2;
-    const centerLng = (riderCoords.lng + customerCoords.lng) / 2;
-
     const map = L.map(mapContainerRef.current, {
-      center: [centerLat, centerLng],
-      zoom: 14,
+      center: isValid(riderCoords) ? [riderCoords.lat, riderCoords.lng] : [20.59, 78.96],
+      zoom: isValid(riderCoords) ? 15 : 4,
       zoomControl: false
     });
     mapInstanceRef.current = map;
 
-    // Standard OpenStreetMap tiles (No API key needed)
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '&copy; OpenStreetMap contributors',
       maxZoom: 19
     }).addTo(map);
 
-    // Shop Marker
-    L.marker([shopCoords.lat, shopCoords.lng], { icon: shopIcon })
+    const points: L.LatLngExpression[] = [];
+
+    if (isValid(shopCoords)) {
+      L.marker([shopCoords.lat, shopCoords.lng], { icon: dotIcon('#d11243', 'rgba(209,18,67,0.5)', '🥩', 30) })
+        .addTo(map)
+        .bindPopup(`<b>${esc(shopName)}</b><br/>Pickup`);
+      points.push([shopCoords.lat, shopCoords.lng]);
+    }
+    if (isValid(customerCoords)) {
+      L.marker([customerCoords.lat, customerCoords.lng], { icon: dotIcon('#059669', 'rgba(5,150,105,0.5)', '📍', 30) })
+        .addTo(map)
+        .bindPopup(`<b>Delivery</b><br/>${esc(customerAddress)}`);
+      points.push([customerCoords.lat, customerCoords.lng]);
+    }
+
+    const riderStart: L.LatLngExpression = isValid(riderCoords) ? [riderCoords.lat, riderCoords.lng] : [20.59, 78.96];
+    riderMarkerRef.current = L.marker(riderStart, { icon: dotIcon('#0284c7', 'rgba(2,132,199,0.6)', '🛵', 32) })
       .addTo(map)
-      .bindPopup(`<b>${shopName}</b><br/>Pickup Hub`);
+      .bindPopup(`<b>${esc(riderLabel)}</b>`);
 
-    // Customer Marker
-    L.marker([customerCoords.lat, customerCoords.lng], { icon: customerIcon })
-      .addTo(map)
-      .bindPopup(`<b>Customer Delivery</b><br/>${customerAddress}`);
-
-    // Rider Marker
-    const riderMarker = L.marker([riderCoords.lat, riderCoords.lng], { icon: riderIcon })
-      .addTo(map)
-      .bindPopup('<b>You (Rider Live)</b>');
-    riderMarkerRef.current = riderMarker;
-
-    // Route Polyline
-    const routePoints: L.LatLngExpression[] = [
-      [riderCoords.lat, riderCoords.lng],
-      [shopCoords.lat, shopCoords.lng],
-      [customerCoords.lat, customerCoords.lng]
-    ];
-    L.polyline(routePoints, {
-      color: '#0284c7',
-      weight: 3,
-      dashArray: '6, 8',
-      opacity: 0.85
-    }).addTo(map);
-
-    // Fit bounds nicely
-    const bounds = L.latLngBounds([
-      [riderCoords.lat, riderCoords.lng],
-      [shopCoords.lat, shopCoords.lng],
-      [customerCoords.lat, customerCoords.lng]
-    ]);
-    map.fitBounds(bounds, { padding: [35, 35] });
+    if (isValid(riderCoords) && points.length > 0) {
+      map.fitBounds(L.latLngBounds([[riderCoords.lat, riderCoords.lng], ...points]), { padding: [35, 35], maxZoom: 16 });
+      hasFitRef.current = true;
+    }
 
     return () => {
       map.remove();
       mapInstanceRef.current = null;
+      riderMarkerRef.current = null;
+      hasFitRef.current = false;
     };
+    // Markers for shop/customer are static for the life of a delivery; rider position updates below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Update rider marker position dynamically when GPS coordinates stream
+  // Move the rider marker as new GPS fixes arrive; recentre if the map started without a fix.
   useEffect(() => {
-    if (riderMarkerRef.current && riderCoords.lat && riderCoords.lng) {
-      riderMarkerRef.current.setLatLng([riderCoords.lat, riderCoords.lng]);
+    const map = mapInstanceRef.current;
+    if (!map || !riderMarkerRef.current || !isValid(riderCoords)) return;
+    riderMarkerRef.current.setLatLng([riderCoords.lat, riderCoords.lng]);
+    if (!hasFitRef.current) {
+      map.setView([riderCoords.lat, riderCoords.lng], 15);
+      hasFitRef.current = true;
     }
   }, [riderCoords.lat, riderCoords.lng]);
 
@@ -139,7 +109,7 @@ export const RiderDeliveryMap: React.FC<RiderDeliveryMapProps> = ({
     <div className={`relative ${className}`}>
       <div ref={mapContainerRef} className="w-full h-full z-0" />
       <div className="absolute top-2 right-2 bg-white/90 backdrop-blur-xs px-2 py-1 rounded-md text-[10px] font-bold text-slate-700 shadow-xs z-10">
-        OpenStreetMap Live
+        Live location
       </div>
     </div>
   );

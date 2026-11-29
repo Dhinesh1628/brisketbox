@@ -30,6 +30,7 @@
     "partner-app:web": "npm --prefix apps/partner-app run web"
   },
   "dependencies": {
+    "@vercel/functions": "^3.12.0",
     "bcryptjs": "^3.0.3",
     "cors": "^2.8.5",
     "dotenv": "^17.3.1",
@@ -41,7 +42,8 @@
     "mongoose": "^9.11.4",
     "puppeteer-core": "^25.16.0",
     "razorpay": "^2.9.8",
-    "uuid": "^11.1.0"
+    "uuid": "^11.1.0",
+    "web-push": "^4.0.0"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",

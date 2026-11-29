@@ -1,5 +1,6 @@
 import express from 'express';
 import { assignFleetRiderForOrder, assignPartnerForOrder } from '../dispatch.js';
+import { notifyOrderDispatched } from '../services/pushService.js';
 import crypto from 'crypto';
 import Razorpay from 'razorpay';
 import mongoose from 'mongoose';
@@ -260,6 +261,7 @@ router.post('/create-order', async (req, res) => {
         assignedPartner,
         guestToken
       });
+      notifyOrderDispatched(order);
 
       return res.status(201).json({
         success: true,
@@ -342,6 +344,7 @@ router.post('/create-order', async (req, res) => {
         assignedPartner,
         guestToken
       });
+      notifyOrderDispatched(order);
 
       return res.status(201).json({
         success: true,

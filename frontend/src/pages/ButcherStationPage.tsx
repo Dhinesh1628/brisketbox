@@ -52,6 +52,7 @@ import { api } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { REGION_CONFIG } from '../config/region';
 import { useOrderEvents } from '../hooks/useOrderEvents';
+import EnableNotificationsButton from '../components/EnableNotificationsButton';
 import { compressImageTo500KB } from '../utils/imageCompressor';
 import type { Order, Product } from '../types';
 
@@ -1209,6 +1210,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
 
           {/* Quick Header Controls */}
           <div className="flex items-center gap-2 shrink-0">
+            <EnableNotificationsButton className="hidden md:inline-flex" />
             
             {/* Live Order Acceptance Master Toggle (Figma Node: 1165:763) */}
             <div 

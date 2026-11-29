@@ -44,6 +44,7 @@ import { getOrderDeliveryPin } from '../utils/pinHelper';
 import { ColdBoxScannerModal } from '../components/ColdBoxScannerModal';
 import { CoolerHealthChecker } from '../components/CoolerHealthChecker';
 import { RiderAnalyticsDashboard } from '../components/RiderAnalyticsDashboard';
+import AdminDocumentsModal from '../components/AdminDocumentsModal';
 
 export const AdminDashboardPage: React.FC = () => {
   const { user } = useAuth();
@@ -55,6 +56,7 @@ export const AdminDashboardPage: React.FC = () => {
   const [products, setProducts] = useState<Product[]>([]);
   const [customers, setCustomers] = useState<User[]>([]);
   const [adminRiders, setAdminRiders] = useState<User[]>([]);
+  const [docsFor, setDocsFor] = useState<{ id: string; name: string } | null>(null);
   const [adminPartners, setAdminPartners] = useState<User[]>([]);
   const [actionNotice, setActionNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -245,10 +247,7 @@ export const AdminDashboardPage: React.FC = () => {
         riderPhone: rider ? rider.phone : o.riderPhone,
         riderVehicle: rider?.vehicleType ? `${rider.vehicleType} (${rider.vehicleNumber || ''})` : o.riderVehicle,
         deliveryExecutive: riderDisplay, 
-        coolerId: assignedCoolerId || o.coolerId,
-        orderStatus: 'RIDER_ASSIGNED',
-        lifecycleStatus: 'RIDER_ASSIGNED',
-        status: 'Rider Assigned'
+        coolerId: assignedCoolerId || o.coolerId
       } : o));
       setOrderToAssignCourier(null);
     } catch (err: any) {
@@ -1999,7 +1998,7 @@ export const AdminDashboardPage: React.FC = () => {
                           <td className="py-3 px-4">
                             <div className="font-extrabold text-gray-950 dark:text-white flex items-center gap-1.5">
                               <span>{r.name}</span>
-                              {r.online && (
+                              {(r.isOnline || r.online) && (
                                 <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" title="Online & Ready" />
                               )}
                             </div>
@@ -2007,14 +2006,14 @@ export const AdminDashboardPage: React.FC = () => {
                           </td>
                           <td className="py-3 px-4">
                             <div>{r.phone || '—'}</div>
-                            <div className="text-gray-400 text-[10px]">{r.city || 'Bengaluru'}</div>
+                            <div className="text-gray-400 text-[10px]">{r.city || '—'}</div>
                           </td>
                           <td className="py-3 px-4">
-                            <div className="font-bold">{r.vehicleType || 'Electric 2-Wheeler'}</div>
-                            <div className="text-gray-400 font-mono text-[10px]">{r.vehicleNumber || 'KA-04-EV-TEMP'}</div>
+                            <div className="font-bold">{r.vehicleType || 'Not provided'}</div>
+                            <div className="text-gray-400 font-mono text-[10px]">{r.vehicleNumber || '—'}</div>
                           </td>
                           <td className="py-3 px-4 font-mono text-[11px]">
-                            {r.licenseNumber || 'DL-TEMP-PENDING'}
+                            {r.licenseNumber || <span className="text-rose-600 font-sans font-bold">Not provided</span>}
                           </td>
                           <td className="py-3 px-4">
                             <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${
@@ -2029,6 +2028,12 @@ export const AdminDashboardPage: React.FC = () => {
                           </td>
                           <td className="py-3 px-4 text-right">
                             <div className="flex items-center justify-end gap-1.5">
+                              <button
+                                onClick={() => setDocsFor({ id: r.id, name: r.name })}
+                                className="px-2.5 py-1 bg-sky-50 dark:bg-sky-950 hover:bg-sky-100 dark:hover:bg-sky-900 text-sky-800 dark:text-sky-300 border border-sky-200 dark:border-sky-800 rounded-lg font-bold text-[11px] cursor-pointer"
+                              >
+                                Documents
+                              </button>
                               {isPending && (
                                 <>
                                   <button
@@ -2140,11 +2145,11 @@ export const AdminDashboardPage: React.FC = () => {
                             <div className="text-gray-400 text-[10px]">{p.phone || p.email}</div>
                           </td>
                           <td className="py-3 px-4">
-                            <div className="max-w-xs truncate">{p.address || 'Bengaluru Central'}</div>
-                            <div className="text-gray-400 text-[10px]">{p.city || 'Bengaluru'}</div>
+                            <div className="max-w-xs truncate">{p.address || '—'}</div>
+                            <div className="text-gray-400 text-[10px]">{p.city || '—'}</div>
                           </td>
                           <td className="py-3 px-4 font-mono text-[11px]">
-                            {p.fssaiNumber || 'Unassigned'}
+                            {p.fssaiNumber || <span className="text-rose-600 font-sans font-bold">Not provided</span>}
                           </td>
                           <td className="py-3 px-4">
                             <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${
@@ -2159,6 +2164,12 @@ export const AdminDashboardPage: React.FC = () => {
                           </td>
                           <td className="py-3 px-4 text-right">
                             <div className="flex items-center justify-end gap-1.5">
+                              <button
+                                onClick={() => setDocsFor({ id: p.id, name: p.shopName || p.name })}
+                                className="px-2.5 py-1 bg-sky-50 dark:bg-sky-950 hover:bg-sky-100 dark:hover:bg-sky-900 text-sky-800 dark:text-sky-300 border border-sky-200 dark:border-sky-800 rounded-lg font-bold text-[11px] cursor-pointer"
+                              >
+                                Documents
+                              </button>
                               {isPending && (
                                 <>
                                   <button
@@ -2864,6 +2875,10 @@ export const AdminDashboardPage: React.FC = () => {
           await loadAllData();
         }}
       />
+
+      {docsFor && (
+        <AdminDocumentsModal userId={docsFor.id} userName={docsFor.name} onClose={() => setDocsFor(null)} />
+      )}
 
     </div>
   );

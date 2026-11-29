@@ -537,7 +537,7 @@ const MainApp: React.FC = () => {
                     onClick={() => handleTabChange('rider')} 
                     className="min-h-[44px] flex items-center py-2 px-1 text-gray-700 dark:text-gray-300 hover:text-black dark:hover:text-white cursor-pointer focus-visible:ring-2 focus-visible:ring-neutral-400"
                   >
-                    Fleet Rider Partner App
+                    Become a Delivery Rider (Sign up / Login)
                   </button>
                 </li>
                 <li>
@@ -545,7 +545,7 @@ const MainApp: React.FC = () => {
                     onClick={() => handleTabChange('butcher')} 
                     className="min-h-[44px] flex items-center py-2 px-1 text-gray-700 dark:text-gray-300 hover:text-black dark:hover:text-white cursor-pointer focus-visible:ring-2 focus-visible:ring-neutral-400"
                   >
-                    Master Butcher Station & KDS
+                    Register Your Butcher Shop (Partner Login)
                   </button>
                 </li>
                 <li>

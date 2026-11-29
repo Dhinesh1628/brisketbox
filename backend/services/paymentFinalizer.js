@@ -8,6 +8,7 @@ import { CouponUsage } from '../models/CouponUsage.js';
 import { deductStock, releaseStock } from './stockService.js';
 import { creditWallet, debitWallet } from './walletService.js';
 import { assignFleetRiderForOrder, assignPartnerForOrder } from '../dispatch.js';
+import { notifyOrderDispatched } from './pushService.js';
 import { confirmDeliverySlotHold, releaseDeliverySlot } from './deliverySlotService.js';
 
 /**
@@ -294,6 +295,8 @@ export async function finalizePayment({
         };
       }
 
+      // Transaction committed: tell the newly assigned shop and rider (never on duplicate webhooks).
+      if (!alreadyPaid && finalOrder) notifyOrderDispatched(finalOrder);
       return { success: true, order: finalOrder, alreadyPaid };
     } catch (txErr) {
       if (txErr.message && txErr.message.includes('Insufficient stock')) {
@@ -443,6 +446,7 @@ export async function finalizePayment({
   }
 
   db.update('orders', order.id, order);
+  notifyOrderDispatched(order);
   return { success: true, order };
 }
 

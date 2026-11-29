@@ -1,4 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, lazy, Suspense } from 'react';
+
+// Leaflet is only needed while an order is on the road; keep it out of the tracking page's main chunk.
+const RiderDeliveryMap = lazy(() => import('../components/RiderDeliveryMap').then(m => ({ default: m.RiderDeliveryMap })));
 import { 
   RefreshCw, 
   MapPin, 
@@ -20,6 +23,7 @@ import { api } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { generateAndPrintInvoice } from '../utils/invoiceGenerator';
 import { getOrderDeliveryPin } from '../utils/pinHelper';
+import EnableNotificationsButton from '../components/EnableNotificationsButton';
 
 interface OrderTrackingPageProps {
   onNavigateToReturns: () => void;
@@ -574,6 +578,45 @@ export const OrderTrackingPage: React.FC<OrderTrackingPageProps> = ({ onNavigate
               </span>
             </div>
           </div>
+
+          {/* Opt-in push alerts for this customer's order updates (hidden if unsupported/unconfigured) */}
+          <div className="flex justify-end">
+            <EnableNotificationsButton />
+          </div>
+
+          {/* Live rider location while the order is on the road (real GPS only; hidden otherwise) */}
+          {(() => {
+            const stage = String(currentOrder.lifecycleStatus || currentOrder.orderStatus || '').toUpperCase();
+            const loc = currentOrder.riderLocation;
+            const onTheRoad = stage === 'OUT_FOR_DELIVERY' || stage === 'ARRIVED';
+            if (!onTheRoad || !loc || !Number.isFinite(loc.lat) || !Number.isFinite(loc.lng)) return null;
+            const updatedAt = loc.timestamp ? new Date(loc.timestamp) : null;
+            const ageMin = updatedAt ? Math.floor((Date.now() - updatedAt.getTime()) / 60000) : null;
+            return (
+              <div className="bg-white dark:bg-slate-900 p-3 rounded-3xl border border-gray-200 dark:border-slate-800 shadow-sm space-y-2">
+                <div className="flex items-center justify-between px-1">
+                  <span className="text-[10px] text-gray-400 uppercase font-black tracking-wider">Your rider is on the way</span>
+                  {updatedAt && (
+                    <span className={`text-[10px] font-bold ${ageMin !== null && ageMin >= 3 ? 'text-amber-600' : 'text-emerald-600'}`}>
+                      {ageMin !== null && ageMin >= 3 ? `Last seen ${ageMin} min ago` : 'Live'}
+                    </span>
+                  )}
+                </div>
+                <Suspense fallback={<div className="h-56 rounded-2xl bg-gray-100 dark:bg-slate-800 animate-pulse" />}>
+                  <RiderDeliveryMap
+                    key={currentOrder.id}
+                    riderCoords={{ lat: loc.lat, lng: loc.lng }}
+                    customerCoords={currentOrder.addressDetails?.lat != null && currentOrder.addressDetails?.lng != null
+                      ? { lat: Number(currentOrder.addressDetails.lat), lng: Number(currentOrder.addressDetails.lng) }
+                      : null}
+                    customerAddress={currentOrder.deliveryAddress}
+                    riderLabel={currentOrder.assignedRider?.fullName || currentOrder.riderFullName || 'Your rider'}
+                    className="h-56 w-full rounded-2xl overflow-hidden"
+                  />
+                </Suspense>
+              </div>
+            );
+          })()}
 
           {/* Delivery Partner Details (Only Real Assigned Data) */}
           <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-3xl border border-gray-200 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">

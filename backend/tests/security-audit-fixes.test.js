@@ -587,7 +587,9 @@ describe('Security Audit & Production Hardening Test Suite', () => {
     });
     assert.equal(riderMeRes.status, 200);
     assert.equal(typeof riderMeRes.data.earningsToday, 'number');
-    assert.equal(typeof riderMeRes.data.rating, 'number');
+    // No customer ratings yet -> no rating shown (never an invented default like 4.9)
+    assert.equal(riderMeRes.data.ratingCount, 0);
+    assert.equal(riderMeRes.data.rating, null);
   });
 
   it('11. Phase 3 Real-time & Delivery UX: SSE events, masked call logging, rider offer accept/reject, returned-to-hub', async () => {
@@ -720,7 +722,13 @@ describe('Security Audit & Production Hardening Test Suite', () => {
     assert.ok(Array.isArray(adminRiderDocsRes.data));
     assert.equal(adminRiderDocsRes.data.length, 3);
     const dlDoc = adminRiderDocsRes.data.find(d => d.docType === 'licenseDoc');
-    assert.equal(dlDoc?.data, 'data:image/png;base64,mock_dl_image_data');
+    // The list carries metadata only; the image itself is fetched per document.
+    assert.equal(dlDoc?.data, undefined);
+    assert.equal(dlDoc?.mimeType, 'image/png');
+    const dlFull = await request(`/api/admin/users/${adminRiderDocsRes.data[0].userId}/documents/${dlDoc.id}`, {
+      headers: { Authorization: `Bearer ${adminToken}` }
+    });
+    assert.equal(dlFull.data.data, 'data:image/png;base64,mock_dl_image_data');
 
     // Pending rider token cannot access operational endpoints
     const pendingRiderToken = makeToken(createdRider);
@@ -764,7 +772,11 @@ describe('Security Audit & Production Hardening Test Suite', () => {
     assert.equal(adminPartnerDocsRes.status, 200);
     assert.equal(adminPartnerDocsRes.data.length, 1);
     assert.equal(adminPartnerDocsRes.data[0].docType, 'fssaiDoc');
-    assert.equal(adminPartnerDocsRes.data[0].data, 'data:image/png;base64,mock_fssai_cert_data');
+    assert.equal(adminPartnerDocsRes.data[0].data, undefined, 'list carries metadata only');
+    const fssaiFull = await request(`/api/admin/users/${createdPartner.id}/documents/${adminPartnerDocsRes.data[0].id}`, {
+      headers: { Authorization: `Bearer ${adminToken}` }
+    });
+    assert.equal(fssaiFull.data.data, 'data:image/png;base64,mock_fssai_cert_data');
 
     // Pending partner token cannot access operational endpoints
     const pendingPartnerToken = makeToken(createdPartner);
