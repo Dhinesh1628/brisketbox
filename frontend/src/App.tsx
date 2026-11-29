@@ -307,8 +307,8 @@ const MainApp: React.FC = () => {
         />
       )}
 
-      {/* Top Navbar - Only rendered for Consumer Storefront & Admin Hub */}
-      {!['rider', 'butcher'].includes(currentTab) && (
+      {/* Top Navbar - Only rendered for Consumer Storefront */}
+      {!['rider', 'butcher', 'admin'].includes(currentTab) && (
         <Navbar
           currentTab={currentTab}
           setCurrentTab={(tab) => handleTabChange(tab as any)}
@@ -325,7 +325,7 @@ const MainApp: React.FC = () => {
       )}
 
       {/* Main Container */}
-      <main className={`flex-1 w-full min-w-0 ${['rider', 'butcher'].includes(currentTab) ? 'p-0 max-w-full' : 'max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-3 sm:pt-5'}`}>
+      <main className={`flex-1 w-full min-w-0 ${['rider', 'butcher', 'admin'].includes(currentTab) ? 'p-0 max-w-full' : 'max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-3 sm:pt-5'}`}>
         {route.page === 'home' && (
           <HomePage 
             onNavigateToCatalog={(cat) => {
@@ -446,8 +446,8 @@ const MainApp: React.FC = () => {
         </Suspense>
       </main>
 
-      {/* Footer - Only shown for Consumer Storefront & Admin */}
-      {!['rider', 'butcher'].includes(currentTab) && (
+      {/* Footer - Only shown for Consumer Storefront */}
+      {!['rider', 'butcher', 'admin'].includes(currentTab) && (
         <footer className="border-t border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-950 mt-16 text-xs text-gray-600 dark:text-gray-400 transition-colors">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
             <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
@@ -579,7 +579,7 @@ const MainApp: React.FC = () => {
       {/* Swiggy Style Floating Bottom Cart Bar */}
       <FloatingBottomCartBar
         onViewCart={() => setIsCartOpen(true)}
-        isHidden={['rider', 'butcher'].includes(currentTab) || isCartOpen || isCheckoutOpen || isConfirmationOpen || isLocationModalOpen || isAiButcherOpen}
+        isHidden={['rider', 'butcher', 'admin'].includes(currentTab) || isCartOpen || isCheckoutOpen || isConfirmationOpen || isLocationModalOpen || isAiButcherOpen}
       />
 
       {/* Cart Drawer */}
