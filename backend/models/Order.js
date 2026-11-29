@@ -196,6 +196,11 @@ const orderSchema = new mongoose.Schema({
   // Butcher's per-item prep/weighing checklist (was dropped by strict mode) and waste log
   itemPrepList: { type: [mongoose.Schema.Types.Mixed], default: undefined },
   dressingLossLog: { type: mongoose.Schema.Types.Mixed, default: null },
+  // Delivery mode: 'scheduled' (2-hour slot) or 'express' (within N minutes for a fee)
+  deliveryType: { type: String, enum: ['scheduled', 'express'], default: 'scheduled' },
+  expressFee: { type: Number, default: 0 },
+  promisedBy: { type: Date, default: null },
+  rescheduleCount: { type: Number, default: 0 },
   // Underweight refund: { amount, codReduced, walletCredited, items[], at }
   weightAdjustment: { type: mongoose.Schema.Types.Mixed, default: null },
   // Previously written by the server but dropped by strict mode:

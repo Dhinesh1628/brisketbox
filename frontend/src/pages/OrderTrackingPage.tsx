@@ -385,6 +385,11 @@ export const OrderTrackingPage: React.FC<OrderTrackingPageProps> = ({ onNavigate
                 <p className="text-xs font-semibold text-gray-900 dark:text-gray-100 mt-1">
                   {notification.message}
                 </p>
+                <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
+                  {currentOrder.deliveryType === 'express' && currentOrder.promisedBy
+                    ? <>Express · arriving by <strong className="text-gray-800 dark:text-gray-200">{new Date(currentOrder.promisedBy).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</strong></>
+                    : currentOrder.deliverySlot ? <>Delivery slot: <strong className="text-gray-800 dark:text-gray-200">{currentOrder.deliverySlot}</strong></> : null}
+                </p>
               </div>
             </div>
 

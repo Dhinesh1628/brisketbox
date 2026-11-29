@@ -42,6 +42,7 @@ import { connectMongoDB, getMongoStatus } from './mongo.js';
 import { assignFleetRiderForOrder, assignPartnerForOrder } from './dispatch.js';
 import { getPushPublicKey, saveSubscription, removeSubscription, notifyCustomerStatus, notifyOrderDispatched, notifyPartnerNewOrder, notifyRiderNewRun, flushPendingPushes, sendTestNotification, pushToUsers } from './services/pushService.js';
 import { computeWeightAdjustment, splitWeightRefund } from './services/weightBilling.js';
+import { getExpressAvailability } from './services/expressDelivery.js';
 import whatsappWebhookRouter from './routes/whatsappWebhook.js';
 import paymentsRouter from './routes/payments.js';
 import analyticsRouter from './routes/analytics.js';
@@ -623,6 +624,15 @@ app.post('/api/orders', authenticate, async (req, res) => {
     couponCode,
     useWallet = false
   } = req.body;
+  const isExpress = req.body?.deliveryType === 'express';
+
+  let express = null;
+  if (isExpress) {
+    express = await getExpressAvailability();
+    if (!express.available) {
+      return res.status(400).json({ error: express.reason || 'Express delivery is not available right now. Please pick a scheduled slot.' });
+    }
+  }
 
   let pricing;
   try {
@@ -631,7 +641,9 @@ app.post('/api/orders', authenticate, async (req, res) => {
       couponCode,
       user: req.user,
       useWallet,
-      tipAmount: req.body?.tipAmount
+      tipAmount: req.body?.tipAmount,
+      deliveryType: isExpress ? 'express' : 'scheduled',
+      expressFee: express?.fee || 0
     });
   } catch (priceErr) {
     return res.status(400).json({ error: priceErr.message });
@@ -656,7 +668,9 @@ app.post('/api/orders', authenticate, async (req, res) => {
   // Real Delivery Slot: Atomic reservation & validation based on India time (Asia/Kolkata)
   let reservedSlot = null;
   try {
-    if (requestedSlotId) {
+    if (isExpress) {
+      reservedSlot = null; // express orders do not occupy a scheduled slot
+    } else if (requestedSlotId) {
       const slotRes = await reserveDeliverySlot({
         slotId: requestedSlotId,
         orderId: orderNumber,
@@ -683,7 +697,9 @@ app.post('/api/orders', authenticate, async (req, res) => {
     return res.status(400).json({ error: slotErr.message });
   }
 
-  const assignedDeliverySlot = reservedSlot ? reservedSlot.label : (deliverySlot || 'Today, Express Delivery');
+  const assignedDeliverySlot = isExpress
+    ? `Express · within ${express.minutes} min`
+    : (reservedSlot ? reservedSlot.label : (deliverySlot || 'Today, Express Delivery'));
   const assignedDeliverySlotId = reservedSlot ? reservedSlot.id : null;
   const assignedHoldExpiresAt = reservedSlot ? reservedSlot.holdExpiresAt : null;
 
@@ -783,6 +799,9 @@ app.post('/api/orders', authenticate, async (req, res) => {
     deliverySlotId: assignedDeliverySlotId,
     deliverySlot: assignedDeliverySlot,
     holdExpiresAt: assignedHoldExpiresAt,
+    deliveryType: isExpress ? 'express' : 'scheduled',
+    expressFee: pricing.expressFee || 0,
+    promisedBy: isExpress ? express.promisedBy : null,
     slotReleased: false,
     trackingCode: `BB-TRK-${crypto.randomBytes(3).toString('hex').toUpperCase()}`,
     pinAttempts: 0,

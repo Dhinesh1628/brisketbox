@@ -223,6 +223,7 @@ describe('Live Security Hotfix & Access Control Suite', () => {
       'POST /api/iot/coldchain-ping',
       'GET /api/coupons/active',
       'GET /api/delivery/slots',
+      'GET /api/delivery/express',
       // VAPID public key: by design public (the browser needs it to create a push subscription)
       'GET /api/push/public-key'
     ]);

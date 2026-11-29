@@ -97,6 +97,12 @@ export interface DeliverySlotsResponse {
 }
 
 export const api = {
+  async getExpressAvailability(): Promise<{ available: boolean; fee: number; minutes: number; reason: string | null; promisedBy: string | null }> {
+    const res = await fetch(`${API_BASE}/delivery/express`);
+    if (!res.ok) return { available: false, fee: 0, minutes: 0, reason: 'Express delivery is not available right now.', promisedBy: null };
+    return res.json();
+  },
+
   async getDeliverySlots(): Promise<DeliverySlotsResponse> {
     const res = await fetch(`${API_BASE}/delivery/slots`, {
       headers: getHeaders()
@@ -239,6 +245,8 @@ export const api = {
     deliveryAddress?: string;
     addressDetails?: any;
     deliverySlot?: string;
+    deliverySlotId?: string;
+    deliveryType?: 'express' | 'scheduled';
     deliveryNotes?: string;
     paymentMethod?: 'razorpay' | 'cod';
     city?: string;

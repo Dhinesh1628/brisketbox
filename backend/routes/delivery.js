@@ -1,5 +1,6 @@
 import express from 'express';
 import { getAvailableDeliverySlots } from '../services/deliverySlotService.js';
+import { getExpressAvailability } from '../services/expressDelivery.js';
 
 const router = express.Router();
 
@@ -16,6 +17,19 @@ router.get('/slots', async (req, res) => {
   } catch (err) {
     console.error('[Delivery Slots Error]:', err);
     res.status(500).json({ error: 'Failed to retrieve delivery slots', details: err.message });
+  }
+});
+
+/**
+ * GET /api/delivery/express
+ * Whether express delivery (fixed fee, delivered within N minutes) can be offered right now.
+ */
+router.get('/express', async (req, res) => {
+  try {
+    res.json(await getExpressAvailability());
+  } catch (err) {
+    console.error('[Express Availability Error]:', err);
+    res.status(500).json({ error: 'Failed to check express availability' });
   }
 });
 

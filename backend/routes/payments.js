@@ -16,6 +16,7 @@ import { debitWallet, creditWallet } from '../services/walletService.js';
 import { deductStock, releaseStock } from '../services/stockService.js';
 import { finalizePayment, releasePaymentReservations } from '../services/paymentFinalizer.js';
 import { reserveDeliverySlot, releaseDeliverySlot, getAvailableDeliverySlots } from '../services/deliverySlotService.js';
+import { getExpressAvailability } from '../services/expressDelivery.js';
 
 const router = express.Router();
 
@@ -72,9 +73,19 @@ router.post('/create-order', async (req, res) => {
       useWallet = false,
       tipAmount = 0
     } = req.body;
+    const isExpress = req.body.deliveryType === 'express';
 
     if (!items || !items.length) {
       return res.status(400).json({ error: 'Please add at least one cut to your cold box' });
+    }
+
+    // Express is only accepted when it can actually be delivered in time (checked server-side).
+    let express = null;
+    if (isExpress) {
+      express = await getExpressAvailability();
+      if (!express.available) {
+        return res.status(400).json({ error: express.reason || 'Express delivery is not available right now. Please pick a scheduled slot.' });
+      }
     }
 
     // Authenticate user or create guest session
@@ -108,7 +119,9 @@ router.post('/create-order', async (req, res) => {
         couponCode,
         user,
         useWallet: Boolean(useWallet),
-        tipAmount
+        tipAmount,
+        deliveryType: isExpress ? 'express' : 'scheduled',
+        expressFee: express?.fee || 0
       });
     } catch (pricingErr) {
       return res.status(400).json({ error: pricingErr.message });
@@ -137,7 +150,10 @@ router.post('/create-order', async (req, res) => {
     const requestedSlotId = (req.body.deliverySlotId || deliverySlot || '').trim();
 
     try {
-      if (requestedSlotId) {
+      if (isExpress) {
+        // Express orders do not occupy a scheduled slot.
+        reservedSlot = null;
+      } else if (requestedSlotId) {
         const slotRes = await reserveDeliverySlot({
           slotId: requestedSlotId,
           orderId: orderNumber,
@@ -164,7 +180,12 @@ router.post('/create-order', async (req, res) => {
       return res.status(400).json({ error: slotErr.message });
     }
 
-    const assignedDeliverySlot = reservedSlot ? reservedSlot.label : (deliverySlot || 'Today, Express Delivery');
+    const assignedDeliverySlot = isExpress
+      ? `Express · within ${express.minutes} min`
+      : (reservedSlot ? reservedSlot.label : (deliverySlot || 'Today, Express Delivery'));
+    const deliveryMeta = isExpress
+      ? { deliveryType: 'express', expressFee: pricing.expressFee, promisedBy: express.promisedBy }
+      : { deliveryType: 'scheduled', expressFee: 0, promisedBy: null };
     const assignedDeliverySlotId = reservedSlot ? reservedSlot.id : null;
     const assignedHoldExpiresAt = reservedSlot ? reservedSlot.holdExpiresAt : null;
 
@@ -250,6 +271,7 @@ router.post('/create-order', async (req, res) => {
         deliverySlotId: assignedDeliverySlotId,
         deliverySlot: assignedDeliverySlot,
         holdExpiresAt: assignedHoldExpiresAt,
+        ...deliveryMeta,
         deliveryNotes,
         city: city || 'Bengaluru',
         paymentMethod: 'BrisketBox Wallet (Fully Paid)',
@@ -333,6 +355,7 @@ router.post('/create-order', async (req, res) => {
         deliverySlotId: assignedDeliverySlotId,
         deliverySlot: assignedDeliverySlot,
         holdExpiresAt: assignedHoldExpiresAt,
+        ...deliveryMeta,
         deliveryNotes,
         city: city || 'Bengaluru',
         paymentMethod: 'Cash on Delivery (Pay at Doorstep)',
@@ -430,6 +453,7 @@ router.post('/create-order', async (req, res) => {
       deliverySlotId: assignedDeliverySlotId,
       deliverySlot: assignedDeliverySlot,
       holdExpiresAt: assignedHoldExpiresAt,
+      ...deliveryMeta,
       deliveryNotes,
       city: city || 'Bengaluru',
       paymentMethod: walletDeduction > 0 ? `Wallet (₹${walletDeduction}) + Razorpay (₹${netPayable})` : 'razorpay',
@@ -1051,6 +1075,9 @@ async function createOrderRecord(params) {
     deliverySlotId = null,
     deliverySlot,
     holdExpiresAt = null,
+    deliveryType = 'scheduled',
+    expressFee = 0,
+    promisedBy = null,
     deliveryNotes,
     city,
     paymentMethod,
@@ -1151,6 +1178,9 @@ async function createOrderRecord(params) {
     deliverySlotId: deliverySlotId || null,
     deliverySlot: deliverySlot || 'Scheduled Delivery',
     holdExpiresAt: holdExpiresAt || null,
+    deliveryType: deliveryType === 'express' ? 'express' : 'scheduled',
+    expressFee: Number(expressFee) || 0,
+    promisedBy: promisedBy || null,
     slotReleased: false,
     trackingCode: `BB-TRK-${crypto.randomBytes(3).toString('hex').toUpperCase()}`,
     pinAttempts: 0,

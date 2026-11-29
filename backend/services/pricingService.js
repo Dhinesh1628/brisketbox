@@ -47,7 +47,9 @@ export async function calculateOrderPricing({
   couponCode = null,
   user = null,
   useWallet = false,
-  tipAmount = 0
+  tipAmount = 0,
+  deliveryType = 'scheduled',
+  expressFee: expressFeeConfig = 0
 }) {
   if (!Array.isArray(items) || items.length === 0) {
     throw new Error('Please add at least one cut to your cold box');
@@ -122,8 +124,12 @@ export async function calculateOrderPricing({
   }
   const tip = Math.max(0, Math.floor(rawTip));
 
+  // Express delivery surcharge (server-configured; never taken from the client)
+  const isExpress = deliveryType === 'express';
+  const expressFee = isExpress ? Math.max(0, Math.round(Number(expressFeeConfig) || 0)) : 0;
+
   // 3. Gross Total before wallet deduction
-  const grossTotal = Math.max(0, subtotal - discountAmount + COOLER_DEPOSIT + shippingFee + tip);
+  const grossTotal = Math.max(0, subtotal - discountAmount + COOLER_DEPOSIT + shippingFee + tip + expressFee);
 
   // 4. Wallet Deduction Calculation
   let walletDeduction = 0;
@@ -145,6 +151,8 @@ export async function calculateOrderPricing({
     coolerDeposit: COOLER_DEPOSIT,
     shippingFee,
     tipAmount: tip,
+    deliveryType: isExpress ? 'express' : 'scheduled',
+    expressFee,
     grossTotal,
     walletDeduction,
     netPayable,

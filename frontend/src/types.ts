@@ -225,6 +225,11 @@ export interface Order {
   deliveryExecutive?: string;
   tempLog: TempLogEntry[];
   deliverySlot: string;
+  deliverySlotId?: string | null;
+  deliveryType?: 'scheduled' | 'express';
+  expressFee?: number;
+  promisedBy?: string | null;
+  rescheduleCount?: number;
   trackingCode: string;
   createdAt: string;
   deliveryNotes?: string;

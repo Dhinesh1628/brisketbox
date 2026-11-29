@@ -93,10 +93,23 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
 
   // Delivery Slot State (Dynamic from GET /api/delivery/slots)
   const [slotsData, setSlotsData] = useState<DeliverySlotsResponse | null>(null);
-  const [slotMode, setSlotMode] = useState<'express' | 'scheduled'>('express');
+  const [slotMode, setSlotMode] = useState<'express' | 'scheduled'>('scheduled');
+  // Express (fixed fee, delivered within N minutes) is offered only when the server says it can be met.
+  const [expressInfo, setExpressInfo] = useState<{ available: boolean; fee: number; minutes: number; reason: string | null } | null>(null);
+  const expressAvailable = Boolean(expressInfo?.available);
   const [scheduledDay, setScheduledDay] = useState<'Today' | 'Tomorrow'>('Today');
   const [selectedSlotTime, setSelectedSlotTime] = useState('');
   const [selectedSlotId, setSelectedSlotId] = useState('');
+
+  useEffect(() => {
+    if (!isOpen) return;
+    api.getExpressAvailability()
+      .then(info => {
+        setExpressInfo(info);
+        setSlotMode(info.available ? 'express' : 'scheduled');
+      })
+      .catch(() => { setExpressInfo(null); setSlotMode('scheduled'); });
+  }, [isOpen]);
 
   useEffect(() => {
     if (isOpen) {
@@ -139,7 +152,8 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   const [useWallet, setUseWallet] = useState<boolean>(true);
   const userWalletBalance = user?.walletBalance || 0;
   const isWalletEligible = userWalletBalance > 0;
-  const grossPayableWithTip = total + tipAmount;
+  const expressFee = slotMode === 'express' && expressAvailable ? (expressInfo?.fee || 0) : 0;
+  const grossPayableWithTip = total + tipAmount + expressFee;
   const walletDeduction = (useWallet && isWalletEligible) ? Math.min(userWalletBalance, grossPayableWithTip) : 0;
   const finalPayable = Math.max(0, grossPayableWithTip - walletDeduction);
   const isFullyWalletPaid = walletDeduction > 0 && finalPayable === 0;
@@ -239,12 +253,15 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
     }
 
     const fullAddress = `${flatNo}, ${building}, ${street}, ${city}, ${state} - ${pincode} (${addressType.toUpperCase()})`;
-    const chosenSlot = slotMode === 'express'
-      ? slotsData?.nextAvailableSlot
+    const isExpressOrder = slotMode === 'express' && expressAvailable;
+    const chosenSlot = isExpressOrder
+      ? null
       : (slotsData?.slots?.find(s => s.id === selectedSlotId) || slotsData?.nextAvailableSlot);
 
-    const deliverySlotId = chosenSlot?.id || selectedSlotId || slotsData?.nextAvailableSlot?.id;
-    const computedSlot = chosenSlot?.label || selectedSlotTime || slotsData?.nextAvailableSlot?.label || 'Today, Express Delivery';
+    const deliverySlotId = isExpressOrder ? undefined : (chosenSlot?.id || selectedSlotId || slotsData?.nextAvailableSlot?.id);
+    const computedSlot = isExpressOrder
+      ? `Express · within ${expressInfo?.minutes} min`
+      : (chosenSlot?.label || selectedSlotTime || slotsData?.nextAvailableSlot?.label || 'Scheduled Delivery');
 
     const instructionsSummary = selectedInstructionPills.join(' • ');
     const finalNotes = customNotes.trim() 
@@ -276,6 +293,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
       addressDetails,
       deliverySlotId,
       deliverySlot: computedSlot,
+      deliveryType: (isExpressOrder ? 'express' : 'scheduled') as 'express' | 'scheduled',
       deliveryNotes: finalNotes,
       city,
       couponCode: couponCode || null,
@@ -778,24 +796,29 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {/* Express Delivery Card */}
                   <div
-                    onClick={() => setSlotMode('express')}
-                    className={`p-3.5 rounded-xl border cursor-pointer transition relative ${
-                      slotMode === 'express'
-                        ? 'border-[#d11243] bg-gray-50 dark:bg-slate-800 ring-1 ring-[#d11243]'
-                        : 'border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-800/80 hover:border-gray-300 dark:hover:border-slate-700'
+                    onClick={() => { if (expressAvailable) setSlotMode('express'); }}
+                    aria-disabled={!expressAvailable}
+                    className={`p-3.5 rounded-xl border transition relative ${
+                      !expressAvailable
+                        ? 'border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-900 opacity-60 cursor-not-allowed'
+                        : slotMode === 'express'
+                          ? 'border-[#d11243] bg-gray-50 dark:bg-slate-800 ring-1 ring-[#d11243] cursor-pointer'
+                          : 'border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-800/80 hover:border-gray-300 dark:hover:border-slate-700 cursor-pointer'
                     }`}
                   >
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-1.5 font-black text-xs text-gray-950 dark:text-white">
                         <Zap className="w-4 h-4 text-gray-900 dark:text-white" />
-                        <span>Express Delivery</span>
+                        <span>Express{expressInfo ? ` · ${expressInfo.minutes} min` : ''}</span>
                       </div>
                       <span className="text-[10px] font-extrabold bg-gray-900 dark:bg-white text-white dark:text-gray-900 px-1.5 py-0.5 rounded">
-                        Fastest
+                        {expressInfo ? (expressInfo.fee > 0 ? `+₹${expressInfo.fee}` : 'Free') : 'Fastest'}
                       </span>
                     </div>
                     <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-1 leading-snug">
-                      Packed immediately and dispatched to your door in chilled packaging.
+                      {expressAvailable
+                        ? `Packed now and delivered within ${expressInfo?.minutes} minutes in chilled packaging.`
+                        : (expressInfo?.reason || 'Express delivery is not available right now.')}
                     </p>
                   </div>
 
@@ -1218,6 +1241,13 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                   <span>Delivery Fee:</span>
                   <span>{shippingFee === 0 ? <strong className="text-emerald-700 dark:text-emerald-400">FREE</strong> : `₹${shippingFee}`}</span>
                 </div>
+
+                {expressFee > 0 && (
+                  <div className="flex justify-between text-gray-600 dark:text-gray-300">
+                    <span>Express delivery ({expressInfo?.minutes} min):</span>
+                    <span>+₹{expressFee}</span>
+                  </div>
+                )}
 
                 {tipAmount > 0 && (
                   <div className="flex justify-between text-gray-700 dark:text-gray-200 font-bold">
