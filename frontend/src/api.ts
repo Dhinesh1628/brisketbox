@@ -2,6 +2,27 @@ import { Product, Order, Cooler, CoolerReturn, AdminMetrics, User, WalletTransac
 
 const API_BASE = '/api';
 
+const NETWORK_MESSAGE = "Couldn't reach BrisketBox: the connection dropped. Check your internet and try again.";
+const SIGNUP_NETWORK_MESSAGE =
+  'The connection dropped while submitting, so your application may already have gone through. ' +
+  'Try signing in with the same email before submitting again.';
+
+/**
+ * Every call in this module goes through this wrapper. Browsers report a dropped connection as a
+ * bare TypeError ("Load failed" on iPhone, "Failed to fetch" in Chrome); turn it into a readable
+ * message. Sign-up requests get a hint because the server may have saved the application anyway.
+ */
+const fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+  try {
+    return await window.fetch(input, init);
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') throw err;
+    const url = String(input instanceof Request ? input.url : input);
+    const isSignup = init?.method === 'POST' && /\/(auth|rider|partner)\/register$/.test(url);
+    throw new Error(isSignup ? SIGNUP_NETWORK_MESSAGE : NETWORK_MESSAGE);
+  }
+};
+
 const getHeaders = () => {
   const token = localStorage.getItem('brisketbox_token') || localStorage.getItem('frost_token');
   return {
