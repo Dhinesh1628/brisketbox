@@ -2,6 +2,8 @@ import { Product, Order, Cooler, CoolerReturn, AdminMetrics, User, WalletTransac
 
 const API_BASE = '/api';
 
+export type ResetRole = 'customer' | 'rider' | 'partner' | 'admin';
+
 const NETWORK_MESSAGE = "Couldn't reach BrisketBox: the connection dropped. Check your internet and try again.";
 const SIGNUP_NETWORK_MESSAGE =
   'The connection dropped while submitting, so your application may already have gone through. ' +
@@ -1005,6 +1007,34 @@ export const api = {
     const res = await fetch(`${API_BASE}/auth/otp/verify`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone, code, role }) });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || 'Could not verify the code');
+    return data;
+  },
+
+  // --- FORGOT PASSWORD ---
+  async getPasswordResetConfig(): Promise<{ available: boolean; sms: boolean; email: boolean }> {
+    const res = await fetch(`${API_BASE}/auth/password/config`);
+    if (!res.ok) return { available: false, sms: false, email: false };
+    return res.json();
+  },
+
+  async requestPasswordReset(identifier: string, role: ResetRole): Promise<{ success: boolean; message: string }> {
+    const res = await fetch(`${API_BASE}/auth/password/forgot`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ identifier, role }) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Could not send a reset code');
+    return data;
+  },
+
+  async resetPassword(identifier: string, code: string, newPassword: string, role: ResetRole): Promise<{ success: boolean; message: string }> {
+    const res = await fetch(`${API_BASE}/auth/password/reset`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ identifier, code, newPassword, role }) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Could not change the password');
+    return data;
+  },
+
+  async adminResetUserPassword(userId: string): Promise<{ temporaryPassword: string; name?: string; role?: string }> {
+    const res = await fetch(`${API_BASE}/admin/users/${encodeURIComponent(userId)}/reset-password`, { method: 'POST', headers: getHeaders() });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Could not reset the password');
     return data;
   },
 

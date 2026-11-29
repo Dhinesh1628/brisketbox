@@ -226,6 +226,10 @@ describe('Live Security Hotfix & Access Control Suite', () => {
       'GET /api/delivery/express',
       // Tells the login screen whether to offer "Login with OTP"; returns only { enabled }
       'GET /api/auth/otp/config',
+      'GET /api/auth/password/config',
+      // Forgot password: request a code / exchange it for a new password (rate limited, no account disclosure)
+      'POST /api/auth/password/forgot',
+      'POST /api/auth/password/reset',
       // VAPID public key: by design public (the browser needs it to create a push subscription)
       'GET /api/push/public-key'
     ]);

@@ -44,6 +44,7 @@ import OtpLoginForm from '../components/OtpLoginForm';
 import { useOrderEvents } from '../hooks/useOrderEvents';
 import { compressImageTo500KB } from '../utils/imageCompressor';
 import { SUPPORT_EMAIL, RIDER_PAY_PER_DELIVERY } from '../config/support';
+import ForgotPasswordModal from '../components/ForgotPasswordModal';
 import type { Order } from '../types';
 
 interface RiderDeliveryPageProps {
@@ -77,6 +78,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
   const [loginPassword, setLoginPassword] = useState('');
   const [loginError, setLoginError] = useState<string | null>(null);
   const [isSubmittingAuth, setIsSubmittingAuth] = useState(false);
+  const [forgotOpen, setForgotOpen] = useState(false);
 
   // Registration Form State
   const [regForm, setRegForm] = useState({
@@ -935,6 +937,11 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                   placeholder="••••••••"
                   className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 focus:outline-none focus:border-[#d11243] focus:bg-white"
                 />
+                <div className="flex justify-end mt-1.5">
+                  <button type="button" onClick={() => setForgotOpen(true)} className="text-[11px] font-bold text-[#d11243] hover:underline cursor-pointer">
+                    Forgot password?
+                  </button>
+                </div>
               </div>
 
               <button
@@ -946,6 +953,13 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                 <span>Access Rider Dashboard</span>
               </button>
               <OtpLoginForm role="rider" />
+              <ForgotPasswordModal
+                isOpen={forgotOpen}
+                onClose={() => setForgotOpen(false)}
+                role="rider"
+                initialIdentifier={loginEmail}
+                onReset={(id) => { setLoginEmail(id); setLoginPassword(''); }}
+              />
             </form>
           ) : (
             <form onSubmit={handleRiderRegister} className="space-y-3 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm text-xs text-slate-800">

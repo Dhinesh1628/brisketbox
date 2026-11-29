@@ -87,6 +87,7 @@ const userSchema = new mongoose.Schema({
   // Average of real customer ratings; null until the first rating arrives (no invented default)
   rating: { type: Number, default: null },
   ratingCount: { type: Number, default: 0 },
+  passwordChangedAt: { type: String, default: null },
   earningsToday: { type: Number, default: 0 },
   deliveriesToday: { type: Number, default: 0 },
   totalDeliveries: { type: Number, default: 0 },

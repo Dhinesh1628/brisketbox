@@ -27,6 +27,9 @@ let smsSender = async (mobileDigits, code) => {
   }
 };
 
+/** Sends a 6-digit code by SMS through the configured provider (also used for password reset). */
+export const sendSmsCode = (mobileDigits, code) => smsSender(mobileDigits, code);
+
 export function __setOtpTestHooks({ sender, enabled } = {}) {
   if (sender) smsSender = sender;
   enabledOverride = enabled === undefined ? null : enabled;

@@ -3,6 +3,7 @@ import { User as UserIcon, Lock, Mail, Phone, MapPin, Eye, EyeOff, Sparkles, Shi
 import { useAuth } from '../context/AuthContext';
 import { GoogleSignInButton } from './GoogleSignInButton';
 import OtpLoginForm from './OtpLoginForm';
+import ForgotPasswordModal from './ForgotPasswordModal';
 import { useFocusTrap } from '../hooks/useFocusTrap';
 
 interface GlassmorphicLoginGateProps {
@@ -21,7 +22,9 @@ export const GlassmorphicLoginGate: React.FC<GlassmorphicLoginGateProps> = ({
   roleHint
 }) => {
   const gateRef = useRef<HTMLDivElement>(null);
-  useFocusTrap(Boolean(isOpen && isModalMode), gateRef, onCloseModal);
+  const [forgotOpen, setForgotOpen] = useState(false);
+  // The forgot-password dialog sits on top of this one, so release the focus trap while it is open.
+  useFocusTrap(Boolean(isOpen && isModalMode && !forgotOpen), gateRef, onCloseModal);
   const { login, register } = useAuth();
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [identifier, setIdentifier] = useState('');
@@ -92,6 +95,7 @@ export const GlassmorphicLoginGate: React.FC<GlassmorphicLoginGateProps> = ({
 
 
   return (
+    <>
     <div className={`fixed inset-0 z-50 flex items-center justify-center overflow-y-auto ${isModalMode ? 'bg-black/75 backdrop-blur-md p-4' : 'w-full h-full'}`}>
       
       {/* Background Illustrated Landscape (Matching the reference aesthetic) */}
@@ -292,8 +296,13 @@ export const GlassmorphicLoginGate: React.FC<GlassmorphicLoginGateProps> = ({
                   />
                   <span>Remember me</span>
                 </label>
-
-                
+                <button
+                  type="button"
+                  onClick={() => setForgotOpen(true)}
+                  className="font-bold text-white underline underline-offset-2 hover:text-rose-200 cursor-pointer"
+                >
+                  Forgot password?
+                </button>
               </div>
 
               {/* Main Pill Login Button (Exact Reference Styling) */}
@@ -444,5 +453,13 @@ export const GlassmorphicLoginGate: React.FC<GlassmorphicLoginGateProps> = ({
       </div>
 
     </div>
+    <ForgotPasswordModal
+      isOpen={forgotOpen}
+      onClose={() => setForgotOpen(false)}
+      role={roleHint === 'admin' ? 'admin' : 'customer'}
+      initialIdentifier={identifier}
+      onReset={(id) => { setIdentifier(id); setPassword(''); }}
+    />
+    </>
   );
 };

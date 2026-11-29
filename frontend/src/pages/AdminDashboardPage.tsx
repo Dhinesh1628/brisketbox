@@ -114,6 +114,24 @@ const COOLER_STATUS_LABEL: Record<string, string> = {
 export const AdminDashboardPage: React.FC = () => {
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
+  // Admin password reset for a locked-out user: confirm -> temporary password shown once.
+  const [pwResetTarget, setPwResetTarget] = useState<{ id: string; name: string } | null>(null);
+  const [pwResetResult, setPwResetResult] = useState<string | null>(null);
+  const [pwResetBusy, setPwResetBusy] = useState(false);
+  const [pwResetError, setPwResetError] = useState<string | null>(null);
+  const closePwReset = () => { setPwResetTarget(null); setPwResetResult(null); setPwResetError(null); };
+  const confirmPwReset = async () => {
+    if (!pwResetTarget) return;
+    setPwResetBusy(true); setPwResetError(null);
+    try {
+      const r = await api.adminResetUserPassword(pwResetTarget.id);
+      setPwResetResult(r.temporaryPassword);
+    } catch (err: any) {
+      setPwResetError(err.message || 'Could not reset the password');
+    } finally {
+      setPwResetBusy(false);
+    }
+  };
   // Admin hub theme (independent of the storefront theme), remembered on this device.
   const [adminTheme, setAdminTheme] = useState<'dark' | 'light'>(() => {
     try { return localStorage.getItem('brisketbox_admin_theme') === 'light' ? 'light' : 'dark'; } catch { return 'dark'; }
@@ -2125,7 +2143,13 @@ export const AdminDashboardPage: React.FC = () => {
                           <td className="py-3 px-4 font-mono font-semibold text-[var(--ac-text)]">
                             ₹{cust.depositBalance || 0}
                           </td>
-                          <td className="py-3 px-4 text-right">
+                          <td className="py-3 px-4 text-right whitespace-nowrap">
+                            <button
+                              onClick={() => setPwResetTarget({ id: cust.id, name: cust.name || cust.email || 'Customer' })}
+                              className="mr-1.5 px-2.5 py-1 bg-[var(--ac-raised)] hover:bg-[var(--ac-border)] border border-[var(--ac-border)] text-[var(--ac-text)] rounded font-bold text-[11px] cursor-pointer inline-flex items-center gap-1"
+                            >
+                              Reset password
+                            </button>
                             <button
                               onClick={() => setSelectedCustomerForOrders(cust)}
                               className="px-2.5 py-1 bg-[var(--ac-raised)] hover:bg-[var(--ac-border)] border border-[var(--ac-border)] text-[var(--ac-text)] rounded font-bold text-[11px] cursor-pointer inline-flex items-center gap-1"
@@ -2237,6 +2261,12 @@ export const AdminDashboardPage: React.FC = () => {
                                 className="px-2.5 py-1 bg-[var(--ac-raised)] hover:bg-[var(--ac-border)] text-[var(--ac-text-strong)] border border-[var(--ac-border-strong)] rounded font-medium text-xs cursor-pointer transition"
                               >
                                 Documents
+                              </button>
+                              <button
+                                onClick={() => setPwResetTarget({ id: r.id, name: r.name || 'Rider' })}
+                                className="px-2.5 py-1 bg-[var(--ac-raised)] hover:bg-[var(--ac-border)] text-[var(--ac-text-strong)] border border-[var(--ac-border-strong)] rounded font-medium text-xs cursor-pointer transition"
+                              >
+                                Reset password
                               </button>
                               {isPending && (
                                 <>
@@ -2374,6 +2404,12 @@ export const AdminDashboardPage: React.FC = () => {
                                 className="px-2.5 py-1 bg-[var(--ac-raised)] hover:bg-[var(--ac-border)] text-[var(--ac-text-strong)] border border-[var(--ac-border-strong)] rounded font-medium text-xs cursor-pointer transition"
                               >
                                 Documents
+                              </button>
+                              <button
+                                onClick={() => setPwResetTarget({ id: p.id, name: p.shopName || p.name || 'Partner shop' })}
+                                className="px-2.5 py-1 bg-[var(--ac-raised)] hover:bg-[var(--ac-border)] text-[var(--ac-text-strong)] border border-[var(--ac-border-strong)] rounded font-medium text-xs cursor-pointer transition"
+                              >
+                                Reset password
                               </button>
                               {isPending && (
                                 <>
@@ -3084,6 +3120,45 @@ export const AdminDashboardPage: React.FC = () => {
           await loadAllData();
         }}
       />
+
+      {pwResetTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Reset password">
+          <div className="absolute inset-0 bg-black/60" onClick={closePwReset} />
+          <div className="relative w-full max-w-sm bg-[var(--ac-surface)] border border-[var(--ac-border)] rounded-md p-5 space-y-4 text-xs text-[var(--ac-text)]">
+            <div className="flex items-center justify-between">
+              <h3 className="font-semibold text-sm text-[var(--ac-text-strong)]">Reset password</h3>
+              <button onClick={closePwReset} aria-label="Close" className="text-[var(--ac-muted)] hover:text-[var(--ac-text-strong)] cursor-pointer"><X className="w-4 h-4" /></button>
+            </div>
+            {pwResetResult ? (
+              <>
+                <p>Temporary password for <strong className="text-[var(--ac-text-strong)]">{pwResetTarget.name}</strong>. Share it with them privately; it is shown only once.</p>
+                <div className="flex items-center gap-2">
+                  <code className="flex-1 px-3 py-2 rounded bg-[var(--ac-raised)] border border-[var(--ac-border)] font-mono text-base tracking-wider text-[var(--ac-text-strong)] select-all">{pwResetResult}</code>
+                  <button
+                    onClick={() => { navigator.clipboard?.writeText(pwResetResult).then(() => showNotification('Temporary password copied.')).catch(() => {}); }}
+                    className="px-3 py-2 rounded bg-[var(--ac-raised)] hover:bg-[var(--ac-border)] border border-[var(--ac-border-strong)] text-[var(--ac-text-strong)] font-semibold cursor-pointer"
+                  >
+                    Copy
+                  </button>
+                </div>
+                <p className="text-[var(--ac-muted)]">They sign in with it, then can set their own password using "Forgot password?".</p>
+                <button onClick={closePwReset} className="w-full py-2 rounded bg-[#d11243] hover:bg-[#b80f3b] text-white font-semibold cursor-pointer">Done</button>
+              </>
+            ) : (
+              <>
+                <p>Create a new temporary password for <strong className="text-[var(--ac-text-strong)]">{pwResetTarget.name}</strong>? Their current password will stop working.</p>
+                {pwResetError && <p className="text-[var(--ac-red-text)] font-semibold">{pwResetError}</p>}
+                <div className="flex gap-2">
+                  <button onClick={closePwReset} className="flex-1 py-2 rounded bg-[var(--ac-raised)] hover:bg-[var(--ac-border)] border border-[var(--ac-border)] text-[var(--ac-text-strong)] font-semibold cursor-pointer">Cancel</button>
+                  <button onClick={confirmPwReset} disabled={pwResetBusy} className="flex-1 py-2 rounded bg-[#d11243] hover:bg-[#b80f3b] text-white font-semibold cursor-pointer disabled:opacity-50">
+                    {pwResetBusy ? 'Resetting…' : 'Reset password'}
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
 
       {docsFor && (
         <AdminDocumentsModal userId={docsFor.id} userName={docsFor.name} onClose={() => setDocsFor(null)} />

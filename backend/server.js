@@ -45,6 +45,7 @@ import { computeWeightAdjustment, splitWeightRefund } from './services/weightBil
 import { getExpressAvailability } from './services/expressDelivery.js';
 import { customerOrderPolicy } from './services/orderPolicy.js';
 import { isOtpEnabled, sendOtp, verifyOtp, normalizeIndianMobile } from './services/otpService.js';
+import { isResetAvailable, isSmsResetEnabled, isEmailResetEnabled, requestPasswordReset, verifyPasswordResetCode } from './services/passwordResetService.js';
 import whatsappWebhookRouter from './routes/whatsappWebhook.js';
 import paymentsRouter from './routes/payments.js';
 import analyticsRouter from './routes/analytics.js';
@@ -532,6 +533,67 @@ async function findAccountByPhone(phone, role) {
   const candidates = await findUsers({ role });
   return candidates.find(u => normalizeIndianMobile(u.phone) === phone) || null;
 }
+
+// ---------------------------------------------------------------------------
+// Forgot password: a 6-digit code goes to the account's registered mobile (SMS) and/or email,
+// then is exchanged for a new password. Responses never reveal whether an account exists.
+// ---------------------------------------------------------------------------
+const RESET_ROLES = ['customer', 'rider', 'partner', 'admin'];
+const MIN_PASSWORD_LENGTH = 6;
+
+async function findAccountForReset(identifier, role) {
+  const raw = String(identifier || '').trim();
+  if (!raw) return null;
+  if (raw.includes('@')) return findUser({ email: raw.toLowerCase(), role });
+  const phone = normalizeIndianMobile(raw);
+  return phone ? findAccountByPhone(phone, role) : null;
+}
+
+app.get('/api/auth/password/config', (req, res) => {
+  res.json({ available: isResetAvailable(), sms: isSmsResetEnabled(), email: isEmailResetEnabled() });
+});
+
+app.post('/api/auth/password/forgot', authLimiter, async (req, res) => {
+  const role = RESET_ROLES.includes(req.body?.role) ? req.body.role : 'customer';
+  const identifier = String(req.body?.identifier || '').trim();
+  if (!identifier) return res.status(400).json({ error: 'Enter your registered email or 10-digit mobile number.' });
+  if (!isResetAvailable()) {
+    return res.status(503).json({ error: 'Password reset by code is not switched on yet. Please contact BrisketBox support to reset your password.' });
+  }
+  try {
+    const user = await findAccountForReset(identifier, role);
+    if (user) {
+      const result = await requestPasswordReset(user);
+      if (!result.ok) return res.status(result.status).json({ error: result.error });
+    }
+    res.json({
+      success: true,
+      message: 'If an account with these details exists, we have sent a 6-digit code to its registered mobile number and/or email. It expires in 10 minutes.'
+    });
+  } catch (err) {
+    console.error('[Reset] request failed:', err.message);
+    res.status(500).json({ error: 'Could not send a reset code right now. Please try again.' });
+  }
+});
+
+app.post('/api/auth/password/reset', authLimiter, async (req, res) => {
+  const role = RESET_ROLES.includes(req.body?.role) ? req.body.role : 'customer';
+  const { identifier, code, newPassword } = req.body || {};
+  if (typeof newPassword !== 'string' || newPassword.length < MIN_PASSWORD_LENGTH) {
+    return res.status(400).json({ error: `Your new password must be at least ${MIN_PASSWORD_LENGTH} characters.` });
+  }
+  try {
+    const user = await findAccountForReset(identifier, role);
+    if (!user) return res.status(400).json({ error: 'That code is not correct.' });
+    const check = await verifyPasswordResetCode(user.id, code);
+    if (!check.ok) return res.status(check.status).json({ error: check.error });
+    await updateUser(user.id, { password: bcrypt.hashSync(newPassword, 10), passwordChangedAt: new Date().toISOString() });
+    res.json({ success: true, message: 'Password changed. Sign in with your new password.' });
+  } catch (err) {
+    console.error('[Reset] reset failed:', err.message);
+    res.status(500).json({ error: 'Could not change the password right now. Please try again.' });
+  }
+});
 
 app.post('/api/auth/login', authLimiter, async (req, res) => {
   try {
@@ -3942,6 +4004,22 @@ app.post('/api/admin/backup', authenticate, requireAdmin, (req, res) => {
 });
 
 // Admin Customer Management
+// Admin fallback for a locked-out customer, rider or butcher: sets a one-time temporary password
+// that the admin passes on; the user then signs in and can change it via Forgot password.
+app.post('/api/admin/users/:id/reset-password', authenticate, requireAdmin, async (req, res) => {
+  try {
+    const target = await findUserById(req.params.id);
+    if (!target) return res.status(404).json({ error: 'User not found' });
+    if (target.role === 'admin') return res.status(403).json({ error: 'Admin passwords cannot be reset from here.' });
+    const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
+    const temporaryPassword = Array.from({ length: 10 }, () => alphabet[crypto.randomInt(0, alphabet.length)]).join('');
+    await updateUser(target.id, { password: bcrypt.hashSync(temporaryPassword, 10), passwordChangedAt: new Date().toISOString() });
+    res.json({ success: true, temporaryPassword, name: target.name, role: target.role });
+  } catch (err) {
+    res.status(500).json({ error: 'Could not reset the password.' });
+  }
+});
+
 app.get('/api/admin/users', authenticate, requireAdmin, async (req, res) => {
   const [allUsers, allOrders] = await Promise.all([
     findUsers(),
