@@ -259,19 +259,37 @@
   --ac-raised: #f4f4f5;
   --ac-border: #e4e4e7;
   --ac-border-strong: #d4d4d8;
-  --ac-text-strong: #18181b;
-  --ac-text: #3f3f46;
+  --ac-text-strong: #09090b;
+  --ac-text: #18181b;
   --ac-muted: #52525b;
   --ac-faint: #71717a;
-  --ac-red-text: #be123c;
-  --ac-red-bg: #fff1f2;
-  --ac-red-border: #fecdd3;
-  --ac-green-text: #047857;
-  --ac-green-bg: #ecfdf5;
-  --ac-green-border: #a7f3d0;
-  --ac-amber-text: #b45309;
-  --ac-amber-bg: #fffbeb;
-  --ac-amber-border: #fde68a;
+  --ac-red-text: #dc2626;
+  --ac-red-bg: transparent;
+  --ac-red-border: #fca5a5;
+  --ac-green-text: #16a34a;
+  --ac-green-bg: transparent;
+  --ac-green-border: #86efac;
+  --ac-amber-text: #d97706;
+  --ac-amber-bg: transparent;
+  --ac-amber-border: #fcd34d;
+}
+
+/* Force high contrast and prevent dark-mode leaks inside admin-light */
+.admin-carbon.admin-light table,
+.admin-carbon.admin-light tbody,
+.admin-carbon.admin-light td,
+.admin-carbon.admin-light th {
+  color: var(--ac-text) !important;
+}
+
+.admin-carbon.admin-light [class*="dark:text-gray-"],
+.admin-carbon.admin-light [class*="dark:text-slate-"] {
+  color: inherit !important;
+}
+
+.admin-carbon.admin-light .text-gray-400,
+.admin-carbon.admin-light .text-gray-500 {
+  color: var(--ac-muted) !important;
 }
 
 .no-scrollbar { scrollbar-width: none; }

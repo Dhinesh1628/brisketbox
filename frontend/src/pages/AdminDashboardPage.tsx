@@ -92,12 +92,12 @@ const STAGE_LABEL: Record<string, string> = {
 };
 
 const STAGE_TONE: Record<StageGroup, string> = {
-  received: 'bg-[var(--ac-raised)] border-[var(--ac-border-strong)] text-[var(--ac-text-strong)]',
-  cutting: 'bg-[var(--ac-amber-bg)] border-[var(--ac-amber-border)] text-[var(--ac-amber-text)]',
-  packed: 'bg-[var(--ac-raised)] border-[var(--ac-border-strong)] text-[var(--ac-text-strong)]',
-  transit: 'bg-[var(--ac-green-bg)] border-[var(--ac-green-border)] text-[var(--ac-green-text)]',
-  delivered: 'bg-[var(--ac-raised)] border-[var(--ac-border-strong)] text-[var(--ac-muted)]',
-  cancelled: 'bg-[var(--ac-red-bg)] border-[var(--ac-red-border)] text-[var(--ac-red-text)]',
+  received: 'text-[var(--ac-text-strong)] font-semibold',
+  cutting: 'text-[var(--ac-amber-text)] font-semibold',
+  packed: 'text-[var(--ac-text-strong)] font-semibold',
+  transit: 'text-[var(--ac-green-text)] font-semibold',
+  delivered: 'text-[var(--ac-green-text)] font-semibold',
+  cancelled: 'text-[var(--ac-red-text)] font-semibold',
 };
 
 const COOLER_STATUS_LABEL: Record<string, string> = {
@@ -113,6 +113,24 @@ export const AdminDashboardPage: React.FC = () => {
   const [adminTheme, setAdminTheme] = useState<'dark' | 'light'>(() => {
     try { return localStorage.getItem('brisketbox_admin_theme') === 'light' ? 'light' : 'dark'; } catch { return 'dark'; }
   });
+
+  useEffect(() => {
+    const root = document.documentElement;
+    if (adminTheme === 'dark') {
+      root.classList.add('dark');
+    } else {
+      root.classList.remove('dark');
+    }
+    return () => {
+      // Restore storefront theme on leave
+      try {
+        const sf = localStorage.getItem('brisketbox_theme');
+        if (sf === 'dark') root.classList.add('dark');
+        else if (sf === 'light') root.classList.remove('dark');
+      } catch {}
+    };
+  }, [adminTheme]);
+
   const toggleAdminTheme = () => setAdminTheme(t => {
     const next = t === 'dark' ? 'light' : 'dark';
     try { localStorage.setItem('brisketbox_admin_theme', next); } catch { /* storage unavailable */ }
@@ -978,7 +996,7 @@ export const AdminDashboardPage: React.FC = () => {
                     const n = stageCounts[key];
                     const busy = n > 0 && key !== 'delivered';
                     return (
-                      <div key={key} className={`p-4 flex flex-col gap-1 ${busy ? 'bg-[var(--ac-red-bg)]/40 border-t-2 border-[#d11243]' : 'border-t-2 border-transparent'}`}>
+                      <div key={key} className={`p-4 flex flex-col gap-1 ${busy ? 'border-t-2 border-[#d11243]' : 'border-t-2 border-transparent'}`}>
                         <span className={`text-[11px] font-medium ${busy ? 'text-[var(--ac-red-text)]' : 'text-[var(--ac-muted)]'}`}>{label}</span>
                         <span className={`text-lg font-bold font-mono ${busy ? 'text-[var(--ac-red-text)]' : 'text-[var(--ac-text-strong)]'}`}>{n}</span>
                       </div>
@@ -1038,7 +1056,7 @@ export const AdminDashboardPage: React.FC = () => {
                                   </div>
                                 </td>
                                 <td className="px-4 py-3">
-                                  <span className={`px-2 py-0.5 rounded text-[11px] font-medium border whitespace-nowrap ${STAGE_TONE[stageGroup(stage)]}`}>
+                                  <span className={`font-mono text-xs whitespace-nowrap ${STAGE_TONE[stageGroup(stage)]}`}>
                                     {STAGE_LABEL[stage] || stage}
                                   </span>
                                   <div className="text-[11px] text-[var(--ac-muted)] mt-1 whitespace-nowrap">{riderName ? `Rider: ${riderName}` : 'No rider yet'}</div>
@@ -1188,19 +1206,20 @@ export const AdminDashboardPage: React.FC = () => {
                           <span className="font-semibold text-[var(--ac-text)]">
                             {order.customerName}{order.customerPhone ? ` (${order.customerPhone})` : ''}
                           </span>
-                          <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border ${
+                          <span className={`font-bold font-mono text-xs tracking-wide uppercase ${
                             currentStatus === 'DELIVERED'
-                              ? 'bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 border-emerald-200'
+                              ? 'text-[var(--ac-green-text)]'
                               : currentStatus === 'CANCELLED'
-                              ? 'bg-rose-50 dark:bg-rose-950 text-rose-700 dark:text-rose-300 border-rose-200'
-                              : 'bg-amber-50 dark:bg-amber-950 text-amber-800 dark:text-amber-300 border-amber-200'
+                              ? 'text-[var(--ac-red-text)]'
+                              : 'text-[var(--ac-amber-text)]'
                           }`}>
                             {currentStatus}
                           </span>
-                          <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                          <span className="text-[var(--ac-border-strong)]">•</span>
+                          <span className={`font-bold font-mono text-xs tracking-wide uppercase ${
                             isPaid 
-                              ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300' 
-                              : 'bg-amber-100 text-amber-800'
+                              ? 'text-[var(--ac-green-text)]' 
+                              : 'text-[var(--ac-amber-text)]'
                           }`}>
                             {isPaid ? 'PAID' : 'PAYMENT PENDING'}
                           </span>
@@ -1208,9 +1227,7 @@ export const AdminDashboardPage: React.FC = () => {
                         <div className="text-[var(--ac-muted)] mt-1 flex flex-wrap items-center gap-2 text-[11px]">
                           <span>Box ID: <strong className="text-[var(--ac-text-strong)] font-mono">{order.coolerId}</strong></span>
                           <span>•</span>
-                          <span className="px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/70 text-amber-900 dark:text-amber-200 border border-amber-200 dark:border-amber-800/60 font-mono font-bold">
-                            PIN: {getOrderDeliveryPin(order)}
-                          </span>
+                          <span>PIN: <strong className="text-[var(--ac-text-strong)] font-mono">{getOrderDeliveryPin(order)}</strong></span>
                           <span>•</span>
                           <span>Total: <strong className="text-[#d11243] font-bold">₹{order.total}</strong></span>
                           <span>•</span>
@@ -1266,25 +1283,25 @@ export const AdminDashboardPage: React.FC = () => {
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                      <div className="bg-[var(--ac-raised)] p-3 rounded-xl border border-[var(--ac-border)]">
-                        <span className="text-gray-400 font-bold block mb-1 text-[10px] uppercase">Cuts to Pack:</span>
+                      <div className="bg-[var(--ac-raised)] p-3 rounded-md border border-[var(--ac-border)]">
+                        <span className="text-[var(--ac-muted)] font-semibold block mb-1 text-[11px] uppercase tracking-wide">Cuts to Pack:</span>
                         <div className="space-y-1">
                           {order.items.map((it, idx) => (
-                            <div key={idx} className="flex justify-between text-[var(--ac-text)] text-[11px]">
+                            <div key={idx} className="flex justify-between text-[var(--ac-text-strong)] text-[11px]">
                               <span>{it.quantity}x {it.name} {it.cutStyle ? `(${it.cutStyle})` : ''}</span>
-                              <span className="text-emerald-700 dark:text-emerald-400 font-mono font-bold">₹{it.price * it.quantity}</span>
+                              <span className="text-[var(--ac-green-text)] font-mono font-bold">₹{it.price * it.quantity}</span>
                             </div>
                           ))}
                         </div>
                       </div>
 
-                      <div className="bg-[var(--ac-raised)] p-3 rounded-xl border border-[var(--ac-border)]">
-                        <span className="text-gray-400 font-bold block mb-1 text-[10px] uppercase">Delivery Address:</span>
-                        <p className="text-[var(--ac-text)] text-[11px] leading-relaxed">
+                      <div className="bg-[var(--ac-raised)] p-3 rounded-md border border-[var(--ac-border)]">
+                        <span className="text-[var(--ac-muted)] font-semibold block mb-1 text-[11px] uppercase tracking-wide">Delivery Address:</span>
+                        <p className="text-[var(--ac-text-strong)] text-[11px] leading-relaxed">
                           {formatAddress(order.deliveryAddress)}
                         </p>
                         {order.deliveryNotes && (
-                          <p className="text-amber-700 dark:text-amber-400 text-[10px] mt-1 italic">
+                          <p className="text-[var(--ac-amber-text)] text-[10px] mt-1 italic">
                             Customer Note: "{order.deliveryNotes}"
                           </p>
                         )}
@@ -1458,31 +1475,31 @@ export const AdminDashboardPage: React.FC = () => {
                     <th className="py-3 px-4 text-right">Quick Stock Adjustment</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-100 dark:divide-slate-800 text-gray-700 dark:text-gray-200">
+                <tbody className="divide-y divide-[var(--ac-border)] text-[var(--ac-text)]">
                   {filteredProducts.map((p) => {
                     const st = p.stock || 0;
                     return (
-                      <tr key={p.id} className="hover:bg-gray-50 dark:hover:bg-slate-800/50">
+                      <tr key={p.id} className="hover:bg-[var(--ac-raised)]/60 transition">
                         <td className="py-3 px-4 font-bold text-[var(--ac-text-strong)]">
                           <div className="flex items-center gap-2">
                             <span>{p.name}</span>
-                            <span className="text-[10px] text-gray-400 font-normal">({p.cutStyle || p.unit})</span>
+                            <span className="text-[10px] text-[var(--ac-muted)] font-normal">({p.cutStyle || p.unit})</span>
                           </div>
                         </td>
-                        <td className="py-3 px-4 text-gray-500">{p.category}</td>
+                        <td className="py-3 px-4 text-[var(--ac-text)]">{p.category}</td>
                         <td className="py-3 px-4 font-mono font-bold text-[var(--ac-text-strong)]">₹{p.price}</td>
                         <td className="py-3 px-4 font-mono font-black text-sm">
-                          <span className={st === 0 ? 'text-rose-600' : st < 10 ? 'text-amber-600' : 'text-[var(--ac-text-strong)]'}>
+                          <span className={st === 0 ? 'text-[var(--ac-red-text)]' : st < 10 ? 'text-[var(--ac-amber-text)]' : 'text-[var(--ac-text-strong)]'}>
                             {st}
                           </span>
                         </td>
                         <td className="py-3 px-4">
-                          <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                          <span className={`font-bold font-mono text-xs uppercase ${
                             st === 0 
-                              ? 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300' 
+                              ? 'text-[var(--ac-red-text)]' 
                               : st < 10 
-                              ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300' 
-                              : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                              ? 'text-[var(--ac-amber-text)]' 
+                              : 'text-[var(--ac-green-text)]'
                           }`}>
                             {st === 0 ? 'Out of Stock' : st < 10 ? 'Low Stock' : 'In Stock'}
                           </span>
@@ -1560,38 +1577,38 @@ export const AdminDashboardPage: React.FC = () => {
                     <th className="py-3 px-4 text-right">Receipt</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-100 dark:divide-slate-800 text-gray-700 dark:text-gray-200">
+                <tbody className="divide-y divide-[var(--ac-border)] text-[var(--ac-text)]">
                   {orders.map((ord) => {
                     const isPaid = ord.paymentStatus === 'PAID';
                     const refundStatus = ord.coldBoxRefundStatus || 'NOT_REQUESTED';
                     return (
-                      <tr key={ord.id} className="hover:bg-gray-50 dark:hover:bg-slate-800/50">
+                      <tr key={ord.id} className="hover:bg-[var(--ac-raised)]/60 transition">
                         <td className="py-3 px-4 font-mono font-bold text-[var(--ac-text-strong)]">
                           #{ord.orderNumber || ord.id}
                         </td>
                         <td className="py-3 px-4">
-                          <div className="font-semibold">{ord.customerName}</div>
-                          <div className="text-gray-400 text-[10px]">{ord.customerPhone}</div>
+                          <div className="font-semibold text-[var(--ac-text-strong)]">{ord.customerName}</div>
+                          <div className="text-[var(--ac-muted)] text-[11px]">{ord.customerPhone}</div>
                         </td>
                         <td className="py-3 px-4 font-mono font-black text-[var(--ac-text-strong)]">
                           ₹{ord.total}
                         </td>
-                        <td className="py-3 px-4">{ord.paymentMethod || 'Not recorded'}</td>
-                        <td className="py-3 px-4 font-mono text-[10px] text-gray-500">
+                        <td className="py-3 px-4 text-[var(--ac-text)]">{ord.paymentMethod || 'Not recorded'}</td>
+                        <td className="py-3 px-4 font-mono text-[11px] text-[var(--ac-muted)]">
                           {ord.razorpayPaymentId || '—'}
                         </td>
                         <td className="py-3 px-4">
-                          <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                          <span className={`font-bold font-mono text-xs uppercase ${
                             isPaid 
-                              ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300' 
-                              : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
+                              ? 'text-[var(--ac-green-text)]' 
+                              : 'text-[var(--ac-amber-text)]'
                           }`}>
                             {ord.paymentStatus || 'PENDING'}
                           </span>
                         </td>
                         <td className="py-3 px-4">
-                          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[var(--ac-raised)] text-[var(--ac-text)] border border-[var(--ac-border)]">
-                            {ord.coolerDeposit ? `₹${ord.coolerDeposit}` : '₹0 (Waived)'}
+                          <span className="font-mono text-xs font-semibold text-[var(--ac-muted)]">
+                            {refundStatus}
                           </span>
                         </td>
                         <td className="py-3 px-4 text-right">
@@ -1640,39 +1657,39 @@ export const AdminDashboardPage: React.FC = () => {
                       <th className="py-2.5 px-3 text-right">Action</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-gray-100 dark:divide-slate-800">
+                  <tbody className="divide-y divide-[var(--ac-border)] text-[var(--ac-text)]">
                     {cashDeposits.map((dep) => (
-                      <tr key={dep.id} className="hover:bg-gray-50 dark:hover:bg-slate-800/50">
-                        <td className="py-2.5 px-3 font-mono font-bold">{dep.id}</td>
+                      <tr key={dep.id} className="hover:bg-[var(--ac-raised)]/60 transition">
+                        <td className="py-2.5 px-3 font-mono font-bold text-[var(--ac-text-strong)]">{dep.id}</td>
                         <td className="py-2.5 px-3">
-                          <span className="font-bold">{dep.riderName || 'Rider'}</span>
-                          <span className="text-gray-400 text-[10px] ml-1">({dep.riderPhone || dep.riderId})</span>
+                          <span className="font-semibold text-[var(--ac-text-strong)]">{dep.riderName || 'Rider'}</span>
+                          <span className="text-[var(--ac-muted)] text-[11px] ml-1">({dep.riderPhone || dep.riderId})</span>
                         </td>
-                        <td className="py-2.5 px-3 font-mono font-black text-amber-900 dark:text-amber-300">
+                        <td className="py-2.5 px-3 font-mono font-black text-[var(--ac-text-strong)]">
                           ₹{dep.amount}
                         </td>
                         <td className="py-2.5 px-3">
-                          <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                          <span className={`font-bold font-mono text-xs uppercase ${
                             dep.status === 'CONFIRMED'
-                              ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
-                              : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
+                              ? 'text-[var(--ac-green-text)]'
+                              : 'text-[var(--ac-amber-text)]'
                           }`}>
                             {dep.status || 'PENDING'}
                           </span>
                         </td>
-                        <td className="py-2.5 px-3 text-gray-400 text-[10px]">
+                        <td className="py-2.5 px-3 text-[var(--ac-muted)] text-[11px]">
                           {dep.createdAt ? new Date(dep.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Today'}
                         </td>
                         <td className="py-2.5 px-3 text-right">
                           {dep.status === 'PENDING' ? (
                             <button
                               onClick={() => handleConfirmCashDeposit(dep.id)}
-                              className="px-3 py-1 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg font-bold text-[11px] cursor-pointer"
+                              className="px-3 py-1 bg-transparent hover:bg-emerald-500/10 text-[var(--ac-green-text)] border border-[var(--ac-green-border)] rounded font-bold text-xs cursor-pointer transition"
                             >
                               Confirm Cash Received
                             </button>
                           ) : (
-                            <span className="text-gray-400 font-semibold text-[11px]">✓ Confirmed</span>
+                            <span className="text-[var(--ac-green-text)] font-semibold text-xs">✓ Confirmed</span>
                           )}
                         </td>
                       </tr>
@@ -1864,25 +1881,25 @@ export const AdminDashboardPage: React.FC = () => {
                     <th className="py-3 px-4 text-right">Sanitization & Diagnostics</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-100 dark:divide-slate-800 text-gray-700 dark:text-gray-200">
+                <tbody className="divide-y divide-[var(--ac-border)] text-[var(--ac-text)]">
                   {coolers.map((c) => (
-                    <tr key={c.id} className="hover:bg-gray-50 dark:hover:bg-slate-800/50">
+                    <tr key={c.id} className="hover:bg-[var(--ac-raised)]/60 transition">
                       <td className="py-2.5 px-4 font-mono font-bold text-[var(--ac-text-strong)]">{c.id}</td>
-                      <td className="py-2.5 px-4">{c.model}</td>
+                      <td className="py-2.5 px-4 text-[var(--ac-text-strong)] font-medium">{c.model}</td>
                       <td className="py-2.5 px-4">
-                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                        <span className={`font-bold font-mono text-xs uppercase ${
                           c.status === 'available' 
-                            ? 'bg-emerald-50 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300' 
-                            : c.status === 'sanitizing'
-                            ? 'bg-[var(--ac-raised)] dark:bg-[var(--ac-raised)] text-[var(--ac-text)] dark:text-[var(--ac-text)]'
-                            : 'bg-amber-50 dark:bg-amber-950 text-amber-800 dark:text-amber-300'
+                            ? 'text-[var(--ac-green-text)]' 
+                            : c.status === 'damaged'
+                            ? 'text-[var(--ac-red-text)]'
+                            : 'text-[var(--ac-amber-text)]'
                         }`}>
                           {c.status.replace('_', ' ')}
                         </span>
                       </td>
-                      <td className="py-2.5 px-4">{c.currentUserName || 'In Central Depot'}</td>
-                      <td className="py-2.5 px-4 font-mono">{c.cyclesUsed || 0} trips</td>
-                      <td className="py-2.5 px-4 font-mono text-emerald-700 dark:text-emerald-400 font-bold">₹{c.depositAmount ?? 0}</td>
+                      <td className="py-2.5 px-4 text-[var(--ac-text)]">{c.currentUserName || 'In Central Depot'}</td>
+                      <td className="py-2.5 px-4 font-mono text-[var(--ac-text-strong)]">{c.cyclesUsed || 0} trips</td>
+                      <td className="py-2.5 px-4 font-mono text-[var(--ac-green-text)] font-bold">₹{c.depositAmount ?? 0}</td>
                       <td className="py-2.5 px-4 text-right">
                         <div className="flex items-center justify-end gap-1.5">
                           <button
@@ -1947,41 +1964,32 @@ export const AdminDashboardPage: React.FC = () => {
                       <th className="py-3 px-4 text-right">Refund Action</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-gray-100 dark:divide-slate-800 text-gray-700 dark:text-gray-200">
+                  <tbody className="divide-y divide-[var(--ac-border)] text-[var(--ac-text)]">
                     {returns.map((ret) => {
                       const isRefunded = ret.status === 'refunded';
                       const isWallet = ret.refundPreference === 'wallet' || !ret.refundPreference;
                       return (
-                        <tr key={ret.id} className="hover:bg-gray-50 dark:hover:bg-slate-800/50">
+                        <tr key={ret.id} className="hover:bg-[var(--ac-raised)]/60 transition">
                           <td className="py-2.5 px-4 font-mono font-bold text-[var(--ac-text-strong)]">
                             {ret.id}
                           </td>
-                          <td className="py-2.5 px-4 font-mono text-[var(--ac-muted)]">
+                          <td className="py-2.5 px-4 font-mono text-[var(--ac-text-strong)]">
                             {ret.coolerId}
                           </td>
-                          <td className="py-2.5 px-4 max-w-xs truncate text-[11px]">
+                          <td className="py-2.5 px-4 max-w-xs truncate text-[11px] text-[var(--ac-text-strong)]">
                             {ret.userAddress || 'Customer registered address'}
                           </td>
-                          <td className="py-2.5 px-4 text-[11px] font-medium">
+                          <td className="py-2.5 px-4 text-[11px] font-medium text-[var(--ac-text-strong)]">
                             {ret.scheduledPickupSlot}
                           </td>
-                          <td className="py-2.5 px-4">
-                            {isWallet ? (
-                              <span className="px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300 font-bold text-[10px] flex items-center gap-1 w-max">
-                                <Wallet className="w-3 h-3 text-emerald-600" />
-                                <span>BrisketBox Wallet (Instant)</span>
-                              </span>
-                            ) : (
-                              <span className="px-2 py-0.5 rounded-full bg-rose-50 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-700 text-rose-800 dark:text-rose-300 font-bold text-[10px] flex items-center gap-1 w-max">
-                                <span>UPI: {ret.upiId || 'Direct Bank'}</span>
-                              </span>
-                            )}
+                          <td className="py-2.5 px-4 font-mono text-xs font-semibold text-[var(--ac-text-strong)]">
+                            {isWallet ? 'Wallet (Instant)' : `UPI: ${ret.upiId || 'Direct Bank'}`}
                           </td>
                           <td className="py-2.5 px-4">
-                            <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                            <span className={`font-bold font-mono text-xs uppercase ${
                               isRefunded
-                                ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
-                                : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
+                                ? 'text-[var(--ac-green-text)]'
+                                : 'text-[var(--ac-amber-text)]'
                             }`}>
                               {ret.status.replace('_', ' ')}
                             </span>
@@ -2066,10 +2074,10 @@ export const AdminDashboardPage: React.FC = () => {
                     <th className="py-3 px-4 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-100 dark:divide-slate-800 text-gray-700 dark:text-gray-200">
+                <tbody className="divide-y divide-[var(--ac-border)] text-[var(--ac-text)]">
                   {filteredCustomers.length === 0 ? (
                     <tr>
-                      <td colSpan={7} className="py-8 text-center text-gray-500">
+                      <td colSpan={7} className="py-8 text-center text-[var(--ac-muted)]">
                         No registered customers found.
                       </td>
                     </tr>
@@ -2079,20 +2087,20 @@ export const AdminDashboardPage: React.FC = () => {
                       const calculatedOrders = cust.totalOrders || userOrders.length;
                       const calculatedSpent = cust.totalSpent || userOrders.reduce((s, o) => s + (o.total || 0), 0);
                       return (
-                        <tr key={cust.id} className="hover:bg-gray-50 dark:hover:bg-slate-800/50">
+                        <tr key={cust.id} className="hover:bg-[var(--ac-raised)]/60 transition">
                           <td className="py-3 px-4">
-                            <div className="font-extrabold text-[var(--ac-text-strong)]">{cust.name}</div>
-                            <div className="text-gray-400 text-[10px] font-mono">{cust.email}</div>
+                            <div className="font-bold text-[var(--ac-text-strong)]">{cust.name}</div>
+                            <div className="text-[var(--ac-muted)] text-[11px] font-mono">{cust.email}</div>
                           </td>
                           <td className="py-3 px-4">
-                            <div>{cust.phone || '—'}</div>
-                            <div className="text-gray-400 text-[10px]">{cust.city || 'Bangalore'}</div>
+                            <div className="font-semibold text-[var(--ac-text-strong)]">{cust.phone || '—'}</div>
+                            <div className="text-[var(--ac-muted)] text-[11px]">{cust.city || 'Bangalore'}</div>
                           </td>
                           <td className="py-3 px-4">
-                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                            <span className={`font-mono text-xs font-bold uppercase ${
                               cust.role === 'admin' 
-                                ? 'bg-rose-100 text-[#d11243] dark:bg-rose-950 dark:text-rose-300' 
-                                : 'bg-gray-100 text-gray-700 bg-[var(--ac-raised)] dark:text-gray-300'
+                                ? 'text-[var(--ac-red-text)]' 
+                                : 'text-[var(--ac-muted)]'
                             }`}>
                               {cust.role}
                             </span>
@@ -2142,11 +2150,12 @@ export const AdminDashboardPage: React.FC = () => {
                 </span>
               </div>
 
-              <div className="flex items-center gap-2">
-                <span className="px-2.5 py-1 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 font-bold text-[11px] border border-amber-200 dark:border-amber-800">
+              <div className="flex items-center gap-3 text-xs">
+                <span className="font-bold text-[var(--ac-amber-text)]">
                   {adminRiders.filter(r => r.approvalStatus === 'pending_approval').length} Pending Review
                 </span>
-                <span className="px-2.5 py-1 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 font-bold text-[11px] border border-emerald-200 dark:border-emerald-800">
+                <span className="text-[var(--ac-border-strong)]">•</span>
+                <span className="font-bold text-[var(--ac-green-text)]">
                   {adminRiders.filter(r => r.approvalStatus === 'approved').length} Approved Riders
                 </span>
               </div>
@@ -2164,10 +2173,10 @@ export const AdminDashboardPage: React.FC = () => {
                     <th className="py-3 px-4 text-right">Operations Action</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-100 dark:divide-slate-800 text-gray-700 dark:text-gray-200">
+                <tbody className="divide-y divide-[var(--ac-border)] text-[var(--ac-text)]">
                   {adminRiders.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="py-8 text-center text-gray-500">
+                      <td colSpan={6} className="py-8 text-center text-[var(--ac-muted)]">
                         No registered riders found.
                       </td>
                     </tr>
@@ -2178,43 +2187,43 @@ export const AdminDashboardPage: React.FC = () => {
                       const isSuspended = r.approvalStatus === 'suspended';
 
                       return (
-                        <tr key={r.id} className="hover:bg-gray-50 dark:hover:bg-slate-800/50">
+                        <tr key={r.id} className="hover:bg-[var(--ac-raised)]/60 transition">
                           <td className="py-3 px-4">
-                            <div className="font-extrabold text-[var(--ac-text-strong)] flex items-center gap-1.5">
+                            <div className="font-bold text-[var(--ac-text-strong)] flex items-center gap-1.5">
                               <span>{r.name}</span>
                               {(r.isOnline || r.online) && (
                                 <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" title="Online & Ready" />
                               )}
                             </div>
-                            <div className="text-gray-400 text-[10px] font-mono">{r.email}</div>
+                            <div className="text-[var(--ac-muted)] text-[11px] font-mono">{r.email}</div>
                           </td>
                           <td className="py-3 px-4">
-                            <div>{r.phone || '—'}</div>
-                            <div className="text-gray-400 text-[10px]">{r.city || '—'}</div>
+                            <div className="font-semibold text-[var(--ac-text-strong)]">{r.phone || '—'}</div>
+                            <div className="text-[var(--ac-muted)] text-[11px]">{r.city || '—'}</div>
                           </td>
                           <td className="py-3 px-4">
-                            <div className="font-bold">{r.vehicleType || 'Not provided'}</div>
-                            <div className="text-gray-400 font-mono text-[10px]">{r.vehicleNumber || '—'}</div>
+                            <div className="font-semibold text-[var(--ac-text-strong)]">{r.vehicleType || 'Not provided'}</div>
+                            <div className="text-[var(--ac-muted)] font-mono text-[11px]">{r.vehicleNumber || '—'}</div>
                           </td>
-                          <td className="py-3 px-4 font-mono text-[11px]">
-                            {r.licenseNumber || <span className="text-rose-600 font-sans font-bold">Not provided</span>}
+                          <td className="py-3 px-4 font-mono text-[11px] text-[var(--ac-text-strong)]">
+                            {r.licenseNumber || <span className="text-[var(--ac-red-text)] font-sans font-semibold">Not provided</span>}
                           </td>
                           <td className="py-3 px-4">
-                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${
+                            <span className={`font-bold font-mono text-xs tracking-wider uppercase ${
                               isApproved
-                                ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                                ? 'text-[var(--ac-green-text)]'
                                 : isPending
-                                ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
-                                : 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300'
+                                ? 'text-[var(--ac-amber-text)]'
+                                : 'text-[var(--ac-red-text)]'
                             }`}>
-                              {r.approvalStatus || 'APPROVED'}
+                              {r.approvalStatus === 'approved' ? 'Approved' : r.approvalStatus === 'pending_approval' ? 'Pending' : r.approvalStatus === 'suspended' ? 'Suspended' : (r.approvalStatus || 'Rejected')}
                             </span>
                           </td>
                           <td className="py-3 px-4 text-right">
                             <div className="flex items-center justify-end gap-1.5">
                               <button
                                 onClick={() => setDocsFor({ id: r.id, name: r.name })}
-                                className="px-2.5 py-1 bg-[var(--ac-raised)] dark:bg-[var(--ac-raised)] hover:bg-[var(--ac-raised)] dark:hover:bg-[var(--ac-raised)] text-[var(--ac-text)] dark:text-[var(--ac-text)] border border-[var(--ac-border-strong)] dark:border-[var(--ac-border-strong)] rounded-lg font-bold text-[11px] cursor-pointer"
+                                className="px-2.5 py-1 bg-[var(--ac-raised)] hover:bg-[var(--ac-border)] text-[var(--ac-text-strong)] border border-[var(--ac-border-strong)] rounded font-medium text-xs cursor-pointer transition"
                               >
                                 Documents
                               </button>
@@ -2222,13 +2231,13 @@ export const AdminDashboardPage: React.FC = () => {
                                 <>
                                   <button
                                     onClick={() => handleRiderApproval(r.id, 'approved')}
-                                    className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold text-[11px] cursor-pointer shadow-xs"
+                                    className="px-2.5 py-1 bg-transparent hover:bg-emerald-500/10 text-[var(--ac-green-text)] border border-[var(--ac-green-border)] rounded font-bold text-xs cursor-pointer transition"
                                   >
                                     Approve
                                   </button>
                                   <button
                                     onClick={() => handleRiderApproval(r.id, 'rejected')}
-                                    className="px-2.5 py-1 bg-rose-600 hover:bg-rose-700 text-white rounded-lg font-bold text-[11px] cursor-pointer"
+                                    className="px-2.5 py-1 bg-transparent hover:bg-rose-500/10 text-[var(--ac-red-text)] border border-[var(--ac-red-border)] rounded font-bold text-xs cursor-pointer transition"
                                   >
                                     Reject
                                   </button>
@@ -2238,7 +2247,7 @@ export const AdminDashboardPage: React.FC = () => {
                               {isApproved && (
                                 <button
                                   onClick={() => handleRiderApproval(r.id, 'suspended')}
-                                  className="px-2.5 py-1 bg-[var(--ac-raised)] border border-[var(--ac-border)] hover:bg-amber-100 dark:hover:bg-amber-950 text-amber-700 dark:text-amber-300 rounded-lg font-bold text-[11px] cursor-pointer"
+                                  className="px-2.5 py-1 bg-transparent hover:bg-amber-500/10 text-[var(--ac-amber-text)] border border-[var(--ac-amber-border)] rounded font-semibold text-xs cursor-pointer transition"
                                 >
                                   Suspend
                                 </button>
@@ -2247,7 +2256,7 @@ export const AdminDashboardPage: React.FC = () => {
                               {(isSuspended || r.approvalStatus === 'rejected') && (
                                 <button
                                   onClick={() => handleRiderApproval(r.id, 'approved')}
-                                  className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold text-[11px] cursor-pointer"
+                                  className="px-2.5 py-1 bg-transparent hover:bg-emerald-500/10 text-[var(--ac-green-text)] border border-[var(--ac-green-border)] rounded font-bold text-xs cursor-pointer transition"
                                 >
                                   Re-Activate
                                 </button>
@@ -2281,11 +2290,12 @@ export const AdminDashboardPage: React.FC = () => {
                 </span>
               </div>
 
-              <div className="flex items-center gap-2">
-                <span className="px-2.5 py-1 rounded-xl bg-[var(--ac-raised)] dark:bg-[var(--ac-raised)] text-[var(--ac-text)] dark:text-[var(--ac-text)] font-bold text-[11px] border border-[var(--ac-border-strong)] dark:border-[var(--ac-border-strong)]">
+              <div className="flex items-center gap-3 text-xs">
+                <span className="font-bold text-[var(--ac-amber-text)]">
                   {adminPartners.filter(p => p.approvalStatus === 'pending_approval').length} Pending Review
                 </span>
-                <span className="px-2.5 py-1 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 font-bold text-[11px] border border-emerald-200 dark:border-emerald-800">
+                <span className="text-[var(--ac-border-strong)]">•</span>
+                <span className="font-bold text-[var(--ac-green-text)]">
                   {adminPartners.filter(p => p.approvalStatus === 'approved').length} Approved Stations
                 </span>
               </div>
@@ -2303,10 +2313,10 @@ export const AdminDashboardPage: React.FC = () => {
                     <th className="py-3 px-4 text-right">Operations Action</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-100 dark:divide-slate-800 text-gray-700 dark:text-gray-200">
+                <tbody className="divide-y divide-[var(--ac-border)] text-[var(--ac-text)]">
                   {adminPartners.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="py-8 text-center text-gray-500">
+                      <td colSpan={6} className="py-8 text-center text-[var(--ac-muted)]">
                         No partner shops registered yet.
                       </td>
                     </tr>
@@ -2317,40 +2327,40 @@ export const AdminDashboardPage: React.FC = () => {
                       const isSuspended = p.approvalStatus === 'suspended';
 
                       return (
-                        <tr key={p.id} className="hover:bg-gray-50 dark:hover:bg-slate-800/50">
+                        <tr key={p.id} className="hover:bg-[var(--ac-raised)]/60 transition">
                           <td className="py-3 px-4">
-                            <div className="font-extrabold text-[var(--ac-text-strong)]">
+                            <div className="font-bold text-[var(--ac-text-strong)]">
                               {p.shopName || p.name}
                             </div>
-                            <div className="text-gray-400 text-[10px] font-mono">ID: {p.shopId || p.id}</div>
+                            <div className="text-[var(--ac-muted)] text-[11px] font-mono">ID: {p.shopId || p.id}</div>
                           </td>
                           <td className="py-3 px-4">
-                            <div className="font-bold">{p.name}</div>
-                            <div className="text-gray-400 text-[10px]">{p.phone || p.email}</div>
+                            <div className="font-semibold text-[var(--ac-text-strong)]">{p.name}</div>
+                            <div className="text-[var(--ac-muted)] text-[11px]">{p.phone || p.email}</div>
                           </td>
                           <td className="py-3 px-4">
-                            <div className="max-w-xs truncate">{p.address || '—'}</div>
-                            <div className="text-gray-400 text-[10px]">{p.city || '—'}</div>
+                            <div className="max-w-xs truncate font-medium text-[var(--ac-text-strong)]">{p.address || '—'}</div>
+                            <div className="text-[var(--ac-muted)] text-[11px]">{p.city || '—'}</div>
                           </td>
-                          <td className="py-3 px-4 font-mono text-[11px]">
-                            {p.fssaiNumber || <span className="text-rose-600 font-sans font-bold">Not provided</span>}
+                          <td className="py-3 px-4 font-mono text-[11px] text-[var(--ac-text-strong)]">
+                            {p.fssaiNumber || <span className="text-[var(--ac-red-text)] font-sans font-semibold">Not provided</span>}
                           </td>
                           <td className="py-3 px-4">
-                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${
+                            <span className={`font-bold font-mono text-xs tracking-wider uppercase ${
                               isApproved
-                                ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                                ? 'text-[var(--ac-green-text)]'
                                 : isPending
-                                ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
-                                : 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300'
+                                ? 'text-[var(--ac-amber-text)]'
+                                : 'text-[var(--ac-red-text)]'
                             }`}>
-                              {p.approvalStatus || 'APPROVED'}
+                              {p.approvalStatus === 'approved' ? 'Approved' : p.approvalStatus === 'pending_approval' ? 'Pending' : p.approvalStatus === 'suspended' ? 'Suspended' : (p.approvalStatus || 'Rejected')}
                             </span>
                           </td>
                           <td className="py-3 px-4 text-right">
                             <div className="flex items-center justify-end gap-1.5">
                               <button
                                 onClick={() => setDocsFor({ id: p.id, name: p.shopName || p.name })}
-                                className="px-2.5 py-1 bg-[var(--ac-raised)] dark:bg-[var(--ac-raised)] hover:bg-[var(--ac-raised)] dark:hover:bg-[var(--ac-raised)] text-[var(--ac-text)] dark:text-[var(--ac-text)] border border-[var(--ac-border-strong)] dark:border-[var(--ac-border-strong)] rounded-lg font-bold text-[11px] cursor-pointer"
+                                className="px-2.5 py-1 bg-[var(--ac-raised)] hover:bg-[var(--ac-border)] text-[var(--ac-text-strong)] border border-[var(--ac-border-strong)] rounded font-medium text-xs cursor-pointer transition"
                               >
                                 Documents
                               </button>
@@ -2358,13 +2368,13 @@ export const AdminDashboardPage: React.FC = () => {
                                 <>
                                   <button
                                     onClick={() => handlePartnerApproval(p.id, 'approved')}
-                                    className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold text-[11px] cursor-pointer shadow-xs"
+                                    className="px-2.5 py-1 bg-transparent hover:bg-emerald-500/10 text-[var(--ac-green-text)] border border-[var(--ac-green-border)] rounded font-bold text-xs cursor-pointer transition"
                                   >
                                     Approve
                                   </button>
                                   <button
                                     onClick={() => handlePartnerApproval(p.id, 'rejected')}
-                                    className="px-2.5 py-1 bg-rose-600 hover:bg-rose-700 text-white rounded-lg font-bold text-[11px] cursor-pointer"
+                                    className="px-2.5 py-1 bg-transparent hover:bg-rose-500/10 text-[var(--ac-red-text)] border border-[var(--ac-red-border)] rounded font-bold text-xs cursor-pointer transition"
                                   >
                                     Reject
                                   </button>
@@ -2374,7 +2384,7 @@ export const AdminDashboardPage: React.FC = () => {
                               {isApproved && (
                                 <button
                                   onClick={() => handlePartnerApproval(p.id, 'suspended')}
-                                  className="px-2.5 py-1 bg-[var(--ac-raised)] border border-[var(--ac-border)] hover:bg-amber-100 dark:hover:bg-amber-950 text-amber-700 dark:text-amber-300 rounded-lg font-bold text-[11px] cursor-pointer"
+                                  className="px-2.5 py-1 bg-transparent hover:bg-amber-500/10 text-[var(--ac-amber-text)] border border-[var(--ac-amber-border)] rounded font-semibold text-xs cursor-pointer transition"
                                 >
                                   Suspend
                                 </button>
@@ -2383,7 +2393,7 @@ export const AdminDashboardPage: React.FC = () => {
                               {(isSuspended || p.approvalStatus === 'rejected') && (
                                 <button
                                   onClick={() => handlePartnerApproval(p.id, 'approved')}
-                                  className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold text-[11px] cursor-pointer"
+                                  className="px-2.5 py-1 bg-transparent hover:bg-emerald-500/10 text-[var(--ac-green-text)] border border-[var(--ac-green-border)] rounded font-bold text-xs cursor-pointer transition"
                                 >
                                   Re-Activate
                                 </button>
@@ -2427,36 +2437,36 @@ export const AdminDashboardPage: React.FC = () => {
                   <span className="font-mono font-black text-base text-[var(--ac-text-strong)]">
                     Order #{selectedOrder.orderNumber || selectedOrder.id}
                   </span>
-                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 border border-emerald-200">
+                  <span className="font-mono text-xs font-bold text-[var(--ac-green-text)] uppercase tracking-wide">
                     {selectedOrder.orderStatus || selectedOrder.status}
                   </span>
                 </div>
-                <p className="text-[11px] text-gray-500 mt-0.5">
+                <p className="text-[11px] text-[var(--ac-muted)] mt-0.5">
                   Placed on {new Date(selectedOrder.createdAt).toLocaleString('en-IN')}
                 </p>
               </div>
 
-              <button onClick={() => setSelectedOrder(null)} className="text-gray-400 hover:text-gray-600 p-1">
+              <button onClick={() => setSelectedOrder(null)} className="text-[var(--ac-muted)] hover:text-[var(--ac-text-strong)] p-1">
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             {/* Customer & Address Details */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="p-3 bg-[var(--ac-raised)] rounded-xl border border-[var(--ac-border)] space-y-1">
-                <span className="text-[10px] font-bold text-gray-400 uppercase">Customer Information</span>
+              <div className="p-3 bg-[var(--ac-raised)] rounded-md border border-[var(--ac-border)] space-y-1">
+                <span className="text-[10px] font-bold text-[var(--ac-muted)] uppercase">Customer Information</span>
                 <div className="font-bold text-[var(--ac-text-strong)]">{selectedOrder.customerName}</div>
                 <div className="text-[var(--ac-muted)]">Phone: {selectedOrder.customerPhone}</div>
                 <div className="text-[var(--ac-muted)]">{selectedOrder.customerEmail}</div>
               </div>
 
-              <div className="p-3 bg-[var(--ac-raised)] rounded-xl border border-[var(--ac-border)] space-y-1">
-                <span className="text-[10px] font-bold text-gray-400 uppercase">Delivery Address</span>
+              <div className="p-3 bg-[var(--ac-raised)] rounded-md border border-[var(--ac-border)] space-y-1">
+                <span className="text-[10px] font-bold text-[var(--ac-muted)] uppercase">Delivery Address</span>
                 <p className="text-[var(--ac-text)] leading-relaxed">
                   {formatAddress(selectedOrder.deliveryAddress)}
                 </p>
                 {selectedOrder.deliveryNotes && (
-                  <p className="text-amber-700 dark:text-amber-400 text-[10px] italic">
+                  <p className="text-[var(--ac-amber-text)] text-[10px] italic">
                     Note: "{selectedOrder.deliveryNotes}"
                   </p>
                 )}
@@ -2464,20 +2474,20 @@ export const AdminDashboardPage: React.FC = () => {
             </div>
 
             {/* Cold Chain & Logistics */}
-            <div className="p-3 bg-emerald-50/50 dark:bg-emerald-950/40 rounded-xl border border-emerald-200 dark:border-emerald-800 flex flex-wrap items-center justify-between gap-3">
+            <div className="p-3 bg-[var(--ac-raised)] rounded-md border border-[var(--ac-border)] flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
-                <div className="p-2 rounded-lg bg-emerald-100 dark:bg-emerald-900 text-emerald-700 dark:text-emerald-300">
+                <div className="p-2 rounded bg-[var(--ac-surface)] border border-[var(--ac-border)] text-[var(--ac-green-text)]">
                   <Thermometer className="w-5 h-5" />
                 </div>
                 <div>
-                  <div className="font-extrabold text-emerald-950 dark:text-emerald-200">
+                  <div className="font-extrabold text-[var(--ac-text-strong)]">
                     <span>ThermalVault™ Box: {selectedOrder.coolerId}</span>
-                    <span className="px-2 py-0.5 rounded-md bg-amber-100 dark:bg-amber-950 text-amber-950 dark:text-amber-200 border border-amber-300 dark:border-amber-700 text-[10px] font-mono font-black ml-2">
-                      Delivery PIN: {getOrderDeliveryPin(selectedOrder)}
+                    <span className="text-[var(--ac-text-strong)] text-xs font-mono font-bold ml-2">
+                      PIN: {getOrderDeliveryPin(selectedOrder)}
                     </span>
                   </div>
-                  <div className="text-[11px] text-emerald-800 dark:text-emerald-400">
-                    Live Temperature: <strong>{selectedOrder.liveTemp != null ? `${selectedOrder.liveTemp}°C` : 'Not recorded'}</strong> • Assigned: {selectedOrder.deliveryExecutive || 'In Depot Queue'}
+                  <div className="text-[11px] text-[var(--ac-muted)]">
+                    Live Temperature: <strong className="text-[var(--ac-green-text)]">{selectedOrder.liveTemp != null ? `${selectedOrder.liveTemp}°C` : 'Not recorded'}</strong> • Assigned: {selectedOrder.deliveryExecutive || 'In Depot Queue'}
                   </div>
                 </div>
               </div>
@@ -2487,16 +2497,16 @@ export const AdminDashboardPage: React.FC = () => {
                   setOrderToAssignCourier(selectedOrder);
                   setSelectedOrder(null);
                 }}
-                className="px-3 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg font-bold text-xs cursor-pointer shadow-2xs"
+                className="px-3 py-1.5 bg-transparent hover:bg-emerald-500/10 text-[var(--ac-green-text)] border border-[var(--ac-green-border)] rounded font-bold text-xs cursor-pointer transition"
               >
                 Change Courier
               </button>
             </div>
 
             {/* Line Items Table */}
-            <div className="border border-[var(--ac-border)] rounded-xl overflow-hidden overflow-x-auto">
+            <div className="border border-[var(--ac-border)] rounded-md overflow-hidden overflow-x-auto">
               <table className="w-full text-left">
-                <thead className="bg-[var(--ac-raised)] text-gray-500 text-[10px] uppercase font-bold">
+                <thead className="bg-[var(--ac-raised)] text-[var(--ac-muted)] text-[10px] uppercase font-bold">
                   <tr>
                     <th className="py-2.5 px-3">Cut Description</th>
                     <th className="py-2.5 px-3">Cut Style</th>
@@ -2504,11 +2514,11 @@ export const AdminDashboardPage: React.FC = () => {
                     <th className="py-2.5 px-3 text-right">Price</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-100 dark:divide-slate-800">
+                <tbody className="divide-y divide-[var(--ac-border)] text-[var(--ac-text)]">
                   {selectedOrder.items.map((it, idx) => (
                     <tr key={idx}>
                       <td className="py-2 px-3 font-semibold text-[var(--ac-text-strong)]">{it.name}</td>
-                      <td className="py-2 px-3 text-gray-500">{it.cutStyle || 'Standard Cut'}</td>
+                      <td className="py-2 px-3 text-[var(--ac-muted)]">{it.cutStyle || 'Standard Cut'}</td>
                       <td className="py-2 px-3 font-mono">{it.quantity}</td>
                       <td className="py-2 px-3 font-mono font-bold text-right text-[var(--ac-text-strong)]">
                         ₹{it.price * it.quantity}
