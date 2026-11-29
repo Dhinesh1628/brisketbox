@@ -416,22 +416,40 @@ const MainApp: React.FC = () => {
 
           {currentTab === 'admin' && (
             authLoading ? (
-              <div className="flex items-center justify-center py-24 text-xs text-gray-500 font-bold">
+              <div className="min-h-screen w-full bg-[#0d0d0f] flex items-center justify-center text-xs text-[#a1a1aa] font-semibold">
                 <div className="animate-spin mr-2 w-4 h-4 border-2 border-[#d11243] border-t-transparent rounded-full" />
-                <span>Verifying Operations Hub credentials...</span>
+                <span>Checking your admin session…</span>
               </div>
             ) : user?.role === 'admin' ? (
               <AdminDashboardPage />
             ) : (
-              <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 p-8 text-center max-w-md mx-auto my-12 space-y-3">
-                <h3 className="font-bold text-gray-900 dark:text-white text-sm">Operations Admin Authentication Required</h3>
-                <p className="text-xs text-gray-500 dark:text-gray-400">Access to the Central Hub Operations Control Room requires verified administrator credentials.</p>
-                <button
-                  onClick={() => handleOpenAuth('admin')}
-                  className="px-4 py-2 bg-[#d11243] hover:bg-[#b80f3b] text-white rounded-xl font-bold text-xs cursor-pointer shadow-xs"
-                >
-                  Sign In as Admin
-                </button>
+              <div className="min-h-screen w-full bg-[#0d0d0f] flex items-center justify-center p-6">
+                <div className="w-full max-w-sm bg-[#18181c] border border-[#26262c] border-t-2 border-t-[#d11243] rounded-md p-6 space-y-5 text-xs text-[#d4d4d8]">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 bg-[#d11243] rounded flex items-center justify-center text-white font-bold text-xs">BB</div>
+                    <div>
+                      <div className="font-bold text-sm text-[#f4f4f5]">BrisketBox Operations</div>
+                      <div className="text-[11px] text-[#a1a1aa]">Admin hub</div>
+                    </div>
+                  </div>
+                  <div className="space-y-1.5">
+                    <h3 className="font-semibold text-[#f4f4f5] text-sm">Admin sign-in required</h3>
+                    <p className="text-[#a1a1aa] leading-relaxed">This area is for BrisketBox operations staff. Sign in with your admin account to manage orders, riders, shops and stock.</p>
+                  </div>
+                  <button
+                    onClick={() => handleOpenAuth('admin')}
+                    className="w-full py-2.5 bg-[#d11243] hover:bg-[#b80f3b] text-white rounded font-semibold text-xs cursor-pointer transition"
+                  >
+                    Sign in as admin
+                  </button>
+                  <div className="pt-4 border-t border-[#26262c] text-[11px] text-[#a1a1aa] space-y-2">
+                    <div>Butcher or rider? Use your own portal:</div>
+                    <div className="flex gap-2">
+                      <a href="/partner" className="flex-1 text-center py-2 rounded bg-[#202025] border border-[#26262c] text-[#f4f4f5] hover:bg-[#26262c]">Partner portal</a>
+                      <a href="/rider" className="flex-1 text-center py-2 rounded bg-[#202025] border border-[#26262c] text-[#f4f4f5] hover:bg-[#26262c]">Rider portal</a>
+                    </div>
+                  </div>
+                </div>
               </div>
             )
           )}

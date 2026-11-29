@@ -214,3 +214,20 @@
 }
 
 
+
+/* Admin "carbon" theme: inside the admin hub, Tailwind's navy slate shades and mid-grey text are
+   remapped to the neutral carbon palette, so older panels and modals (payouts, documents, scanner)
+   render in the same tokens as the new layout. Scoped to .admin-carbon only. */
+.admin-carbon {
+  color-scheme: dark;
+  --color-slate-950: #0d0d0f;
+  --color-slate-900: #18181c;
+  --color-slate-800: #202025;
+  --color-slate-700: #26262c;
+  --color-slate-600: #33333b;
+  --color-slate-500: #52525b;
+  --color-gray-500: #a1a1aa;
+}
+
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }

@@ -209,15 +209,19 @@ export const GlassmorphicLoginGate: React.FC<GlassmorphicLoginGateProps> = ({
       >
         
         {/* The Glass Card Body */}
-        <div className="relative rounded-3xl bg-slate-900/40 backdrop-blur-2xl border border-white/25 shadow-2xl p-7 pt-9 text-white overflow-hidden">
-          
-          {/* Subtle Glass Sheen Gradient */}
-          <div className="absolute inset-0 bg-gradient-to-br from-white/15 via-transparent to-black/30 pointer-events-none" />
+        <div className={roleHint === 'admin'
+          ? 'relative rounded-md bg-[#18181c] border border-[#26262c] border-t-2 border-t-[#d11243] shadow-2xl p-7 pt-9 text-white overflow-hidden'
+          : 'relative rounded-3xl bg-slate-900/40 backdrop-blur-2xl border border-white/25 shadow-2xl p-7 pt-9 text-white overflow-hidden'}>
+
+          {/* Subtle Glass Sheen Gradient (customer sign-in only) */}
+          {roleHint !== 'admin' && (
+            <div className="absolute inset-0 bg-gradient-to-br from-white/15 via-transparent to-black/30 pointer-events-none" />
+          )}
 
           {/* Top Pill Tab ("Login" / "Register") matching Reference Image */}
           <div className="absolute top-0 left-1/2 -translate-x-1/2">
-            <div className="bg-[#4a6370]/90 backdrop-blur-md px-6 py-1.5 rounded-b-2xl border-b border-x border-white/30 text-white font-extrabold text-xs tracking-wider shadow-md">
-              {mode === 'login' ? 'Login' : 'Register'}
+            <div className={`${roleHint === 'admin' ? 'bg-[#26262c] rounded-b-md border-[#33333b]' : 'bg-[#4a6370]/90 backdrop-blur-md rounded-b-2xl border-white/30'} px-6 py-1.5 border-b border-x text-white font-extrabold text-xs tracking-wider shadow-md`}>
+              {roleHint === 'admin' ? 'Admin login' : mode === 'login' ? 'Login' : 'Register'}
             </div>
           </div>
 
@@ -227,7 +231,7 @@ export const GlassmorphicLoginGate: React.FC<GlassmorphicLoginGateProps> = ({
               <img src="/images/logo-dark.webp" alt="BrisketBox" className="h-7 w-auto object-contain drop-shadow-md" />
             </div>
             <p className="text-[11px] text-slate-300/90 font-medium">
-              Freshness, sealed with flavour. • Chilled Cold Chain
+              {roleHint === 'admin' ? 'Operations hub: staff only' : 'Freshness, sealed with flavour. • Chilled Cold Chain'}
             </p>
           </div>
 
@@ -385,7 +389,8 @@ export const GlassmorphicLoginGate: React.FC<GlassmorphicLoginGateProps> = ({
 
 
 
-          {/* Toggle Register / Login Link */}
+          {/* Toggle Register / Login Link (not shown on the staff-only admin login) */}
+          {roleHint !== 'admin' && (
           <div className="mt-4 text-center text-xs text-slate-300 space-y-2">
             <div>
               {mode === 'login' ? (
@@ -425,6 +430,7 @@ export const GlassmorphicLoginGate: React.FC<GlassmorphicLoginGateProps> = ({
               </button>
             </div>
           </div>
+          )}
 
         </div>
 

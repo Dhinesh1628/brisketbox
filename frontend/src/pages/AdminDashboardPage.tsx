@@ -47,9 +47,66 @@ import { RiderAnalyticsDashboard } from '../components/RiderAnalyticsDashboard';
 import AdminDocumentsModal from '../components/AdminDocumentsModal';
 import AdminPayoutsPanel from '../components/AdminPayoutsPanel';
 
+const DEG = '°C';
+
+type AdminTab = 'overview' | 'orders' | 'products' | 'inventory' | 'payments' | 'coolers' | 'customers' | 'riders' | 'partners' | 'analytics';
+
+const NAV_GROUPS: { label: string; items: { id: AdminTab; label: string; icon: React.ComponentType<{ className?: string }> }[] }[] = [
+  { label: 'Fulfillment', items: [
+    { id: 'overview', label: 'Overview', icon: Activity },
+    { id: 'orders', label: 'Orders', icon: Package },
+    { id: 'coolers', label: 'Cold Boxes', icon: Thermometer },
+    { id: 'riders', label: 'Riders', icon: Bike },
+  ] },
+  { label: 'Catalog & Stock', items: [
+    { id: 'products', label: 'Products', icon: ShoppingBag },
+    { id: 'partners', label: 'Partner Butchers', icon: Store },
+    { id: 'inventory', label: 'Inventory', icon: Layers },
+  ] },
+  { label: 'Money & Data', items: [
+    { id: 'payments', label: 'Payments & Refunds', icon: CreditCard },
+    { id: 'customers', label: 'Customers', icon: Users },
+    { id: 'analytics', label: 'Fleet Reports', icon: FileText },
+  ] },
+];
+
+/** Current pipeline stage of an order, upper-cased (orderStatus is the source of truth). */
+const stageOf = (o: Order): string => String(o.orderStatus || o.lifecycleStatus || o.status || 'PENDING').toUpperCase().replace(/\s+/g, '_');
+
+type StageGroup = 'received' | 'cutting' | 'packed' | 'transit' | 'delivered' | 'cancelled';
+const stageGroup = (stage: string): StageGroup => {
+  if (stage === 'CANCELLED' || stage === 'REJECTED' || stage === 'DECLINED') return 'cancelled';
+  if (stage === 'DELIVERED' || stage === 'COOLER_RETURNED' || stage === 'COMPLETED') return 'delivered';
+  if (['RIDER_ASSIGNED', 'PICKED_UP', 'OUT_FOR_DELIVERY', 'ARRIVED'].includes(stage)) return 'transit';
+  if (stage === 'PACKED' || stage === 'READY_FOR_PICKUP') return 'packed';
+  if (stage === 'PREPARING' || stage === 'QUALITY_CHECK' || stage === 'CUTTING') return 'cutting';
+  return 'received';
+};
+
+const STAGE_LABEL: Record<string, string> = {
+  PENDING: 'New', CONFIRMED: 'Confirmed', PREPARING: 'Cutting', QUALITY_CHECK: 'Quality check', PACKED: 'Packed',
+  READY_FOR_PICKUP: 'Ready for pickup', RIDER_ASSIGNED: 'Rider assigned', PICKED_UP: 'Picked up',
+  OUT_FOR_DELIVERY: 'On the way', ARRIVED: 'At doorstep', DELIVERED: 'Delivered', COOLER_RETURNED: 'Box returned', CANCELLED: 'Cancelled',
+};
+
+const STAGE_TONE: Record<StageGroup, string> = {
+  received: 'bg-[#1c1c22] border-[#33333b] text-[#e4e4e7]',
+  cutting: 'bg-[#261e12] border-[#423218] text-[#fbbf24]',
+  packed: 'bg-[#132029] border-[#1e3a4a] text-[#7dd3fc]',
+  transit: 'bg-[#14241c] border-[#1e3d2c] text-[#34d399]',
+  delivered: 'bg-[#1c1c22] border-[#33333b] text-[#a1a1aa]',
+  cancelled: 'bg-[#241318] border-[#3f1d24] text-[#f87171]',
+};
+
+const COOLER_STATUS_LABEL: Record<string, string> = {
+  available: 'At store, ready', assigned: 'Assigned to order', in_transit: 'On the way', with_customer: 'With customer',
+  return_requested: 'Return requested', returned: 'Returned', sanitizing: 'Being cleaned', damaged: 'Damaged',
+  maintenance: 'In maintenance', decommissioned: 'Retired',
+};
+
 export const AdminDashboardPage: React.FC = () => {
   const { user } = useAuth();
-  const [activeTab, setActiveTab] = useState<'overview' | 'orders' | 'products' | 'inventory' | 'payments' | 'coolers' | 'customers' | 'riders' | 'partners' | 'analytics'>('overview');
+  const [activeTab, setActiveTab] = useState<AdminTab>('overview');
   const [metrics, setMetrics] = useState<AdminMetrics | null>(null);
   const [orders, setOrders] = useState<Order[]>([]);
   const [coolers, setCoolers] = useState<Cooler[]>([]);
@@ -612,215 +669,131 @@ export const AdminDashboardPage: React.FC = () => {
   });
 
   const lowStockProducts = products.filter(p => (p.stock || 0) < 10);
+  const totalStockPacks = products.reduce((acc, p) => acc + (p.stock || 0), 0);
+
+  // Live operational figures (no placeholders: every number below is computed from loaded data)
+  const stageCounts = { received: 0, cutting: 0, packed: 0, transit: 0, delivered: 0, cancelled: 0 };
+  orders.forEach(o => { stageCounts[stageGroup(stageOf(o))] += 1; });
+  const activeQueue = orders
+    .filter(o => ['received', 'cutting', 'packed', 'transit'].includes(stageGroup(stageOf(o))))
+    .sort((a, b) => new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime());
+  const startOfToday = new Date(); startOfToday.setHours(0, 0, 0, 0);
+  const todayPaid = paidOrders.filter(o => o.createdAt && new Date(o.createdAt) >= startOfToday);
+  const todaySales = todayPaid.reduce((sum, o) => sum + (Number(o.total) || 0), 0);
+  const todayPaidCount = todayPaid.length;
+  const avgLiveTemp = tempReadings.length > 0
+    ? tempReadings.reduce((s, o) => s + (o.liveTemp as number), 0) / tempReadings.length
+    : null;
+  const approvedShops = adminPartners.filter(p => p.approvalStatus === 'approved').length;
+  const acceptingShops = adminPartners.filter(p => p.approvalStatus === 'approved' && p.acceptingOrders !== false).length;
+  const onlineRiders = adminRiders.filter(r => r.approvalStatus === 'approved' && (r.isOnline === true || (r as any).online === true)).length;
+  const pendingRiders = adminRiders.filter(r => r.approvalStatus === 'pending_approval').length;
+  const pendingPartners = adminPartners.filter(p => p.approvalStatus === 'pending_approval').length;
+
+  const navBadge = (id: AdminTab): { text: string; alert?: boolean } | null => {
+    switch (id) {
+      case 'orders': return activeQueue.length > 0 ? { text: String(activeQueue.length), alert: true } : null;
+      case 'coolers': return { text: String(coolers.length) };
+      case 'riders': return pendingRiders > 0 ? { text: `${pendingRiders} new`, alert: true } : { text: String(adminRiders.length) };
+      case 'partners': return pendingPartners > 0 ? { text: `${pendingPartners} new`, alert: true } : { text: String(adminPartners.length) };
+      case 'products': return { text: String(products.length) };
+      case 'inventory': return lowStockProducts.length > 0 ? { text: `${lowStockProducts.length} low`, alert: true } : null;
+      case 'customers': return { text: String(customers.length) };
+      default: return null;
+    }
+  };
+
+  // Next step an operator can take straight from the overview queue.
+  const nextActionFor = (o: Order): { label: string; status?: string } | null => {
+    const stage = stageOf(o);
+    const hasRider = Boolean(o.riderId || o.assignedRider?.fullName || o.riderFullName);
+    if (stage === 'PENDING' || stage === 'CONFIRMED') return { label: 'Start cutting', status: 'PREPARING' };
+    if (stage === 'PREPARING' || stage === 'QUALITY_CHECK') return { label: 'Mark packed', status: 'PACKED' };
+    if (stage === 'PACKED' && !hasRider) return { label: 'Assign rider' };
+    return null;
+  };
 
   return (
-    <div className="flex flex-col lg:flex-row min-h-screen w-full bg-[#0d0d0f] text-[#d4d4d8] font-sans">
+    <div className="dark admin-carbon flex flex-col lg:flex-row min-h-screen w-full bg-[#0d0d0f] text-[#d4d4d8] font-sans">
       {/* Left Sidebar Navigation */}
-      <aside className="w-full lg:w-60 bg-[#131316] border-r border-[#26262c] flex flex-col shrink-0">
-        <div className="p-4 border-b border-[#26262c] flex items-center justify-between">
+      <aside className="w-full lg:w-60 bg-[#131316] border-b lg:border-b-0 lg:border-r border-[#26262c] flex flex-col shrink-0 sticky top-0 z-30 lg:static lg:min-h-screen">
+        <div className="px-4 py-3 lg:p-4 border-b border-[#26262c] flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <div className="w-7 h-7 bg-[#d11243] rounded flex items-center justify-center text-white font-bold text-xs">
               BB
             </div>
             <div>
               <div className="font-bold text-sm text-[#f4f4f5] tracking-tight">BrisketBox</div>
-              <div className="text-[11px] text-[#71717a] font-medium">Darkstore Operations</div>
+              <div className="text-[11px] text-[#a1a1aa] font-medium">Operations</div>
             </div>
           </div>
-          <button 
+          <button
             onClick={() => window.location.href = '/'}
-            className="text-[11px] text-[#a1a1aa] hover:text-white px-2 py-1 rounded bg-[#202025] border border-[#26262c]"
+            className="text-[11px] text-[#a1a1aa] hover:text-white px-2 py-1 rounded bg-[#202025] border border-[#26262c] whitespace-nowrap"
             title="Back to Storefront"
           >
             Storefront &rarr;
           </button>
         </div>
 
-        {/* Navigation Sections */}
-        <div className="p-3 space-y-4 flex-1">
-          <div>
-            <div className="text-[10px] font-semibold uppercase tracking-wider text-[#71717a] px-2 mb-1.5">
-              Fulfillment
+        {/* Phones & tablets: one swipeable row of tabs. Desktop: grouped vertical list. */}
+        <nav className="lg:hidden flex gap-1.5 overflow-x-auto px-3 py-2 no-scrollbar" aria-label="Admin sections">
+          {NAV_GROUPS.flatMap(g => g.items).map(item => {
+            const Icon = item.icon;
+            const active = activeTab === item.id;
+            const badge = navBadge(item.id);
+            return (
+              <button
+                key={item.id}
+                onClick={() => setActiveTab(item.id)}
+                className={`shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border transition ${
+                  active ? 'bg-[#f4f4f5] text-[#0d0d0f] border-[#f4f4f5] font-semibold' : 'bg-[#18181c] text-[#a1a1aa] border-[#26262c]'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                <span>{item.label}</span>
+                {badge && <span className={`text-[10px] font-semibold ${badge.alert ? 'text-[#f87171]' : ''}`}>{badge.text}</span>}
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className="hidden lg:block p-3 space-y-4 flex-1">
+          {NAV_GROUPS.map(group => (
+            <div key={group.label}>
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-[#71717a] px-2 mb-1.5">
+                {group.label}
+              </div>
+              <nav className="space-y-0.5">
+                {group.items.map(item => {
+                  const Icon = item.icon;
+                  const active = activeTab === item.id;
+                  const badge = navBadge(item.id);
+                  return (
+                    <button
+                      key={item.id}
+                      onClick={() => setActiveTab(item.id)}
+                      className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded text-xs font-medium transition border ${
+                        active
+                          ? 'bg-[#18181c] text-[#f4f4f5] font-semibold border-[#26262c]'
+                          : 'text-[#a1a1aa] hover:bg-[#18181c] hover:text-[#f4f4f5] border-transparent'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2">
+                        <Icon className="w-3.5 h-3.5" />
+                        <span>{item.label}</span>
+                      </div>
+                      {badge && (
+                        <span className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${badge.alert ? 'bg-[#241318] text-[#f87171]' : 'bg-[#26262c] text-[#a1a1aa]'}`}>
+                          {badge.text}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </nav>
             </div>
-            <nav className="space-y-0.5">
-              <button
-                onClick={() => setActiveTab('overview')}
-                className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded text-xs font-medium transition ${
-                  activeTab === 'overview'
-                    ? 'bg-[#18181c] text-[#f4f4f5] font-semibold border border-[#26262c]'
-                    : 'text-[#a1a1aa] hover:bg-[#18181c] hover:text-[#f4f4f5]'
-                }`}
-              >
-                <div className="flex items-center gap-2">
-                  <Activity className="w-3.5 h-3.5" />
-                  <span>Overview</span>
-                </div>
-              </button>
-
-              <button
-                onClick={() => setActiveTab('orders')}
-                className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded text-xs font-medium transition ${
-                  activeTab === 'orders'
-                    ? 'bg-[#18181c] text-[#f4f4f5] font-semibold border border-[#26262c]'
-                    : 'text-[#a1a1aa] hover:bg-[#18181c] hover:text-[#f4f4f5]'
-                }`}
-              >
-                <div className="flex items-center gap-2">
-                  <Package className="w-3.5 h-3.5" />
-                  <span>Orders</span>
-                </div>
-                {orders.length > 0 && (
-                  <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-[#241318] text-[#f87171]">
-                    {orders.length}
-                  </span>
-                )}
-              </button>
-
-              <button
-                onClick={() => setActiveTab('coolers')}
-                className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded text-xs font-medium transition ${
-                  activeTab === 'coolers'
-                    ? 'bg-[#18181c] text-[#f4f4f5] font-semibold border border-[#26262c]'
-                    : 'text-[#a1a1aa] hover:bg-[#18181c] hover:text-[#f4f4f5]'
-                }`}
-              >
-                <div className="flex items-center gap-2">
-                  <Thermometer className="w-3.5 h-3.5" />
-                  <span>Cold Boxes</span>
-                </div>
-                <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-[#26262c] text-[#a1a1aa]">
-                  {coolers.length}
-                </span>
-              </button>
-
-              <button
-                onClick={() => setActiveTab('riders')}
-                className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded text-xs font-medium transition ${
-                  activeTab === 'riders'
-                    ? 'bg-[#18181c] text-[#f4f4f5] font-semibold border border-[#26262c]'
-                    : 'text-[#a1a1aa] hover:bg-[#18181c] hover:text-[#f4f4f5]'
-                }`}
-              >
-                <div className="flex items-center gap-2">
-                  <Bike className="w-3.5 h-3.5" />
-                  <span>Couriers</span>
-                </div>
-                <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-[#26262c] text-[#a1a1aa]">
-                  {adminRiders.length}
-                </span>
-              </button>
-            </nav>
-          </div>
-
-          <div>
-            <div className="text-[10px] font-semibold uppercase tracking-wider text-[#71717a] px-2 mb-1.5">
-              Catalog & Stock
-            </div>
-            <nav className="space-y-0.5">
-              <button
-                onClick={() => setActiveTab('products')}
-                className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded text-xs font-medium transition ${
-                  activeTab === 'products'
-                    ? 'bg-[#18181c] text-[#f4f4f5] font-semibold border border-[#26262c]'
-                    : 'text-[#a1a1aa] hover:bg-[#18181c] hover:text-[#f4f4f5]'
-                }`}
-              >
-                <div className="flex items-center gap-2">
-                  <ShoppingBag className="w-3.5 h-3.5" />
-                  <span>Products</span>
-                </div>
-                <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-[#26262c] text-[#a1a1aa]">
-                  {products.length}
-                </span>
-              </button>
-
-              <button
-                onClick={() => setActiveTab('partners')}
-                className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded text-xs font-medium transition ${
-                  activeTab === 'partners'
-                    ? 'bg-[#18181c] text-[#f4f4f5] font-semibold border border-[#26262c]'
-                    : 'text-[#a1a1aa] hover:bg-[#18181c] hover:text-[#f4f4f5]'
-                }`}
-              >
-                <div className="flex items-center gap-2">
-                  <Store className="w-3.5 h-3.5" />
-                  <span>Partner Butchers</span>
-                </div>
-                <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-[#26262c] text-[#a1a1aa]">
-                  {adminPartners.length}
-                </span>
-              </button>
-
-              <button
-                onClick={() => setActiveTab('inventory')}
-                className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded text-xs font-medium transition ${
-                  activeTab === 'inventory'
-                    ? 'bg-[#18181c] text-[#f4f4f5] font-semibold border border-[#26262c]'
-                    : 'text-[#a1a1aa] hover:bg-[#18181c] hover:text-[#f4f4f5]'
-                }`}
-              >
-                <div className="flex items-center gap-2">
-                  <Layers className="w-3.5 h-3.5" />
-                  <span>Inventory Levels</span>
-                </div>
-                <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-[#26262c] text-[#a1a1aa]">
-                  {products.reduce((acc, p) => acc + (p.stock || 0), 0)} kg
-                </span>
-              </button>
-            </nav>
-          </div>
-
-          <div>
-            <div className="text-[10px] font-semibold uppercase tracking-wider text-[#71717a] px-2 mb-1.5">
-              Financials & Data
-            </div>
-            <nav className="space-y-0.5">
-              <button
-                onClick={() => setActiveTab('payments')}
-                className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded text-xs font-medium transition ${
-                  activeTab === 'payments'
-                    ? 'bg-[#18181c] text-[#f4f4f5] font-semibold border border-[#26262c]'
-                    : 'text-[#a1a1aa] hover:bg-[#18181c] hover:text-[#f4f4f5]'
-                }`}
-              >
-                <div className="flex items-center gap-2">
-                  <CreditCard className="w-3.5 h-3.5" />
-                  <span>Payments & Refunds</span>
-                </div>
-              </button>
-
-              <button
-                onClick={() => setActiveTab('customers')}
-                className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded text-xs font-medium transition ${
-                  activeTab === 'customers'
-                    ? 'bg-[#18181c] text-[#f4f4f5] font-semibold border border-[#26262c]'
-                    : 'text-[#a1a1aa] hover:bg-[#18181c] hover:text-[#f4f4f5]'
-                }`}
-              >
-                <div className="flex items-center gap-2">
-                  <Users className="w-3.5 h-3.5" />
-                  <span>Customers</span>
-                </div>
-                <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-[#26262c] text-[#a1a1aa]">
-                  {customers.length}
-                </span>
-              </button>
-
-              <button
-                onClick={() => setActiveTab('analytics')}
-                className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded text-xs font-medium transition ${
-                  activeTab === 'analytics'
-                    ? 'bg-[#18181c] text-[#f4f4f5] font-semibold border border-[#26262c]'
-                    : 'text-[#a1a1aa] hover:bg-[#18181c] hover:text-[#f4f4f5]'
-                }`}
-              >
-                <div className="flex items-center gap-2">
-                  <FileText className="w-3.5 h-3.5" />
-                  <span>Fleet Reports</span>
-                </div>
-              </button>
-            </nav>
-          </div>
+          ))}
         </div>
       </aside>
 
@@ -828,22 +801,27 @@ export const AdminDashboardPage: React.FC = () => {
       <div className="flex-1 flex flex-col min-w-0 bg-[#0d0d0f] overflow-y-auto">
         {/* Top Operations Bar */}
         <header className="px-6 py-3 border-b border-[#26262c] bg-[#131316] flex flex-wrap items-center justify-between gap-3 shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="bg-[#18181c] border border-[#26262c] text-[#f4f4f5] text-xs font-semibold px-2.5 py-1 rounded flex items-center gap-2">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-              <span>Indiranagar Darkstore #04</span>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs">
+            <div className="bg-[#18181c] border border-[#26262c] text-[#f4f4f5] font-semibold px-2.5 py-1 rounded flex items-center gap-2">
+              <span className={`w-1.5 h-1.5 rounded-full ${acceptingShops > 0 ? 'bg-emerald-500' : 'bg-[#71717a]'}`} />
+              <span>{acceptingShops} of {approvedShops} shop{approvedShops === 1 ? '' : 's'} accepting orders</span>
             </div>
-
-            <div className="hidden sm:flex items-center gap-1.5 text-xs text-[#a1a1aa] border-l border-[#26262c] pl-3">
-              <span>Fleet Cold-Chain:</span>
-              <span className="font-semibold text-[#f4f4f5]">3.2°C Nominal</span>
+            <div className="flex items-center gap-1.5 text-[#a1a1aa]">
+              <Bike className="w-3.5 h-3.5" />
+              <span><span className="font-semibold text-[#f4f4f5]">{onlineRiders}</span> rider{onlineRiders === 1 ? '' : 's'} online</span>
+            </div>
+            <div className="hidden sm:flex items-center gap-1.5 text-[#a1a1aa] border-l border-[#26262c] pl-3">
+              <Thermometer className="w-3.5 h-3.5" />
+              <span className={tempBreaches.length > 0 ? 'font-semibold text-[#f87171]' : 'text-[#f4f4f5]'}>
+                {tempReadings.length === 0 ? 'No live temperature readings' : tempBreaches.length > 0 ? `${tempBreaches.length} cold-chain alert${tempBreaches.length === 1 ? '' : 's'}` : 'Cold chain in range'}
+              </span>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
             <button
               onClick={() => setShowAddProductModal(true)}
-              className="px-2.5 py-1.5 bg-[#d11243] hover:bg-[#b80f3b] text-white rounded text-xs font-semibold cursor-pointer flex items-center gap-1 transition"
+              className="px-2.5 py-1.5 bg-[#d11243] hover:bg-[#b80f3b] text-white rounded text-xs font-semibold cursor-pointer flex items-center gap-1 whitespace-nowrap transition"
             >
               <Plus className="w-3 h-3" />
               <span>New Cut</span>
@@ -851,7 +829,7 @@ export const AdminDashboardPage: React.FC = () => {
 
             <button
               onClick={() => setShowAddCoolerModal(true)}
-              className="px-2.5 py-1.5 bg-[#202025] hover:bg-[#26262c] border border-[#26262c] text-[#f4f4f5] rounded text-xs font-semibold cursor-pointer flex items-center gap-1 transition"
+              className="px-2.5 py-1.5 bg-[#202025] hover:bg-[#26262c] border border-[#26262c] text-[#f4f4f5] rounded text-xs font-semibold cursor-pointer flex items-center gap-1 whitespace-nowrap transition"
             >
               <Box className="w-3 h-3" />
               <span>Register Box</span>
@@ -859,7 +837,7 @@ export const AdminDashboardPage: React.FC = () => {
 
             <button
               onClick={handleExportData}
-              className="px-2.5 py-1.5 bg-[#202025] hover:bg-[#26262c] border border-[#26262c] text-[#a1a1aa] hover:text-white rounded text-xs font-semibold cursor-pointer flex items-center gap-1 transition"
+              className="px-2.5 py-1.5 bg-[#202025] hover:bg-[#26262c] border border-[#26262c] text-[#a1a1aa] hover:text-white rounded text-xs font-semibold cursor-pointer flex items-center gap-1 whitespace-nowrap transition"
               title="Download operational JSON"
             >
               <Download className="w-3 h-3" />
@@ -868,7 +846,7 @@ export const AdminDashboardPage: React.FC = () => {
 
             <button
               onClick={loadAllData}
-              className="px-2.5 py-1.5 bg-[#202025] hover:bg-[#26262c] border border-[#26262c] text-[#a1a1aa] hover:text-white rounded text-xs font-semibold cursor-pointer flex items-center gap-1 transition"
+              className="px-2.5 py-1.5 bg-[#202025] hover:bg-[#26262c] border border-[#26262c] text-[#a1a1aa] hover:text-white rounded text-xs font-semibold cursor-pointer flex items-center gap-1 whitespace-nowrap transition"
               title="Refresh database records"
             >
               <RefreshCw className={`w-3 h-3 ${loading ? 'animate-spin' : ''}`} />
@@ -891,10 +869,10 @@ export const AdminDashboardPage: React.FC = () => {
           <div className="flex items-center justify-between border-b border-[#26262c] pb-3">
             <div>
               <h1 className="text-base sm:text-lg font-bold text-[#f4f4f5] tracking-tight capitalize">
-                {activeTab === 'overview' ? 'Operations Overview' : activeTab.replace('_', ' ')}
+                {activeTab === 'overview' ? 'Operations Overview' : (NAV_GROUPS.flatMap(g => g.items).find(i => i.id === activeTab)?.label || activeTab)}
               </h1>
-              <p className="text-xs text-[#71717a] mt-0.5">
-                Logged in as <span className="text-[#f87171] font-semibold">{user?.name || 'Operations Admin'}</span> • Darkstore Dispatch, Cold-Box Fleet & Stock
+              <p className="text-xs text-[#a1a1aa] mt-0.5">
+                Logged in as <span className="text-[#f87171] font-semibold">{user?.name || 'Operations Admin'}</span> • Orders, riders, partner shops & stock
               </p>
             </div>
           </div>
@@ -910,10 +888,10 @@ export const AdminDashboardPage: React.FC = () => {
                     <IndianRupee className="w-4 h-4 text-[#71717a]" />
                   </div>
                   <div className="text-2xl font-bold text-[#f4f4f5] font-mono tracking-tight">
-                    ₹{totalRevenue.toLocaleString('en-IN')}
+                    ₹{todaySales.toLocaleString('en-IN')}
                   </div>
-                  <span className="text-[11px] text-[#71717a] block">
-                    Razorpay & COD collected
+                  <span className="text-[11px] text-[#a1a1aa] block">
+                    {todayPaidCount} paid order{todayPaidCount === 1 ? '' : 's'} today • ₹{totalRevenue.toLocaleString('en-IN')} all time
                   </span>
                 </div>
 
@@ -923,23 +901,27 @@ export const AdminDashboardPage: React.FC = () => {
                     <Clock className="w-4 h-4 text-[#71717a]" />
                   </div>
                   <div className="text-2xl font-bold text-[#f4f4f5] font-mono tracking-tight">
-                    {pendingOrdersCount}
+                    {stageCounts.received + stageCounts.cutting + stageCounts.packed}
                   </div>
-                  <span className="text-[11px] text-[#71717a] block">
-                    {orders.filter(o => (o.orderStatus || o.status) === 'IN_CUTTING' || (o.orderStatus || o.status) === 'in_cutting').length || 1} cutting, {orders.filter(o => (o.orderStatus || o.status) === 'COLD_PACKED' || (o.orderStatus || o.status) === 'cold_packed').length || 1} packaging
+                  <span className="text-[11px] text-[#a1a1aa] block">
+                    {stageCounts.received} new • {stageCounts.cutting} cutting • {stageCounts.packed} packed
                   </span>
                 </div>
 
                 <div className="p-4 bg-[#18181c] border border-[#26262c] rounded-md space-y-1">
                   <div className="flex items-center justify-between text-[#a1a1aa]">
-                    <span className="font-medium text-xs">Cold-Chain Fleet</span>
+                    <span className="font-medium text-xs">Cold Chain</span>
                     <Thermometer className="w-4 h-4 text-[#71717a]" />
                   </div>
-                  <div className="text-2xl font-bold text-[#f4f4f5] font-mono tracking-tight">
-                    3.2°C
+                  <div className={`font-bold tracking-tight ${avgLiveTemp === null ? 'text-base text-[#a1a1aa] py-1' : 'text-2xl font-mono'} ${tempBreaches.length > 0 ? 'text-[#f87171]' : tempReadings.length > 0 ? 'text-[#f4f4f5]' : ''}`}>
+                    {avgLiveTemp === null ? 'No readings' : `${avgLiveTemp.toFixed(1)}${DEG}`}
                   </div>
-                  <span className="text-[11px] text-[#34d399] font-medium block">
-                    100% compliant (2°C – 4°C limit)
+                  <span className={`text-[11px] block ${tempBreaches.length > 0 ? 'text-[#f87171] font-medium' : 'text-[#a1a1aa]'}`}>
+                    {tempReadings.length === 0
+                      ? 'No deliveries reporting temperature'
+                      : tempBreaches.length > 0
+                        ? `${tempBreaches.length} of ${tempReadings.length} out of safe range`
+                        : `Average of ${tempReadings.length} live deliver${tempReadings.length === 1 ? 'y' : 'ies'}, all in range`}
                   </span>
                 </div>
 
@@ -949,10 +931,10 @@ export const AdminDashboardPage: React.FC = () => {
                     <Package className="w-4 h-4 text-[#71717a]" />
                   </div>
                   <div className="text-2xl font-bold text-[#f4f4f5] font-mono tracking-tight">
-                    {products.reduce((acc, p) => acc + (p.stock || 0), 0)} kg
+                    {totalStockPacks} packs
                   </div>
-                  <span className="text-[11px] text-[#71717a] block">
-                    {products.length} active SKUs
+                  <span className="text-[11px] text-[#a1a1aa] block">
+                    {products.length} products{lowStockProducts.length > 0 ? ` • ${lowStockProducts.length} low on stock` : ''}
                   </span>
                 </div>
               </div>
@@ -961,44 +943,26 @@ export const AdminDashboardPage: React.FC = () => {
               <div className="bg-[#18181c] border border-[#26262c] rounded-md overflow-hidden">
                 <div className="px-5 py-3 border-b border-[#26262c] flex items-center justify-between text-xs">
                   <span className="font-semibold text-[#f4f4f5]">Fulfillment Pipeline</span>
-                  <span className="text-[11px] text-[#71717a]">Live sync</span>
+                  <span className="text-[11px] text-[#a1a1aa]">{stageCounts.cancelled} cancelled (all time)</span>
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-5 divide-y sm:divide-y-0 sm:divide-x divide-[#26262c]">
-                  <div className="p-4 flex flex-col gap-1">
-                    <span className="text-[11px] font-medium text-[#71717a]">1. Received</span>
-                    <span className="text-lg font-bold text-[#f4f4f5] font-mono">
-                      {orders.filter(o => ['ORDER_PLACED', 'order_placed', 'CONFIRMED', 'confirmed'].includes(o.orderStatus || o.status)).length}
-                    </span>
-                  </div>
-
-                  <div className="p-4 flex flex-col gap-1 bg-[#241318]/40 border-t-2 border-[#d11243]">
-                    <span className="text-[11px] font-semibold text-[#f87171]">2. Cutting</span>
-                    <span className="text-lg font-bold text-[#f87171] font-mono">
-                      {orders.filter(o => ['IN_CUTTING', 'in_cutting'].includes(o.orderStatus || o.status)).length || 1}
-                    </span>
-                  </div>
-
-                  <div className="p-4 flex flex-col gap-1 bg-[#241318]/40 border-t-2 border-[#d11243]">
-                    <span className="text-[11px] font-semibold text-[#f87171]">3. Packaging</span>
-                    <span className="text-lg font-bold text-[#f87171] font-mono">
-                      {orders.filter(o => ['COLD_PACKED', 'cold_packed', 'READY_FOR_PICKUP'].includes(o.orderStatus || o.status)).length || 1}
-                    </span>
-                  </div>
-
-                  <div className="p-4 flex flex-col gap-1">
-                    <span className="text-[11px] font-medium text-[#71717a]">4. In Transit</span>
-                    <span className="text-lg font-bold text-[#f4f4f5] font-mono">
-                      {orders.filter(o => ['RIDER_ASSIGNED', 'rider_assigned', 'OUT_FOR_DELIVERY', 'out_for_delivery', 'ON_ROAD', 'on_road'].includes(o.orderStatus || o.status)).length}
-                    </span>
-                  </div>
-
-                  <div className="p-4 flex flex-col gap-1">
-                    <span className="text-[11px] font-medium text-[#71717a]">5. Delivered</span>
-                    <span className="text-lg font-bold text-[#f4f4f5] font-mono">
-                      {completedOrdersCount || 24}
-                    </span>
-                  </div>
+                  {([
+                    ['received', '1. Received'],
+                    ['cutting', '2. Cutting'],
+                    ['packed', '3. Packed'],
+                    ['transit', '4. On the way'],
+                    ['delivered', '5. Delivered'],
+                  ] as const).map(([key, label]) => {
+                    const n = stageCounts[key];
+                    const busy = n > 0 && key !== 'delivered';
+                    return (
+                      <div key={key} className={`p-4 flex flex-col gap-1 ${busy ? 'bg-[#241318]/40 border-t-2 border-[#d11243]' : 'border-t-2 border-transparent'}`}>
+                        <span className={`text-[11px] font-medium ${busy ? 'text-[#f87171]' : 'text-[#a1a1aa]'}`}>{label}</span>
+                        <span className={`text-lg font-bold font-mono ${busy ? 'text-[#f87171]' : 'text-[#f4f4f5]'}`}>{n}</span>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
 
@@ -1007,7 +971,7 @@ export const AdminDashboardPage: React.FC = () => {
                 {/* Active Orders Queue */}
                 <div className="lg:col-span-2 bg-[#18181c] border border-[#26262c] rounded-md overflow-hidden">
                   <div className="px-5 py-3 border-b border-[#26262c] flex items-center justify-between text-xs">
-                    <span className="font-semibold text-[#f4f4f5]">Active Orders</span>
+                    <span className="font-semibold text-[#f4f4f5]">Active Orders <span className="text-[#a1a1aa] font-normal">({activeQueue.length})</span></span>
                     <button
                       onClick={() => setActiveTab('orders')}
                       className="text-xs text-[#a1a1aa] hover:text-[#f4f4f5] font-medium flex items-center gap-1"
@@ -1023,73 +987,63 @@ export const AdminDashboardPage: React.FC = () => {
                         <tr>
                           <th className="px-4 py-2.5">Order</th>
                           <th className="px-4 py-2.5">Customer</th>
-                          <th className="px-4 py-2.5">Item & Cut</th>
+                          <th className="px-4 py-2.5">Items</th>
                           <th className="px-4 py-2.5">Status</th>
-                          <th className="px-4 py-2.5">Assigned</th>
+                          <th className="px-4 py-2.5 text-right">Next step</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-[#26262c] text-[#d4d4d8]">
-                        {orders.length > 0 ? (
-                          orders.slice(0, 5).map(o => (
-                            <tr key={o.id} className="hover:bg-[#202025]/60 transition">
-                              <td className="px-4 py-3 font-mono font-semibold text-[#f4f4f5]">
-                                #{o.id.slice(-6).toUpperCase()}
-                              </td>
-                              <td className="px-4 py-3">
-                                <div className="font-medium text-[#f4f4f5]">{o.customerName || 'Customer'}</div>
-                                <div className="text-[11px] text-[#71717a]">{formatAddress(o.deliveryAddress).slice(0, 22)}...</div>
-                              </td>
-                              <td className="px-4 py-3">
-                                <div className="font-medium">{o.items?.[0]?.name || 'Fresh Meat Cut'}</div>
-                                <div className="text-[11px] text-[#71717a]">{o.items?.[0]?.cutStyle || o.items?.[0]?.unit || '500g'} • ₹{o.total || o.totalAmount || 0}</div>
-                              </td>
-                              <td className="px-4 py-3">
-                                <span className="px-2 py-0.5 rounded text-[11px] font-medium bg-[#261e12] border border-[#423218] text-[#fbbf24]">
-                                  {['IN_CUTTING', 'in_cutting'].includes(o.orderStatus || o.status) ? 'Cutting' : ['COLD_PACKED', 'cold_packed', 'READY_FOR_PICKUP'].includes(o.orderStatus || o.status) ? 'Packed' : 'Active'}
-                                </span>
-                              </td>
-                              <td className="px-4 py-3 font-mono text-[11px] text-[#a1a1aa]">
-                                PIN: {getOrderDeliveryPin(o)}
-                              </td>
-                            </tr>
-                          ))
+                        {activeQueue.length > 0 ? (
+                          activeQueue.slice(0, 8).map(o => {
+                            const stage = stageOf(o);
+                            const next = nextActionFor(o);
+                            const riderName = o.assignedRider?.fullName || o.riderFullName || o.riderName;
+                            const itemCount = (o.items || []).length;
+                            return (
+                              <tr key={o.id} className="hover:bg-[#202025]/60 transition">
+                                <td className="px-4 py-3 font-mono font-semibold text-[#f4f4f5] whitespace-nowrap">
+                                  #{o.orderNumber || o.id}
+                                </td>
+                                <td className="px-4 py-3">
+                                  <div className="font-medium text-[#f4f4f5]">{o.customerName || 'Customer'}</div>
+                                  <div className="text-[11px] text-[#a1a1aa] max-w-[180px] truncate">{formatAddress(o.deliveryAddress) || 'No address'}</div>
+                                </td>
+                                <td className="px-4 py-3">
+                                  <div className="font-medium">
+                                    {o.items?.[0]?.name || 'Items'}{itemCount > 1 ? ` +${itemCount - 1} more` : ''}
+                                  </div>
+                                  <div className="text-[11px] text-[#a1a1aa]">
+                                    {o.deliveryType === 'express' ? 'Express • ' : ''}₹{Number(o.total || o.totalAmount || 0).toLocaleString('en-IN')}
+                                  </div>
+                                </td>
+                                <td className="px-4 py-3">
+                                  <span className={`px-2 py-0.5 rounded text-[11px] font-medium border whitespace-nowrap ${STAGE_TONE[stageGroup(stage)]}`}>
+                                    {STAGE_LABEL[stage] || stage}
+                                  </span>
+                                  <div className="text-[11px] text-[#a1a1aa] mt-1 whitespace-nowrap">{riderName ? `Rider: ${riderName}` : 'No rider yet'}</div>
+                                </td>
+                                <td className="px-4 py-3 text-right">
+                                  {next ? (
+                                    <button
+                                      onClick={() => next.status ? handleOrderStatusUpdate(o.id, next.status) : setOrderToAssignCourier(o)}
+                                      className="px-2.5 py-1.5 rounded bg-[#202025] hover:bg-[#26262c] border border-[#33333b] text-[#f4f4f5] text-[11px] font-semibold whitespace-nowrap cursor-pointer"
+                                    >
+                                      {next.label} &rarr;
+                                    </button>
+                                  ) : (
+                                    <span className="text-[11px] text-[#71717a]">&mdash;</span>
+                                  )}
+                                </td>
+                              </tr>
+                            );
+                          })
                         ) : (
-                          <>
-                            <tr className="hover:bg-[#202025]/60 transition">
-                              <td className="px-4 py-3 font-mono font-semibold text-[#f4f4f5]">#BB-8942</td>
-                              <td className="px-4 py-3">
-                                <div className="font-medium text-[#f4f4f5]">Arjun Rao</div>
-                                <div className="text-[11px] text-[#71717a]">Indiranagar, 12th Main</div>
-                              </td>
-                              <td className="px-4 py-3">
-                                <div className="font-medium">Prime Mutton Curry Cut</div>
-                                <div className="text-[11px] text-[#71717a]">500g • ₹549</div>
-                              </td>
-                              <td className="px-4 py-3">
-                                <span className="px-2 py-0.5 rounded text-[11px] font-medium bg-[#261e12] border border-[#423218] text-[#fbbf24]">
-                                  Cutting
-                                </span>
-                              </td>
-                              <td className="px-4 py-3 font-mono text-[11px] text-[#a1a1aa]">PIN: 4821</td>
-                            </tr>
-                            <tr className="hover:bg-[#202025]/60 transition">
-                              <td className="px-4 py-3 font-mono font-semibold text-[#f4f4f5]">#BB-8941</td>
-                              <td className="px-4 py-3">
-                                <div className="font-medium text-[#f4f4f5]">Priya Sharma</div>
-                                <div className="text-[11px] text-[#71717a]">Koramangala, 4th Block</div>
-                              </td>
-                              <td className="px-4 py-3">
-                                <div className="font-medium">Fresh Surmai Seer Steaks</div>
-                                <div className="text-[11px] text-[#71717a]">500g • ₹649</div>
-                              </td>
-                              <td className="px-4 py-3">
-                                <span className="px-2 py-0.5 rounded text-[11px] font-medium bg-[#222228] border border-[#33333d] text-[#e4e4e7]">
-                                  Packed (#CB-104)
-                                </span>
-                              </td>
-                              <td className="px-4 py-3 text-[11px] text-[#a1a1aa]">Rajesh Kumar</td>
-                            </tr>
-                          </>
+                          <tr>
+                            <td colSpan={5} className="px-4 py-10 text-center text-xs text-[#a1a1aa]">
+                              <div className="font-semibold text-[#d4d4d8]">No active orders right now</div>
+                              <div className="mt-1">New orders appear here as soon as customers place them.</div>
+                            </td>
+                          </tr>
                         )}
                       </tbody>
                     </table>
@@ -1100,35 +1054,43 @@ export const AdminDashboardPage: React.FC = () => {
                 <div className="bg-[#18181c] border border-[#26262c] rounded-md overflow-hidden flex flex-col justify-between">
                   <div>
                     <div className="px-5 py-3 border-b border-[#26262c] flex items-center justify-between text-xs">
-                      <span className="font-semibold text-[#f4f4f5]">Cold Box Sensors</span>
-                      <span className="text-[11px] text-[#34d399] font-medium">Active</span>
+                      <span className="font-semibold text-[#f4f4f5]">Cold Boxes</span>
+                      <span className="text-[11px] text-[#a1a1aa]">{activeColdBoxes} out with customers</span>
                     </div>
 
-                    <div className="divide-y divide-[#26262c] text-xs">
-                      <div className="px-5 py-3 flex items-center justify-between">
-                        <div>
-                          <div className="font-mono font-semibold text-[#f4f4f5]">Box #CB-104</div>
-                          <div className="text-[11px] text-[#71717a]">Order BB-8941 • Transit</div>
-                        </div>
-                        <div className="font-mono font-bold text-sm text-[#34d399]">3.2°C</div>
+                    {coolers.length === 0 ? (
+                      <div className="px-5 py-8 text-center text-xs text-[#a1a1aa] space-y-1">
+                        <div className="font-semibold text-[#d4d4d8]">No cold boxes registered yet</div>
+                        <div>Use "Register Box" to add your first insulated box.</div>
                       </div>
-
-                      <div className="px-5 py-3 flex items-center justify-between">
-                        <div>
-                          <div className="font-mono font-semibold text-[#f4f4f5]">Box #CB-108</div>
-                          <div className="text-[11px] text-[#71717a]">Darkstore Standby</div>
-                        </div>
-                        <div className="font-mono font-bold text-sm text-[#34d399]">2.8°C</div>
+                    ) : (
+                      <div className="divide-y divide-[#26262c] text-xs">
+                        {coolers.slice(0, 4).map(c => {
+                          const linked = c.currentOrderId ? orders.find(o => o.id === c.currentOrderId) : undefined;
+                          const temp = typeof linked?.liveTemp === 'number' ? linked.liveTemp : null;
+                          const inRange = temp !== null && temp >= 0 && temp <= 4;
+                          return (
+                            <div key={c.id} className="px-5 py-3 flex items-center justify-between gap-3">
+                              <div className="min-w-0">
+                                <div className="font-mono font-semibold text-[#f4f4f5] truncate">{c.id}</div>
+                                <div className="text-[11px] text-[#a1a1aa] truncate">
+                                  {COOLER_STATUS_LABEL[c.status] || c.status}
+                                  {linked ? ` • ${linked.orderNumber || linked.id}` : ''}
+                                </div>
+                              </div>
+                              <div className={`font-mono font-bold text-sm shrink-0 ${temp === null ? 'text-[#a1a1aa]' : inRange ? 'text-[#34d399]' : 'text-[#f87171]'}`}>
+                                {temp === null ? 'No reading' : `${temp.toFixed(1)}${DEG}`}
+                              </div>
+                            </div>
+                          );
+                        })}
+                        {coolers.length > 4 && (
+                          <button onClick={() => setActiveTab('coolers')} className="w-full px-5 py-2.5 text-left text-[11px] text-[#a1a1aa] hover:text-[#f4f4f5]">
+                            +{coolers.length - 4} more boxes &rarr;
+                          </button>
+                        )}
                       </div>
-
-                      <div className="px-5 py-3 flex items-center justify-between">
-                        <div>
-                          <div className="font-mono font-semibold text-[#f4f4f5]">Box #CB-112</div>
-                          <div className="text-[11px] text-[#71717a]">Darkstore Standby</div>
-                        </div>
-                        <div className="font-mono font-bold text-sm text-[#34d399]">3.0°C</div>
-                      </div>
-                    </div>
+                    )}
                   </div>
 
                   <div className="p-4 border-t border-[#26262c]">
@@ -1593,9 +1555,9 @@ export const AdminDashboardPage: React.FC = () => {
                         <td className="py-3 px-4 font-mono font-black text-[#f4f4f5]">
                           ₹{ord.total}
                         </td>
-                        <td className="py-3 px-4">{ord.paymentMethod || 'Razorpay Online'}</td>
+                        <td className="py-3 px-4">{ord.paymentMethod || 'Not recorded'}</td>
                         <td className="py-3 px-4 font-mono text-[10px] text-gray-500">
-                          {ord.razorpayPaymentId || 'COD / Local'}
+                          {ord.razorpayPaymentId || '—'}
                         </td>
                         <td className="py-3 px-4">
                           <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
@@ -1607,7 +1569,7 @@ export const AdminDashboardPage: React.FC = () => {
                           </span>
                         </td>
                         <td className="py-3 px-4">
-                          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-gray-100 text-gray-700 bg-[#202025] dark:text-gray-300">
+                          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[#202025] text-[#d4d4d8] border border-[#26262c]">
                             {ord.coolerDeposit ? `₹${ord.coolerDeposit}` : '₹0 (Waived)'}
                           </span>
                         </td>

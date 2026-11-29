@@ -14,9 +14,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, defaultRo
   const { login, register } = useAuth();
   const [mode, setMode] = useState<'login' | 'register'>('login');
   
-  const [loginIdentifier, setLoginIdentifier] = useState(
-    defaultRoleHint === 'admin' ? 'ops@brisketbox.in' : ''
-  );
+  const [loginIdentifier, setLoginIdentifier] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
 
   const [name, setName] = useState('');
@@ -70,7 +68,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, defaultRo
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4">
+    <div className={`fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4 ${defaultRoleHint === 'admin' ? 'dark admin-carbon' : ''}`}>
       <div onClick={onClose} className="fixed inset-0 bg-black/60 backdrop-blur-xs" />
 
       <div className="relative w-full max-w-md bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl shadow-2xl p-6 text-gray-800 dark:text-gray-100 z-10 space-y-4 text-xs">

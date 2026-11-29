@@ -22,7 +22,7 @@ import {
 import { api } from '../api';
 
 export const RiderAnalyticsDashboard: React.FC = () => {
-  const [source, setSource] = useState<'live' | 'benchmark'>('benchmark');
+  const [source, setSource] = useState<'live' | 'benchmark'>('live');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [activeSubTab, setActiveSubTab] = useState<'report' | 'diagnosis' | 'demand' | 'cash' | 'identity'>('report');
@@ -78,8 +78,10 @@ export const RiderAnalyticsDashboard: React.FC = () => {
                 <h2 className="text-base font-extrabold text-gray-950 dark:text-white">
                   Rider Delivery Fleet & Cold Box Reports
                 </h2>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
-                  Fleet Logs Active
+                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${source === 'live'
+                  ? 'bg-emerald-100 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800'
+                  : 'bg-amber-100 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800'}`}>
+                  {source === 'live' ? 'Live data' : 'Sample data, not real'}
                 </span>
               </div>
               <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
@@ -99,7 +101,7 @@ export const RiderAnalyticsDashboard: React.FC = () => {
                     : 'text-gray-500 hover:text-gray-900 dark:text-gray-400'
                 }`}
               >
-                Benchmark (287 Orders)
+                Sample data (test set)
               </button>
               <button
                 onClick={() => setSource('live')}
@@ -109,7 +111,7 @@ export const RiderAnalyticsDashboard: React.FC = () => {
                     : 'text-gray-500 hover:text-gray-900 dark:text-gray-400'
                 }`}
               >
-                Live Production DB
+                Your live data
               </button>
             </div>
 
@@ -171,7 +173,7 @@ export const RiderAnalyticsDashboard: React.FC = () => {
               <TrendingUp className="w-3.5 h-3.5 text-purple-500" />
             </div>
             <div className="text-sm font-black text-gray-900 dark:text-white truncate">
-              {demand.peakHours?.[0]?.label || '7 PM'} Peak
+              {demand.peakHours?.[0]?.label ? `${demand.peakHours[0].label} peak` : 'No data yet'}
             </div>
             <div className="text-[10px] text-gray-500 mt-0.5">
               {demand.summary?.ridersNeededAtPeak != null ? `Need ${demand.summary.ridersNeededAtPeak} riders/hub` : 'Not enough data yet'}
@@ -184,7 +186,7 @@ export const RiderAnalyticsDashboard: React.FC = () => {
               <MapPin className="w-3.5 h-3.5 text-red-500" />
             </div>
             <div className="text-sm font-black text-gray-900 dark:text-white truncate">
-              {overview.topArea || 'HSR Layout'}
+              {overview.topArea || 'No data yet'}
             </div>
             <div className="text-[10px] text-gray-500 mt-0.5">
               {demand.areas?.[0]?.pct || 0}% of total orders
@@ -199,8 +201,8 @@ export const RiderAnalyticsDashboard: React.FC = () => {
             <div className="text-lg font-black text-gray-900 dark:text-white">
               {idCheck.summary?.passed || 0}/{idCheck.summary?.totalChecked || 0}
             </div>
-            <div className="text-[10px] text-emerald-600 dark:text-emerald-400 mt-0.5">
-              Verhoeff & PAN verified
+            <div className="text-[10px] text-gray-500 mt-0.5">
+              {idCheck.summary?.totalChecked ? 'Riders passing ID checks' : 'No rider IDs checked yet'}
             </div>
           </div>
         </div>
