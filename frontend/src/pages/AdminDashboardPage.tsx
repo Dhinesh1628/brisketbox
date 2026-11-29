@@ -100,6 +100,11 @@ const STAGE_TONE: Record<StageGroup, string> = {
   cancelled: 'text-[var(--ac-red-text)] font-semibold',
 };
 
+const DEPOSIT_STATUS_LABEL: Record<string, string> = {
+  NOT_REQUESTED: 'held', REQUESTED: 'refund requested', APPROVED: 'refund approved', REFUND_PROCESSING: 'refund processing',
+  REFUNDED: 'refunded', REJECTED: 'refund rejected',
+};
+
 const COOLER_STATUS_LABEL: Record<string, string> = {
   available: 'At store, ready', assigned: 'Assigned to order', in_transit: 'On the way', with_customer: 'With customer',
   return_requested: 'Return requested', returned: 'Returned', sanitizing: 'Being cleaned', damaged: 'Damaged',
@@ -1225,8 +1230,12 @@ export const AdminDashboardPage: React.FC = () => {
                           </span>
                         </div>
                         <div className="text-[var(--ac-muted)] mt-1 flex flex-wrap items-center gap-2 text-[11px]">
-                          <span>Box ID: <strong className="text-[var(--ac-text-strong)] font-mono">{order.coolerId}</strong></span>
-                          <span>•</span>
+                          {order.coolerId && (
+                            <>
+                              <span>Box ID: <strong className="text-[var(--ac-text-strong)] font-mono">{order.coolerId}</strong></span>
+                              <span>•</span>
+                            </>
+                          )}
                           <span>PIN: <strong className="text-[var(--ac-text-strong)] font-mono">{getOrderDeliveryPin(order)}</strong></span>
                           <span>•</span>
                           <span>Total: <strong className="text-[#d11243] font-bold">₹{order.total}</strong></span>
@@ -1607,8 +1616,10 @@ export const AdminDashboardPage: React.FC = () => {
                           </span>
                         </td>
                         <td className="py-3 px-4">
-                          <span className="font-mono text-xs font-semibold text-[var(--ac-muted)]">
-                            {refundStatus}
+                          <span className="text-xs font-semibold text-[var(--ac-muted)]">
+                            {ord.coolerDeposit
+                              ? `₹${ord.coolerDeposit} • ${DEPOSIT_STATUS_LABEL[refundStatus] || refundStatus.replace(/_/g, ' ').toLowerCase()}`
+                              : 'No deposit (free box)'}
                           </span>
                         </td>
                         <td className="py-3 px-4 text-right">
