@@ -1,10 +1,10 @@
 import React, { useState, useEffect, useCallback } from 'react';
 
 const SPLASH_SESSION_KEY = 'brisketbox_splash_seen';
-const FIRST_VISIT_DURATION_MS = 1600;
+const FIRST_VISIT_DURATION_MS = 900;
 const FIRST_VISIT_FADE_MS = 400;
 
-const RELOAD_DURATION_MS = 550;
+const RELOAD_DURATION_MS = 350;
 const RELOAD_FADE_MS = 250;
 
 type SplashMode = 'first-visit' | 'reload' | 'disabled';
@@ -15,6 +15,12 @@ export const SplashIntro: React.FC = () => {
     try {
       // Bypass for automated audit runners (Lighthouse / PageSpeed)
       if (typeof navigator !== 'undefined' && /Lighthouse|PageSpeed/i.test(navigator.userAgent)) {
+        return 'disabled';
+      }
+      // Work portals (rider, butcher, admin) and order tracking open straight away: staff refresh
+      // these all day, so no intro or reload overlay there.
+      const path = window.location.pathname.replace(/\/$/, '');
+      if (/^\/(rider|partner|butcher|admin|tracking)(\/|$)/.test(path)) {
         return 'disabled';
       }
       // Accessibility: Respect reduced motion preference

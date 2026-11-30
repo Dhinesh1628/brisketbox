@@ -141,6 +141,26 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
     fetchWallet();
   }, [user]);
 
+  // Keep order statuses and the wallet fresh without a manual refresh (every 20 s while the tab is
+  // visible, and when the customer comes back to it). Quiet: no loading spinners, and a failed
+  // request keeps what is already on screen.
+  useEffect(() => {
+    if (!user) return;
+    const refresh = async () => {
+      if (document.hidden) return;
+      const [o, w] = await Promise.allSettled([api.getOrders(), api.getWallet()]);
+      if (o.status === 'fulfilled' && Array.isArray(o.value)) setOrders(o.value);
+      if (w.status === 'fulfilled' && w.value) {
+        setWalletBalance(w.value.balance ?? 0);
+        if (Array.isArray(w.value.transactions)) setWalletTransactions(w.value.transactions);
+      }
+    };
+    const interval = setInterval(refresh, 20000);
+    const onVisible = () => { if (!document.hidden) refresh(); };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => { clearInterval(interval); document.removeEventListener('visibilitychange', onVisible); };
+  }, [user]);
+
   useEffect(() => {
     if (user) {
       setProfileName(user.name || '');

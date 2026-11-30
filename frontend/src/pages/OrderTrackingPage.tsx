@@ -63,6 +63,7 @@ export const OrderTrackingPage: React.FC<OrderTrackingPageProps> = ({ onNavigate
   useEffect(() => {
     fetchOrders();
     const interval = setInterval(async () => {
+      if (document.hidden) return; // don't poll from a background tab
       try {
         const data = await api.getOrders();
         if (data && data.length > 0) {
@@ -75,7 +76,7 @@ export const OrderTrackingPage: React.FC<OrderTrackingPageProps> = ({ onNavigate
       } catch {
         // Quiet poll
       }
-    }, 4000);
+    }, 6000);
     return () => clearInterval(interval);
   }, []);
 

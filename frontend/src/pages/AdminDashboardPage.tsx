@@ -298,6 +298,31 @@ export const AdminDashboardPage: React.FC = () => {
     loadAllData();
   }, []);
 
+  // Live refresh: orders, riders, shops and cash deposits every 15 s while the tab is visible, and
+  // immediately when the admin comes back to the tab. Failed requests keep the current data on
+  // screen (they never blank a list).
+  const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(null);
+  useEffect(() => {
+    let stopped = false;
+    const refreshLive = async () => {
+      if (document.hidden) return;
+      const [o, rl, pl, dl, m] = await Promise.allSettled([
+        api.getOrders(), api.getAdminRiders(), api.getAdminPartners(), api.getAdminCashDeposits(), api.getAdminMetrics()
+      ]);
+      if (stopped) return;
+      if (o.status === 'fulfilled' && Array.isArray(o.value)) setOrders(o.value);
+      if (rl.status === 'fulfilled' && Array.isArray(rl.value)) setAdminRiders(rl.value);
+      if (pl.status === 'fulfilled' && Array.isArray(pl.value)) setAdminPartners(pl.value);
+      if (dl.status === 'fulfilled' && Array.isArray(dl.value)) setCashDeposits(dl.value);
+      if (m.status === 'fulfilled' && m.value) setMetrics(m.value);
+      if (o.status === 'fulfilled') setLastSyncedAt(new Date());
+    };
+    const interval = setInterval(refreshLive, 15000);
+    const onVisible = () => { if (!document.hidden) refreshLive(); };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => { stopped = true; clearInterval(interval); document.removeEventListener('visibilitychange', onVisible); };
+  }, []);
+
   const showNotification = (msg: string) => {
     setActionNotice(msg);
     setTimeout(() => setActionNotice(null), 4500);
@@ -899,7 +924,7 @@ export const AdminDashboardPage: React.FC = () => {
             <button
               onClick={loadAllData}
               className="px-2.5 py-1.5 bg-[var(--ac-raised)] hover:bg-[var(--ac-border)] border border-[var(--ac-border)] text-[var(--ac-muted)] hover:text-[var(--ac-text-strong)] rounded text-xs font-semibold cursor-pointer flex items-center gap-1 whitespace-nowrap transition"
-              title="Refresh database records"
+              title={lastSyncedAt ? `Updates automatically every 15 s (last: ${lastSyncedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })})` : 'Updates automatically every 15 s'}
             >
               <RefreshCw className={`w-3 h-3 ${loading ? 'animate-spin' : ''}`} />
               <span>Refresh</span>

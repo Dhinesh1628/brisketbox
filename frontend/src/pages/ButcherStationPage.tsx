@@ -442,7 +442,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
         if (!document.hidden) {
           loadPartnerData(false);
         }
-      }, 15000);
+      }, 10000);
 
       return () => {
         clearInterval(interval);

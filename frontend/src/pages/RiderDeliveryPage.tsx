@@ -417,7 +417,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
         if (!document.hidden) {
           loadOrders();
         }
-      }, 15000);
+      }, 10000);
 
       return () => {
         clearInterval(interval);
