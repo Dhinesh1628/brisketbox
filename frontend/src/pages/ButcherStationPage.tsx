@@ -57,6 +57,7 @@ import OtpLoginForm from '../components/OtpLoginForm';
 import { compressImageTo500KB } from '../utils/imageCompressor';
 import { SUPPORT_EMAIL } from '../config/support';
 import ForgotPasswordModal from '../components/ForgotPasswordModal';
+import EmailCodeField from '../components/EmailCodeField';
 import type { Order, Product } from '../types';
 
 interface ButcherStationPageProps {
@@ -82,6 +83,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
   const [loginError, setLoginError] = useState<string | null>(null);
   const [isSubmittingAuth, setIsSubmittingAuth] = useState(false);
   const [forgotOpen, setForgotOpen] = useState(false);
+  const [regEmailCode, setRegEmailCode] = useState('');
 
   // Registration Form State
   const [regForm, setRegForm] = useState({
@@ -485,7 +487,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
     setIsSubmittingAuth(true);
 
     try {
-      const res = await api.partnerRegister(regForm);
+      const res = await api.partnerRegister({ ...regForm, emailCode: regEmailCode });
       setRegSuccess('Shop application submitted! Your account is Pending Operations Approval.');
       if (res.partner) {
         setAuthSession(res.partner, 'temp_token_pending');
@@ -1005,6 +1007,8 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                   />
                 </div>
               </div>
+
+              <EmailCodeField email={regForm.email} code={regEmailCode} onCodeChange={setRegEmailCode} />
 
               <div>
                 <label className="block text-slate-700 font-bold text-xs mb-1.5">Shop Address</label>

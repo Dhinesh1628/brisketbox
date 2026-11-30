@@ -45,6 +45,7 @@ import { useOrderEvents } from '../hooks/useOrderEvents';
 import { compressImageTo500KB } from '../utils/imageCompressor';
 import { SUPPORT_EMAIL, RIDER_PAY_PER_DELIVERY } from '../config/support';
 import ForgotPasswordModal from '../components/ForgotPasswordModal';
+import EmailCodeField from '../components/EmailCodeField';
 import type { Order } from '../types';
 
 interface RiderDeliveryPageProps {
@@ -79,6 +80,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
   const [loginError, setLoginError] = useState<string | null>(null);
   const [isSubmittingAuth, setIsSubmittingAuth] = useState(false);
   const [forgotOpen, setForgotOpen] = useState(false);
+  const [regEmailCode, setRegEmailCode] = useState('');
 
   // Registration Form State
   const [regForm, setRegForm] = useState({
@@ -655,7 +657,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
     setIsSubmittingAuth(true);
 
     try {
-      const res = await api.riderRegister(regForm);
+      const res = await api.riderRegister({ ...regForm, emailCode: regEmailCode });
       setRegSuccess(res.alreadySubmitted
         ? res.message
         : 'Application submitted! Your account is Pending Operations Approval.');
@@ -999,6 +1001,8 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                   />
                 </div>
               </div>
+
+              <EmailCodeField email={regForm.email} code={regEmailCode} onCodeChange={setRegEmailCode} />
 
               <div>
                 <label className="block text-slate-700 font-bold mb-1">Set Password</label>

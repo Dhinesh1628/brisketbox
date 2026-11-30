@@ -27,19 +27,23 @@ const SMTP = {
 const HASH_SECRET = process.env.JWT_SECRET || 'brisketbox-reset';
 
 let transporter = null;
-let emailSender = async (to, code) => {
+let emailSender = async (to, code, kind = 'reset') => {
   if (!transporter) {
     transporter = nodemailer.createTransport({
       host: SMTP.host, port: SMTP.port, secure: SMTP.port === 465,
       auth: { user: SMTP.user, pass: SMTP.pass }
     });
   }
+  const what = kind === 'verify' ? 'email verification' : 'password reset';
+  const ignore = kind === 'verify'
+    ? "If you didn't try to create a BrisketBox account, ignore this email."
+    : "If you didn't ask to reset your password, ignore this email; your password stays the same.";
   await transporter.sendMail({
     from: SMTP.from || `BrisketBox <${SMTP.user}>`,
     to,
-    subject: `${code} is your BrisketBox password reset code`,
-    text: `Your BrisketBox password reset code is ${code}.\n\nIt expires in 10 minutes. If you didn't ask to reset your password, ignore this email; your password stays the same.`,
-    html: `<p>Your BrisketBox password reset code is</p><p style="font-size:24px;font-weight:bold;letter-spacing:4px">${code}</p><p>It expires in 10 minutes. If you didn't ask to reset your password, ignore this email; your password stays the same.</p>`
+    subject: `${code} is your BrisketBox ${what} code`,
+    text: `Your BrisketBox ${what} code is ${code}.\n\nIt expires in 10 minutes. ${ignore}`,
+    html: `<p>Your BrisketBox ${what} code is</p><p style="font-size:24px;font-weight:bold;letter-spacing:4px">${code}</p><p>It expires in 10 minutes. ${ignore}</p>`
   });
 };
 let emailEnabledOverride = null;
@@ -142,3 +146,35 @@ export async function verifyPasswordResetCode(userId, rawCode, now = Date.now())
   await remove(userId);
   return { ok: true };
 }
+
+// ---------------------------------------------------------------------------
+// Sign-up email verification: proves the person registering owns the mailbox.
+// Same storage, expiry and rate limits as reset codes, keyed by the email address.
+// ---------------------------------------------------------------------------
+const verifyKey = (email) => `verify:${String(email).trim().toLowerCase()}`;
+
+/** @returns {Promise<{ ok: true } | { ok: false, status: number, error: string }>} */
+export async function sendEmailVerificationCode(email, now = Date.now()) {
+  if (!isEmailResetEnabled()) return { ok: false, status: 503, error: 'Email verification is not switched on.' };
+  const key = verifyKey(email);
+  const existing = await load(key);
+  const recent = (existing?.sentAt || []).map(d => new Date(d).getTime()).filter(t => now - t < 3600 * 1000);
+  if (recent.length && now - Math.max(...recent) < RESET_RULES.minResendMs) {
+    return { ok: false, status: 429, error: 'Please wait 30 seconds before requesting another code.' };
+  }
+  if (recent.length >= RESET_RULES.maxPerHour) {
+    return { ok: false, status: 429, error: 'Too many codes requested for this email. Please try again in an hour.' };
+  }
+  const code = String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
+  try {
+    await emailSender(String(email).trim(), code, 'verify');
+  } catch (err) {
+    console.warn('[Verify] Email send failed:', err.message);
+    return { ok: false, status: 502, error: 'Could not send the email right now. Please check the address and try again.' };
+  }
+  await save(key, { codeHash: hash(key, code), expiresAt: new Date(now + RESET_RULES.ttlMs), attempts: 0, sentAt: [...recent.map(t => new Date(t)), new Date(now)] });
+  return { ok: true };
+}
+
+export const verifyEmailVerificationCode = (email, code, now = Date.now()) =>
+  verifyPasswordResetCode(verifyKey(email), code, now);

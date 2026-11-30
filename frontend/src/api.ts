@@ -139,7 +139,7 @@ export const api = {
     );
   },
 
-  async register(data: { name: string; email: string; password: string; phone?: string; address?: string }): Promise<{ user: User; token: string }> {
+  async register(data: { name: string; email: string; password: string; phone?: string; address?: string; emailCode?: string }): Promise<{ user: User; token: string }> {
     return safeFetchJson<{ user: User; token: string }>(
       `${API_BASE}/auth/register`,
       {
@@ -1007,6 +1007,20 @@ export const api = {
     const res = await fetch(`${API_BASE}/auth/otp/verify`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone, code, role }) });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || 'Could not verify the code');
+    return data;
+  },
+
+  // --- REGISTRATION EMAIL VERIFICATION ---
+  async getEmailVerificationConfig(): Promise<{ verificationRequired: boolean }> {
+    const res = await fetch(`${API_BASE}/auth/email/config`);
+    if (!res.ok) return { verificationRequired: false };
+    return res.json();
+  },
+
+  async sendEmailVerificationCode(email: string): Promise<{ success: boolean; message: string }> {
+    const res = await fetch(`${API_BASE}/auth/email/send-code`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Could not send the code');
     return data;
   },
 

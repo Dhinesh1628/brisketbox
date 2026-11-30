@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { GoogleSignInButton } from './GoogleSignInButton';
 import OtpLoginForm from './OtpLoginForm';
 import ForgotPasswordModal from './ForgotPasswordModal';
+import EmailCodeField from './EmailCodeField';
 import { useFocusTrap } from '../hooks/useFocusTrap';
 
 interface GlassmorphicLoginGateProps {
@@ -37,6 +38,7 @@ export const GlassmorphicLoginGate: React.FC<GlassmorphicLoginGateProps> = ({
   const [regEmail, setRegEmail] = useState('');
   const [regPhone, setRegPhone] = useState('');
   const [regAddress, setRegAddress] = useState('');
+  const [regEmailCode, setRegEmailCode] = useState('');
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -82,7 +84,8 @@ export const GlassmorphicLoginGate: React.FC<GlassmorphicLoginGateProps> = ({
         email: regEmail,
         password,
         phone: regPhone,
-        address: regAddress
+        address: regAddress,
+        emailCode: regEmailCode
       });
       if (onCloseModal) onCloseModal();
     } catch (err: any) {
@@ -338,6 +341,8 @@ export const GlassmorphicLoginGate: React.FC<GlassmorphicLoginGateProps> = ({
                   className="w-full px-5 py-2.5 rounded-full bg-white/10 border border-white/30 text-white placeholder-slate-300 text-xs outline-none"
                 />
               </div>
+
+              <EmailCodeField email={regEmail} code={regEmailCode} onCodeChange={setRegEmailCode} tone="glass" />
 
               <div className="relative">
                 <input

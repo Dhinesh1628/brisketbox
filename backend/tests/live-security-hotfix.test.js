@@ -230,6 +230,9 @@ describe('Live Security Hotfix & Access Control Suite', () => {
       // Forgot password: request a code / exchange it for a new password (rate limited, no account disclosure)
       'POST /api/auth/password/forgot',
       'POST /api/auth/password/reset',
+      // Registration email verification: whether a code is required / send one to a new address
+      'GET /api/auth/email/config',
+      'POST /api/auth/email/send-code',
       // VAPID public key: by design public (the browser needs it to create a push subscription)
       'GET /api/push/public-key'
     ]);

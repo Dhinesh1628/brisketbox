@@ -8,7 +8,7 @@ interface AuthContextType {
   loading: boolean;
   login: (email: string, password: string) => Promise<User>;
   googleLogin: (credential: string) => Promise<void>;
-  register: (data: { name: string; email: string; password: string; phone?: string; address?: string }) => Promise<void>;
+  register: (data: { name: string; email: string; password: string; phone?: string; address?: string; emailCode?: string }) => Promise<void>;
   setAuthSession: (user: User, token: string) => void;
   logout: () => void;
   refreshUser: () => Promise<void>;
@@ -61,7 +61,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setUser(data.user);
   };
 
-  const register = async (data: { name: string; email: string; password: string; phone?: string; address?: string }) => {
+  const register = async (data: { name: string; email: string; password: string; phone?: string; address?: string; emailCode?: string }) => {
     const res = await api.register(data);
     localStorage.setItem('brisketbox_token', res.token);
     setToken(res.token);
