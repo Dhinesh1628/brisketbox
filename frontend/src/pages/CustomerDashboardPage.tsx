@@ -477,10 +477,6 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                         <span className="text-gray-500 dark:text-gray-400">
                           Total: <strong className="text-sm font-black text-gray-950 dark:text-white">₹{ord.total || ord.totalAmount}</strong>
                         </span>
-                        <span className="text-gray-300 dark:text-gray-700">|</span>
-                        <span className="text-emerald-700 dark:text-emerald-400 text-[11px] font-bold">
-                          
-                        </span>
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2">

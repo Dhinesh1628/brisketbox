@@ -92,11 +92,11 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
     email: '',
     phone: '',
     password: '',
-    address: `Partner Butcher Hub, ${REGION_CONFIG.city}`,
+    address: '',
     fssaiNumber: '',
     fssaiDocImage: '',
-    operatingHours: '05:30 AM - 09:30 PM',
-    description: 'Partner station for fresh meat & poultry'
+    operatingHours: '',
+    description: ''
   });
   const [regSuccess, setRegSuccess] = useState<string | null>(null);
 
@@ -1017,7 +1017,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                   required
                   value={regForm.address}
                   onChange={(e) => setRegForm({ ...regForm, address: e.target.value })}
-                  placeholder={`Partner Station Address, ${REGION_CONFIG.city}`}
+                  placeholder={`Shop no., street, area, ${REGION_CONFIG.city}`}
                   className="w-full px-3 py-2 rounded-xl bg-gray-50 border border-gray-300 text-[#0f172a] focus:outline-none focus:border-[#d11243] focus:bg-white"
                 />
               </div>
@@ -1048,7 +1048,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                     type="text"
                     value={regForm.operatingHours}
                     onChange={(e) => setRegForm({ ...regForm, operatingHours: e.target.value })}
-                    placeholder="05:30 AM - 09:30 PM"
+                    placeholder="e.g. 6:00 AM - 9:00 PM"
                     className="w-full px-3 py-2 rounded-xl bg-gray-50 border border-gray-300 text-[#0f172a] focus:outline-none focus:border-[#d11243] focus:bg-white text-xs"
                   />
                 </div>

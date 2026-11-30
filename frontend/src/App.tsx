@@ -515,7 +515,7 @@ const MainApp: React.FC = () => {
                 <li>
                   <button 
                     onClick={() => handleOpenLegalModal('tos')} 
-                    className="min-h-[44px] flex items-center py-2 px-1 text-gray-700 dark:text-gray-300 hover:text-black dark:hover:text-white cursor-pointer focus-visible:ring-2 focus-visible:ring-neutral-400"
+                    className="min-h-[44px] sm:min-h-0 flex items-center py-2 sm:py-0.5 px-1 text-gray-700 dark:text-gray-300 hover:text-black dark:hover:text-white cursor-pointer focus-visible:ring-2 focus-visible:ring-neutral-400"
                   >
                     Terms of Service & Delivery Policy
                   </button>
@@ -523,7 +523,7 @@ const MainApp: React.FC = () => {
                 <li>
                   <button 
                     onClick={() => handleOpenLegalModal('privacy')} 
-                    className="min-h-[44px] flex items-center py-2 px-1 text-gray-700 dark:text-gray-300 hover:text-black dark:hover:text-white cursor-pointer focus-visible:ring-2 focus-visible:ring-neutral-400"
+                    className="min-h-[44px] sm:min-h-0 flex items-center py-2 sm:py-0.5 px-1 text-gray-700 dark:text-gray-300 hover:text-black dark:hover:text-white cursor-pointer focus-visible:ring-2 focus-visible:ring-neutral-400"
                   >
                     Privacy Policy (DPDP Compliance)
                   </button>
@@ -534,7 +534,7 @@ const MainApp: React.FC = () => {
                       window.history.pushState({ type: 'modal', name: 'contact' }, '');
                       setIsContactOpen(true);
                     }} 
-                    className="min-h-[44px] flex items-center py-2 px-1 text-emerald-800 dark:text-emerald-300 font-bold hover:text-emerald-900 dark:hover:text-emerald-200 cursor-pointer gap-1.5 focus-visible:ring-2 focus-visible:ring-neutral-400"
+                    className="min-h-[44px] sm:min-h-0 flex items-center py-2 sm:py-0.5 px-1 text-emerald-800 dark:text-emerald-300 font-bold hover:text-emerald-900 dark:hover:text-emerald-200 cursor-pointer gap-1.5 focus-visible:ring-2 focus-visible:ring-neutral-400"
                   >
                     <span>Contact Support & Concierge</span>
                   </button>
@@ -545,7 +545,7 @@ const MainApp: React.FC = () => {
                       if (!user) handleOpenAuth('customer');
                       else handleTabChange('coolers');
                     }} 
-                    className="min-h-[44px] flex items-center py-2 px-1 text-gray-700 dark:text-gray-300 hover:text-black dark:hover:text-white cursor-pointer focus-visible:ring-2 focus-visible:ring-neutral-400"
+                    className="min-h-[44px] sm:min-h-0 flex items-center py-2 sm:py-0.5 px-1 text-gray-700 dark:text-gray-300 hover:text-black dark:hover:text-white cursor-pointer focus-visible:ring-2 focus-visible:ring-neutral-400"
                   >
                     Doorstep Box Collection
                   </button>
@@ -553,7 +553,7 @@ const MainApp: React.FC = () => {
                 <li>
                   <button 
                     onClick={() => handleTabChange('rider')} 
-                    className="min-h-[44px] flex items-center py-2 px-1 text-gray-700 dark:text-gray-300 hover:text-black dark:hover:text-white cursor-pointer focus-visible:ring-2 focus-visible:ring-neutral-400"
+                    className="min-h-[44px] sm:min-h-0 flex items-center py-2 sm:py-0.5 px-1 text-gray-700 dark:text-gray-300 hover:text-black dark:hover:text-white cursor-pointer focus-visible:ring-2 focus-visible:ring-neutral-400"
                   >
                     Become a Delivery Rider (Sign up / Login)
                   </button>
@@ -561,7 +561,7 @@ const MainApp: React.FC = () => {
                 <li>
                   <button 
                     onClick={() => handleTabChange('butcher')} 
-                    className="min-h-[44px] flex items-center py-2 px-1 text-gray-700 dark:text-gray-300 hover:text-black dark:hover:text-white cursor-pointer focus-visible:ring-2 focus-visible:ring-neutral-400"
+                    className="min-h-[44px] sm:min-h-0 flex items-center py-2 sm:py-0.5 px-1 text-gray-700 dark:text-gray-300 hover:text-black dark:hover:text-white cursor-pointer focus-visible:ring-2 focus-visible:ring-neutral-400"
                   >
                     Register Your Butcher Shop (Partner Login)
                   </button>
@@ -572,7 +572,7 @@ const MainApp: React.FC = () => {
                       if (user?.role === 'admin') handleTabChange('admin');
                       else handleOpenAuth('admin');
                     }} 
-                    className="min-h-[44px] flex items-center py-2 px-1 text-gray-700 dark:text-gray-300 hover:text-black dark:hover:text-white cursor-pointer focus-visible:ring-2 focus-visible:ring-neutral-400"
+                    className="min-h-[44px] sm:min-h-0 flex items-center py-2 sm:py-0.5 px-1 text-gray-700 dark:text-gray-300 hover:text-black dark:hover:text-white cursor-pointer focus-visible:ring-2 focus-visible:ring-neutral-400"
                   >
                     Hub Fulfillment Operations
                   </button>

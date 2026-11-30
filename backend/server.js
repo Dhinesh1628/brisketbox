@@ -1788,8 +1788,8 @@ app.post('/api/partner/register', authLimiter, async (req, res) => {
       fssaiDocId,
       fssaiDocUrl,
       categories: Array.isArray(categories) ? categories : ['Fresh Chicken', 'Tender Mutton', 'Fish & Seafood'],
-      operatingHours: typeof operatingHours === 'string' ? operatingHours : '05:30 AM - 09:30 PM',
-      description: typeof description === 'string' ? description : 'Butcher station & seafood hub',
+      operatingHours: typeof operatingHours === 'string' && operatingHours.trim() ? operatingHours.trim() : '05:30 AM - 09:30 PM',
+      description: typeof description === 'string' && description.trim() ? description.trim() : 'Butcher station & seafood hub',
       createdAt: new Date().toISOString()
     };
 

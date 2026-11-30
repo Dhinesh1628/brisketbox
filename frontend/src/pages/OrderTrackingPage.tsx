@@ -346,7 +346,7 @@ export const OrderTrackingPage: React.FC<OrderTrackingPageProps> = ({ onNavigate
                   <div className="mt-3 pt-2.5 border-t border-gray-100 dark:border-slate-800 flex items-center justify-between text-[11px]">
                     <div className="flex items-center gap-1 text-gray-600 dark:text-gray-400">
                       <span>Box:</span>
-                      <strong className="text-gray-900 dark:text-gray-200 font-mono">{ord.coolerId || 'Pending'}</strong>
+                      <strong className="text-gray-900 dark:text-gray-200 font-mono">{ord.coolerId || 'Not assigned'}</strong>
                     </div>
 
                     <div className="flex items-center gap-2">
@@ -535,7 +535,7 @@ export const OrderTrackingPage: React.FC<OrderTrackingPageProps> = ({ onNavigate
               <div className="flex items-center gap-2">
                 <div className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping" />
                 <span className="text-xs font-black uppercase tracking-wider text-emerald-400">
-                  Cold Box #{currentOrder.coolerId || 'Pending'}
+                  {currentOrder.coolerId ? `Cold Box #${currentOrder.coolerId}` : 'Cold box: not assigned yet'}
                 </span>
               </div>
               <span className="px-2.5 py-0.5 rounded-full bg-emerald-950 text-emerald-400 border border-emerald-800 text-[10px] font-extrabold">
@@ -682,7 +682,7 @@ export const OrderTrackingPage: React.FC<OrderTrackingPageProps> = ({ onNavigate
                 <span>Your Items ({(currentOrder.items || []).length})</span>
               </h4>
               <span className="text-xs font-extrabold text-[#d11243] dark:text-rose-400">
-                Total: ₹{currentOrder.total} ({currentOrder.paymentMethod || 'payment method not recorded'})
+                Total: ₹{currentOrder.total} • {currentOrder.paymentMethod || 'payment method not recorded'}
               </span>
             </div>
 
