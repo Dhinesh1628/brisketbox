@@ -886,7 +886,13 @@ export const Navbar: React.FC<NavbarProps> = ({
             {/* BrisketBox Vault Wallet Live Pill */}
             {user && (
               <button
-                onClick={() => setCurrentTab('dashboard')}
+                onClick={() => {
+                  // Open the account page straight on the wallet section (works from any page,
+                  // including when the account page is already open).
+                  try { sessionStorage.setItem('brisketbox_open_tab', 'wallet'); } catch { /* storage unavailable */ }
+                  setCurrentTab('dashboard');
+                  window.dispatchEvent(new CustomEvent('brisketbox:open-dashboard-tab', { detail: 'wallet' }));
+                }}
                 title="BrisketBox Vault Wallet - Click to view passbook"
                 className="hidden 2xl:flex h-10 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:hover:bg-emerald-900/60 border border-emerald-300 dark:border-emerald-700/60 text-emerald-800 dark:text-emerald-300 text-xs font-bold items-center gap-1.5 cursor-pointer transition shadow-2xs shrink-0 whitespace-nowrap"
               >

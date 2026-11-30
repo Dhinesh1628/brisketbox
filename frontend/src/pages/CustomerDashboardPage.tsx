@@ -47,7 +47,29 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
   const { user, refreshUser } = useAuth();
   const { addItem } = useCart();
 
-  const [activeTab, setActiveTab] = useState<TabType>('orders');
+  const [activeTab, setActiveTab] = useState<TabType>(() => {
+    // Another part of the app (e.g. the wallet pill in the top bar) can ask for a specific tab.
+    try {
+      const requested = sessionStorage.getItem('brisketbox_open_tab');
+      if (requested) { sessionStorage.removeItem('brisketbox_open_tab'); return requested as TabType; }
+    } catch { /* storage unavailable */ }
+    return 'orders';
+  });
+  const tabContentRef = React.useRef<HTMLDivElement>(null);
+  /** Switch tab and bring its content into view (on phones it sits below the profile card). */
+  const openTab = (tab: TabType) => {
+    setActiveTab(tab);
+    requestAnimationFrame(() => tabContentRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  };
+  useEffect(() => {
+    const onOpen = (e: Event) => {
+      const tab = (e as CustomEvent<string>).detail as TabType;
+      try { sessionStorage.removeItem('brisketbox_open_tab'); } catch { /* storage unavailable */ }
+      if (tab) openTab(tab);
+    };
+    window.addEventListener('brisketbox:open-dashboard-tab', onOpen);
+    return () => window.removeEventListener('brisketbox:open-dashboard-tab', onOpen);
+  }, []);
   const [orders, setOrders] = useState<Order[]>([]);
   const [loadingOrders, setLoadingOrders] = useState(true);
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
@@ -296,8 +318,9 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
 
           {/* Quick Metrics Badges */}
           <div className="flex items-center gap-3">
-            <div 
-              onClick={() => setActiveTab('wallet')}
+            <button
+              type="button"
+              onClick={() => openTab('wallet')}
               className="px-4 py-2.5 rounded-2xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/50 dark:hover:bg-emerald-900/50 border border-emerald-300 dark:border-emerald-700/80 text-center cursor-pointer transition shadow-2xs"
               title="BrisketBox Vault Wallet - Click to view passbook"
             >
@@ -305,15 +328,15 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                 <Wallet className="w-3 h-3 text-emerald-600" />
                 <span>BrisketBox Wallet</span>
               </span>
-              <span className="text-base font-black text-emerald-700 dark:text-emerald-300">₹{user?.walletBalance ?? walletBalance}</span>
-            </div>
+              <span className="text-base font-black text-emerald-700 dark:text-emerald-300">₹{walletBalance || user?.walletBalance || 0}</span>
+            </button>
             
             
           </div>
         </div>
 
         {/* Dashboard Navigation Tabs */}
-        <div className="flex items-center gap-1.5 mt-6 pt-5 border-t border-gray-100 dark:border-slate-800 overflow-x-auto pb-1">
+        <div ref={tabContentRef} className="scroll-mt-24 flex items-center gap-1.5 mt-6 pt-5 border-t border-gray-100 dark:border-slate-800 overflow-x-auto pb-1">
           {[
             { id: 'wallet', label: 'BrisketBox Wallet', icon: Wallet, count: (user?.walletBalance || walletBalance) ? (user?.walletBalance || walletBalance) : undefined },
             { id: 'orders', label: 'My Orders', icon: Package, count: orders.length },
@@ -328,7 +351,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
             return (
               <button
                 key={tab.id}
-                onClick={() => setActiveTab(tab.id as TabType)}
+                onClick={() => openTab(tab.id as TabType)}
                 className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 cursor-pointer transition shrink-0 ${
                   isActive
                     ? 'bg-[#d11243] text-white shadow-xs'
