@@ -173,6 +173,16 @@ export const Navbar: React.FC<NavbarProps> = ({
   const { isSoundEnabled, toggleSound } = useSound();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
+
+  /** Every wallet button opens the account page directly on the wallet section, from any page
+   * (including when the account page is already open). */
+  const openAccountTab = (tab: 'wallet' | 'orders') => {
+    setUserDropdownOpen(false);
+    try { sessionStorage.setItem('brisketbox_open_tab', tab); } catch { /* storage unavailable */ }
+    setCurrentTab('dashboard');
+    window.dispatchEvent(new CustomEvent('brisketbox:open-dashboard-tab', { detail: tab }));
+  };
+  const openWallet = () => openAccountTab('wallet');
   const [offersToast, setOffersToast] = useState<string | null>(null);
 
   // Swiggy-Grade Search & Autocomplete Engine
@@ -872,7 +882,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             <button
               onClick={() => {
                 if (!user) onOpenAuth('customer');
-                else setCurrentTab('dashboard');
+                else openAccountTab('orders');
               }}
               className={`hidden 2xl:flex h-10 px-3 rounded-xl text-xs font-bold cursor-pointer transition items-center gap-1.5 whitespace-nowrap shrink-0 ${
                 currentTab === 'dashboard' 
@@ -886,13 +896,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             {/* BrisketBox Vault Wallet Live Pill */}
             {user && (
               <button
-                onClick={() => {
-                  // Open the account page straight on the wallet section (works from any page,
-                  // including when the account page is already open).
-                  try { sessionStorage.setItem('brisketbox_open_tab', 'wallet'); } catch { /* storage unavailable */ }
-                  setCurrentTab('dashboard');
-                  window.dispatchEvent(new CustomEvent('brisketbox:open-dashboard-tab', { detail: 'wallet' }));
-                }}
+                onClick={openWallet}
                 title="BrisketBox Vault Wallet - Click to view passbook"
                 className="hidden 2xl:flex h-10 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:hover:bg-emerald-900/60 border border-emerald-300 dark:border-emerald-700/60 text-emerald-800 dark:text-emerald-300 text-xs font-bold items-center gap-1.5 cursor-pointer transition shadow-2xs shrink-0 whitespace-nowrap"
               >
@@ -1000,7 +1004,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     </div>
 
                     <button
-                      onClick={() => setCurrentTab('dashboard')}
+                      onClick={openWallet}
                       className="w-full text-left px-3 py-2 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 font-semibold flex items-center justify-between cursor-pointer"
                     >
                       <span className="flex items-center gap-1.5">
@@ -1011,7 +1015,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     </button>
 
                     <button
-                      onClick={() => setCurrentTab('dashboard')}
+                      onClick={() => openAccountTab('orders')}
                       className="w-full text-left px-3 py-2 hover:bg-neutral-100 dark:hover:bg-slate-800 hover:text-black dark:hover:text-white font-bold flex items-center justify-between cursor-pointer"
                     >
                       <span>Your orders</span>
@@ -1251,8 +1255,8 @@ export const Navbar: React.FC<NavbarProps> = ({
               </div>
               <button
                 onClick={() => {
-                  setCurrentTab('dashboard');
                   setMobileMenuOpen(false);
+                  openWallet();
                 }}
                 className="px-2.5 py-1 text-xs font-bold text-emerald-700 dark:text-emerald-300 bg-white dark:bg-slate-800 border border-emerald-300 dark:border-emerald-700 rounded-lg shadow-2xs"
               >
@@ -1304,7 +1308,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           <button
             onClick={() => { 
               if (!user) onOpenAuth('customer');
-              else setCurrentTab('dashboard'); 
+              else openAccountTab('orders');
               setMobileMenuOpen(false); 
             }}
             className="w-full text-left py-2 px-3 rounded-lg bg-gray-50 dark:bg-slate-800 text-gray-800 dark:text-gray-200 font-semibold flex items-center justify-between"
