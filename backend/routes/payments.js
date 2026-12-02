@@ -248,7 +248,24 @@ router.post('/create-order', async (req, res) => {
       }
 
       if (couponCode) {
-        await recordCouponUsage(couponCode, user, orderNumber);
+        try {
+          await recordCouponUsage(couponCode, user, orderNumber, discountAmount);
+        } catch (couponErr) {
+          if (walletDeduction > 0) {
+            await creditWallet({
+              userId: user.id,
+              amount: walletDeduction,
+              idempotencyKey: `wallet_order_${orderNumber}_coupon_rollback`,
+              orderId: orderNumber,
+              title: 'Wallet Rollback',
+              description: 'Coupon could not be recorded; store credit refunded.'
+            });
+          }
+          if (reservedSlot?.id) await releaseDeliverySlot({ slotId: reservedSlot.id, orderId: orderNumber, isConfirmed: isCod });
+          await releaseStock(processedItems);
+          console.error('[Payments] Failed to record coupon usage, rolled back order:', couponErr.message);
+          return res.status(409).json({ error: 'This coupon could not be applied to your order. Please try again.' });
+        }
       }
 
       const assignedRider = await assignFleetRiderForOrder();
@@ -332,7 +349,24 @@ router.post('/create-order', async (req, res) => {
       }
 
       if (couponCode) {
-        await recordCouponUsage(couponCode, user, orderNumber);
+        try {
+          await recordCouponUsage(couponCode, user, orderNumber, discountAmount);
+        } catch (couponErr) {
+          if (walletDeduction > 0) {
+            await creditWallet({
+              userId: user.id,
+              amount: walletDeduction,
+              idempotencyKey: `wallet_order_${orderNumber}_coupon_rollback`,
+              orderId: orderNumber,
+              title: 'Wallet Rollback',
+              description: 'Coupon could not be recorded; store credit refunded.'
+            });
+          }
+          if (reservedSlot?.id) await releaseDeliverySlot({ slotId: reservedSlot.id, orderId: orderNumber, isConfirmed: isCod });
+          await releaseStock(processedItems);
+          console.error('[Payments] Failed to record coupon usage, rolled back order:', couponErr.message);
+          return res.status(409).json({ error: 'This coupon could not be applied to your order. Please try again.' });
+        }
       }
 
       const assignedRider = await assignFleetRiderForOrder();

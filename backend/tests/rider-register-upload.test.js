@@ -48,6 +48,26 @@ describe('Rider registration with document photos', () => {
     assert.equal(r.data.rider.approvalStatus, 'pending_approval');
   });
 
+  // Regression: these fields were only checked with typeof === 'string', so anything accepted
+  // here was stored verbatim and later rendered as an <img>/<a href> to an admin reviewing the
+  // application (frontend/src/components/AdminDocumentsModal.tsx) — a crafted non-image data URI
+  // could run as a stored XSS/phishing payload against that admin session.
+  it('rejects a non-image/PDF data URI in a document field instead of storing it', async () => {
+    const maliciousPhone = `9${String(Math.floor(Math.random() * 1e8)).padStart(8, '0')}2`;
+    const malicious = 'data:text/html;base64,' + Buffer.from('<script>alert(document.domain)</script>').toString('base64');
+    const r = await post('/api/rider/register', {
+      ...form,
+      email: `ru.evil.${run}@example.com`,
+      phone: maliciousPhone,
+      licenseDocImage: malicious
+    });
+    assert.equal(r.status, 400, JSON.stringify(r.data));
+    assert.match(r.data.error, /licenseDocImage/);
+
+    const stored = (db.get('userDocuments') || []).some(d => d.data === malicious);
+    assert.equal(stored, false, 'the malicious payload must never reach storage');
+  });
+
   it('treats a resubmission with the same email and password as already received', async () => {
     const r = await post('/api/rider/register', form);
     assert.equal(r.status, 200, JSON.stringify(r.data));

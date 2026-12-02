@@ -67,6 +67,8 @@ import { getRefundQueue, processOrderRefund, checkRefundStatus } from './service
 import { debitWallet, creditWallet } from './services/walletService.js';
 import { reserveDeliverySlot, releaseDeliverySlot, getAvailableDeliverySlots } from './services/deliverySlotService.js';
 import { createBackup } from './scripts/backup.js';
+import { isValidDocumentDataUri } from './services/documentUpload.js';
+import { scheduleDocumentVerification } from './services/documentVerificationService.js';
 import {
   findCooler,
   getTemperatureCheck,
@@ -898,7 +900,24 @@ app.post('/api/orders', authenticate, async (req, res) => {
   }
 
   if (couponCode) {
-    await recordCouponUsage(couponCode, req.user, orderNumber);
+    try {
+      await recordCouponUsage(couponCode, req.user, orderNumber, discountAmount);
+    } catch (couponErr) {
+      if (walletDeduction > 0) {
+        await creditWallet({
+          userId: req.user.id,
+          amount: walletDeduction,
+          idempotencyKey: `wallet_order_${orderNumber}_coupon_rollback`,
+          orderId: orderNumber,
+          title: `Refund for #${orderNumber}`,
+          description: `Store credit restored after order could not be completed`
+        });
+      }
+      if (reservedSlot?.id) await releaseDeliverySlot({ slotId: reservedSlot.id, orderId: orderNumber, isConfirmed: isCod });
+      await releaseStock(processedItems);
+      console.error('[Orders] Failed to record coupon usage, rolled back order:', couponErr.message);
+      return res.status(409).json({ error: 'This coupon could not be applied to your order. Please try again.' });
+    }
   }
 
   const availableCoolers = await findCoolers({ status: 'available' });
@@ -1127,6 +1146,11 @@ app.post('/api/rider/register', authLimiter, async (req, res) => {
     if (!name || !email || !password || !phone || typeof email !== 'string' || typeof password !== 'string') {
       return res.status(400).json({ error: 'Valid name, email, phone, and password strings are required for rider onboarding' });
     }
+    for (const [field, value] of [['licenseDocImage', licenseDocImage], ['rcDocImage', rcDocImage], ['selfieImage', selfieImage]]) {
+      if (value !== undefined && value !== null && value !== '' && !isValidDocumentDataUri(value)) {
+        return res.status(400).json({ error: `${field} must be a base64 image or PDF data URI` });
+      }
+    }
 
     const cleanEmail = email.trim().toLowerCase();
     const existing = await findUser({ email: cleanEmail });
@@ -1169,6 +1193,10 @@ app.post('/api/rider/register', authLimiter, async (req, res) => {
         fileSize: Math.round(licenseDocImage.length * 0.75),
         createdAt: new Date().toISOString()
       });
+      scheduleDocumentVerification({
+        documentId: licenseDocId, dataUri: licenseDocImage, docType: 'licenseDoc',
+        submittedFields: { name, licenseNumber }
+      });
     }
 
     if (rcDocImage && typeof rcDocImage === 'string') {
@@ -1182,6 +1210,10 @@ app.post('/api/rider/register', authLimiter, async (req, res) => {
         fileSize: Math.round(rcDocImage.length * 0.75),
         createdAt: new Date().toISOString()
       });
+      scheduleDocumentVerification({
+        documentId: rcDocId, dataUri: rcDocImage, docType: 'rcDoc',
+        submittedFields: { vehicleNumber }
+      });
     }
 
     if (selfieImage && typeof selfieImage === 'string') {
@@ -1194,6 +1226,10 @@ app.post('/api/rider/register', authLimiter, async (req, res) => {
         data: selfieImage,
         fileSize: Math.round(selfieImage.length * 0.75),
         createdAt: new Date().toISOString()
+      });
+      scheduleDocumentVerification({
+        documentId: selfieDocId, dataUri: selfieImage, docType: 'selfie',
+        submittedFields: { name }
       });
     }
 
@@ -1745,6 +1781,9 @@ app.post('/api/partner/register', authLimiter, async (req, res) => {
     if (!shopName || !ownerName || !email || !password || typeof email !== 'string' || typeof password !== 'string') {
       return res.status(400).json({ error: 'Valid shop name, owner name, email, and password strings are required' });
     }
+    if (fssaiDocImage !== undefined && fssaiDocImage !== null && fssaiDocImage !== '' && !isValidDocumentDataUri(fssaiDocImage)) {
+      return res.status(400).json({ error: 'fssaiDocImage must be a base64 image or PDF data URI' });
+    }
 
     const cleanEmail = email.trim().toLowerCase();
     const existing = await findUser({ email: cleanEmail });
@@ -1770,6 +1809,10 @@ app.post('/api/partner/register', authLimiter, async (req, res) => {
         data: fssaiDocImage,
         fileSize: Math.round(fssaiDocImage.length * 0.75),
         createdAt: new Date().toISOString()
+      });
+      scheduleDocumentVerification({
+        documentId: fssaiDocId, dataUri: fssaiDocImage, docType: 'fssaiDoc',
+        submittedFields: { shopName, ownerName, fssaiNumber: cleanFssai }
       });
     }
 

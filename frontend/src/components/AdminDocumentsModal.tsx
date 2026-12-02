@@ -1,6 +1,18 @@
 import { useEffect, useState } from 'react';
-import { X, FileText, Loader2, ExternalLink } from 'lucide-react';
+import { X, FileText, Loader2, ExternalLink, Sparkles, AlertTriangle } from 'lucide-react';
 import { api } from '../api';
+
+interface AiVerification {
+  ok: boolean;
+  error?: string;
+  readable?: boolean;
+  looksLikeExpectedType?: boolean;
+  extractedFields?: { name?: string | null; documentNumber?: string | null; expiryDate?: string | null };
+  expired?: boolean | null;
+  fieldMismatches?: string[];
+  concerns?: string[];
+  summary?: string;
+}
 
 interface DocMeta {
   id: string;
@@ -8,6 +20,7 @@ interface DocMeta {
   mimeType?: string;
   fileSize?: number;
   createdAt?: string;
+  aiVerification?: AiVerification | null;
 }
 
 const DOC_LABELS: Record<string, string> = {
@@ -21,6 +34,56 @@ interface Props {
   userId: string;
   userName: string;
   onClose: () => void;
+}
+
+/**
+ * Shows Gemini's pre-check for one document, when AI verification is configured. This is
+ * advisory only: it never decides approve/reject, it just surfaces what the AI could read so
+ * the admin isn't the one squinting at a phone photo to transcribe a license number.
+ */
+function AiVerificationPanel({ verification }: { verification?: AiVerification | null }) {
+  if (!verification) {
+    return (
+      <div className="px-3 py-2 border-t border-[var(--ac-border)] text-[11px] text-[var(--ac-muted)] flex items-center gap-1.5">
+        <Sparkles className="w-3 h-3" /> AI pre-check pending or not configured
+      </div>
+    );
+  }
+
+  if (!verification.ok) {
+    return (
+      <div className="px-3 py-2 border-t border-[var(--ac-border)] text-[11px] text-[var(--ac-muted)] flex items-center gap-1.5">
+        <AlertTriangle className="w-3 h-3" /> AI pre-check unavailable: {verification.error || 'unknown error'}
+      </div>
+    );
+  }
+
+  const flags: string[] = [];
+  if (verification.readable === false) flags.push('Unreadable image');
+  if (verification.looksLikeExpectedType === false) flags.push('Does not look like the expected document type');
+  if (verification.expired === true) flags.push('Appears expired');
+  for (const mismatch of verification.fieldMismatches || []) flags.push(`Mismatch: ${mismatch}`);
+  for (const concern of verification.concerns || []) flags.push(concern);
+
+  return (
+    <div className="px-3 py-2 border-t border-[var(--ac-border)] text-[11px] space-y-1">
+      <div className="flex items-center gap-1.5 font-semibold text-[var(--ac-text-strong)]">
+        <Sparkles className="w-3 h-3" /> AI pre-check
+      </div>
+      {verification.summary && <div className="text-[var(--ac-muted)]">{verification.summary}</div>}
+      {flags.length > 0 ? (
+        <ul className="space-y-0.5">
+          {flags.map((f, i) => (
+            <li key={i} className="flex items-start gap-1 text-[var(--ac-red-text)]">
+              <AlertTriangle className="w-3 h-3 mt-0.5 shrink-0" /> {f}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <div className="text-[var(--ac-muted)]">No issues flagged — still your call to confirm.</div>
+      )}
+    </div>
+  );
 }
 
 /** Admin-only viewer for KYC / FSSAI documents uploaded at registration. */
@@ -101,6 +164,7 @@ export default function AdminDocumentsModal({ userId, userName, onClose }: Props
                         </a>
                       )}
                     </div>
+                    <AiVerificationPanel verification={d.aiVerification} />
                   </div>
                 );
               })}

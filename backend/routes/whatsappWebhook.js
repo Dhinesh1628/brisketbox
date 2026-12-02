@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import express from 'express';
 import { processCustomerMessage } from '../services/aiChatbot.js';
 
@@ -7,6 +8,23 @@ const isProd = process.env.NODE_ENV === 'production';
 const WHATSAPP_TOKEN = process.env.WHATSAPP_TOKEN || '';
 const WHATSAPP_PHONE_NUMBER_ID = process.env.WHATSAPP_PHONE_NUMBER_ID || '';
 const WHATSAPP_VERIFY_TOKEN = process.env.WHATSAPP_VERIFY_TOKEN || (isProd ? '' : 'dev_whatsapp_verify_token');
+// Meta's App Secret, used to verify X-Hub-Signature-256 on inbound webhook deliveries so a
+// forged POST (any fromPhone, any message) can't reach processCustomerMessage or, worse, make
+// the server relay a reply over the real WhatsApp Business number to an attacker-chosen number.
+const WHATSAPP_APP_SECRET = process.env.WHATSAPP_APP_SECRET || '';
+
+/** Verifies Meta's HMAC-SHA256 signature over the raw request body. Fails closed: no secret
+ * configured, no header, or a mismatch all reject — there is no "trust it anyway" path. */
+function isValidMetaSignature(req) {
+  const header = req.headers['x-hub-signature-256'];
+  if (!WHATSAPP_APP_SECRET || typeof header !== 'string' || !req.rawBody) {
+    return false;
+  }
+  const expected = 'sha256=' + crypto.createHmac('sha256', WHATSAPP_APP_SECRET).update(req.rawBody).digest('hex');
+  const a = Buffer.from(header);
+  const b = Buffer.from(expected);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
 
 /**
  * 1. Meta WhatsApp Cloud API Webhook Verification (GET)
@@ -33,6 +51,11 @@ router.get('/webhook/whatsapp', (req, res) => {
  * Meta forwards the webhook payload here.
  */
 router.post('/webhook/whatsapp', async (req, res) => {
+  if (!isValidMetaSignature(req)) {
+    console.warn('[WhatsApp Webhook] Rejected inbound POST: missing or invalid X-Hub-Signature-256.');
+    return res.sendStatus(403);
+  }
+
   try {
     const body = req.body;
 

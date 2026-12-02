@@ -158,12 +158,14 @@ export async function validateAndApplyCoupon(rawCode, user, subtotal, session = 
 
 /**
  * Records coupon usage upon confirmed payment or COD placement.
+ * `appliedDiscount` is the amount validateAndApplyCoupon actually returned for this order
+ * (not recomputed here: for percentage coupons and subtotal-capped flat coupons, the
+ * registry's raw `discount`/`discountPercent` is not the amount that was really deducted).
  */
-export async function recordCouponUsage(rawCode, user, orderId, session = null) {
+export async function recordCouponUsage(rawCode, user, orderId, appliedDiscount = 0, session = null) {
   if (!rawCode || !user || !user.id) return null;
   const code = String(rawCode).trim().toUpperCase();
-  const coupon = COUPON_REGISTRY[code];
-  const discount = coupon ? (coupon.type === 'flat' ? coupon.discount : 0) : 0;
+  const discount = Number(appliedDiscount) || 0;
   const usage = {
     id: `cp_${uuidv4()}`,
     code,

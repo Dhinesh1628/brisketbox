@@ -13,7 +13,9 @@ const couponUsageSchema = new mongoose.Schema({
   strict: true
 });
 
-couponUsageSchema.index({ code: 1, userId: 1 }, { unique: true });
+// Not unique: maxPerUser in COUPON_REGISTRY can exceed 1, so a user legitimately gets
+// more than one usage row for the same code. Per-order uniqueness is what must hold.
+couponUsageSchema.index({ code: 1, userId: 1 });
 couponUsageSchema.index({ code: 1, orderId: 1 }, { unique: true });
 
 export const CouponUsage = mongoose.models.CouponUsage || mongoose.model('CouponUsage', couponUsageSchema);

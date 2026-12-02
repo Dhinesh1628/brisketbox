@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import { Product } from '../models/Product.js';
 import { Order } from '../models/Order.js';
+import { normalizePhone } from '../models/User.js';
 import { db } from '../db.js';
 
 /**
@@ -383,19 +384,32 @@ export async function processCustomerMessage(userMessage, userPhone = '', cartSu
   // 10. LIVE ORDER & TRACKING INQUIRY
   // =========================================================================
   if (lower.includes('track') || lower.includes('status') || lower.includes('where is my order') || lower.includes('delivery') || lower.includes('kaha hai')) {
-    const sampleOrder = orders[0] || {
-      trackingCode: 'BRISKETBOX-TRK-8821',
-      status: 'OUT_FOR_DELIVERY'
-    };
+    // Only ever surface an order that actually belongs to this phone number — never another
+    // customer's data, and never a guess (orders[0]) if the requester's own order isn't found.
+    const normalizedCaller = normalizePhone(userPhone);
+    const myOrders = normalizedCaller
+      ? orders.filter(o => normalizePhone(o.customerPhone) === normalizedCaller)
+      : [];
+    const myOrder = myOrders.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))[0] || null;
+
+    if (!myOrder) {
+      return {
+        reply: `🛵 *Order Tracking:*\n\nI couldn't find an order linked to this number yet. Once you place an order, message me again and I'll pull up its live tracking status.`,
+        suggestedReplies: [
+          "Check today's specials",
+          "Apply 20% OFF Deal"
+        ]
+      };
+    }
 
     return {
-      reply: `🛵 *Order Tracking:*\n\n• *Tracking ID:* \`${sampleOrder.trackingCode}\`\n• *Status:* ${sampleOrder.status}\n\nYou can track the progress of your order in real time on the order tracking page!`,
+      reply: `🛵 *Order Tracking:*\n\n• *Tracking ID:* \`${myOrder.trackingCode}\`\n• *Status:* ${myOrder.status}\n\nYou can track the progress of your order in real time on the order tracking page!`,
       action: {
         type: 'OPEN_TRACKING'
       },
       actionCard: {
         title: 'Order Tracking',
-        subtitle: `Status: ${sampleOrder.status}`,
+        subtitle: `Status: ${myOrder.status}`,
         buttonText: 'Open Live Tracking Map',
         actionType: 'OPEN_TRACKING'
       },

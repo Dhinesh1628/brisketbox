@@ -684,6 +684,12 @@ describe('Security Audit & Production Hardening Test Suite', () => {
 
   it('12. Phase 4: Rider and Partner onboarding document persistence and approvalStatus gating', async () => {
     const timestamp = Date.now();
+    // Real base64 payloads: the document fields are validated as actual base64 image/PDF
+    // data URIs (services/documentUpload.js), so a literal mock string is no longer accepted.
+    const mockDlImage = `data:image/png;base64,${Buffer.from('mock_dl_image_data').toString('base64')}`;
+    const mockRcImage = `data:image/png;base64,${Buffer.from('mock_rc_image_data').toString('base64')}`;
+    const mockSelfieImage = `data:image/png;base64,${Buffer.from('mock_selfie_image_data').toString('base64')}`;
+    const mockFssaiImage = `data:image/png;base64,${Buffer.from('mock_fssai_cert_data').toString('base64')}`;
 
     // 1. Rider onboarding with document KYC
     const riderRegRes = await request('/api/rider/register', {
@@ -694,9 +700,9 @@ describe('Security Audit & Production Hardening Test Suite', () => {
         phone: '+91 99887 76655',
         password: 'Password@123',
         licenseNumber: 'KA-04-2026-DL',
-        licenseDocImage: 'data:image/png;base64,mock_dl_image_data',
-        rcDocImage: 'data:image/png;base64,mock_rc_image_data',
-        selfieImage: 'data:image/png;base64,mock_selfie_image_data',
+        licenseDocImage: mockDlImage,
+        rcDocImage: mockRcImage,
+        selfieImage: mockSelfieImage,
         vehicleType: 'Electric 2-Wheeler (EV)',
         vehicleNumber: 'KA-04-EV-7777',
         upiId: 'rider@okaxis'
@@ -728,7 +734,7 @@ describe('Security Audit & Production Hardening Test Suite', () => {
     const dlFull = await request(`/api/admin/users/${adminRiderDocsRes.data[0].userId}/documents/${dlDoc.id}`, {
       headers: { Authorization: `Bearer ${adminToken}` }
     });
-    assert.equal(dlFull.data.data, 'data:image/png;base64,mock_dl_image_data');
+    assert.equal(dlFull.data.data, mockDlImage);
 
     // Pending rider token cannot access operational endpoints
     const pendingRiderToken = makeToken(createdRider);
@@ -749,7 +755,7 @@ describe('Security Audit & Production Hardening Test Suite', () => {
         password: 'Password@123',
         address: 'Mahadevapura Hub, Bengaluru',
         fssaiNumber: '12345678901234',
-        fssaiDocImage: 'data:image/png;base64,mock_fssai_cert_data',
+        fssaiDocImage: mockFssaiImage,
         operatingHours: '06:00 AM - 10:00 PM'
       }
     });
@@ -776,7 +782,7 @@ describe('Security Audit & Production Hardening Test Suite', () => {
     const fssaiFull = await request(`/api/admin/users/${createdPartner.id}/documents/${adminPartnerDocsRes.data[0].id}`, {
       headers: { Authorization: `Bearer ${adminToken}` }
     });
-    assert.equal(fssaiFull.data.data, 'data:image/png;base64,mock_fssai_cert_data');
+    assert.equal(fssaiFull.data.data, mockFssaiImage);
 
     // Pending partner token cannot access operational endpoints
     const pendingPartnerToken = makeToken(createdPartner);

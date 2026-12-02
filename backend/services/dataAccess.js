@@ -314,4 +314,12 @@ export async function findUserDocuments(filter = {}) {
   return (db.get('userDocuments') || []).filter(matchFilter(filter));
 }
 
+export async function updateUserDocument(id, updates) {
+  ensureOnline();
+  if (isMongo()) {
+    return await UserDocument.findOneAndUpdate({ id }, { $set: updates }, { new: true }).lean();
+  }
+  return db.update('userDocuments', id, updates);
+}
+
 
