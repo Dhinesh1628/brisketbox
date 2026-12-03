@@ -3,6 +3,7 @@ import { createGroupOrder, findGroupOrder, findGroupOrders, findOrders, updateGr
 import { getAvailableDeliverySlots } from './deliverySlotService.js';
 import { assignPartnerForOrder, assignFleetRiderForOrder } from '../dispatch.js';
 import { GROUP_DELIVERY_FEE, DELIVERY_CONFIG } from '../config/deliverySlots.js';
+import { isServicePincode, NOT_SERVICEABLE_MESSAGE } from './serviceArea.js';
 
 /**
  * Apartment group orders. A neighbour starts a group for their building and a delivery slot and
@@ -46,6 +47,7 @@ export async function createGroup({ user, building, pincode, slotId }, now = new
   if (cleanBuilding.length < 3 || cleanBuilding.length > 80) throw fail('Enter your building or society name (3 to 80 characters).');
   const pin = digits(pincode);
   if (pin.length !== 6) throw fail('Enter the 6-digit pincode of the building.');
+  if (!isServicePincode(pin)) throw fail(NOT_SERVICEABLE_MESSAGE);
 
   const mine = await findGroupOrders({ organiserId: user.id, status: 'open' });
   if (mine.filter(g => isGroupOpen(g, now)).length >= MAX_OPEN_GROUPS_PER_ORGANISER) {

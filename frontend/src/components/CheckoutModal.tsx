@@ -30,6 +30,7 @@ import { useAuth } from '../context/AuthContext';
 import { api, type DeliverySlotsResponse, type DeliverySlotItem } from '../api';
 import type { Order, DeliveryAddress } from '../types';
 import { useActiveGroup, getActiveGroup, clearActiveGroup, groupShippingFee } from '../utils/activeGroup';
+import { isServicePincode, NOT_SERVICEABLE_MESSAGE, SERVICE_CITY } from '../utils/serviceArea';
 
 /** Tab a slot belongs to: "Today", "Tomorrow" or a pre-order day such as "Sat, 6 Dec". */
 const dayKey = (s: DeliverySlotItem) => s.dayLabel || (s.isToday ? 'Today' : 'Tomorrow');
@@ -240,6 +241,10 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
     const cleanPin = pincode.replace(/[^0-9]/g, '');
     if (cleanPin.length !== 6) {
       setError('Please enter a valid 6-digit postal pincode');
+      return false;
+    }
+    if (!isServicePincode(cleanPin)) {
+      setError(`${NOT_SERVICEABLE_MESSAGE} Please use a ${SERVICE_CITY} address (pincode starting 560).`);
       return false;
     }
     return true;

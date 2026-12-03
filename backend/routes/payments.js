@@ -20,6 +20,7 @@ import { getExpressAvailability } from '../services/expressDelivery.js';
 import { resolveGroupForCheckout, noteGroupMemberOrder } from '../services/groupOrders.js';
 import { findOrders } from '../services/dataAccess.js';
 import { GROUP_DELIVERY_FEE, MAX_OPEN_COD_PREORDERS } from '../config/deliverySlots.js';
+import { checkServiceArea } from '../services/serviceArea.js';
 
 const router = express.Router();
 
@@ -80,6 +81,12 @@ router.post('/create-order', async (req, res) => {
 
     if (!items || !items.length) {
       return res.status(400).json({ error: 'Please add at least one cut to your cold box' });
+    }
+
+    // Delivery area (Bengaluru only for now): refused before any slot, stock or payment work.
+    const area = checkServiceArea({ addressDetails, deliveryAddress, city });
+    if (!area.ok) {
+      return res.status(400).json({ error: area.reason, notServiceable: true });
     }
 
     // Express is only accepted when it can actually be delivered in time (checked server-side).

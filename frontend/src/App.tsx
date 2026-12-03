@@ -16,6 +16,8 @@ import { SEOHead } from './components/SEOHead';
 import { SplashIntro } from './components/SplashIntro';
 import { DEFAULT_HONEST_PRODUCTS } from './data/honestProducts';
 import type { Order, DeliveryAddress } from './types';
+import { areaStatus } from './utils/serviceArea';
+import NoDeliveryNotice from './components/NoDeliveryNotice';
 
 // Lazy-load portal and admin dashboards - customers must NEVER download admin, rider, or partner code on initial visit
 const AdminDashboardPage = lazy(() => import('./pages/AdminDashboardPage').then(m => ({ default: m.AdminDashboardPage })));
@@ -137,6 +139,9 @@ const MainApp: React.FC = () => {
   });
 
   const [selectedCity, setSelectedCity] = useState(() => currentAddress?.city || '');
+  // Delivery area (Bengaluru only for now): outside it, the shop pages show "No delivery".
+  const deliveryArea = areaStatus(currentAddress, selectedCity);
+  const chosenPlace = currentAddress ? (currentAddress.area || currentAddress.city || currentAddress.pincode || '') : selectedCity;
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>(() => route.category || 'All');
 
@@ -348,7 +353,11 @@ const MainApp: React.FC = () => {
 
       {/* Main Container */}
       <main className={`flex-1 w-full min-w-0 ${['rider', 'butcher', 'admin'].includes(currentTab) ? 'p-0 max-w-full' : 'max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-3 sm:pt-5'}`}>
-        {route.page === 'home' && (
+        {deliveryArea === 'not_serviceable' && ['home', 'catalog', 'product'].includes(route.page) && (
+          <NoDeliveryNotice place={chosenPlace} onChangeLocation={handleOpenLocationModal} />
+        )}
+
+        {deliveryArea !== 'not_serviceable' && route.page === 'home' && (
           <HomePage 
             onNavigateToCatalog={(cat) => {
               if (cat) setSelectedCategory(cat);
@@ -358,7 +367,7 @@ const MainApp: React.FC = () => {
           />
         )}
 
-        {route.page === 'catalog' && (
+        {deliveryArea !== 'not_serviceable' && route.page === 'catalog' && (
           <CatalogPage
             initialCategory={selectedCategory}
             searchQuery={searchQuery}
@@ -368,7 +377,7 @@ const MainApp: React.FC = () => {
           />
         )}
 
-        {route.page === 'product' && route.productId && (
+        {deliveryArea !== 'not_serviceable' && route.page === 'product' && route.productId && (
           <ProductDetailPage 
             productId={route.productId}
             onNavigateHome={() => navigate('/')}

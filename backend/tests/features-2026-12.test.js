@@ -383,4 +383,36 @@ describe('December 2026 features', () => {
       assert.equal(late.status, 409);
     });
   });
+  describe('Delivery area: Bengaluru only', () => {
+    it('refuses orders and groups outside Bengaluru, before any stock or slot is taken', async () => {
+      const slots = await request('/api/delivery/slots');
+      const slot = slots.data.slots[0];
+      const stockBefore = db.get('products').find(p => p.id === cheapProduct.id).stock;
+      const body = (addressDetails, extra = {}) => ({ items: [{ productId: cheapProduct.id, quantity: 1 }], paymentMethod: 'cod', deliverySlotId: slot.id, addressDetails, ...extra });
+
+      const hyd = await request('/api/payments/create-order', { method: 'POST', headers: auth(users.customer), body: body({ ...address('500034'), city: 'Hyderabad' }) });
+      assert.equal(hyd.status, 400);
+      assert.equal(hyd.data.notServiceable, true);
+      assert.match(hyd.data.error, /only in Bengaluru/);
+
+      const byCity = await request('/api/payments/create-order', { method: 'POST', headers: auth(users.customer), body: { items: [{ productId: cheapProduct.id, quantity: 1 }], paymentMethod: 'cod', deliverySlotId: slot.id, deliveryAddress: 'Flat 2, Bandra West', city: 'Mumbai' } });
+      assert.equal(byCity.status, 400, 'a named non-Bengaluru city without a pincode is refused');
+
+      assert.equal(db.get('products').find(p => p.id === cheapProduct.id).stock, stockBefore, 'no stock taken');
+
+      const group = await request('/api/groups', { method: 'POST', headers: auth(users.customer), body: { building: 'Banjara Heights', pincode: '500034', slotId: slot.id } });
+      assert.equal(group.status, 400);
+      assert.match(group.data.error, /only in Bengaluru/);
+    });
+
+    it('accepts a Bengaluru pincode', async () => {
+      const { checkServiceArea, isServicePincode } = await import('../services/serviceArea.js');
+      assert.equal(isServicePincode('560 103'), true);
+      assert.equal(isServicePincode('400050'), false);
+      assert.equal(checkServiceArea({ addressDetails: address('560038') }).ok, true);
+      assert.equal(checkServiceArea({ deliveryAddress: 'Indiranagar, Bengaluru 560038' }).ok, true);
+      assert.equal(checkServiceArea({ city: 'Bangalore' }).ok, true);
+      assert.equal(checkServiceArea({ addressDetails: { ...address('560038'), city: 'Hyderabad' } }).ok, true, 'the pincode decides');
+    });
+  });
 });

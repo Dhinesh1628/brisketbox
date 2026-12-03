@@ -15,6 +15,7 @@ import {
   Sparkles
 } from 'lucide-react';
 import type { DeliveryAddress } from '../types';
+import { isServiceCityName, SERVICE_CITY } from '../utils/serviceArea';
 
 interface LocationSelectorModalProps {
   isOpen: boolean;
@@ -73,15 +74,15 @@ const POPULAR_LOCALITIES: Record<string, { area: string; pincode: string }[]> = 
   ]
 };
 
-const CITIES = ['Hyderabad', 'Bengaluru', 'Mumbai', 'Delhi NCR', 'Pune', 'Chennai'];
+const CITIES = ['Bengaluru', 'Hyderabad', 'Mumbai', 'Delhi NCR', 'Pune', 'Chennai'];
 
 // Helper function to smartly format and deduplicate Indian addresses (Swiggy / Zomato standard)
 const formatIndianGpsAddress = (addr: any, fallbackCity: string) => {
   const road = (addr.road || addr.pedestrian || addr.street || addr.residential || '').trim();
   const locality = (addr.suburb || addr.neighbourhood || addr.subdistrict || addr.hamlet || '').trim();
   const countyRaw = (addr.county || '').replace(/\s+mandal\b/i, '').trim();
-  const city = (addr.city || addr.town || addr.village || addr.municipality || addr.state_district || countyRaw || fallbackCity || 'Hyderabad').trim();
-  const state = (addr.state || 'Telangana').trim();
+  const city = (addr.city || addr.town || addr.village || addr.municipality || addr.state_district || countyRaw || fallbackCity || 'Bengaluru').trim();
+  const state = (addr.state || 'Karnataka').trim();
   const pincode = (addr.postcode || (city.toLowerCase().includes('hyderabad') ? '500033' : '')).trim();
 
   // Determine cleanest primary area name
@@ -181,7 +182,7 @@ export const LocationSelectorModal: React.FC<LocationSelectorModalProps> = ({
           const list = await res.json();
           const mapped = list.map((item: any) => {
             const addr = item.address || {};
-            const itemCity = addr.city || addr.town || addr.municipality || addr.state_district || selectedCity || 'Hyderabad';
+            const itemCity = addr.city || addr.town || addr.municipality || addr.state_district || selectedCity || 'Bengaluru';
             const itemArea = addr.suburb || addr.neighbourhood || addr.residential || addr.road || item.name;
             const itemPin = addr.postcode || '';
             const itemRoad = addr.road || '';
@@ -215,7 +216,7 @@ export const LocationSelectorModal: React.FC<LocationSelectorModalProps> = ({
   const [building, setBuilding] = useState(currentAddress?.building || '');
   const [street, setStreet] = useState(currentAddress?.street || '');
   const [area, setArea] = useState(currentAddress?.area || '');
-  const [city, setCity] = useState(selectedCity || 'Hyderabad');
+  const [city, setCity] = useState(selectedCity || 'Bengaluru');
   const [pincode, setPincode] = useState(currentAddress?.pincode || '');
 
   // Saved Addresses State
@@ -264,9 +265,9 @@ export const LocationSelectorModal: React.FC<LocationSelectorModalProps> = ({
       const res = await fetch('https://api.bigdatacloud.net/data/reverse-geocode-client?localityLanguage=en');
       if (res.ok) {
         const data = await res.json();
-        const cityDetected = data.city || data.principalSubdivision || selectedCity || 'Hyderabad';
+        const cityDetected = data.city || data.principalSubdivision || selectedCity || 'Bengaluru';
         const localityDetected = data.locality || data.principalSubdivision || cityDetected;
-        const stateDetected = data.principalSubdivision || 'Telangana';
+        const stateDetected = data.principalSubdivision || 'Karnataka';
         const pinDetected = data.postcode || (cityDetected.toLowerCase().includes('hyderabad') ? '500033' : '560038');
         
         // Deduplicate address parts cleanly
@@ -313,27 +314,9 @@ export const LocationSelectorModal: React.FC<LocationSelectorModalProps> = ({
       console.warn('Network location fallback error:', e);
     }
 
+    // Detection failed: never guess a location (delivery depends on it). Ask the customer to pick.
     setIsDetectingGps(false);
-    const fallbackCity = selectedCity || 'Hyderabad';
-    const fallbackArea = fallbackCity === 'Hyderabad' ? 'Banjara Hills' : 'Indiranagar';
-    const fallbackPin = fallbackCity === 'Hyderabad' ? '500034' : '560038';
-    const fallbackAddr: DeliveryAddress = {
-      id: `addr_fb_${Date.now()}`,
-      tag: 'Other',
-      flatNo: '',
-      building: fallbackArea,
-      street: fallbackArea,
-      area: fallbackArea,
-      city: fallbackCity,
-      pincode: fallbackPin,
-      formattedAddress: `${fallbackArea}, ${fallbackCity} ${fallbackPin}`
-    };
-    onSelectAddress(fallbackAddr);
-    onCityChange(fallbackCity);
-    setGpsNotice(`Set Location: ${fallbackArea}, ${fallbackCity}`);
-    setTimeout(() => {
-      onClose();
-    }, 900);
+    setGpsNotice('Could not detect your location. Please pick your area below.');
   };
 
   // Handle GPS detection matching Swiggy & Zomato high-accuracy standards
@@ -391,9 +374,9 @@ export const LocationSelectorModal: React.FC<LocationSelectorModalProps> = ({
           const res2 = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=en`);
           if (res2.ok) {
             const data2 = await res2.json();
-            const detectedCity = data2.city || data2.principalSubdivision || selectedCity || 'Hyderabad';
+            const detectedCity = data2.city || data2.principalSubdivision || selectedCity || 'Bengaluru';
             const detectedArea = data2.locality || data2.principalSubdivision || detectedCity;
-            const detectedState = data2.principalSubdivision || 'Telangana';
+            const detectedState = data2.principalSubdivision || 'Karnataka';
             const detectedPin = data2.postcode || (detectedCity.toLowerCase().includes('hyderabad') ? '500033' : '560038');
 
             const parts: string[] = [];
@@ -672,7 +655,7 @@ export const LocationSelectorModal: React.FC<LocationSelectorModalProps> = ({
           {/* City Quick Pills */}
           <div className="space-y-1.5">
             <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 block">
-              Deliver In Metro City:
+              Now delivering in {SERVICE_CITY} only:
             </span>
             <div className="flex flex-wrap gap-1.5">
               {CITIES.map(c => (
@@ -689,6 +672,7 @@ export const LocationSelectorModal: React.FC<LocationSelectorModalProps> = ({
                   }`}
                 >
                   {c}
+                  {!isServiceCityName(c) && <span className="ml-1 font-semibold opacity-70">· Coming soon</span>}
                 </button>
               ))}
             </div>
