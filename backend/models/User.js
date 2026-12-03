@@ -44,7 +44,6 @@ const userSchema = new mongoose.Schema({
   address: { type: String, default: '' },
   walletBalance: { type: Number, default: 0, min: 0 },
   walletTransactions: [walletTransactionSchema],
-  depositBalance: { type: Number, default: 0 },
   activeCoolersCount: { type: Number, default: 0 },
   cashInHand: { type: Number, default: 0 },
   upiId: { type: String, default: '' },

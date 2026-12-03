@@ -153,8 +153,7 @@ describe('Enterprise Production Hardening & Security Test Suite', () => {
         id: 'BOX-TEST-101',
         coolerCode: 'BOX-TEST-101',
         qrCode: 'BOX-TEST-101',
-        status: 'available',
-        depositAmount: 250
+        status: 'available'
       }
     ]);
 

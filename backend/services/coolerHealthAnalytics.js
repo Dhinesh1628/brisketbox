@@ -208,7 +208,6 @@ export function getTemperatureCheck(cooler, data = {}) {
 export function getFleetDetails(cooler, data = {}) {
   const cid = cooler.id;
   const limit = cooler.maxHoldingHours || 36;
-  const deposit = Number(cooler.depositAmount) || 0;
 
   const isDepotStock = cooler.status === 'available' || cooler.status === 'sanitized' || cid.includes('633');
   if (isDepotStock) {
@@ -220,7 +219,6 @@ export function getFleetDetails(cooler, data = {}) {
       coolerStatus: cooler.status || 'available',
       hub: cooler.assignedHub || 'Depot',
       limitHours: limit,
-      depositAmount: deposit,
       decision: {
         status: 'IN_DEPOT',
         reason: 'Cooler is in depot stock. Ready for packing (No customer deposit held).'
@@ -290,8 +288,7 @@ export function getFleetDetails(cooler, data = {}) {
     model: cooler.model,
     coolerStatus: cooler.status,
     hub: cooler.assignedHub,
-    limitHours: limit,
-    depositAmount: deposit
+    limitHours: limit
   };
 
   const deliveredOrders = orders.filter(o => String(o.status || o.orderStatus || '').toUpperCase() === 'DELIVERED');
@@ -322,14 +319,10 @@ export function getFleetDetails(cooler, data = {}) {
       decision = {
         status: ok ? 'ELIGIBLE' : 'NOT_ELIGIBLE',
         hoursKept: Math.round(h * 10) / 10,
-        refundAmount: ok ? deposit : 0,
         reason: ok
           ? `Returned in ${h.toFixed(1)} hours. The limit is ${limit} hours.`
           : `Returned in ${h.toFixed(1)} hours, ${(h - limit).toFixed(1)} hours past the ${limit}-hour limit.`
       };
-      if (tr.refund) {
-        decision.refundRecorded = `Return ${tr.refund.id} is already marked '${tr.refund.status}' (₹${tr.refund.refundAmount || deposit}).`;
-      }
     } else {
       const now = new Date();
       const h = (now.getTime() - tr.start.getTime()) / (1000 * 3600);
@@ -337,7 +330,7 @@ export function getFleetDetails(cooler, data = {}) {
         status: 'WAIT',
         hoursSinceDelivery: Math.round(h * 10) / 10,
         ifReturnedNow: h <= limit ? 'ELIGIBLE' : 'NOT_ELIGIBLE',
-        reason: `The cooler has not been returned. If it is returned now (${h.toFixed(1)} hours after delivery) it would be ${h <= limit ? 'ELIGIBLE' : 'NOT ELIGIBLE'} for the ₹${deposit} refund (limit ${limit} hours).`
+        reason: `The cooler has not been returned. If it is returned now (${h.toFixed(1)} hours after delivery) it would be ${h <= limit ? 'ELIGIBLE' : 'NOT ELIGIBLE'} (limit ${limit} hours).`
       };
     }
   } else {

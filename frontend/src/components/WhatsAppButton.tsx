@@ -7,7 +7,7 @@ interface WhatsAppButtonProps {
   isChatbotOpen?: boolean;
   onOpenChatbot?: () => void;
   onCloseChatbot?: () => void;
-  onNavigateTab?: (tab: 'catalog' | 'tracking' | 'dashboard' | 'coolers' | 'admin') => void;
+  onNavigateTab?: (tab: 'catalog' | 'tracking' | 'dashboard' | 'admin') => void;
   isCheckoutOpen?: boolean;
   isProductPage?: boolean;
 }

@@ -54,7 +54,7 @@ function parseDataUri(dataUri) {
 
 export async function verifyDocumentWithGemini({ dataUri, docType, submittedFields }) {
   if (!GEMINI_API_KEY) {
-    return { ok: false, error: 'AI document verification is not configured (GEMINI_API_KEY missing).' };
+    return { ok: false, error: 'Document checking is not configured yet.' };
   }
   if (!isValidDocumentDataUri(dataUri)) {
     return { ok: false, error: 'Document is not a valid image/PDF data URI.' };
@@ -83,25 +83,25 @@ export async function verifyDocumentWithGemini({ dataUri, docType, submittedFiel
       signal: AbortSignal.timeout(GEMINI_TIMEOUT_MS)
     });
   } catch (err) {
-    return { ok: false, error: `Could not reach Gemini: ${err.message}` };
+    return { ok: false, error: `Could not reach the document-checking service: ${err.message}` };
   }
 
   if (!response.ok) {
     const text = await response.text().catch(() => '');
-    return { ok: false, error: `Gemini returned HTTP ${response.status}: ${text.slice(0, 300)}` };
+    return { ok: false, error: `The document-checking service returned an error (HTTP ${response.status}): ${text.slice(0, 300)}` };
   }
 
   const payload = await response.json().catch(() => null);
   const text = payload?.candidates?.[0]?.content?.parts?.[0]?.text;
   if (!text) {
-    return { ok: false, error: 'Gemini returned no content.' };
+    return { ok: false, error: 'The document-checking service returned no result.' };
   }
 
   let verdict;
   try {
     verdict = JSON.parse(text);
   } catch {
-    return { ok: false, error: 'Gemini response was not valid JSON.', raw: text.slice(0, 500) };
+    return { ok: false, error: 'The document-checking service response was not valid.', raw: text.slice(0, 500) };
   }
 
   return { ok: true, checkedAt: new Date().toISOString(), model: GEMINI_MODEL, ...verdict };

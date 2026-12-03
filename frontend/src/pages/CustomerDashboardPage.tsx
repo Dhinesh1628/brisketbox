@@ -3,10 +3,9 @@ import {
   User, 
   Package, 
   CreditCard, 
-  Heart, 
-  MapPin, 
-  RotateCcw, 
-  FileText, 
+  Heart,
+  MapPin,
+  FileText,
   RefreshCw, 
   CheckCircle2, 
   Clock, 
@@ -28,7 +27,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { api } from '../api';
-import type { Order, Cooler, CoolerReturn, Product, WalletTransaction } from '../types';
+import type { Order, Product, WalletTransaction } from '../types';
 import { generateAndPrintInvoice } from '../utils/invoiceGenerator';
 import { orderStatusLabel } from '../utils/orderStatusLabel';
 import RescheduleModal from '../components/RescheduleModal';
@@ -38,7 +37,7 @@ interface CustomerDashboardPageProps {
   onNavigateToCatalog: () => void;
 }
 
-type TabType = 'orders' | 'profile' | 'payments' | 'wishlist' | 'addresses' | 'coolers' | 'wallet';
+type TabType = 'orders' | 'profile' | 'payments' | 'wishlist' | 'addresses' | 'wallet';
 
 export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
   onNavigateToTracking,
@@ -74,11 +73,6 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
   const [loadingOrders, setLoadingOrders] = useState(true);
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [rescheduleFor, setRescheduleFor] = useState<Order | null>(null);
-
-  // Coolers State
-  const [coolers, setCoolers] = useState<Cooler[]>([]);
-  const [returns, setReturns] = useState<CoolerReturn[]>([]);
-  const [loadingCoolers, setLoadingCoolers] = useState(false);
 
   // BrisketBox In-App Vault Wallet State
   const [walletTransactions, setWalletTransactions] = useState<WalletTransaction[]>([]);
@@ -129,7 +123,6 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
     }
   };
 
-  // Fetch Coolers
   // Fetch Wallet Passbook
   const fetchWallet = async () => {
     try {
@@ -144,22 +137,8 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
     }
   };
 
-  const fetchCoolers = async () => {
-    try {
-      setLoadingCoolers(true);
-      const data = await api.getMyCoolers();
-      setCoolers(Array.isArray(data?.coolers) ? data.coolers : []);
-      setReturns(Array.isArray(data?.returns) ? data.returns : []);
-    } catch (err) {
-      console.error('Failed to load cooler inventory:', err);
-    } finally {
-      setLoadingCoolers(false);
-    }
-  };
-
   useEffect(() => {
     fetchOrders();
-    fetchCoolers();
     fetchWallet();
   }, [user]);
 
@@ -273,8 +252,6 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
     setSavedAddresses(updated);
     localStorage.setItem('brisketbox_saved_addresses', JSON.stringify(updated));
   };
-
-  const totalHeldDeposit = (coolers || []).length * 250;
 
   return (
     <div className="space-y-6 pb-20 max-w-6xl mx-auto">
@@ -863,68 +840,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
       )}
 
       {/* ======================================================== */}
-      {/* TAB 6: COLD-BOX RETURNS                                  */}
-      {/* ======================================================== */}
-      {activeTab === 'coolers' && (
-        <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-6 shadow-xs space-y-5">
-          <div className="border-b border-gray-100 dark:border-slate-800 pb-3 flex items-center justify-between">
-            <div>
-              <h3 className="font-black text-sm text-gray-950 dark:text-white uppercase tracking-wider">
-                Temperature Controlled Cold Box Status
-              </h3>
-              <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                Delivered in insulated cold boxes keeping cuts chilled. Zero security deposit on packaging.
-              </p>
-            </div>
-            <div className="text-right">
-              <span className="text-[10px] text-gray-400 uppercase font-bold block">Packaging Plan</span>
-              <span className="text-base font-black text-emerald-700 dark:text-emerald-400">Free (₹0 Deposit)</span>
-            </div>
-          </div>
-
-          {coolers.length === 0 ? (
-            <div className="p-8 text-center text-xs text-gray-400">
-              You currently have no cold boxes in your possession. Boxes are tagged automatically with each meat delivery.
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {coolers.map(c => (
-                <div key={c.id} className="p-4 rounded-xl bg-gray-50 dark:bg-slate-800/60 border border-gray-200 dark:border-slate-700 text-xs space-y-3">
-                  <div className="flex justify-between items-start">
-                    <div>
-                      <span className="font-mono font-black text-gray-900 dark:text-white text-sm">
-                        {c.id}
-                      </span>
-                      <p className="text-[11px] text-gray-500">{c.model}</p>
-                    </div>
-                    <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 font-extrabold text-[10px]">
-                      Zero Deposit
-                    </span>
-                  </div>
-
-                  <div className="text-[11px] text-gray-600 dark:text-gray-300">
-                    <div>QR Code: <strong className="font-mono">{c.qrCode}</strong></div>
-                    <div>Status: <span className="font-bold text-emerald-700 capitalize">{c.status.replace('_', ' ')}</span></div>
-                  </div>
-
-                  <button
-                    onClick={() => {
-                      alert(`Doorstep pickup scheduled for box ${c.id}. ₹250 will be refunded to your registered UPI ID (${user?.upiId || 'UPI'}) upon scan.`);
-                    }}
-                    className="w-full py-2 bg-[#d11243] hover:bg-[#b80f3b] text-white rounded-lg font-bold text-xs cursor-pointer shadow-xs transition"
-                  >
-                    Schedule Free Box Pickup
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* ======================================================== */}
-      {/* ======================================================== */}
-      {/* TAB 7: BRISKETBOX VAULT WALLET & REFUNDS PASSBOOK             */}
+      {/* TAB 6: BRISKETBOX VAULT WALLET & REFUNDS PASSBOOK             */}
       {/* ======================================================== */}
       {activeTab === 'wallet' && (
         <div className="space-y-6">
@@ -940,7 +856,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                 </h3>
               </div>
               <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                Your direct store credit from returned cooler boxes and refunds. Use anytime for 1-click checkout.
+                Your direct store credit from refunds and order credits. Use anytime for 1-click checkout.
               </p>
             </div>
             <button
@@ -986,13 +902,6 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                   <ShoppingBag className="w-4 h-4 text-emerald-700" />
                   <span>Shop Cuts (Use Wallet)</span>
                 </button>
-                <button
-                  onClick={() => setActiveTab('coolers')}
-                  className="px-5 py-3 rounded-xl bg-emerald-800/80 hover:bg-emerald-800 text-white border border-emerald-400/30 font-bold text-xs flex items-center justify-center gap-2 cursor-pointer transition"
-                >
-                  <RotateCcw className="w-4 h-4" />
-                  
-                </button>
               </div>
             </div>
           </div>
@@ -1007,7 +916,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                 <div className="w-7 h-7 rounded-lg bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 font-black text-xs flex items-center justify-center">
                   1
                 </div>
-                <h5 className="font-bold text-xs text-gray-950 dark:text-white">Return Cooler Box</h5>
+                <h5 className="font-bold text-xs text-gray-950 dark:text-white">Fresh Delivery</h5>
                 <p className="text-[11px] text-gray-500 dark:text-gray-400 leading-relaxed">
                   Packed fresh with ice packs for direct delivery.
                 </p>
@@ -1043,7 +952,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                   Wallet Passbook & Transaction Ledger
                 </h4>
                 <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                  Complete history of cooler deposits refunded and wallet amounts redeemed.
+                  Complete history of refunds and order credits redeemed.
                 </p>
               </div>
               <span className="text-xs font-bold text-gray-500">
@@ -1153,10 +1062,6 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
               <div className="flex justify-between">
                 <span>Subtotal:</span>
                 <span className="font-bold">₹{selectedOrder.subtotal}</span>
-              </div>
-              <div className="flex justify-between text-emerald-700">
-                <span>insulated packaging Cooler Deposit:</span>
-                <span className="font-bold">+₹{selectedOrder.coolerDeposit ?? 0} (Refundable)</span>
               </div>
               {selectedOrder.discountAmount ? (
                 <div className="flex justify-between text-emerald-700">

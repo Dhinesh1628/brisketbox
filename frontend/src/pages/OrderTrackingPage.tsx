@@ -27,10 +27,10 @@ import EnableNotificationsButton from '../components/EnableNotificationsButton';
 import RateDeliveryCard from '../components/RateDeliveryCard';
 
 interface OrderTrackingPageProps {
-  onNavigateToReturns: () => void;
+  onNavigateToCatalog: () => void;
 }
 
-export const OrderTrackingPage: React.FC<OrderTrackingPageProps> = ({ onNavigateToReturns }) => {
+export const OrderTrackingPage: React.FC<OrderTrackingPageProps> = ({ onNavigateToCatalog }) => {
   const { user } = useAuth();
   const [orders, setOrders] = useState<Order[]>([]);
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
@@ -101,7 +101,7 @@ export const OrderTrackingPage: React.FC<OrderTrackingPageProps> = ({ onNavigate
             You do not have any placed orders yet. Place an order to track transit and delivery status.
           </p>
           <button
-            onClick={onNavigateToReturns}
+            onClick={onNavigateToCatalog}
             className="px-5 py-2.5 rounded-xl bg-[#d11243] hover:bg-[#b80f3b] text-white font-bold text-xs transition shadow-sm cursor-pointer"
           >
             Start shopping

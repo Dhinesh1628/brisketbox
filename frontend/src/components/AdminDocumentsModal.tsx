@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { X, FileText, Loader2, ExternalLink, Sparkles, AlertTriangle, RefreshCw, CheckCircle2, XCircle, HelpCircle } from 'lucide-react';
+import { X, FileText, Loader2, ExternalLink, FileCheck, AlertTriangle, RefreshCw, CheckCircle2, XCircle, HelpCircle } from 'lucide-react';
 import { api } from '../api';
 
 interface AiVerification {
@@ -81,7 +81,7 @@ function AiVerificationPanel({
       const updated = await api.recheckUserDocument(userId, docId);
       onUpdated(updated.aiVerification);
     } catch (err: any) {
-      setRecheckError(err.message || 'AI re-check failed');
+      setRecheckError(err.message || 'Document re-check failed');
     } finally {
       setIsChecking(false);
     }
@@ -94,14 +94,14 @@ function AiVerificationPanel({
       className="mt-1 flex items-center gap-1 text-[var(--ac-accent)] hover:underline disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
     >
       {isChecking ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}
-      {verification ? 'Re-check with AI' : 'Check with AI'}
+      {verification ? 'Re-check document' : 'Check document'}
     </button>
   );
 
   if (!verification) {
     return (
       <div className="px-3 py-2 border-t border-[var(--ac-border)] text-[11px] text-[var(--ac-muted)] space-y-1">
-        <div className="flex items-center gap-1.5"><Sparkles className="w-3 h-3" /> AI pre-check pending or not configured</div>
+        <div className="flex items-center gap-1.5"><FileCheck className="w-3 h-3" /> Not checked yet</div>
         {recheckError && <div className="text-[var(--ac-red-text)]">{recheckError}</div>}
         {recheckButton}
       </div>
@@ -111,7 +111,7 @@ function AiVerificationPanel({
   if (!verification.ok) {
     return (
       <div className="px-3 py-2 border-t border-[var(--ac-border)] text-[11px] text-[var(--ac-muted)] space-y-1">
-        <div className="flex items-center gap-1.5"><AlertTriangle className="w-3 h-3" /> AI pre-check unavailable: {verification.error || 'unknown error'}</div>
+        <div className="flex items-center gap-1.5"><AlertTriangle className="w-3 h-3" /> Could not check this document: {verification.error || 'unknown error'}</div>
         {recheckError && <div className="text-[var(--ac-red-text)]">{recheckError}</div>}
         {recheckButton}
       </div>
@@ -131,7 +131,7 @@ function AiVerificationPanel({
     <div className="px-3 py-2 border-t border-[var(--ac-border)] text-[11px] space-y-2">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-1.5 font-semibold text-[var(--ac-text-strong)]">
-          <Sparkles className="w-3 h-3" /> AI pre-check
+          <FileCheck className="w-3 h-3" /> Document check
         </div>
         <span
           className={`flex items-center gap-1 px-1.5 py-0.5 rounded font-semibold ${

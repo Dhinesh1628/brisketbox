@@ -85,7 +85,7 @@ describe('verifyDocumentWithGemini', () => {
     global.fetch = async () => { throw new Error('network down'); };
     const result = await verifyDocumentWithGemini({ dataUri: validDataUri, docType: 'fssaiDoc', submittedFields: {} });
     assert.equal(result.ok, false);
-    assert.match(result.error, /Could not reach Gemini/);
+    assert.match(result.error, /Could not reach the document-checking service/);
   });
 
   it('degrades to an ok:false verdict when Gemini returns a non-2xx status', async () => {

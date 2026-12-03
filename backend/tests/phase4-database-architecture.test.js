@@ -1,6 +1,6 @@
 import assert from 'assert';
 import mongoose from 'mongoose';
-import { User, Product, Order, Cooler, CoolerReturn } from '../mongo.js';
+import { User, Product, Order, Cooler } from '../mongo.js';
 import { db } from '../db.js';
 
 console.log('--- RUNNING PHASE 4 TESTS: DATABASE AND BACKEND ARCHITECTURE ---');
@@ -15,7 +15,6 @@ assert.strictEqual(User.schema.options.strict, true, 'User schema must be strict
 assert.strictEqual(Product.schema.options.strict, true, 'Product schema must be strict');
 assert.strictEqual(Order.schema.options.strict, true, 'Order schema must be strict');
 assert.strictEqual(Cooler.schema.options.strict, true, 'Cooler schema must be strict');
-assert.strictEqual(CoolerReturn.schema.options.strict, true, 'CoolerReturn schema must be strict');
 
 // Verify required indexed fields exist
 const userPaths = User.schema.paths;
@@ -39,7 +38,7 @@ assert(orderPaths['paymentStatus'], 'Order.paymentStatus must exist');
 assert(orderPaths['pinAttempts'], 'Order.pinAttempts must exist');
 assert(orderPaths['pinLockedUntil'], 'Order.pinLockedUntil must exist');
 
-console.log('✓ Test 1 Passed: All 5 Mongoose models enforce explicit types, strict validation, and indexes');
+console.log('✓ Test 1 Passed: All Mongoose models enforce explicit types, strict validation, and indexes');
 
 // ----------------------------------------------------
 // TEST 2: Production Database Isolation (No /tmp JSON fallback)

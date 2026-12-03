@@ -36,7 +36,6 @@ export interface User {
   phone?: string;
   city?: string;
   address?: string;
-  depositBalance?: number;
   walletBalance?: number;
   walletTransactions?: WalletTransaction[];
   activeCoolersCount?: number;
@@ -180,14 +179,6 @@ export type OrderPipelineStatus =
 
 export type PaymentStatus = 'PENDING' | 'PAID' | 'FAILED' | 'REFUNDED' | 'REFUND_PENDING';
 
-export type ColdBoxRefundStatus = 
-  | 'NOT_REQUESTED'
-  | 'REQUESTED'
-  | 'APPROVED'
-  | 'REFUND_PROCESSING'
-  | 'REFUNDED'
-  | 'REJECTED';
-
 export interface Order {
   id: string;
   orderNumber?: string;
@@ -202,7 +193,6 @@ export interface Order {
   subtotal: number;
   discountAmount?: number;
   couponCode?: string | null;
-  coolerDeposit: number;
   shippingFee: number;
   walletDeduction?: number;
   walletPaid?: boolean;
@@ -217,7 +207,6 @@ export interface Order {
   razorpaySignature?: string;
   coolerId: string;
   coolerModel: string;
-  coldBoxRefundStatus?: ColdBoxRefundStatus;
   refundId?: string;
   refundTxnId?: string;
   refundProcessedAt?: string;
@@ -335,7 +324,6 @@ export interface Cooler {
   currentUserName?: string | null;
   cyclesUsed: number;
   lastSanitizedDate: string;
-  depositAmount: number; // ₹250
   maxHoldingHours: number;
   assignedHub: string;
   maintenanceReason?: string;
@@ -382,7 +370,6 @@ export interface FleetDetailsReport {
   coolerStatus?: string;
   hub?: string;
   limitHours: number;
-  depositAmount: number;
   thisDelivery?: {
     orderId: string;
     deliveredAt: string;
@@ -456,27 +443,6 @@ export interface FleetHealthOverview {
   }>;
 }
 
-export interface CoolerReturn {
-  id: string;
-  coolerId: string;
-  orderId: string;
-  userId: string;
-  userName: string;
-  userPhone: string;
-  userAddress: string;
-  status: 'pickup_requested' | 'courier_assigned' | 'picked_up' | 'inspected' | 'refunded';
-  requestDate: string;
-  scheduledPickupSlot: string;
-  refundAmount: number;
-  refundMode: string;
-  refundPreference?: 'wallet' | 'upi';
-  upiId?: string;
-  notes?: string;
-  courierAssigned?: string;
-  conditionNotes?: string;
-  completedAt?: string;
-}
-
 export interface AdminMetrics {
   totalRevenue: number;
   totalOrders: number;
@@ -484,9 +450,6 @@ export interface AdminMetrics {
   coolersInCustody: number;
   totalCoolersFleet: number;
   availableCoolers: number;
-  pendingReturns: number;
-  completedReturns: number;
-  coolerReturnRate: number | null;
   coldChainCompliance: number | null;
   productsCount: number;
 }

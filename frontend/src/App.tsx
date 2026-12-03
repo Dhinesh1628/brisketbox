@@ -23,7 +23,6 @@ const RiderDeliveryPage = lazy(() => import('./pages/RiderDeliveryPage').then(m 
 const ButcherStationPage = lazy(() => import('./pages/ButcherStationPage').then(m => ({ default: m.ButcherStationPage })));
 const CustomerDashboardPage = lazy(() => import('./pages/CustomerDashboardPage').then(m => ({ default: m.CustomerDashboardPage })));
 const OrderTrackingPage = lazy(() => import('./pages/OrderTrackingPage').then(m => ({ default: m.OrderTrackingPage })));
-const CoolerReturnsPage = lazy(() => import('./pages/CoolerReturnsPage').then(m => ({ default: m.CoolerReturnsPage })));
 
 // Lazy-load overlay modals
 const CheckoutModal = lazy(() => import('./components/CheckoutModal').then(m => ({ default: m.CheckoutModal })));
@@ -42,7 +41,7 @@ const PageLoadingSpinner = () => (
 );
 
 interface RouteState {
-  page: 'home' | 'catalog' | 'tracking' | 'dashboard' | 'coolers' | 'admin' | 'rider' | 'butcher' | 'product';
+  page: 'home' | 'catalog' | 'tracking' | 'dashboard' | 'admin' | 'rider' | 'butcher' | 'product';
   category?: string;
   productId?: string;
   orderId?: string;
@@ -58,7 +57,6 @@ const parseCurrentRoute = (): RouteState => {
   if (['partner', 'butcher'].includes(hash) || ['/partner', '/butcher'].includes(pathname)) return { page: 'butcher' };
   if (hash === 'admin' || pathname === '/admin') return { page: 'admin' };
   if (hash === 'dashboard' || pathname === '/dashboard') return { page: 'dashboard' };
-  if (hash === 'coolers' || pathname === '/coolers') return { page: 'coolers' };
 
   if (pathname.startsWith('/tracking') || hash === 'tracking') {
     const parts = pathname.split('/');
@@ -129,8 +127,8 @@ const MainApp: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>(() => route.category || 'All');
 
-  const currentTab = ['rider', 'butcher', 'admin', 'dashboard', 'coolers', 'tracking'].includes(route.page)
-    ? (route.page as 'rider' | 'butcher' | 'admin' | 'dashboard' | 'coolers' | 'tracking')
+  const currentTab = ['rider', 'butcher', 'admin', 'dashboard', 'tracking'].includes(route.page)
+    ? (route.page as 'rider' | 'butcher' | 'admin' | 'dashboard' | 'tracking')
     : 'catalog';
 
   const navigate = (to: string) => {
@@ -204,13 +202,12 @@ const MainApp: React.FC = () => {
   }, [isLocationModalOpen, isAiButcherOpen, isAuthOpen, isCheckoutOpen, isConfirmationOpen, legalModalType, isContactOpen, isCartOpen, setIsCartOpen]);
 
   // Tab switching with real URL routes
-  const handleTabChange = (tab: 'home' | 'catalog' | 'tracking' | 'dashboard' | 'coolers' | 'admin' | 'rider' | 'butcher') => {
+  const handleTabChange = (tab: 'home' | 'catalog' | 'tracking' | 'dashboard' | 'admin' | 'rider' | 'butcher') => {
     const pathMap: Record<string, string> = {
       home: '/',
       catalog: '/catalog',
       tracking: '/tracking',
       dashboard: '/dashboard',
-      coolers: '/coolers',
       admin: '/admin',
       rider: '/rider',
       butcher: '/partner'
@@ -333,24 +330,16 @@ const MainApp: React.FC = () => {
               navigate(cat && cat !== 'All' ? `/category/${cat.toLowerCase()}` : '/catalog');
             }}
             onNavigateToProduct={(productId) => navigate(`/product/${productId}`)}
-            onNavigateToReturns={() => {
-              if (!user) handleOpenAuth('customer');
-              else handleTabChange('coolers');
-            }}
           />
         )}
 
         {route.page === 'catalog' && (
-          <CatalogPage 
+          <CatalogPage
             initialCategory={selectedCategory}
             searchQuery={searchQuery}
             onSetSearchQuery={setSearchQuery}
             onNavigateToProduct={(productId) => navigate(`/product/${productId}`)}
             onNavigateHome={() => navigate('/')}
-            onNavigateToReturns={() => {
-              if (!user) handleOpenAuth('customer');
-              else handleTabChange('coolers');
-            }}
           />
         )}
 
@@ -365,11 +354,8 @@ const MainApp: React.FC = () => {
 
         <Suspense fallback={<PageLoadingSpinner />}>
           {currentTab === 'tracking' && (
-            <OrderTrackingPage 
-              onNavigateToReturns={() => {
-                if (!user) handleOpenAuth('customer');
-                else handleTabChange('coolers');
-              }}
+            <OrderTrackingPage
+              onNavigateToCatalog={() => handleTabChange('catalog')}
             />
           )}
 
@@ -386,29 +372,12 @@ const MainApp: React.FC = () => {
             ) : (
               <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 p-8 text-center max-w-md mx-auto my-12 space-y-3">
                 <h3 className="font-bold text-gray-900 dark:text-white text-sm">Please Sign In to Access Customer Dashboard</h3>
-                <p className="text-xs text-gray-500 dark:text-gray-400">View previous orders, track live parcels, download invoices, and manage cold-box refunds.</p>
+                <p className="text-xs text-gray-500 dark:text-gray-400">View previous orders, track live parcels, and download invoices.</p>
                 <button
                   onClick={() => handleOpenAuth('customer')}
                   className="px-4 py-2 bg-[#d11243] hover:bg-[#b80f3b] text-white rounded-lg font-bold text-xs cursor-pointer shadow-xs"
                 >
                   Sign In to Dashboard
-                </button>
-              </div>
-            )
-          )}
-
-          {currentTab === 'coolers' && (
-            user ? (
-              <CoolerReturnsPage />
-            ) : (
-              <div className="bg-white rounded-xl border border-gray-200 p-8 text-center max-w-md mx-auto my-12 space-y-3">
-                <h3 className="font-bold text-gray-900 text-sm">Please Sign In to View Your Cold Boxes</h3>
-                <p className="text-xs text-gray-500">Sign in with your registered account to manage cold boxes and delivery tracking.</p>
-                <button
-                  onClick={() => handleOpenAuth('customer')}
-                  className="px-4 py-2 bg-[#d11243] hover:bg-[#b80f3b] text-white rounded-lg font-bold text-xs cursor-pointer shadow-xs"
-                >
-                  Sign In with Credentials
                 </button>
               </div>
             )
@@ -502,7 +471,7 @@ const MainApp: React.FC = () => {
             <div>
               <p className="text-neutral-900 dark:text-white font-bold mb-3">Quality & Service</p>
               <ul className="space-y-1.5 text-neutral-600 dark:text-neutral-400 text-xs">
-                <li>Zero Security Deposit (Free Packaging)</li>
+                <li>Free Insulated Packaging</li>
                 <li>EPP Insulated Box with Ice Gel Packs</li>
                 <li>Chilled Temperature Packaging</li>
                 <li>Express Doorstep Delivery</li>
@@ -540,19 +509,8 @@ const MainApp: React.FC = () => {
                   </button>
                 </li>
                 <li>
-                  <button 
-                    onClick={() => {
-                      if (!user) handleOpenAuth('customer');
-                      else handleTabChange('coolers');
-                    }} 
-                    className="min-h-[44px] sm:min-h-0 flex items-center py-2 sm:py-0.5 px-1 text-gray-700 dark:text-gray-300 hover:text-black dark:hover:text-white cursor-pointer focus-visible:ring-2 focus-visible:ring-neutral-400"
-                  >
-                    Doorstep Box Collection
-                  </button>
-                </li>
-                <li>
-                  <button 
-                    onClick={() => handleTabChange('rider')} 
+                  <button
+                    onClick={() => handleTabChange('rider')}
                     className="min-h-[44px] sm:min-h-0 flex items-center py-2 sm:py-0.5 px-1 text-gray-700 dark:text-gray-300 hover:text-black dark:hover:text-white cursor-pointer focus-visible:ring-2 focus-visible:ring-neutral-400"
                   >
                     Become a Delivery Rider (Sign up / Login)
@@ -637,10 +595,6 @@ const MainApp: React.FC = () => {
             onViewLiveTelemetry={() => {
               setIsConfirmationOpen(false);
               handleTabChange('tracking');
-            }}
-            onNavigateToReturns={() => {
-              setIsConfirmationOpen(false);
-              handleTabChange('coolers');
             }}
             onOpenCart={() => setIsCartOpen(true)}
           />

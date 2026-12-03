@@ -7,9 +7,8 @@ import {
   ShieldCheck, 
   Flame, 
   Snowflake, 
-  Clock, 
-  Package, 
-  Compass, 
+  Clock,
+  Compass,
   ThermometerSnowflake 
 } from 'lucide-react';
 import { useCart } from '../context/CartContext';
@@ -18,7 +17,6 @@ import type { Product } from '../types';
 
 interface HeroSectionProps {
   onExploreCuts: () => void;
-  onNavigateToReturns: () => void;
   /** Live catalogue: banner prices, discounts and stock come from here, never from the static copy. */
   products?: Product[];
 }
@@ -172,7 +170,6 @@ const HERO_SLIDES: BannerSlide[] = [
 
 export const HeroSection: React.FC<HeroSectionProps> = ({
   onExploreCuts,
-  onNavigateToReturns,
   products = []
 }) => {
   // Banner copy and photos are fixed, but price, MRP and stock always come from the live product.
@@ -574,8 +571,8 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
         </button>
       </section>
 
-      {/* 4-Point Brand Trust Ribbon with Reusable Box & Cold-Chain Packaging */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-3">
+      {/* 3-Point Brand Trust Ribbon with Reusable Box & Cold-Chain Packaging */}
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-2.5 sm:gap-3">
         <div className="bg-white dark:bg-slate-900 rounded-xl p-3 border border-gray-150 dark:border-slate-800 flex items-center gap-2.5 shadow-2xs">
           <div className="w-8 h-8 rounded-lg bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 flex items-center justify-center shrink-0">
             <Clock className="w-4 h-4" />
@@ -605,20 +602,6 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
             <div className="text-xs text-gray-500 dark:text-gray-400">Sealed & cleaned</div>
           </div>
         </div>
-
-        <button
-          type="button"
-          onClick={onNavigateToReturns}
-          className="bg-white dark:bg-slate-900 hover:bg-gray-50 dark:hover:bg-slate-800 rounded-xl p-3 border border-gray-150 dark:border-slate-800 flex items-center gap-2.5 shadow-2xs text-left cursor-pointer transition min-h-[44px]"
-        >
-          <div className="w-8 h-8 rounded-lg bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 flex items-center justify-center shrink-0">
-            <Package className="w-4 h-4" />
-          </div>
-          <div className="min-w-0">
-            <div className="text-xs font-bold text-gray-900 dark:text-white">Cold Box Fleet</div>
-            <div className="text-xs text-emerald-800 dark:text-emerald-300 font-bold">Zero Deposit • Easy Return</div>
-          </div>
-        </button>
       </div>
     </div>
   );

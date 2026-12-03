@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import mongoose from 'mongoose';
-import { connectMongoDB, User, Product, Order, Cooler, CoolerReturn } from '../mongo.js';
+import { connectMongoDB, User, Product, Order, Cooler } from '../mongo.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -60,7 +60,6 @@ export async function runMigration(options = {}) {
   const allRecords = [
     ...(sourceData.users || []),
     ...(sourceData.orders || []),
-    ...(sourceData.coolerReturns || []),
     ...(sourceData.coolers || []),
     ...(sourceData.products || [])
   ];
@@ -80,8 +79,7 @@ export async function runMigration(options = {}) {
     users: { valid: 0, invalid: 0, inserted: 0, skipped: 0 },
     products: { valid: 0, invalid: 0, inserted: 0, skipped: 0 },
     coolers: { valid: 0, invalid: 0, inserted: 0, skipped: 0 },
-    orders: { valid: 0, invalid: 0, inserted: 0, skipped: 0 },
-    coolerReturns: { valid: 0, invalid: 0, inserted: 0, skipped: 0 }
+    orders: { valid: 0, invalid: 0, inserted: 0, skipped: 0 }
   };
 
   // 1. Migrate Users (Staff/Admin accounts are never imported from data.json)
@@ -206,37 +204,11 @@ export async function runMigration(options = {}) {
     }
   }
 
-  // 5. Migrate Cooler Returns
-  if (Array.isArray(sourceData.coolerReturns)) {
-    for (const cr of sourceData.coolerReturns) {
-      const { _id, ...cleanReturn } = cr;
-      const returnDoc = new CoolerReturn(cleanReturn);
-      const validationError = returnDoc.validateSync();
-      if (validationError) {
-        console.warn(`[Validation Warning] CoolerReturn ${cr.id} invalid: ${validationError.message}`);
-        stats.coolerReturns.invalid++;
-        continue;
-      }
-      stats.coolerReturns.valid++;
-
-      const existing = await CoolerReturn.findOne({ id: cr.id });
-      if (existing) {
-        stats.coolerReturns.skipped++;
-      } else {
-        if (isCommit) {
-          await CoolerReturn.create(cleanReturn);
-        }
-        stats.coolerReturns.inserted++;
-      }
-    }
-  }
-
   console.log(`\n--- MIGRATION SUMMARY [${isCommit ? 'WRITTEN' : 'DRY RUN ONLY'}] ---`);
   console.log(`Users:         ${stats.users.inserted} ${isCommit ? 'inserted' : 'would insert'}, ${stats.users.skipped} skipped, ${stats.users.invalid} invalid`);
   console.log(`Products:      ${stats.products.inserted} ${isCommit ? 'inserted' : 'would insert'}, ${stats.products.skipped} skipped, ${stats.products.invalid} invalid`);
   console.log(`Coolers:       ${stats.coolers.inserted} ${isCommit ? 'inserted' : 'would insert'}, ${stats.coolers.skipped} skipped, ${stats.coolers.invalid} invalid`);
   console.log(`Orders:        ${stats.orders.inserted} ${isCommit ? 'inserted' : 'would insert'}, ${stats.orders.skipped} skipped, ${stats.orders.invalid} invalid`);
-  console.log(`CoolerReturns: ${stats.coolerReturns.inserted} ${isCommit ? 'inserted' : 'would insert'}, ${stats.coolerReturns.skipped} skipped, ${stats.coolerReturns.invalid} invalid`);
   if (!isCommit) {
     console.log('[NOTE] Dry run complete. Zero database writes performed. Pass --commit to write.');
   }

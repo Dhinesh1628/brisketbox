@@ -13,13 +13,11 @@ import { DEFAULT_HONEST_PRODUCTS } from '../data/honestProducts';
 interface HomePageProps {
   onNavigateToCatalog: (category?: string) => void;
   onNavigateToProduct: (productId: string) => void;
-  onNavigateToReturns: () => void;
 }
 
 export const HomePage: React.FC<HomePageProps> = ({
   onNavigateToCatalog,
-  onNavigateToProduct,
-  onNavigateToReturns
+  onNavigateToProduct
 }) => {
   const [products, setProducts] = useState<Product[]>(DEFAULT_HONEST_PRODUCTS);
   const [isLoading, setIsLoading] = useState<boolean>(false);
@@ -59,10 +57,9 @@ export const HomePage: React.FC<HomePageProps> = ({
   return (
     <div className="space-y-6 sm:space-y-8 pb-12">
       {/* 1. HERO SECTION (Shorter on mobile, lighter bg on mobile, dark on desktop) */}
-      <HeroSection 
+      <HeroSection
         products={products}
         onExploreCuts={() => onNavigateToCatalog()}
-        onNavigateToReturns={onNavigateToReturns}
       />
 
       {/* 2. CATEGORIES SECTION */}

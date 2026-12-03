@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { 
-  QrCode, Camera, Search, AlertTriangle, ShieldCheck, 
-  Thermometer, CheckCircle2, RefreshCw, X, ArrowRight, 
-  Check, Clock, Wallet, Smartphone, ShieldAlert, Box, 
+import {
+  QrCode, Camera, Search, AlertTriangle, ShieldCheck,
+  Thermometer, RefreshCw, X, ArrowRight,
+  Clock, ShieldAlert, Box,
   Upload, User, MapPin, Package, FileText, ChevronRight
 } from 'lucide-react';
 import jsQR from 'jsqr';
@@ -12,14 +12,12 @@ interface ColdBoxScannerModalProps {
   isOpen: boolean;
   onClose: () => void;
   initialCoolerId?: string;
-  onRefundApproved?: () => void;
 }
 
 export const ColdBoxScannerModal: React.FC<ColdBoxScannerModalProps> = ({
   isOpen,
   onClose,
-  initialCoolerId,
-  onRefundApproved
+  initialCoolerId
 }) => {
   // Navigation / Input Modes
   const [activeTab, setActiveTab] = useState<'camera' | 'upload' | 'samples' | 'manual'>('camera');
@@ -32,14 +30,10 @@ export const ColdBoxScannerModal: React.FC<ColdBoxScannerModalProps> = ({
   const [isScanning, setIsScanning] = useState(false);
   const [detectedCode, setDetectedCode] = useState<string | null>(null);
 
-  // Inspection & Refund State
+  // Inspection State
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [inspectionData, setInspectionData] = useState<any | null>(null);
-  const [refundPreference, setRefundPreference] = useState<'wallet' | 'upi'>('wallet');
-  const [upiIdInput, setUpiIdInput] = useState('');
-  const [processingRefund, setProcessingRefund] = useState(false);
-  const [refundSuccess, setRefundSuccess] = useState<string | null>(null);
   const [flaggingDamage, setFlaggingDamage] = useState(false);
   const [damageNotice, setDamageNotice] = useState<string | null>(null);
 
@@ -284,50 +278,17 @@ export const ColdBoxScannerModal: React.FC<ColdBoxScannerModalProps> = ({
 
     setLoading(true);
     setError(null);
-    setRefundSuccess(null);
     setDamageNotice(null);
 
     try {
       const data = await api.inspectCooler(id);
       setInspectionData(data);
       setInputBoxId(data.cooler.id);
-      if (data.returnRecord?.upiId) {
-        setUpiIdInput(data.returnRecord.upiId);
-      }
     } catch (err: any) {
       setError(err.message || `Cold Box #${id} not found in fleet records.`);
       setInspectionData(null);
     } finally {
       setLoading(false);
-    }
-  };
-
-  // Approve ₹250 Refund
-  const handleApproveRefund = async () => {
-    if (!inspectionData?.cooler?.id) return;
-    setProcessingRefund(true);
-    setError(null);
-
-    try {
-      const res = await api.approveCoolerRefund(inspectionData.cooler.id, {
-        refundPreference,
-        upiId: refundPreference === 'upi' ? (upiIdInput || '') : undefined,
-        inspectorNotes: inspectionData.telemetry?.liveTemp != null
-          ? `Inward Doorstep QR Inspection: Box intact, temp verified at ${inspectionData.telemetry.liveTemp}°C.`
-          : 'Inward Doorstep QR Inspection: Box intact.'
-      });
-
-      setRefundSuccess(res.message);
-      if (onRefundApproved) onRefundApproved();
-      
-      // Refresh inspection view
-      setTimeout(() => {
-        handleInspectBox(inspectionData.cooler.id);
-      }, 1000);
-    } catch (err: any) {
-      setError(err.message || 'Failed to approve refund.');
-    } finally {
-      setProcessingRefund(false);
     }
   };
 
@@ -372,7 +333,7 @@ export const ColdBoxScannerModal: React.FC<ColdBoxScannerModalProps> = ({
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="font-extrabold text-base sm:text-lg text-gray-900 dark:text-white">
-                  Cold Box Inspection & Refund
+                  Cold Box Inspection
                 </h2>
                 <span className="hidden sm:inline-flex items-center gap-1 text-xs font-semibold text-[var(--ac-green-text)]">
                   <ShieldCheck className="w-3.5 h-3.5" />
@@ -380,7 +341,7 @@ export const ColdBoxScannerModal: React.FC<ColdBoxScannerModalProps> = ({
                 </span>
               </div>
               <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                Scan the QR code on the reusable cold box to check chilled temperature and approve the ₹250 deposit return.
+                Scan the QR code on the reusable cold box to check chilled temperature and sanitation status.
               </p>
             </div>
           </div>
@@ -766,84 +727,13 @@ export const ColdBoxScannerModal: React.FC<ColdBoxScannerModalProps> = ({
                       <strong className="text-gray-900 dark:text-white text-xs">{inspectionData.cooler.status.replace('_', ' ').toUpperCase()}</strong>
                     </div>
                   </div>
-
-                  {inspectionData.returnRecord && (
-                    <div className="p-2.5 rounded-xl bg-gray-50 dark:bg-slate-800/50 border border-gray-100 dark:border-slate-800 space-y-1">
-                      <div className="flex justify-between text-[11px]">
-                        <span className="text-gray-500">Scheduled Pickup Slot:</span>
-                        <strong className="text-gray-900 dark:text-white">{inspectionData.returnRecord.scheduledPickupSlot}</strong>
-                      </div>
-                      <div className="flex justify-between text-[11px]">
-                        <span className="text-gray-500">Pickup Partner:</span>
-                        <span className="text-emerald-700 dark:text-emerald-400 font-bold">{inspectionData.returnRecord.courierAssigned}</span>
-                      </div>
-                    </div>
-                  )}
                 </div>
 
-                {/* 4. ₹250 SECURITY DEPOSIT REFUND PANEL */}
+                {/* 4. SANITATION & DAMAGE INSPECTION PANEL */}
                 <div className="p-4 rounded-2xl bg-gray-50 dark:bg-slate-800/80 border border-gray-200 dark:border-slate-700 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <span className="text-[10px] uppercase font-bold text-gray-500 tracking-wider">
-                        Security Deposit Return
-                      </span>
-                      <div className="flex items-baseline gap-2 mt-0.5">
-                        <span className="text-xl font-extrabold text-gray-900 dark:text-white">
-                          ₹{inspectionData.refundAssessment?.depositAmount ?? 0}
-                        </span>
-                        <span className="text-xs text-emerald-700 dark:text-emerald-400 font-bold">
-                          100% Refundable
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-1.5 p-1 bg-white dark:bg-slate-900 rounded-xl border border-gray-200 dark:border-slate-700 text-xs">
-                      <button
-                        onClick={() => setRefundPreference('wallet')}
-                        className={`px-3 py-1.5 rounded-lg font-bold transition flex items-center gap-1 cursor-pointer ${
-                          refundPreference === 'wallet'
-                            ? 'bg-[#d11243] text-white shadow-xs'
-                            : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
-                        }`}
-                      >
-                        <Wallet className="w-3.5 h-3.5" />
-                        <span>BrisketBox Wallet</span>
-                      </button>
-
-                      <button
-                        onClick={() => setRefundPreference('upi')}
-                        className={`px-3 py-1.5 rounded-lg font-bold transition flex items-center gap-1 cursor-pointer ${
-                          refundPreference === 'upi'
-                            ? 'bg-[#d11243] text-white shadow-xs'
-                            : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
-                        }`}
-                      >
-                        <Smartphone className="w-3.5 h-3.5" />
-                        <span>UPI / Bank</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  {refundPreference === 'upi' && (
-                    <div className="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 text-xs">
-                      <label className="text-[11px] text-gray-500 dark:text-gray-400 block mb-1">Customer UPI ID (VPA):</label>
-                      <input
-                        type="text"
-                        value={upiIdInput}
-                        onChange={(e) => setUpiIdInput(e.target.value)}
-                        placeholder="e.g. yourname@bank"
-                        className="w-full h-8 px-2.5 rounded-lg bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 text-xs text-gray-900 dark:text-white focus:outline-none focus:border-[#d11243]"
-                      />
-                    </div>
-                  )}
-
-                  {refundSuccess && (
-                    <div className="p-3 rounded-md bg-[var(--ac-surface)] border border-[var(--ac-green-border)] text-[var(--ac-green-text)] text-xs font-semibold flex items-center gap-2">
-                      <CheckCircle2 className="w-4 h-4 text-[var(--ac-green-text)] shrink-0" />
-                      <span>{refundSuccess}</span>
-                    </div>
-                  )}
+                  <span className="text-[10px] uppercase font-bold text-gray-500 tracking-wider block">
+                    Sanitation & Damage Check
+                  </span>
 
                   {damageNotice && (
                     <div className="p-3 rounded-md bg-[var(--ac-surface)] border border-[var(--ac-amber-border)] text-[var(--ac-amber-text)] text-xs font-semibold flex items-center gap-2">
@@ -852,40 +742,15 @@ export const ColdBoxScannerModal: React.FC<ColdBoxScannerModalProps> = ({
                     </div>
                   )}
 
-                  {/* Primary Refund Approval Button */}
                   <div className="pt-1 flex flex-wrap items-center gap-2.5">
-                    {inspectionData.refundAssessment?.isEligible ? (
-                      <button
-                        onClick={handleApproveRefund}
-                        disabled={processingRefund}
-                        className="flex-1 py-2.5 px-4 rounded-xl bg-[#d11243] hover:bg-[#b80f3b] text-white font-extrabold text-xs shadow-xs transition-all cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50"
-                      >
-                        {processingRefund ? (
-                          <>
-                            <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                            <span>Verifying Box...</span>
-                          </>
-                        ) : (
-                          <>
-                            <Check className="w-4 h-4" />
-                            <span>Verify & Sanitize Box</span>
-                          </>
-                        )}
-                      </button>
-                    ) : (
-                      <div className="flex-1 py-2 px-3 rounded-xl bg-gray-200 dark:bg-slate-800 text-gray-600 dark:text-gray-400 text-xs font-semibold text-center">
-                        Box In Depot Stock • Refund Settled
-                      </div>
-                    )}
-
                     <button
                       onClick={handleFlagDamage}
                       disabled={flaggingDamage}
-                      className="px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-slate-700 hover:bg-gray-100 dark:hover:bg-slate-800 text-gray-700 dark:text-gray-300 text-xs font-semibold transition cursor-pointer flex items-center gap-1.5"
+                      className="px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-slate-700 hover:bg-gray-100 dark:hover:bg-slate-800 text-gray-700 dark:text-gray-300 text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
                       title="Flag broken latch or damaged gasket seal"
                     >
                       <AlertTriangle className="w-3.5 h-3.5 text-amber-500" />
-                      <span>Flag Gasket Leak</span>
+                      <span>{flaggingDamage ? 'Flagging...' : 'Flag Gasket Leak'}</span>
                     </button>
                   </div>
                 </div>

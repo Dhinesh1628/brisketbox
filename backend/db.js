@@ -4,7 +4,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import bcrypt from 'bcryptjs';
 import mongoose from 'mongoose';
-import { User, Product, Order, Cooler, CoolerReturn } from './mongo.js';
+import { User, Product, Order, Cooler } from './mongo.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -17,7 +17,6 @@ const getModel = (collection) => {
     case 'products': return Product;
     case 'orders': return Order;
     case 'coolers': return Cooler;
-    case 'coolerReturns': return CoolerReturn;
     default: return null;
   }
 };
@@ -41,7 +40,6 @@ const getInitialUsers = () => {
       phone: "+91 90000 00000",
       city: "Bengaluru",
       address: "BrisketBox Operations Center, Mahadevapura, Bengaluru 560048",
-      depositBalance: 0,
       upiId: "ops@icici",
       createdAt: "2026-01-15T08:00:00.000Z"
     },
@@ -54,7 +52,6 @@ const getInitialUsers = () => {
       phone: "",
       city: "Bengaluru",
       address: "Indiranagar, Bengaluru 560038",
-      depositBalance: 0,
       upiId: "customer@upi",
       createdAt: "2026-02-10T11:20:00.000Z"
     },
@@ -302,7 +299,6 @@ const INITIAL_DATA = {
       currentUserName: "Pooja Sundaram",
       cyclesUsed: 14,
       lastSanitizedDate: "2026-11-05",
-      depositAmount: 250,
       maxHoldingHours: 36,
       assignedHub: "Mahadevapura Dark Hub"
     },
@@ -316,7 +312,6 @@ const INITIAL_DATA = {
       currentUserName: "Pooja Sundaram",
       cyclesUsed: 8,
       lastSanitizedDate: "2026-11-06",
-      depositAmount: 250,
       maxHoldingHours: 48,
       assignedHub: "Mahadevapura Dark Hub"
     },
@@ -330,7 +325,6 @@ const INITIAL_DATA = {
       currentUserName: null,
       cyclesUsed: 22,
       lastSanitizedDate: "2026-11-08",
-      depositAmount: 250,
       maxHoldingHours: 36,
       assignedHub: "Bengaluru Central Hub Depot"
     },
@@ -344,7 +338,6 @@ const INITIAL_DATA = {
       currentUserName: "Pooja Sundaram",
       cyclesUsed: 12,
       lastSanitizedDate: "2026-11-04",
-      depositAmount: 250,
       maxHoldingHours: 36,
       assignedHub: "Bengaluru Central Hub Depot"
     },
@@ -359,7 +352,6 @@ const INITIAL_DATA = {
       currentUserName: "Pooja Sundaram",
       cyclesUsed: 19,
       lastSanitizedDate: "2026-10-24",
-      depositAmount: 250,
       maxHoldingHours: 36,
       assignedHub: "Bengaluru Central (Indiranagar Hub)",
       maintenanceReason: "Worn silicone gasket seal • Thermal breach excursion (5.8°C > 4.0°C safe limit)"
@@ -375,7 +367,6 @@ const INITIAL_DATA = {
       currentUserName: "Pooja Sundaram",
       cyclesUsed: 11,
       lastSanitizedDate: "2026-10-28",
-      depositAmount: 250,
       maxHoldingHours: 36,
       assignedHub: "Bengaluru East (Mahadevapura Hub)"
     },
@@ -389,7 +380,6 @@ const INITIAL_DATA = {
       currentUserName: "Pooja Sundaram",
       cyclesUsed: 19,
       lastSanitizedDate: "2026-10-22",
-      depositAmount: 250,
       maxHoldingHours: 36,
       assignedHub: "Bengaluru East (Mahadevapura Hub)"
     },
@@ -403,7 +393,6 @@ const INITIAL_DATA = {
       currentUserName: "Pooja Sundaram",
       cyclesUsed: 7,
       lastSanitizedDate: "2026-10-29",
-      depositAmount: 250,
       maxHoldingHours: 48,
       assignedHub: "Bengaluru Central (Indiranagar Hub)"
     },
@@ -417,7 +406,6 @@ const INITIAL_DATA = {
       currentUserName: null,
       cyclesUsed: 14,
       lastSanitizedDate: "2026-10-30",
-      depositAmount: 250,
       maxHoldingHours: 36,
       assignedHub: "Bengaluru Central Hub Depot"
     },
@@ -431,7 +419,6 @@ const INITIAL_DATA = {
       currentUserName: null,
       cyclesUsed: 4,
       lastSanitizedDate: "2026-10-30",
-      depositAmount: 250,
       maxHoldingHours: 24,
       assignedHub: "Bengaluru Central Hub Depot"
     },
@@ -445,13 +432,11 @@ const INITIAL_DATA = {
       currentUserName: null,
       cyclesUsed: 26,
       lastSanitizedDate: "2026-10-29",
-      depositAmount: 250,
       maxHoldingHours: 36,
       assignedHub: "Wash & UV Sanitization Bay"
     }
   ],
-  orders: [],
-  coolerReturns: []
+  orders: []
 };
 
 class Database {
@@ -467,7 +452,6 @@ class Database {
         products: [],
         orders: [],
         coolers: [],
-        coolerReturns: [],
         couponUsages: [],
         walletLedger: []
       };
@@ -570,18 +554,16 @@ class Database {
           await Product.insertMany(INITIAL_DATA.products);
           await Cooler.insertMany(INITIAL_DATA.coolers);
           await Order.insertMany(INITIAL_DATA.orders);
-          await CoolerReturn.insertMany(INITIAL_DATA.coolerReturns);
           console.log('[MongoDB] Seeding into MongoDB complete.');
         }
       }
 
       // Sync from MongoDB collections
-      const [users, products, coolers, orders, coolerReturns] = await Promise.all([
+      const [users, products, coolers, orders] = await Promise.all([
         User.find().lean(),
         Product.find().lean(),
         Cooler.find().lean(),
-        Order.find().lean(),
-        CoolerReturn.find().lean()
+        Order.find().lean()
       ]);
 
       if (users.length) {
@@ -602,7 +584,6 @@ class Database {
       if (products.length) this.data.products = products;
       if (coolers.length) this.data.coolers = coolers;
       if (orders.length) this.data.orders = orders;
-      if (coolerReturns.length) this.data.coolerReturns = coolerReturns;
       this.save();
       console.log('[MongoDB] Successfully synchronized cache with live MongoDB.');
     } catch (err) {

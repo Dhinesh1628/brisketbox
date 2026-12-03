@@ -440,7 +440,7 @@ export const CoolerHealthChecker: React.FC<CoolerHealthCheckerProps> = ({
                 </div>
 
                 <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300">
-                  Limit: {report.fleetDetails.limitHours} Hours • Deposit: ₹{report.fleetDetails.depositAmount}
+                  Limit: {report.fleetDetails.limitHours} Hours
                 </span>
               </div>
 

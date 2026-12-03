@@ -3,7 +3,6 @@ import { User } from '../models/User.js';
 import { Product } from '../models/Product.js';
 import { Order } from '../models/Order.js';
 import { Cooler } from '../models/Cooler.js';
-import { CoolerReturn } from '../models/CoolerReturn.js';
 import { Contact } from '../models/Contact.js';
 import { PayoutRequest } from '../models/PayoutRequest.js';
 import { UserDocument } from '../models/UserDocument.js';
@@ -208,42 +207,6 @@ export async function updateCooler(id, updates) {
     return await Cooler.findOneAndUpdate({ id }, { $set: updates }, { new: true }).lean();
   }
   return db.update('coolers', id, updates);
-}
-
-// =========================================================================
-// COOLER RETURNS
-// =========================================================================
-export async function findCoolerReturns(filter = {}) {
-  ensureOnline();
-  if (isMongo()) {
-    return await CoolerReturn.find(filter).lean();
-  }
-  return (db.get('coolerReturns') || []).filter(matchFilter(filter));
-}
-
-export async function findCoolerReturnById(id) {
-  ensureOnline();
-  if (isMongo()) {
-    return await CoolerReturn.findOne({ id }).lean();
-  }
-  return db.findById('coolerReturns', id) || null;
-}
-
-export async function createCoolerReturn(doc) {
-  ensureOnline();
-  if (isMongo()) {
-    const created = await CoolerReturn.create(doc);
-    return created.toObject ? created.toObject() : created;
-  }
-  return db.insert('coolerReturns', doc);
-}
-
-export async function updateCoolerReturn(id, updates) {
-  ensureOnline();
-  if (isMongo()) {
-    return await CoolerReturn.findOneAndUpdate({ id }, { $set: updates }, { new: true }).lean();
-  }
-  return db.update('coolerReturns', id, updates);
 }
 
 // =========================================================================

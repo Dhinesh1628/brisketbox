@@ -468,7 +468,7 @@ export async function releasePaymentReservations({ orderId, reason = 'Payment ex
 
         // Strictly act ONLY on an unpaid pending order!
         // An old failed event must NEVER change a PAID or confirmed order!
-        if (order.paymentStatus === 'PAID' || ['CONFIRMED', 'DELIVERED', 'COOLER_RETURNED'].includes(order.orderStatus)) {
+        if (order.paymentStatus === 'PAID' || ['CONFIRMED', 'DELIVERED'].includes(order.orderStatus)) {
           console.log(`[ReleasePayment] Order ${order.id} is already PAID/CONFIRMED. Ignoring payment failure/expiry.`);
           return;
         }

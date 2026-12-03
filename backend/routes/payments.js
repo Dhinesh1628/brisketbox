@@ -130,7 +130,6 @@ router.post('/create-order', async (req, res) => {
     const {
       subtotal,
       discountAmount,
-      coolerDeposit,
       shippingFee,
       grossTotal,
       walletDeduction,
@@ -277,7 +276,6 @@ router.post('/create-order', async (req, res) => {
         subtotal,
         discount: discountAmount,
         couponCode,
-        coolerDeposit,
         shippingFee,
         tipAmount: pricing.tipAmount,
         deliveryPin,
@@ -378,7 +376,6 @@ router.post('/create-order', async (req, res) => {
         subtotal,
         discount: discountAmount,
         couponCode,
-        coolerDeposit,
         shippingFee,
         tipAmount: pricing.tipAmount,
         deliveryPin,
@@ -476,7 +473,6 @@ router.post('/create-order', async (req, res) => {
       subtotal,
       discount: discountAmount,
       couponCode,
-      coolerDeposit,
       shippingFee,
       tipAmount: pricing.tipAmount,
       deliveryPin,
@@ -971,123 +967,9 @@ router.get('/status/:orderId', authenticateOptional, async (req, res) => {
     paymentMethod: order.paymentMethod,
     totalAmount: order.totalAmount,
     walletDeduction: order.walletDeduction || 0,
-    coolerDeposit: order.coolerDeposit || 0,
     coolerId: order.coolerId,
     createdAt: order.createdAt
   });
-});
-
-// ==========================================
-// 5. POST /api/payments/refund-coldbox
-// ==========================================
-router.post('/refund-coldbox', authenticate, requireAdmin, async (req, res) => {
-  try {
-    const { orderId, coolerId, notes } = req.body;
-    const isMongo = mongoose.connection && mongoose.connection.readyState === 1;
-
-    let order = null;
-    if (isMongo) {
-      order = await Order.findOne({
-        $or: [{ id: orderId }, { orderNumber: orderId }]
-      }).lean();
-    } else {
-      order = (db.get('orders') || []).find(o => o.id === orderId || o.orderNumber === orderId);
-    }
-
-    if (!order) {
-      return res.status(404).json({ error: 'Order not found' });
-    }
-
-    // Idempotency check: prevent duplicate refunds
-    if (order.coldBoxRefundStatus === 'REFUNDED') {
-      return res.status(400).json({ error: 'Cold-box deposit for this order has already been refunded' });
-    }
-
-    // A ₹0 deposit must produce a ₹0 refund!
-    const depositPaid = Number(order.coolerDeposit || 0);
-    if (depositPaid <= 0) {
-      const refundUpdates = {
-        coldBoxRefundStatus: 'REFUNDED',
-        refundAmount: 0,
-        refundProcessedAt: new Date().toISOString()
-      };
-
-      let updatedOrder = null;
-      if (isMongo) {
-        updatedOrder = await Order.findOneAndUpdate({ id: order.id }, { $set: refundUpdates }, { new: true }).lean();
-      } else {
-        updatedOrder = db.update('orders', order.id, refundUpdates);
-      }
-
-      return res.status(200).json({
-        success: true,
-        message: 'No deposit was charged for this order (₹0 deposit). Zero refund recorded.',
-        refundAmount: 0,
-        order: updatedOrder
-      });
-    }
-
-    const actualTotalPaid = Number(order.totalAmount || order.total || 0);
-    const refundAmount = Math.min(depositPaid, actualTotalPaid);
-
-    let refundId = `rfnd_${crypto.randomBytes(6).toString('hex')}`;
-
-    if (order.razorpayPaymentId && razorpayInstance && !isDemoKey) {
-      try {
-        const rzpRefund = await razorpayInstance.payments.refund(order.razorpayPaymentId, {
-          amount: Math.round(refundAmount * 100),
-          notes: {
-            reason: 'Cold Box Deposit Refund',
-            coolerId: order.coolerId || coolerId
-          }
-        });
-        refundId = rzpRefund.id;
-      } catch (err) {
-        console.error('[Razorpay Refund Error]:', err.message);
-        return res.status(502).json({ 
-          error: `Razorpay refund failed: ${err.message}. Refund was not recorded.` 
-        });
-      }
-    }
-
-    const refundUpdates = {
-      coldBoxRefundStatus: 'REFUNDED',
-      refundId,
-      refundAmount,
-      refundProcessedAt: new Date().toISOString()
-    };
-
-    let updatedOrder = null;
-    if (isMongo) {
-      updatedOrder = await Order.findOneAndUpdate({ id: order.id }, { $set: refundUpdates }, { new: true }).lean();
-      if (order.coolerId) {
-        await Cooler.findOneAndUpdate(
-          { id: order.coolerId },
-          { $set: { status: 'available', currentOrderId: null, currentUserId: null } }
-        );
-      }
-    } else {
-      updatedOrder = db.update('orders', order.id, refundUpdates);
-      if (order.coolerId) {
-        db.update('coolers', order.coolerId, {
-          status: 'available',
-          currentOrderId: null,
-          currentUserId: null
-        });
-      }
-    }
-
-    res.status(200).json({
-      success: true,
-      message: `Cold-box deposit of ₹${refundAmount} refunded successfully`,
-      refundAmount,
-      refundId,
-      order: updatedOrder
-    });
-  } catch (err) {
-    console.error('[Payments] Coldbox refund error:', err);
-    res.status(500).json({ error: err.message || 'Failed to process cold-box refund' });
-  }
 });
 
 async function createOrderRecord(params) {
@@ -1098,7 +980,6 @@ async function createOrderRecord(params) {
     subtotal,
     discount,
     couponCode,
-    coolerDeposit,
     shippingFee,
     tipAmount,
     deliveryPin,
@@ -1176,7 +1057,6 @@ async function createOrderRecord(params) {
     subtotal,
     discountAmount: discount || 0,
     couponCode: couponCode || null,
-    coolerDeposit: coolerDeposit || 0,
     shippingFee: shippingFee || 0,
     tipAmount: Number(tipAmount || 0),
     deliveryPin: deliveryPin || crypto.randomInt(1000, 10000).toString(),
@@ -1200,7 +1080,6 @@ async function createOrderRecord(params) {
     razorpaySignature: '',
     coolerId: assignedCooler?.id || null,
     coolerModel: assignedCooler?.model || null,
-    coldBoxRefundStatus: 'NOT_REQUESTED',
     liveTemp: null,
     riderId: assignedRider?.riderId || null,
     riderFullName: assignedRider?.riderFullName || null,

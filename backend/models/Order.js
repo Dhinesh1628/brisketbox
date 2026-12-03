@@ -34,7 +34,6 @@ const orderSchema = new mongoose.Schema({
   subtotal: { type: Number, required: true, min: 0 },
   discountAmount: { type: Number, default: 0, min: 0 },
   couponCode: { type: String, default: null },
-  coolerDeposit: { type: Number, default: 0, min: 0 },
   shippingFee: { type: Number, default: 0, min: 0 },
   tipAmount: { type: Number, default: 0, min: 0 },
   walletDeduction: { type: Number, default: 0, min: 0 },
@@ -48,7 +47,6 @@ const orderSchema = new mongoose.Schema({
   walletRefunded: { type: Boolean, default: false },
   coolerReleased: { type: Boolean, default: false },
   coolerReturned: { type: Boolean, default: false },
-  coolerDepositRefunded: { type: Boolean, default: false },
   slotReleased: { type: Boolean, default: false, index: true },
   holdExpiresAt: { type: Date, default: null, index: true },
 
@@ -84,7 +82,6 @@ const orderSchema = new mongoose.Schema({
       'OUT_FOR_DELIVERY',
       'ARRIVED',
       'DELIVERED',
-      'COOLER_RETURNED',
       'RETURNED_TO_HUB',
       'REFUND_PENDING',
       'REFUND_REQUIRED',
@@ -108,7 +105,6 @@ const orderSchema = new mongoose.Schema({
       'OUT_FOR_DELIVERY',
       'ARRIVED',
       'DELIVERED',
-      'COOLER_RETURNED',
       'RETURNED_TO_HUB',
       'REFUND_PENDING',
       'REFUND_REQUIRED',
@@ -165,12 +161,6 @@ const orderSchema = new mongoose.Schema({
   // Cold Box & Reusable Logistics
   coolerId: { type: String, default: null, index: true },
   coolerModel: { type: String, default: null },
-  coldBoxRefundStatus: {
-    type: String,
-    enum: ['NOT_REQUESTED', 'REQUESTED', 'APPROVED', 'REFUNDED', 'REJECTED'],
-    default: 'NOT_REQUESTED',
-    index: true
-  },
   refundId: { type: String, default: '' },
   refundAmount: { type: Number, default: 0 },
   refundProcessedAt: { type: Date, default: null },
@@ -225,8 +215,7 @@ const orderSchema = new mongoose.Schema({
     packedAt: { type: String, default: null },
     outForDeliveryAt: { type: String, default: null },
     arrivedAt: { type: String, default: null },
-    deliveredAt: { type: String, default: null },
-    coolerReturnedAt: { type: String, default: null }
+    deliveredAt: { type: String, default: null }
   }
 }, {
   timestamps: true,

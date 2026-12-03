@@ -805,7 +805,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
         cashAmount: collectedAmt,
         podImage: podPhoto || undefined,
         notes: isReturningBox
-          ? `Returned Box #${scannedBoxId}. Condition: Lid=${boxInspection.lidIntact ? 'OK' : 'Damaged'}, Gasket=${boxInspection.cleanGasket ? 'OK' : 'Leak'}. Logged for hub sanitisation (Zero deposit).`
+          ? `Returned Box #${scannedBoxId}. Condition: Lid=${boxInspection.lidIntact ? 'OK' : 'Damaged'}, Gasket=${boxInspection.cleanGasket ? 'OK' : 'Leak'}. Logged for hub sanitisation.`
           : 'Customer retained cold box for next order return pickup.'
       });
 

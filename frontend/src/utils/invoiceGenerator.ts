@@ -115,12 +115,6 @@ export function generateAndPrintInvoice(order: Order) {
               <span>Subtotal:</span>
               <strong>₹${order.subtotal}</strong>
             </div>
-            ${order.coolerDeposit ? `
-            <div style="display: flex; justify-content: space-between; color: #16a34a;">
-              <span>Packaging Deposit:</span>
-              <strong>+₹${order.coolerDeposit}</strong>
-            </div>
-            ` : ''}
             ${order.discountAmount ? `
             <div style="display: flex; justify-content: space-between; color: #16a34a;">
               <span>Promo Discount (${order.couponCode || 'PROMO'}):</span>

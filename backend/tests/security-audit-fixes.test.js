@@ -267,21 +267,16 @@ describe('Security Audit & Production Hardening Test Suite', () => {
     db.delete('orders', order.id);
   });
 
-  it('5. Handover is idempotent and deposit refund occurs only if deposit was paid', async () => {
+  it('5. Handover is idempotent: a second handover attempt on a delivered order is rejected', async () => {
     const order = {
       id: `ORD-HANDOVER-${Date.now()}`,
       userId: customerUser.id,
       riderId: riderUser.id,
       deliveryPin: '5555',
       orderStatus: 'OUT_FOR_DELIVERY',
-      coolerDeposit: 0, // ₹0 deposit
-      coolerDepositRefunded: false,
       coolerReturned: false
     };
     db.insert('orders', order);
-
-    const userBefore = db.findById('users', customerUser.id);
-    const balanceBefore = userBefore.walletBalance;
 
     // Handover with PIN
     const handoverRes = await request(`/api/orders/${order.id}/handover`, {
@@ -290,10 +285,6 @@ describe('Security Audit & Production Hardening Test Suite', () => {
       body: { pin: '5555', coolerReturned: true }
     });
     assert.equal(handoverRes.status, 200);
-
-    // Wallet balance should NOT increase because deposit was ₹0
-    const userAfter = db.findById('users', customerUser.id);
-    assert.equal(userAfter.walletBalance, balanceBefore);
 
     // Calling handover again on already DELIVERED order -> 400
     const repeatRes = await request(`/api/orders/${order.id}/handover`, {

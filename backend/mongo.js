@@ -4,7 +4,6 @@ import { User } from './models/User.js';
 import { Product } from './models/Product.js';
 import { Order } from './models/Order.js';
 import { Cooler } from './models/Cooler.js';
-import { CoolerReturn } from './models/CoolerReturn.js';
 import { WalletLedger } from './models/WalletLedger.js';
 import { CouponUsage } from './models/CouponUsage.js';
 import { PaymentEvent } from './models/PaymentEvent.js';
@@ -112,7 +111,7 @@ export function getMongoStatus() {
     isConnected: stateIndex === 1,
     host: mongoose.connection?.host || null,
     dbName: mongoose.connection?.name || null,
-    collections: ['users', 'products', 'orders', 'coolers', 'coolerreturns', 'walletledgers', 'couponusages', 'paymentevents', 'contacts']
+    collections: ['users', 'products', 'orders', 'coolers', 'walletledgers', 'couponusages', 'paymentevents', 'contacts']
   };
 }
 
@@ -121,7 +120,6 @@ export {
   Product,
   Order,
   Cooler,
-  CoolerReturn,
   WalletLedger,
   CouponUsage,
   PaymentEvent,

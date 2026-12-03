@@ -323,7 +323,6 @@ export async function getWalletSummary(userId) {
     ]);
     return {
       balance: user ? (user.walletBalance || 0) : 0,
-      depositBalance: user ? (user.depositBalance || 0) : 0,
       transactions: ledger || []
     };
   }
@@ -332,7 +331,6 @@ export async function getWalletSummary(userId) {
   const ledger = (db.get('walletLedger') || []).filter(tx => tx.userId === userId);
   return {
     balance: user ? (user.walletBalance || 0) : 0,
-    depositBalance: user ? (user.depositBalance || 0) : 0,
     transactions: ledger.reverse().slice(0, 50)
   };
 }

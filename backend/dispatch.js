@@ -6,7 +6,7 @@ import { Order } from './models/Order.js';
 let roundRobinPointer = 0;
 let partnerRoundRobinPointer = 0;
 
-const CLOSED_STATUSES = ['DELIVERED', 'COOLER_RETURNED', 'CANCELLED', 'RETURNED_TO_HUB'];
+const CLOSED_STATUSES = ['DELIVERED', 'CANCELLED', 'RETURNED_TO_HUB'];
 
 const isMongoReady = () => Boolean(mongoose.connection && mongoose.connection.readyState === 1);
 

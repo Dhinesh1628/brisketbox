@@ -119,8 +119,7 @@ describe('Multi-Process Production Hardening & Single Source of Truth Suite', { 
       id: 'BOX-TEST-001',
       qrCode: 'BRISKETBOX-BOX-TEST-001',
       model: 'ThermalVault 18L',
-      status: 'available',
-      depositAmount: 250
+      status: 'available'
     });
 
     // 3. Spawn TWO SEPARATE NODE PROCESSES running the real server.js
@@ -1989,16 +1988,18 @@ describe('Multi-Process Production Hardening & Single Source of Truth Suite', { 
   });
 
   // -------------------------------------------------------------------------
-  it('25. Cooler refund: uses actual deposit paid, ₹0 deposit credits ₹0, and prevents duplicate refund', async () => {
+  it('25. Cooler handover: box is released back to available, no deposit/refund side effects', async () => {
     const cust = await User.create({
       id: `cust_cooler_zero_${Date.now()}`,
-      name: 'Zero Deposit Customer',
+      name: 'Handover Customer',
       email: `zero_dep_${Date.now()}@test.com`,
       walletBalance: 100
     });
 
     const rider = await User.findOne({ role: 'rider', approvalStatus: 'approved' }).lean();
     const riderToken = createToken(rider);
+
+    await Cooler.findOneAndUpdate({ id: 'BOX-TEST-001' }, { $set: { status: 'assigned' } });
 
     const orderId = `ord_cooler_zero_${Date.now()}`;
     await Order.create({
@@ -2011,7 +2012,6 @@ describe('Multi-Process Production Hardening & Single Source of Truth Suite', { 
       subtotal: 300,
       total: 300,
       totalAmount: 300,
-      coolerDeposit: 0, // ₹0 deposit paid!
       paymentMethod: 'Razorpay Online (Prepaid)',
       paymentStatus: 'PAID',
       orderStatus: 'OUT_FOR_DELIVERY',
@@ -2030,9 +2030,13 @@ describe('Multi-Process Production Hardening & Single Source of Truth Suite', { 
     });
     assert.strictEqual(handRes.status, 200);
 
-    // Verify customer wallet balance is STILL exactly 100 (₹0 credited, not ₹250!)
+    // Verify customer wallet balance is unchanged (no deposit/refund flow exists anymore)
     const refreshedCust = await User.findOne({ id: cust.id }).lean();
-    assert.strictEqual(refreshedCust.walletBalance, 100, '₹0 deposit must credit ₹0, never ₹250');
+    assert.strictEqual(refreshedCust.walletBalance, 100, 'Handover must not credit or debit the wallet');
+
+    // Verify the cooler was released back to the available pool
+    const refreshedCooler = await Cooler.findOne({ id: 'BOX-TEST-001' }).lean();
+    assert.strictEqual(refreshedCooler.status, 'available', 'Cooler must be released to available on handover');
   });
 
   // -------------------------------------------------------------------------

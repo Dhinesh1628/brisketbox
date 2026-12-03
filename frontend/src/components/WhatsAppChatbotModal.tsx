@@ -59,7 +59,7 @@ interface WhatsAppChatbotModalProps {
   isOpen: boolean;
   onClose: () => void;
   whatsappNumber: string;
-  onNavigateTab?: (tab: 'catalog' | 'tracking' | 'dashboard' | 'coolers' | 'admin') => void;
+  onNavigateTab?: (tab: 'catalog' | 'tracking' | 'dashboard' | 'admin') => void;
 }
 
 export const WhatsAppChatbotModal: React.FC<WhatsAppChatbotModalProps> = ({
@@ -135,7 +135,7 @@ export const WhatsAppChatbotModal: React.FC<WhatsAppChatbotModalProps> = ({
       }
     } else if (action.type === 'OPEN_RETURNS') {
       if (onNavigateTab) {
-        onNavigateTab('coolers');
+        onNavigateTab('catalog');
         onClose();
       }
     }
@@ -156,7 +156,7 @@ export const WhatsAppChatbotModal: React.FC<WhatsAppChatbotModalProps> = ({
       if (onNavigateTab) onNavigateTab('tracking');
       onClose();
     } else if (card.actionType === 'OPEN_RETURNS') {
-      if (onNavigateTab) onNavigateTab('coolers');
+      if (onNavigateTab) onNavigateTab('catalog');
       onClose();
     } else if (card.actionType === 'APPLY_COUPON') {
       applyCoupon(card.code || 'FRESH20');

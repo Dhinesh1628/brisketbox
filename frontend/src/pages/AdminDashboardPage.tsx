@@ -39,7 +39,7 @@ import {
   Bike,
   Store
 } from 'lucide-react';
-import type { AdminMetrics, Order, Cooler, CoolerReturn, Product, OrderPipelineStatus, User } from '../types';
+import type { AdminMetrics, Order, Cooler, Product, OrderPipelineStatus, User } from '../types';
 import { api } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { getOrderDeliveryPin } from '../utils/pinHelper';
@@ -100,11 +100,6 @@ const STAGE_TONE: Record<StageGroup, string> = {
   cancelled: 'text-[var(--ac-red-text)] font-semibold',
 };
 
-const DEPOSIT_STATUS_LABEL: Record<string, string> = {
-  NOT_REQUESTED: 'held', REQUESTED: 'refund requested', APPROVED: 'refund approved', REFUND_PROCESSING: 'refund processing',
-  REFUNDED: 'refunded', REJECTED: 'refund rejected',
-};
-
 const COOLER_STATUS_LABEL: Record<string, string> = {
   available: 'At store, ready', assigned: 'Assigned to order', in_transit: 'On the way', with_customer: 'With customer',
   return_requested: 'Return requested', returned: 'Returned', sanitizing: 'Being cleaned', damaged: 'Damaged',
@@ -162,7 +157,6 @@ export const AdminDashboardPage: React.FC = () => {
   const [metrics, setMetrics] = useState<AdminMetrics | null>(null);
   const [orders, setOrders] = useState<Order[]>([]);
   const [coolers, setCoolers] = useState<Cooler[]>([]);
-  const [returns, setReturns] = useState<CoolerReturn[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [customers, setCustomers] = useState<User[]>([]);
   const [adminRiders, setAdminRiders] = useState<User[]>([]);
@@ -217,7 +211,6 @@ export const AdminDashboardPage: React.FC = () => {
   const [newCooler, setNewCooler] = useState({
     id: `BOX-BLR-${Math.floor(100 + Math.random() * 900)}`,
     model: 'ThermalVault Ultra-3L EPP',
-    depositAmount: 250,
     assignedHub: 'Central Indiranagar Hub'
   });
 
@@ -234,11 +227,10 @@ export const AdminDashboardPage: React.FC = () => {
   const loadAllData = async () => {
     try {
       setLoading(true);
-      const [m, o, c, r, p, u, ca, ridersList, partnersList, depositsList] = await Promise.all([
+      const [m, o, c, p, u, ca, ridersList, partnersList, depositsList] = await Promise.all([
         api.getAdminMetrics().catch(() => null),
         api.getOrders().catch(() => []),
         api.getCoolers().catch(() => []),
-        api.getReturns().catch(() => []),
         api.getProducts().catch(() => []),
         api.getAdminUsers().catch(() => []),
         api.getCoolerAnalytics().catch(() => null),
@@ -249,7 +241,6 @@ export const AdminDashboardPage: React.FC = () => {
       if (m) setMetrics(m);
       setOrders(o || []);
       setCoolers(c || []);
-      setReturns(r || []);
       setProducts(p || []);
       setCustomers(u || []);
       if (ca) setCoolerAnalytics(ca);
@@ -390,26 +381,6 @@ export const AdminDashboardPage: React.FC = () => {
     }
   };
 
-  // Cooler return status update
-  const handleReturnStatusUpdate = async (returnId: string, newStatus: string, refundPreference?: 'wallet' | 'upi') => {
-    try {
-      await api.updateReturnStatus(returnId, newStatus, 'Box inspected: EPP walls intact, gel bricks sanitized.', refundPreference);
-      if (newStatus === 'refunded') {
-        showNotification(
-          refundPreference === 'wallet'
-            ? `Return #${returnId} approved! ₹250 credited directly to customer's BrisketBox Wallet in 0 seconds.`
-            : `Return #${returnId} approved! ₹250 sent to customer bank via UPI.`
-        );
-      } else {
-        showNotification(`Return #${returnId} marked "${newStatus}".`);
-      }
-
-      await loadAllData();
-    } catch (err: any) {
-      alert(err.message || 'Return approval failed');
-    }
-  };
-
   // Cooler UV Sanitization status toggle
   const handleSanitizeCooler = async (coolerId: string) => {
     try {
@@ -429,7 +400,6 @@ export const AdminDashboardPage: React.FC = () => {
         id: newCooler.id,
         qrCode: `TV-${newCooler.id}`,
         model: newCooler.model,
-        depositAmount: Number(newCooler.depositAmount),
         assignedHub: newCooler.assignedHub
       });
       showNotification(`Registered new cooler ${created.id} into fleet.`);
@@ -438,29 +408,10 @@ export const AdminDashboardPage: React.FC = () => {
       setNewCooler({
         id: `BOX-BLR-${Math.floor(100 + Math.random() * 900)}`,
         model: 'ThermalVault Ultra-3L EPP',
-        depositAmount: 250,
         assignedHub: 'Central Indiranagar Hub'
       });
     } catch (err: any) {
       alert(err.message || 'Failed to register cooler');
-    }
-  };
-
-  // Razorpay Cold Box Refund Execution
-  const handleExecuteColdBoxRefund = async (orderId: string) => {
-    if (!confirm(`Initiate genuine ₹250 security deposit refund for Order #${orderId}?`)) return;
-    try {
-      const res = await api.refundColdBox(
-        orderId,
-        'ThermalVault reusable box inspected in pristine condition'
-      );
-      showNotification(`₹250 Deposit Refunded! Ref ID: ${res.refundId || res.refundTxnId || 'RFND_AUTO'}`);
-      setOrders(prev => prev.map(o => o.id === orderId ? { ...o, coldBoxRefundStatus: 'REFUNDED' } : o));
-      if (selectedOrder && selectedOrder.id === orderId) {
-        setSelectedOrder(prev => prev ? { ...prev, coldBoxRefundStatus: 'REFUNDED' } : null);
-      }
-    } catch (err: any) {
-      alert(`Refund failed: ${err.message}`);
     }
   };
 
@@ -618,7 +569,7 @@ export const AdminDashboardPage: React.FC = () => {
             <div style="font-size: 13px; font-weight: bold; margin-top: 4px;">ThermalVault™ Tag: ${order.coolerId}</div>
             <div style="font-size: 12px; color: #475569;">Assigned Partner: ${order.deliveryExecutive || 'Depot Dispatch Fleet'}</div>
             <div style="font-size: 12px; color: #16a34a; font-weight: bold;">Chamber Readout: ${order.liveTemp != null ? order.liveTemp + '°C' : 'Chilled'}</div>
-            <div style="font-size: 11px; color: #16a34a; margin-top: 4px;">Packaging: Insulated Box (Free / ₹0 Deposit)</div>
+            <div style="font-size: 11px; color: #16a34a; margin-top: 4px;">Packaging: Free Insulated Box</div>
           </div>
         </div>
 
@@ -649,7 +600,7 @@ export const AdminDashboardPage: React.FC = () => {
 
         <div class="total-box">
           <div>Subtotal: <strong>₹${order.subtotal || order.total}</strong></div>
-          <div>Packaging & Cold Box: <strong>₹0 (Free / Zero Deposit)</strong></div>
+          <div>Packaging & Cold Box: <strong>Free</strong></div>
           <div>Delivery Fee: <strong>${order.shippingFee === 0 ? '₹0 (Free)' : `₹${order.shippingFee || 0}`}</strong></div>
           <div class="grand">Grand Total: ₹${order.total}</div>
           <div style="font-size: 11px; color: #16a34a; margin-top: 4px;">Payment: ${order.paymentMethod || 'Razorpay Online'} • Verified (${order.paymentStatus || 'PAID'})</div>
@@ -1602,7 +1553,7 @@ export const AdminDashboardPage: React.FC = () => {
                 Razorpay Online Payment & Billing Ledger
               </h4>
               <p className="text-[11px] text-[var(--ac-text)] dark:text-[var(--ac-text)] mt-0.5">
-                All customer orders processed via Razorpay gateway and Cash on Delivery. Zero packaging deposit plan active.
+                All customer orders processed via Razorpay gateway and Cash on Delivery.
               </p>
             </div>
             <button
@@ -1625,14 +1576,12 @@ export const AdminDashboardPage: React.FC = () => {
                     <th className="py-3 px-4">Payment Method</th>
                     <th className="py-3 px-4">Razorpay Payment ID</th>
                     <th className="py-3 px-4">Payment Status</th>
-                    <th className="py-3 px-4">Deposit Status</th>
                     <th className="py-3 px-4 text-right">Receipt</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--ac-border)] text-[var(--ac-text)]">
                   {orders.map((ord) => {
                     const isPaid = ord.paymentStatus === 'PAID';
-                    const refundStatus = ord.coldBoxRefundStatus || 'NOT_REQUESTED';
                     return (
                       <tr key={ord.id} className="hover:bg-[var(--ac-raised)]/60 transition">
                         <td className="py-3 px-4 font-mono font-bold text-[var(--ac-text-strong)]">
@@ -1656,13 +1605,6 @@ export const AdminDashboardPage: React.FC = () => {
                               : 'text-[var(--ac-amber-text)]'
                           }`}>
                             {ord.paymentStatus || 'PENDING'}
-                          </span>
-                        </td>
-                        <td className="py-3 px-4">
-                          <span className="text-xs font-semibold text-[var(--ac-muted)]">
-                            {ord.coolerDeposit
-                              ? `₹${ord.coolerDeposit} • ${DEPOSIT_STATUS_LABEL[refundStatus] || refundStatus.replace(/_/g, ' ').toLowerCase()}`
-                              : 'No deposit (free box)'}
                           </span>
                         </td>
                         <td className="py-3 px-4 text-right">
@@ -1870,14 +1812,14 @@ export const AdminDashboardPage: React.FC = () => {
 
             <div className="p-3.5 bg-[var(--ac-surface)] border border-[var(--ac-border)] rounded-xl shadow-2xs">
               <div className="flex items-center justify-between text-[var(--ac-muted)]">
-                <span className="text-[11px] font-bold uppercase tracking-wider">Packaging Policy</span>
-                <Wallet className="w-4 h-4 text-emerald-600" />
+                <span className="text-[11px] font-bold uppercase tracking-wider">Fleet Availability</span>
+                <Box className="w-4 h-4 text-emerald-600" />
               </div>
               <div className="text-xl font-black text-emerald-600 dark:text-emerald-400 mt-1">
-                Zero Deposit
+                {coolers.filter(c => c.status === 'available').length} / {coolers.length}
               </div>
               <span className="text-[10px] text-gray-400 dark:text-gray-500 block mt-0.5">
-                Free packaging on all customer orders
+                Boxes ready at depot vs total fleet
               </span>
             </div>
 
@@ -1931,7 +1873,6 @@ export const AdminDashboardPage: React.FC = () => {
                     <th className="py-3 px-4">Status</th>
                     <th className="py-3 px-4">Current Holder</th>
                     <th className="py-3 px-4">Trips Completed</th>
-                    <th className="py-3 px-4">Deposit</th>
                     <th className="py-3 px-4 text-right">Sanitization & Diagnostics</th>
                   </tr>
                 </thead>
@@ -1953,7 +1894,6 @@ export const AdminDashboardPage: React.FC = () => {
                       </td>
                       <td className="py-2.5 px-4 text-[var(--ac-text)]">{c.currentUserName || 'In Central Depot'}</td>
                       <td className="py-2.5 px-4 font-mono text-[var(--ac-text-strong)]">{c.cyclesUsed || 0} trips</td>
-                      <td className="py-2.5 px-4 font-mono text-[var(--ac-green-text)] font-bold">₹{c.depositAmount ?? 0}</td>
                       <td className="py-2.5 px-4 text-right">
                         <div className="flex items-center justify-end gap-1.5">
                           <button
@@ -1987,104 +1927,6 @@ export const AdminDashboardPage: React.FC = () => {
               </table>
             </div>
           </div>
-          {/* Section 2: Doorstep Return Requests & Customer Refund Approvals */}
-          <div className="bg-[var(--ac-surface)] rounded-md border border-[var(--ac-border)] overflow-hidden shadow-2xs text-xs mt-4">
-            <div className="p-4 border-b border-[var(--ac-border)] flex items-center justify-between">
-              <div>
-                <span className="font-extrabold text-[var(--ac-text-strong)]">
-                  Customer Cooler Return Requests & ₹250 Refund Approvals ({returns.length} Requests)
-                </span>
-                <span className="text-[11px] font-normal text-gray-500 block">
-                  Inspect returned ThermalVault™ boxes and approve instant refunds to BrisketBox Wallet or UPI / Bank.
-                </span>
-              </div>
-            </div>
-
-            {returns.length === 0 ? (
-              <div className="p-8 text-center text-xs text-gray-400">
-                No active return requests on file.
-              </div>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left">
-                  <thead className="bg-[var(--ac-raised)] text-[var(--ac-muted)] border-b border-[var(--ac-border)] text-[11px]">
-                    <tr>
-                      <th className="py-3 px-4">Return ID</th>
-                      <th className="py-3 px-4">Box ID</th>
-                      <th className="py-3 px-4">Customer Address</th>
-                      <th className="py-3 px-4">Pickup Window</th>
-                      <th className="py-3 px-4">Customer Refund Preference</th>
-                      <th className="py-3 px-4">Status</th>
-                      <th className="py-3 px-4 text-right">Refund Action</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[var(--ac-border)] text-[var(--ac-text)]">
-                    {returns.map((ret) => {
-                      const isRefunded = ret.status === 'refunded';
-                      const isWallet = ret.refundPreference === 'wallet' || !ret.refundPreference;
-                      return (
-                        <tr key={ret.id} className="hover:bg-[var(--ac-raised)]/60 transition">
-                          <td className="py-2.5 px-4 font-mono font-bold text-[var(--ac-text-strong)]">
-                            {ret.id}
-                          </td>
-                          <td className="py-2.5 px-4 font-mono text-[var(--ac-text-strong)]">
-                            {ret.coolerId}
-                          </td>
-                          <td className="py-2.5 px-4 max-w-xs truncate text-[11px] text-[var(--ac-text-strong)]">
-                            {ret.userAddress || 'Customer registered address'}
-                          </td>
-                          <td className="py-2.5 px-4 text-[11px] font-medium text-[var(--ac-text-strong)]">
-                            {ret.scheduledPickupSlot}
-                          </td>
-                          <td className="py-2.5 px-4 font-mono text-xs font-semibold text-[var(--ac-text-strong)]">
-                            {isWallet ? 'Wallet (Instant)' : `UPI: ${ret.upiId || 'Direct Bank'}`}
-                          </td>
-                          <td className="py-2.5 px-4">
-                            <span className={`font-bold font-mono text-xs uppercase ${
-                              isRefunded
-                                ? 'text-[var(--ac-green-text)]'
-                                : 'text-[var(--ac-amber-text)]'
-                            }`}>
-                              {ret.status.replace('_', ' ')}
-                            </span>
-                          </td>
-                          <td className="py-2.5 px-4 text-right">
-                            <div className="flex items-center justify-end gap-1.5">
-                              <button
-                                onClick={() => {
-                                  setScannedCoolerId(ret.coolerId);
-                                  setScannerOpen(true);
-                                }}
-                                className="px-2.5 py-1.5 rounded-lg bg-[var(--ac-raised)] hover:bg-[var(--ac-raised)] dark:bg-[var(--ac-raised)] dark:hover:bg-[var(--ac-raised)] text-[var(--ac-text)] dark:text-[var(--ac-text)] font-bold text-[11px] cursor-pointer border border-[var(--ac-border-strong)] dark:border-[var(--ac-border-strong)] transition flex items-center gap-1"
-                                title="Inspect box telemetry and verify thermal seals before refunding"
-                              >
-                                <Camera className="w-3.5 h-3.5" />
-                                <span>Inspect Box</span>
-                              </button>
-
-                              {isRefunded ? (
-                                <span className="text-emerald-700 dark:text-emerald-400 font-bold text-[11px] flex items-center gap-1">
-                                  <Check className="w-3.5 h-3.5" />
-                                  <span>₹250 {isWallet ? 'in Wallet' : 'sent to UPI'}</span>
-                                </span>
-                              ) : (
-                                <button
-                                  onClick={() => handleReturnStatusUpdate(ret.id, 'refunded', ret.refundPreference || 'wallet')}
-                                  className="px-2.5 py-1 bg-transparent hover:bg-emerald-500/10 text-[var(--ac-green-text)] border border-[var(--ac-green-border)] rounded font-semibold text-xs cursor-pointer transition"
-                                >
-                                  {isWallet ? 'Credit Wallet' : 'Approve Return'}
-                                </button>
-                              )}
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
           </>
         )}
         </div>
@@ -2100,7 +1942,7 @@ export const AdminDashboardPage: React.FC = () => {
             <div className="p-4 border-b border-[var(--ac-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <span className="font-extrabold text-[var(--ac-text-strong)]">Customer Directory ({customers.length} Registered Accounts)</span>
-                <span className="text-[11px] font-normal text-gray-500 block">Profiles, order volumes, lifetime value, and active cold-box deposits</span>
+                <span className="text-[11px] font-normal text-gray-500 block">Profiles, order volumes, and lifetime value</span>
               </div>
 
               <div className="relative w-full sm:w-72">
@@ -2124,14 +1966,13 @@ export const AdminDashboardPage: React.FC = () => {
                     <th className="py-3 px-4">Role</th>
                     <th className="py-3 px-4">Total Orders</th>
                     <th className="py-3 px-4">Lifetime Spent</th>
-                    <th className="py-3 px-4">Deposit Balance</th>
                     <th className="py-3 px-4 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--ac-border)] text-[var(--ac-text)]">
                   {filteredCustomers.length === 0 ? (
                     <tr>
-                      <td colSpan={7} className="py-8 text-center text-[var(--ac-muted)]">
+                      <td colSpan={6} className="py-8 text-center text-[var(--ac-muted)]">
                         No registered customers found.
                       </td>
                     </tr>
@@ -2164,9 +2005,6 @@ export const AdminDashboardPage: React.FC = () => {
                           </td>
                           <td className="py-3 px-4 font-mono font-black text-emerald-700 dark:text-emerald-400">
                             ₹{calculatedSpent.toLocaleString('en-IN')}
-                          </td>
-                          <td className="py-3 px-4 font-mono font-semibold text-[var(--ac-text)]">
-                            ₹{cust.depositBalance || 0}
                           </td>
                           <td className="py-3 px-4 text-right whitespace-nowrap">
                             <button
@@ -2608,8 +2446,8 @@ export const AdminDashboardPage: React.FC = () => {
                 <span className="font-mono">₹{selectedOrder.subtotal || selectedOrder.total}</span>
               </div>
               <div className="flex justify-between text-[var(--ac-muted)]">
-                <span>Packaging Deposit:</span>
-                <span className="font-mono text-emerald-600 font-bold">₹0 (Zero Deposit Plan)</span>
+                <span>Packaging:</span>
+                <span className="font-mono text-emerald-600 font-bold">Free Packaging</span>
               </div>
               <div className="flex justify-between text-[var(--ac-muted)]">
                 <span>Delivery Fee:</span>
@@ -2632,14 +2470,6 @@ export const AdminDashboardPage: React.FC = () => {
               </button>
 
               <div className="flex items-center gap-2">
-                {selectedOrder.coldBoxRefundStatus !== 'REFUNDED' && (
-                  <button
-                    onClick={() => handleExecuteColdBoxRefund(selectedOrder.id)}
-                    className="px-3.5 py-2 bg-transparent hover:bg-emerald-500/10 text-[var(--ac-green-text)] border border-[var(--ac-green-border)] rounded-md font-semibold text-xs cursor-pointer transition"
-                  >
-                    Refund ₹250 Deposit
-                  </button>
-                )}
                 <button
                   onClick={() => setSelectedOrder(null)}
                   className="px-3.5 py-2 bg-[var(--ac-raised)] hover:bg-[var(--ac-border)] border border-[var(--ac-border)] text-[var(--ac-text)] rounded-md font-semibold text-xs cursor-pointer transition"
@@ -3036,26 +2866,14 @@ export const AdminDashboardPage: React.FC = () => {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[var(--ac-text)] font-bold mb-1">Deposit Amount (₹)</label>
-                  <input
-                    type="number"
-                    value={newCooler.depositAmount}
-                    onChange={(e) => setNewCooler({ ...newCooler, depositAmount: Number(e.target.value) })}
-                    className="w-full px-3 py-2 rounded-xl bg-[var(--ac-raised)] border border-[var(--ac-border)] text-[var(--ac-text-strong)] focus:outline-none focus:border-[#d11243]"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-[var(--ac-text)] font-bold mb-1">Assigned Hub</label>
-                  <input
-                    type="text"
-                    value={newCooler.assignedHub}
-                    onChange={(e) => setNewCooler({ ...newCooler, assignedHub: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl bg-[var(--ac-raised)] border border-[var(--ac-border)] text-[var(--ac-text-strong)] focus:outline-none focus:border-[#d11243]"
-                  />
-                </div>
+              <div>
+                <label className="block text-[var(--ac-text)] font-bold mb-1">Assigned Hub</label>
+                <input
+                  type="text"
+                  value={newCooler.assignedHub}
+                  onChange={(e) => setNewCooler({ ...newCooler, assignedHub: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl bg-[var(--ac-raised)] border border-[var(--ac-border)] text-[var(--ac-text-strong)] focus:outline-none focus:border-[#d11243]"
+                />
               </div>
 
               <div className="pt-2 flex items-center justify-end gap-2">
@@ -3141,9 +2959,6 @@ export const AdminDashboardPage: React.FC = () => {
         isOpen={scannerOpen}
         onClose={() => setScannerOpen(false)}
         initialCoolerId={scannedCoolerId}
-        onRefundApproved={async () => {
-          await loadAllData();
-        }}
       />
 
       {pwResetTarget && (

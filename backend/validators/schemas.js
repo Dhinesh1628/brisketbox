@@ -95,25 +95,9 @@ export const partnerOrderStatusSchema = z.object({
   pickupCode: z.string().optional()
 });
 
-export const coolerReturnRequestSchema = z.object({
-  coolerId: z.string().min(1, 'Cooler ID is required'),
-  pickupSlot: z.string().optional(),
-  notes: z.string().max(500).optional(),
-  address: z.string().optional(),
-  upiId: z.string().optional(),
-  refundPreference: z.enum(['wallet', 'upi', 'original_payment']).optional()
-});
-
 export const coolerActionSchema = z.object({
   action: z.enum(['sanitize', 'flag_damage', 'flag_maintenance', 'decommission', 'recommission']),
   notes: z.string().max(500).optional()
-});
-
-export const coolerInspectionDecisionSchema = z.object({
-  inspectorNotes: z.string().max(500).optional(),
-  refundAmount: z.number().nonnegative().optional(),
-  refundPreference: z.enum(['wallet', 'upi', 'original_payment']).optional(),
-  upiId: z.string().optional()
 });
 
 export const contactMessageSchema = z.object({

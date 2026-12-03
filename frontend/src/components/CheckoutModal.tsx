@@ -55,7 +55,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
 }) => {
   const modalRef = useRef<HTMLDivElement>(null);
   useFocusTrap(isOpen, modalRef, onClose);
-  const { items, subtotal, coolerDeposit, shippingFee, couponCode, couponDiscount, total, clearCart } = useCart();
+  const { items, subtotal, shippingFee, couponCode, couponDiscount, total, clearCart } = useCart();
   const { user, refreshUser } = useAuth();
 
   // Contact Info State

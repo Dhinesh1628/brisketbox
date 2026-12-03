@@ -1,4 +1,4 @@
-import { Product, Order, Cooler, CoolerReturn, AdminMetrics, User, WalletTransaction, CoolerHealthReport, FleetHealthOverview } from './types';
+import { Product, Order, Cooler, AdminMetrics, User, WalletTransaction, CoolerHealthReport, FleetHealthOverview } from './types';
 
 const API_BASE = '/api';
 
@@ -296,19 +296,6 @@ export const api = {
     return res.json();
   },
 
-  async refundColdBox(orderId: string, notes?: string) {
-    const res = await fetch(`${API_BASE}/payments/refund-coldbox`, {
-      method: 'POST',
-      headers: getHeaders(),
-      body: JSON.stringify({ orderId, notes })
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.error || 'Cold-box refund failed');
-    }
-    return res.json();
-  },
-
   async rescheduleOrder(orderId: string, deliverySlotId: string): Promise<{ success: boolean; order: Order }> {
     const res = await fetch(`${API_BASE}/orders/${encodeURIComponent(orderId)}/reschedule`, {
       method: 'POST',
@@ -483,53 +470,8 @@ export const api = {
     return res.json();
   },
 
-  async getMyCoolers(): Promise<{ coolers: Cooler[]; returns: CoolerReturn[] }> {
-    const res = await fetch(`${API_BASE}/coolers/my-coolers`, {
-      headers: getHeaders()
-    });
-    if (!res.ok) throw new Error('Failed to fetch personal cooler inventory');
-    return res.json();
-  },
-
-  async requestCoolerReturn(data: {
-    coolerId: string;
-    pickupSlot: string;
-    notes?: string;
-    address?: string;
-    refundPreference?: 'wallet' | 'upi';
-  }): Promise<CoolerReturn> {
-    const res = await fetch(`${API_BASE}/coolers/request-return`, {
-      method: 'POST',
-      headers: getHeaders(),
-      body: JSON.stringify(data)
-    });
-    if (!res.ok) {
-      const err = await res.json();
-      throw new Error(err.error || 'Failed to request cooler return');
-    }
-    return res.json();
-  },
-
-  async getReturns(): Promise<CoolerReturn[]> {
-    const res = await fetch(`${API_BASE}/returns`, {
-      headers: getHeaders()
-    });
-    if (!res.ok) throw new Error('Failed to fetch returns');
-    return res.json();
-  },
-
-  async updateReturnStatus(id: string, status: string, conditionNotes?: string, refundPreference?: 'wallet' | 'upi'): Promise<CoolerReturn> {
-    const res = await fetch(`${API_BASE}/returns/${id}/status`, {
-      method: 'PATCH',
-      headers: getHeaders(),
-      body: JSON.stringify({ status, conditionNotes, refundPreference })
-    });
-    if (!res.ok) throw new Error('Failed to update return status');
-    return res.json();
-  },
-
   // In-App Vault Wallet
-  async getWallet(): Promise<{ balance: number; depositBalance: number; transactions: WalletTransaction[]; upiId: string }> {
+  async getWallet(): Promise<{ balance: number; transactions: WalletTransaction[]; upiId: string }> {
     const res = await fetch(`${API_BASE}/wallet`, {
       headers: getHeaders()
     });
@@ -556,7 +498,7 @@ export const api = {
   },
 
   // Admin Fleet Controls
-  async createCooler(data: { id: string; qrCode?: string; model?: string; depositAmount?: number; assignedHub?: string }): Promise<Cooler> {
+  async createCooler(data: { id: string; qrCode?: string; model?: string; assignedHub?: string }): Promise<Cooler> {
     const res = await fetch(`${API_BASE}/coolers`, {
       method: 'POST',
       headers: getHeaders(),
@@ -597,19 +539,6 @@ export const api = {
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
       throw new Error(err.error || 'Failed to inspect cold box QR code');
-    }
-    return res.json();
-  },
-
-  async approveCoolerRefund(coolerId: string, data: { refundPreference?: 'wallet' | 'upi'; upiId?: string; inspectorNotes?: string }): Promise<any> {
-    const res = await fetch(`${API_BASE}/coolers/inspect/${encodeURIComponent(coolerId)}/approve-refund`, {
-      method: 'POST',
-      headers: getHeaders(),
-      body: JSON.stringify(data)
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.error || 'Failed to approve cooler refund');
     }
     return res.json();
   },
@@ -1127,7 +1056,7 @@ export const api = {
     });
     if (!res.ok) {
       const e = await res.json().catch(() => ({}));
-      throw new Error(e.error || 'Failed to run AI re-check');
+      throw new Error(e.error || 'Failed to run document re-check');
     }
     return res.json();
   },

@@ -10,7 +10,6 @@ interface OrderConfirmationModalProps {
   isOpen: boolean;
   onClose: () => void;
   onViewLiveTelemetry: () => void;
-  onNavigateToReturns?: () => void;
   onOpenCart?: () => void;
 }
 
@@ -19,7 +18,6 @@ export const OrderConfirmationModal: React.FC<OrderConfirmationModalProps> = ({
   isOpen,
   onClose,
   onViewLiveTelemetry,
-  onNavigateToReturns,
   onOpenCart
 }) => {
   const modalRef = useRef<HTMLDivElement>(null);

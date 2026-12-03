@@ -8,7 +8,6 @@ import {
   riderLifecycleSchema,
   partnerOrderStatusSchema,
   coolerActionSchema,
-  coolerInspectionDecisionSchema,
   validate
 } from './validators/schemas.js';
 import {
@@ -96,10 +95,6 @@ import {
   findCoolerById,
   createCooler,
   updateCooler,
-  findCoolerReturns,
-  findCoolerReturnById,
-  createCoolerReturn,
-  updateCoolerReturn,
   findContacts,
   createContact,
   findPayoutRequests,
@@ -380,12 +375,11 @@ app.get('/api/db/status', async (req, res) => {
       await connectMongoDB();
     } catch (e) {}
   }
-  const [products, orders, coolers, users, returns] = await Promise.all([
+  const [products, orders, coolers, users] = await Promise.all([
     findProducts(),
     findOrders(),
     findCoolers(),
-    findUsers(),
-    findCoolerReturns()
+    findUsers()
   ]);
   res.json({
     database: 'MongoDB',
@@ -395,26 +389,23 @@ app.get('/api/db/status', async (req, res) => {
       products: products.length,
       orders: orders.length,
       coolers: coolers.length,
-      users: users.length,
-      returns: returns.length
+      users: users.length
     }
   });
 });
 
 app.get('/api/stats', async (req, res) => {
-  const [products, orders, coolers, users, returns] = await Promise.all([
+  const [products, orders, coolers, users] = await Promise.all([
     findProducts(),
     findOrders(),
     findCoolers(),
-    findUsers(),
-    findCoolerReturns()
+    findUsers()
   ]);
   res.json({
     products: products.length,
     orders: orders.length,
     coolers: coolers.length,
-    users: users.length,
-    returns: returns.length
+    users: users.length
   });
 });
 
@@ -489,7 +480,6 @@ app.post('/api/auth/register', authLimiter, async (req, res) => {
       phone: typeof phone === 'string' && phone.trim() ? normalizePhone(phone) : '',
       city: typeof city === 'string' ? city : 'Bengaluru',
       address: typeof address === 'string' ? address : '1st Cross, Indiranagar, Bengaluru, Karnataka 560038',
-      depositBalance: 0,
       upiId: typeof upiId === 'string' ? upiId : '',
       createdAt: new Date().toISOString()
     };
@@ -825,7 +815,6 @@ app.post('/api/orders', authenticate, async (req, res) => {
     subtotal,
     discountAmount,
     shippingFee,
-    coolerDeposit,
     walletDeduction,
     netPayable
   } = pricing;
@@ -952,7 +941,6 @@ app.post('/api/orders', authenticate, async (req, res) => {
     subtotal,
     discountAmount,
     couponCode: couponCode || null,
-    coolerDeposit,
     shippingFee,
     tipAmount: pricing.tipAmount,
     walletDeduction,
@@ -971,7 +959,6 @@ app.post('/api/orders', authenticate, async (req, res) => {
     paymentStatus: netPayable === 0 ? 'PAID' : 'PENDING',
     coolerId: assignedCooler?.id || null,
     coolerModel: assignedCooler?.model || null,
-    coldBoxRefundStatus: 'NOT_REQUESTED',
     liveTemp: null,
     riderId: assignedRider?.riderId || null,
     riderFullName: assignedRider?.riderFullName || null,
@@ -1486,9 +1473,6 @@ app.patch('/api/rider/orders/:id/lifecycle', authenticate, requireRole('rider'),
     timestamps.arrivedAt = timestamps.arrivedAt || nowIso;
     statusLabel = 'Arrived at Customer Doorstep';
     targetOrderStatus = 'ARRIVED';
-  } else if (lifecycleStatus === 'COOLER_RETURNED') {
-    timestamps.coolerReturnedAt = timestamps.coolerReturnedAt || nowIso;
-    statusLabel = 'Cooler Returned';
   } else if (lifecycleStatus === 'RETURNED_TO_HUB') {
     timestamps.returnedToHubAt = nowIso;
     statusLabel = 'Returned to Hub (Customer Unreachable)';
@@ -1509,7 +1493,6 @@ app.patch('/api/rider/orders/:id/lifecycle', authenticate, requireRole('rider'),
 
   if (coolerReturned) {
     updates.coolerReturned = true;
-    timestamps.coolerReturnedAt = timestamps.coolerReturnedAt || nowIso;
   }
 
   if (lifecycleStatus === 'RETURNED_TO_HUB') {
@@ -1746,9 +1729,6 @@ app.post('/api/rider/cooler-check', authenticate, requireRole('rider'), requireA
     : (order?.liveTemp ?? null);
 
   const stage = isColdChainMaintained ? 'GOOD' : 'CRITICAL';
-  const refundApproved = isColdChainMaintained;
-  const actualDeposit = Number(order?.coolerDeposit || 0);
-  const refundAmount = refundApproved ? actualDeposit : 0;
 
   res.json({
     coolerId,
@@ -1757,13 +1737,11 @@ app.post('/api/rider/cooler-check', authenticate, requireRole('rider'), requireA
     isColdChainMaintained,
     finalTemp,
     outOfRangeCount: outOfRange.length,
-    refundApproved,
-    refundAmount,
-    message: refundApproved
-      ? (finalTemp !== null 
-          ? `Cold-chain maintained at ${finalTemp}°C. ₹${refundAmount} security deposit approved for instant refund.`
-          : `Temperature not recorded. ₹${refundAmount} security deposit approved for instant refund.`)
-      : `Temperature breach detected (${outOfRange.map(o => `${o.temp}°C at ${o.time}`).join(', ')}). Retained for hub audit.`
+    message: isColdChainMaintained
+      ? (finalTemp !== null
+          ? `Cold chain maintained at ${finalTemp}°C.`
+          : 'Cold chain maintained. Temperature not recorded.')
+      : `Cold chain breach detected during delivery (${outOfRange.map(o => `${o.temp}°C at ${o.time}`).join(', ')}). Retained for hub audit.`
   });
 });
 
@@ -2600,7 +2578,7 @@ app.get('/api/admin/users/:id/documents/:docId', authenticate, requireAdmin, asy
 // so the admin gets the result in the same request instead of having to poll or refresh.
 app.post('/api/admin/users/:id/documents/:docId/recheck', authenticate, requireAdmin, async (req, res) => {
   if (!isDocumentVerificationEnabled()) {
-    return res.status(409).json({ error: 'AI document verification is not configured (GEMINI_API_KEY missing).' });
+    return res.status(409).json({ error: 'Document checking is not configured yet.' });
   }
 
   const docs = await findUserDocuments({ userId: req.params.id, id: req.params.docId });
@@ -2766,7 +2744,7 @@ const handleOrderHandover = async (req, res) => {
   // Handover is allowed ONLY from OUT_FOR_DELIVERY or ARRIVED
   const currentLifecycle = normalizeLifecycle(order.lifecycleStatus || order.orderStatus || order.status);
   if (!['OUT_FOR_DELIVERY', 'ARRIVED'].includes(currentLifecycle)) {
-    if (['DELIVERED', 'COOLER_RETURNED', 'COMPLETED'].includes(currentLifecycle)) {
+    if (['DELIVERED', 'COMPLETED'].includes(currentLifecycle)) {
       return res.status(400).json({ 
         error: `Order has already been delivered and completed. Current status is '${currentLifecycle}'.` 
       });
@@ -2930,11 +2908,6 @@ const handleOrderHandover = async (req, res) => {
 
   const timestamps = { ...(order.lifecycleTimestamps || {}) };
   timestamps.deliveredAt = timestamps.deliveredAt || nowIso;
-  if (coolerReturned) {
-    timestamps.coolerReturnedAt = timestamps.coolerReturnedAt || nowIso;
-  }
-
-  const depositPaid = Number(order.coolerDeposit || 0);
 
   let handoverTemp = null;
   if (req.body.temp !== undefined || req.body.temperature !== undefined) {
@@ -2971,10 +2944,9 @@ const handleOrderHandover = async (req, res) => {
             $set: {
               status: 'Delivered',
               orderStatus: 'DELIVERED',
-              lifecycleStatus: coolerReturned ? 'COOLER_RETURNED' : 'DELIVERED',
+              lifecycleStatus: 'DELIVERED',
               lifecycleTimestamps: timestamps,
               coolerReturned: Boolean(coolerReturned),
-              coolerDepositRefunded: (depositPaid > 0 && !order.coolerDepositRefunded),
               podImage: podImage || order.podImage,
               handoverNotes: notes || order.handoverNotes,
               deliveredAt: nowIso,
@@ -3013,18 +2985,6 @@ const handleOrderHandover = async (req, res) => {
           );
         }
 
-        // Refund deposit if paid and cooler returned
-        if (depositPaid > 0 && coolerReturned && !claimed.coolerDepositRefunded && claimed.userId) {
-          await creditWallet({
-            userId: claimed.userId,
-            amount: depositPaid,
-            idempotencyKey: `refund_cooler_${claimed.id}`,
-            orderId: claimed.orderNumber || claimed.id,
-            title: 'Cold Box Deposit Refund',
-            description: `Doorstep cooler returned for Order #${claimed.orderNumber || claimed.id}`
-          }, { session });
-        }
-
         updatedOrder = claimed.toObject();
       });
     } catch (err) {
@@ -3037,10 +2997,9 @@ const handleOrderHandover = async (req, res) => {
     updatedOrder = await updateOrder(order.id, {
       status: 'Delivered',
       orderStatus: 'DELIVERED',
-      lifecycleStatus: coolerReturned ? 'COOLER_RETURNED' : 'DELIVERED',
+      lifecycleStatus: 'DELIVERED',
       lifecycleTimestamps: timestamps,
       coolerReturned: !!coolerReturned,
-      coolerDepositRefunded: depositPaid > 0,
       podImage: podImage || order.podImage,
       handoverNotes: notes || order.handoverNotes,
       deliveredAt: nowIso,
@@ -3113,6 +3072,10 @@ app.post('/api/rider/cash-deposit', authenticate, requireRole('rider'), requireA
 
 // Admin Cash Deposits Queue
 app.get('/api/admin/cash-deposits', authenticate, requireAdmin, async (req, res) => {
+  const isMongo = Boolean(mongoose.connection && mongoose.connection.readyState === 1);
+  if (!isMongo) {
+    return res.json([]);
+  }
   const { status } = req.query;
   const query = {};
   if (status) query.status = status;
@@ -3532,131 +3495,17 @@ app.get('/api/coolers', authenticate, async (req, res) => {
 
 app.get('/api/coolers/my-coolers', authenticate, async (req, res) => {
   const coolers = await findCoolers({ currentUserId: req.user.id });
-  const returns = await findCoolerReturns({ userId: req.user.id });
-  res.json({ coolers, returns });
-});
-
-app.post('/api/coolers/request-return', authenticate, async (req, res) => {
-  const { coolerId, pickupSlot, notes, address, upiId, refundPreference = 'wallet' } = req.body;
-  if (!coolerId) {
-    return res.status(400).json({ error: 'Please select a cooler box to return' });
-  }
-
-  const cooler = await findCoolerById(coolerId);
-  if (!cooler) {
-    return res.status(404).json({ error: 'Cooler box not found' });
-  }
-
-  if (cooler.currentUserId !== req.user.id && req.user.role !== 'admin') {
-    return res.status(403).json({ error: 'This cooler box is not tagged to your account' });
-  }
-
-  const refundMethodLabel = refundPreference === 'wallet'
-    ? 'BrisketBox Wallet (Instant Store Credit)'
-    : (upiId ? `Direct UPI / Bank (${upiId})` : (req.user.upiId ? `Direct UPI (${req.user.upiId})` : 'Direct Bank Transfer'));
-
-  const linkedOrder = cooler.currentOrderId ? await findOrderById(cooler.currentOrderId) : null;
-  const actualDeposit = Number(linkedOrder?.coolerDeposit ?? cooler.depositAmount ?? 0);
-
-  const returnRecord = {
-    id: `RET-${Math.floor(100 + Math.random() * 900)}`,
-    coolerId: cooler.id,
-    orderId: cooler.currentOrderId || 'N/A',
-    userId: req.user.id,
-    userName: req.user.name,
-    userPhone: req.user.phone ? normalizePhone(req.user.phone) : '',
-    userAddress: address || req.user.address,
-    status: 'pickup_requested',
-    requestDate: new Date().toISOString(),
-    scheduledPickupSlot: pickupSlot || 'Tomorrow Morning, 7:00 AM - 10:00 AM',
-    refundAmount: actualDeposit,
-    refundPreference: refundPreference || 'wallet',
-    refundMode: refundMethodLabel,
-    notes: notes || 'Rinsed with gel packs kept inside box for doorstep pickup.',
-    courierAssigned: 'Hub Return Partner Chetan'
-  };
-
-  await createCoolerReturn(returnRecord);
-  await updateCooler(cooler.id, {
-    status: 'return_requested'
-  });
-
-  res.status(201).json(returnRecord);
-});
-
-app.get('/api/returns', authenticate, async (req, res) => {
-  if (req.user.role === 'admin') {
-    return res.json(await findCoolerReturns());
-  }
-  const userReturns = await findCoolerReturns({ userId: req.user.id });
-  res.json(userReturns);
-});
-
-app.patch('/api/returns/:id/status', authenticate, requireAdmin, async (req, res) => {
-  const { status, conditionNotes, refundPreference } = req.body;
-  const returnItem = await findCoolerReturnById(req.params.id);
-  if (!returnItem) {
-    return res.status(404).json({ error: 'Return request not found' });
-  }
-
-  const resolvedPreference = refundPreference || returnItem.refundPreference || 'wallet';
-
-  const updatedReturn = await updateCoolerReturn(returnItem.id, {
-    status,
-    conditionNotes: conditionNotes || 'Box inspected: EPP walls intact, gel bricks sanitized.',
-    completedAt: status === 'refunded' ? new Date().toISOString() : returnItem.completedAt
-  });
-
-  if (status === 'refunded') {
-    const cooler = await findCoolerById(returnItem.coolerId);
-    if (cooler) {
-      await updateCooler(cooler.id, {
-        status: 'available',
-        currentOrderId: null,
-        currentUserId: null,
-        currentUserName: null,
-        cyclesUsed: (cooler.cyclesUsed || 0) + 1,
-        lastSanitizedDate: new Date().toISOString().split('T')[0]
-      });
-    }
-
-    const user = await findUserById(returnItem.userId);
-    if (user) {
-      const refundAmt = Number(returnItem.refundAmount) || 0;
-      if (refundAmt > 0 && resolvedPreference === 'wallet') {
-        try {
-          await creditWallet({
-            userId: user.id,
-            amount: refundAmt,
-            idempotencyKey: `return_refund_${returnItem.id}`,
-            title: 'Cooler Box Deposit Refund',
-            description: `insulated bag box #${returnItem.coolerId} returned & verified. Instant refund added to BrisketBox Wallet.`
-          });
-        } catch (wErr) {
-          console.warn('[Return Status] Wallet credit error:', wErr.message);
-        }
-      } else if (refundAmt > 0) {
-        await updateUser(user.id, {
-          depositBalance: Math.max(0, (user.depositBalance || 0) - refundAmt)
-        });
-      }
-    }
-  } else if (status === 'picked_up') {
-    await updateCooler(returnItem.coolerId, { status: 'sanitizing' });
-  }
-
-  res.json(updatedReturn);
+  res.json({ coolers });
 });
 
 // 1. Fleet-wide Cooler Health Overview
 app.get('/api/admin/coolers/health', authenticate, requireAdmin, async (req, res) => {
   try {
-    const [coolers, orders, coolerReturns] = await Promise.all([
+    const [coolers, orders] = await Promise.all([
       findCoolers(),
-      findOrders(),
-      findCoolerReturns()
+      findOrders()
     ]);
-    const overview = generateFleetHealthOverview({ coolers, orders, coolerReturns });
+    const overview = generateFleetHealthOverview({ coolers, orders });
     res.json({
       success: true,
       ...overview
@@ -3682,11 +3531,8 @@ const handleCoolerHealthDiagnostic = async (req, res) => {
       });
     }
 
-    const [orders, coolerReturns] = await Promise.all([
-      findOrders(),
-      findCoolerReturns()
-    ]);
-    const dbData = { coolers, orders, coolerReturns };
+    const orders = await findOrders();
+    const dbData = { coolers, orders };
     const tempCheck = getTemperatureCheck(cooler, dbData);
     const fleetDetails = getFleetDetails(cooler, dbData);
     const health = calculateHealthScore(cooler, tempCheck, fleetDetails);
@@ -3774,16 +3620,10 @@ app.get('/api/coolers/inspect/:coolerId', authenticate, requireAdmin, async (req
     return res.status(404).json({ error: `Cooler Box "${rawId}" not found in fleet directory.` });
   }
 
-  const [orders, returns] = await Promise.all([
-    findOrders(),
-    findCoolerReturns()
-  ]);
+  const orders = await findOrders();
 
   const order = (cooler.currentOrderId ? orders.find(o => o.id === cooler.currentOrderId) : null) ||
     orders.find(o => o.coolerId === cooler.id) || null;
-
-  const returnRecord = returns.find(r => r.coolerId === cooler.id && r.status !== 'refunded') ||
-    returns.find(r => r.coolerId === cooler.id) || null;
 
   const isDamagedBox = cooler.status === 'damaged' || cooler.status === 'maintenance';
   const liveTemp = order?.liveTemp !== undefined ? order.liveTemp : null;
@@ -3795,11 +3635,7 @@ app.get('/api/coolers/inspect/:coolerId', authenticate, requireAdmin, async (req
   const tatHours = Math.max(1, Math.round((now - dispatchDate) / (1000 * 60 * 60)));
   const tatStatus = tatHours <= 48 ? 'OPTIMAL_UNDER_48H' : (tatHours <= 72 ? 'STANDARD_WINDOW' : 'OVERDUE');
 
-  const isEligible = cooler.status === 'with_customer' || cooler.status === 'return_requested' || cooler.status === 'in_transit';
-  const linkedOrder = cooler.currentOrderId ? await findOrderById(cooler.currentOrderId) : null;
-  const refundAmount = Number(linkedOrder?.coolerDeposit ?? cooler.depositAmount ?? 0);
-
-  const dbData = { coolers, orders, coolerReturns: returns };
+  const dbData = { coolers, orders };
   const tempCheck = getTemperatureCheck({ ...cooler, status: isDamagedBox ? 'damaged' : cooler.status }, dbData);
   const fleetDetails = getFleetDetails({ ...cooler, status: isDamagedBox ? 'damaged' : cooler.status }, dbData);
   const health = calculateHealthScore({ ...cooler, status: isDamagedBox ? 'damaged' : cooler.status }, tempCheck, fleetDetails);
@@ -3821,16 +3657,6 @@ app.get('/api/coolers/inspect/:coolerId', authenticate, requireAdmin, async (req
       deliveryDate: order.createdAt,
       itemsSummary: (order.items || []).map(i => `${i.quantity || 1}x ${i.name || i.product?.name || 'Fresh Cut'}`).join(', ')
     } : null,
-    returnRecord: returnRecord ? {
-      id: returnRecord.id,
-      status: returnRecord.status,
-      requestDate: returnRecord.requestDate,
-      scheduledPickupSlot: returnRecord.scheduledPickupSlot,
-      refundPreference: returnRecord.refundPreference || 'wallet',
-      refundMode: returnRecord.refundMode,
-      upiId: returnRecord.upiId || null,
-      courierAssigned: returnRecord.courierAssigned
-    } : null,
     telemetry: {
       liveTemp,
       targetRange: 'Chilled',
@@ -3847,111 +3673,9 @@ app.get('/api/coolers/inspect/:coolerId', authenticate, requireAdmin, async (req
       maxHoldingHours: cooler.maxHoldingHours || 36,
       singleUsePlasticBoxesSaved: null
     },
-    refundAssessment: {
-      isEligible,
-      depositAmount: refundAmount,
-      reason: isEligible 
-        ? 'insulated bag deposit verified and approved for instant reversal.' 
-        : (cooler.status === 'available' ? 'Box already returned & deposit refunded.' : 'Box under sanitization.'),
-      recommendedAction: isDamagedBox 
-        ? 'APPROVE_REFUND_AND_REPAIR_BOX' 
-        : (isEligible ? 'APPROVE_INSTANT_REFUND' : 'BOX_READY_FOR_USE')
-    },
     tempCheck,
     fleetDetails,
     health
-  });
-});
-
-app.post('/api/coolers/inspect/:coolerId/approve-refund', authenticate, requireAdmin, validate(coolerInspectionDecisionSchema), async (req, res) => {
-  const rawId = (req.params.coolerId || '').trim();
-  const cleanId = rawId.replace(/^https?:\/\/[^\/]+\/(coolers\/)?/i, '').replace(/^BRISKETBOX-/i, '').replace(/^TV-/i, '');
-  
-  const coolers = await findCoolers();
-  let cooler = coolers.find(c => 
-    c.id.toLowerCase() === cleanId.toLowerCase() || 
-    c.id.toLowerCase() === rawId.toLowerCase() ||
-    (c.qrCode && c.qrCode.toLowerCase() === rawId.toLowerCase())
-  );
-
-  if (!cooler) {
-    return res.status(404).json({ error: 'Cooler box not found' });
-  }
-
-  const { refundPreference = 'wallet', upiId, inspectorNotes = 'QR Inward Inspection: EPP foam walls intact, gel bricks sanitized.' } = req.body;
-
-  const userId = cooler.currentUserId;
-  const user = userId ? await findUserById(userId) : null;
-  const linkedOrder = cooler.currentOrderId ? await findOrderById(cooler.currentOrderId) : null;
-  const refundAmt = Number(linkedOrder?.coolerDeposit ?? cooler.depositAmount ?? 0);
-
-  const returns = await findCoolerReturns();
-  let returnRecord = returns.find(r => r.coolerId === cooler.id && r.status !== 'refunded');
-
-  if (returnRecord) {
-    await updateCoolerReturn(returnRecord.id, {
-      status: 'refunded',
-      conditionNotes: inspectorNotes,
-      completedAt: new Date().toISOString(),
-      refundMode: refundPreference === 'wallet' ? 'BrisketBox Wallet (Instant Store Credit)' : `Direct UPI (${upiId || user?.upiId || ''})`
-    });
-  } else {
-    returnRecord = {
-      id: `RET-${Math.floor(100 + Math.random() * 900)}`,
-      coolerId: cooler.id,
-      orderId: cooler.currentOrderId || 'ORD-AUTO',
-      userId: userId || 'customer',
-      userName: cooler.currentUserName || user?.name || 'Valued Customer',
-      userPhone: user?.phone ? normalizePhone(user.phone) : '',
-      userAddress: user?.address || 'Customer Registered Address',
-      status: 'refunded',
-      requestDate: new Date().toISOString(),
-      completedAt: new Date().toISOString(),
-      refundAmount: refundAmt,
-      refundPreference,
-      refundMode: refundPreference === 'wallet' ? 'BrisketBox Wallet (Instant Store Credit)' : `Direct UPI (${upiId || user?.upiId || ''})`,
-      conditionNotes: inspectorNotes,
-      courierAssigned: 'Hub Inward Specialist'
-    };
-    await createCoolerReturn(returnRecord);
-  }
-
-  if (user) {
-    if (refundPreference === 'wallet') {
-      try {
-        await creditWallet({
-          userId: user.id,
-          amount: refundAmt,
-          idempotencyKey: `cooler_inspect_refund_${cooler.id}_${Date.now()}`,
-          title: 'Cooler Box Deposit Refund',
-          description: `insulated bag box #${cooler.id} QR inspected & verified. Instant refund added to BrisketBox Wallet.`
-        });
-      } catch (wErr) {
-        console.warn('[Cooler Refund] Wallet credit error:', wErr.message);
-      }
-    } else {
-      await updateUser(user.id, {
-        depositBalance: Math.max(0, (user.depositBalance || 0) - refundAmt)
-      });
-    }
-  }
-
-  const updatedCooler = await updateCooler(cooler.id, {
-    status: 'available',
-    currentOrderId: null,
-    currentUserId: null,
-    currentUserName: null,
-    cyclesUsed: (cooler.cyclesUsed || 0) + 1,
-    lastSanitizedDate: new Date().toISOString().split('T')[0]
-  });
-
-  res.json({
-    success: true,
-    message: `🎉 ₹${refundAmt} deposit refund approved and disbursed to ${refundPreference === 'wallet' ? 'BrisketBox Wallet' : 'UPI'}!`,
-    refundAmount: refundAmt,
-    refundMode: refundPreference === 'wallet' ? 'Wallet Credit' : 'Instant UPI Reversal',
-    cooler: updatedCooler,
-    returnRecord
   });
 });
 
@@ -3985,31 +3709,18 @@ app.post('/api/coolers/inspect/:coolerId/flag-damage', authenticate, requireAdmi
 });
 
 app.get('/api/admin/cooler-analytics', authenticate, requireAdmin, async (req, res) => {
-  const [coolers, returns, orders] = await Promise.all([
+  const [coolers, orders] = await Promise.all([
     findCoolers(),
-    findCoolerReturns(),
     findOrders()
   ]);
 
   const totalCoolers = coolers.length;
   const withCustomer = coolers.filter(c => c.status === 'with_customer').length;
+  // No separate customer return-for-refund flow exists anymore; the box always goes back with
+  // the rider at handover, so this status is no longer reachable and will always read 0.
   const returnRequested = coolers.filter(c => c.status === 'return_requested').length;
   const available = coolers.filter(c => c.status === 'available').length;
   const inMaintenance = coolers.filter(c => c.status === 'maintenance' || c.status === 'sanitizing').length;
-
-  const totalRefunded = returns.filter(r => r.status === 'refunded').reduce((sum, r) => sum + (Number(r.refundAmount) || 0), 0);
-  const totalHeld = coolers.filter(c => ['with_customer', 'return_requested'].includes(c.status)).reduce((sum, c) => sum + (Number(c.depositAmount) || 0), 0);
-  const totalDepositsCollected = totalRefunded + totalHeld;
-
-  const completedReturns = returns.filter(r => r.status === 'refunded' && r.completedAt && r.requestDate);
-  let avgTatHours = null;
-  if (completedReturns.length > 0) {
-    const totalReturnMs = completedReturns.reduce((acc, r) => acc + (new Date(r.completedAt) - new Date(r.requestDate)), 0);
-    avgTatHours = Number((totalReturnMs / (completedReturns.length * 1000 * 3600)).toFixed(1));
-  }
-  const recoveryRate = returns.length > 0
-    ? Math.round((returns.filter(r => r.status === 'refunded').length / returns.length) * 100)
-    : null;
 
   const ordersWithLogs = orders.filter(o => o.tempLog && o.tempLog.length > 0);
   const compliantOrders = ordersWithLogs.filter(o => o.tempLog.every(t => t.temp >= 0 && t.temp <= 4));
@@ -4025,15 +3736,7 @@ app.get('/api/admin/cooler-analytics', authenticate, requireAdmin, async (req, r
       withCustomerCount: withCustomer,
       returnRequestedCount: returnRequested,
       maintenanceCount: inMaintenance,
-      avgTatHours,
-      avgTatDays: avgTatHours ? `${(avgTatHours / 24).toFixed(1)} Days` : null,
-      boxRecoveryRate: recoveryRate !== null ? `${recoveryRate}%` : null,
-      coldChainComplianceRate: coldChainCompliance !== null ? `${coldChainCompliance}%` : null,
-      depositLedger: {
-        totalCollected: totalDepositsCollected,
-        totalRefunded: totalRefunded,
-        activeHeld: totalHeld
-      }
+      coldChainComplianceRate: coldChainCompliance !== null ? `${coldChainCompliance}%` : null
     }
   });
 });
@@ -4049,7 +3752,6 @@ app.get('/api/wallet', authenticate, async (req, res) => {
 
   res.json({
     balance: user.walletBalance || 0,
-    depositBalance: user.depositBalance || 0,
     transactions: user.walletTransactions || [],
     upiId: user.upiId || ''
   });
@@ -4060,10 +3762,9 @@ app.get('/api/wallet', authenticate, async (req, res) => {
 // ==========================================
 
 app.get('/api/admin/metrics', authenticate, requireAdmin, async (req, res) => {
-  const [orders, coolers, returns, products] = await Promise.all([
+  const [orders, coolers, products] = await Promise.all([
     findOrders(),
     findCoolers(),
-    findCoolerReturns(),
     findProducts()
   ]);
 
@@ -4071,7 +3772,6 @@ app.get('/api/admin/metrics', authenticate, requireAdmin, async (req, res) => {
   const activeOrders = orders.filter(o => o.status !== 'Delivered' && o.status !== 'Cancelled').length;
   const coolersInCustody = coolers.filter(c => c.status === 'with_customer' || c.status === 'in_transit').length;
   const totalCoolers = coolers.length;
-  const completedReturns = returns.filter(r => r.status === 'refunded').length;
 
   res.json({
     totalRevenue,
@@ -4080,10 +3780,7 @@ app.get('/api/admin/metrics', authenticate, requireAdmin, async (req, res) => {
     coolersInCustody,
     totalCoolersFleet: totalCoolers,
     availableCoolers: coolers.filter(c => c.status === 'available').length,
-    pendingReturns: returns.filter(r => r.status !== 'refunded').length,
-    completedReturns,
     // Real figures only; null when there is no data yet.
-    coolerReturnRate: returns.length > 0 ? Math.round((completedReturns / returns.length) * 100) : null,
     coldChainCompliance: (() => {
       const logged = orders.filter(o => Array.isArray(o.tempLog) && o.tempLog.length > 0);
       if (logged.length === 0) return null;
@@ -4146,12 +3843,12 @@ app.get('/api/admin/users', authenticate, requireAdmin, async (req, res) => {
 
 // Admin Fleet: Register New Cooler
 app.post('/api/coolers', authenticate, requireAdmin, async (req, res) => {
-  const { id, qrCode, model, depositAmount, assignedHub } = req.body;
+  const { id, qrCode, model, assignedHub } = req.body;
   if (!id) return res.status(400).json({ error: 'Cooler ID is required (e.g. BOX-BLR-109)' });
-  
+
   const existing = await findCoolerById(id);
   if (existing) return res.status(409).json({ error: 'Cooler ID already exists' });
-  
+
   const newCooler = {
     id,
     qrCode: qrCode || `BRISKETBOX-${id}`,
@@ -4162,7 +3859,6 @@ app.post('/api/coolers', authenticate, requireAdmin, async (req, res) => {
     currentUserName: null,
     cyclesUsed: 0,
     lastSanitizedDate: new Date().toISOString().split('T')[0],
-    depositAmount: Number(depositAmount) || 0,
     maxHoldingHours: 36,
     assignedHub: assignedHub || 'Bengaluru Central Hub Depot'
   };

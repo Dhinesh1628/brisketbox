@@ -114,8 +114,7 @@ export async function calculateOrderPricing({
     }
   }
 
-  // 2. Shipping & Deposit Fees
-  const COOLER_DEPOSIT = 0; // Deposit is ₹0 as verified across all portals
+  // 2. Shipping Fees
   const shippingFee = subtotal >= 499 ? 0 : 40;
   const MAX_TIP_INR = Number(process.env.MAX_TIP_INR) || 200;
   const rawTip = Number(tipAmount) || 0;
@@ -129,7 +128,7 @@ export async function calculateOrderPricing({
   const expressFee = isExpress ? Math.max(0, Math.round(Number(expressFeeConfig) || 0)) : 0;
 
   // 3. Gross Total before wallet deduction
-  const grossTotal = Math.max(0, subtotal - discountAmount + COOLER_DEPOSIT + shippingFee + tip + expressFee);
+  const grossTotal = Math.max(0, subtotal - discountAmount + shippingFee + tip + expressFee);
 
   // 4. Wallet Deduction Calculation
   let walletDeduction = 0;
@@ -148,7 +147,6 @@ export async function calculateOrderPricing({
     discountAmount,
     couponCode: appliedCoupon?.code || null,
     appliedCoupon,
-    coolerDeposit: COOLER_DEPOSIT,
     shippingFee,
     tipAmount: tip,
     deliveryType: isExpress ? 'express' : 'scheduled',

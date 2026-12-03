@@ -30,7 +30,6 @@ interface CartContextType {
   isCartOpen: boolean;
   setIsCartOpen: (open: boolean) => void;
   subtotal: number;
-  coolerDeposit: number;
   shippingFee: number;
   couponCode: string | null;
   couponDiscount: number;
@@ -185,12 +184,10 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return sum + price * item.quantity;
   }, 0);
   
-  // No cooler box deposit
-  const coolerDeposit = 0;
   // Free delivery threshold: ₹499 (Swiggy style)
   const shippingFee = items.length === 0 ? 0 : (subtotal >= 499 ? 0 : 40);
   const effectiveDiscount = Math.min(couponDiscount, subtotal);
-  const total = Math.max(0, subtotal - effectiveDiscount + coolerDeposit + shippingFee);
+  const total = Math.max(0, subtotal - effectiveDiscount + shippingFee);
   const totalItems = items.reduce((sum, item) => sum + item.quantity, 0);
 
   return (
@@ -204,7 +201,6 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
         isCartOpen,
         setIsCartOpen,
         subtotal,
-        coolerDeposit,
         shippingFee,
         couponCode,
         couponDiscount: effectiveDiscount,

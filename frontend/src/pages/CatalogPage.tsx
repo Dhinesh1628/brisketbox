@@ -15,7 +15,6 @@ interface CatalogPageProps {
   onSetSearchQuery?: (q: string) => void;
   onNavigateToProduct: (productId: string) => void;
   onNavigateHome: () => void;
-  onNavigateToReturns?: () => void;
 }
 
 const CATEGORIES = ['All', 'Chicken', 'Mutton', 'Seafood', 'Combos'];

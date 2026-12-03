@@ -17,7 +17,6 @@ const coolerSchema = new mongoose.Schema({
   currentUserName: { type: String, default: null },
   cyclesUsed: { type: Number, default: 0 },
   lastSanitizedDate: { type: String, default: () => new Date().toISOString().split('T')[0] },
-  depositAmount: { type: Number, default: 0 },
   maxHoldingHours: { type: Number, default: 48 },
   assignedHub: { type: String, default: 'Regional Hub Depot' },
   maintenanceReason: { type: String, default: '' }

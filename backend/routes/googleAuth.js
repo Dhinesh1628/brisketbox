@@ -100,7 +100,6 @@ export async function handleGoogleAuth(req, res, createToken) {
         phone: '',
         city: 'Bengaluru',
         address: '',
-        depositBalance: 0,
         upiId: '',
         createdAt: new Date().toISOString(),
         lastLogin: new Date().toISOString()
