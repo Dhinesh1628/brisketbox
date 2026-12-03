@@ -150,9 +150,10 @@ export const OrderTrackingPage: React.FC<OrderTrackingPageProps> = ({ onNavigate
 
   const getStageIndex = (order: Order): number => {
     const rawStatus = (order.orderStatus || order.status || '').toUpperCase().replace(/[\s-]/g, '_');
-    if (rawStatus === 'DELIVERED') return 5;
-    if (rawStatus === 'OUT_FOR_DELIVERY') return 4;
-    if (rawStatus === 'PACKED' || rawStatus === 'PACKED_IN_COLD_BOX') return 3;
+    if (rawStatus === 'DELIVERED' || rawStatus === 'COMPLETED') return 5;
+    // ARRIVED (rider at the door) used to fall through to stage 0 and show "Confirmed".
+    if (rawStatus === 'OUT_FOR_DELIVERY' || rawStatus === 'PICKED_UP' || rawStatus === 'ARRIVED') return 4;
+    if (rawStatus === 'PACKED' || rawStatus === 'PACKED_IN_COLD_BOX' || rawStatus === 'READY_FOR_PICKUP') return 3;
     if (rawStatus === 'QUALITY_CHECK') return 2;
     if (rawStatus === 'PREPARING' || rawStatus === 'PREPARING_YOUR_ORDER') return 1;
     return 0; // CONFIRMED or PENDING

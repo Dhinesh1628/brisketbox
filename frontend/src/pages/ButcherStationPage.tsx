@@ -583,13 +583,15 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
         declineReason === 'rush_hour' ? 'Orders May Not Be Ready on Time' :
         customDeclineText || 'Operational Reason';
 
-      const updated = await api.updatePartnerOrderStatus(declineOrderTarget.id, {
+      // The server hands a declined order to the next shop (it is not cancelled for the customer),
+      // so it simply leaves this shop's queue.
+      await api.updatePartnerOrderStatus(declineOrderTarget.id, {
         status: 'Cancelled by Store',
         lifecycleStatus: 'CANCELLED',
         declineReason: reasonLabel
       });
 
-      setOrders(prev => prev.map(o => o.id === updated.id ? updated : o));
+      setOrders(prev => prev.filter(o => o.id !== declineOrderTarget.id));
       showNotification(`Order #${declineOrderTarget.orderNumber || declineOrderTarget.id.slice(-6).toUpperCase()} Declined (${reasonLabel}).`);
       setDeclineOrderTarget(null);
     } catch (err: any) {

@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import express from 'express';
 import { processCustomerMessage } from '../services/aiChatbot.js';
+import { authenticateOptional } from '../services/auth.js';
 
 const router = express.Router();
 
@@ -106,14 +107,17 @@ router.post('/webhook/whatsapp', async (req, res) => {
  * Allows customers and team to message the BrisketBox Master Butcher Concierge
  * in the interactive web WhatsApp widget!
  */
-router.post('/chatbot/chat', async (req, res) => {
+router.post('/chatbot/chat', authenticateOptional, async (req, res) => {
   try {
-    const { message, phone, cartSummary } = req.body;
+    const { message, cartSummary } = req.body;
     if (!message || typeof message !== 'string') {
       return res.status(400).json({ error: 'Message text is required' });
     }
 
-    const botResponse = await processCustomerMessage(message, phone || '', cartSummary);
+    // "Where is my order" may only ever look up the signed-in customer's own orders. A phone number
+    // taken from the request body let anyone read another person's latest order status.
+    const ownPhone = req.user?.role === 'customer' ? (req.user.phone || '') : '';
+    const botResponse = await processCustomerMessage(message, ownPhone, cartSummary);
     res.json({
       success: true,
       timestamp: new Date().toISOString(),

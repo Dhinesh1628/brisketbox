@@ -8,6 +8,12 @@ import { creditWallet } from './walletService.js';
 import { releaseDeliverySlot } from './deliverySlotService.js';
 
 /**
+ * COD orders book their slot as confirmed at placement. Matches every spelling in use:
+ * 'Cash on Delivery (Pay at Doorstep)' from checkout, and 'cash' / 'cod' from POST /api/orders.
+ */
+const isCodMethod = (method) => /cash|\bcod\b/i.test(String(method || ''));
+
+/**
  * Unified order cancellation service.
  * Enforces role restrictions, valid state transitions, atomic stock restoration, and wallet refunds.
  *
@@ -68,7 +74,8 @@ export async function cancelOrder({ orderId, user, reason = 'Customer requested 
         const claimed = await Order.findOneAndUpdate(
           {
             _id: existing._id,
-            orderStatus: { $in: ['PLACED', 'CONFIRMED', 'PENDING_PAYMENT', 'CREATED', 'PENDING'] }
+            // PREPARING: the shop has accepted but not packed yet; the policy still allows cancelling.
+            orderStatus: { $in: ['PLACED', 'CONFIRMED', 'PREPARING', 'PENDING_PAYMENT', 'CREATED', 'PENDING'] }
           },
           {
             $set: {
@@ -166,7 +173,7 @@ export async function cancelOrder({ orderId, user, reason = 'Customer requested 
 
         // 5. Release Delivery Slot atomically and idempotently
         if (claimed.deliverySlotId && !claimed.slotReleased) {
-          const isConfirmed = claimed.paymentStatus === 'PAID' || (claimed.paymentMethod && claimed.paymentMethod.toLowerCase().includes('cash on delivery'));
+          const isConfirmed = claimed.paymentStatus === 'PAID' || isCodMethod(claimed.paymentMethod);
           await releaseDeliverySlot({
             slotId: claimed.deliverySlotId,
             orderId: claimed.orderNumber || claimed.id,
@@ -253,7 +260,7 @@ export async function cancelOrder({ orderId, user, reason = 'Customer requested 
   }
 
   if (order.deliverySlotId && !order.slotReleased) {
-    const isConfirmed = order.paymentStatus === 'PAID' || (order.paymentMethod && order.paymentMethod.toLowerCase().includes('cash on delivery'));
+    const isConfirmed = order.paymentStatus === 'PAID' || isCodMethod(order.paymentMethod);
     await releaseDeliverySlot({
       slotId: order.deliverySlotId,
       orderId: order.orderNumber || order.id,

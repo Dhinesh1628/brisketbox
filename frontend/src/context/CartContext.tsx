@@ -42,6 +42,15 @@ interface CartContextType {
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
+/** Same rule as the server's validateAndApplyCoupon (services/couponService.js). */
+function couponDiscountFor(coupon: ActiveCoupon, subtotal: number): number {
+  if (coupon.type === 'percentage') {
+    const calc = Math.round((subtotal * (coupon.discountPercent || 0)) / 100);
+    return Math.min(calc, coupon.maxDiscount || calc, subtotal);
+  }
+  return Math.min(coupon.discount || 0, subtotal);
+}
+
 export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { playPopSound } = useSound();
   const { showToast } = useToast();
@@ -56,7 +65,6 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const [isCartOpen, setIsCartOpen] = useState<boolean>(false);
   const [couponCode, setCouponCode] = useState<string | null>(null);
-  const [couponDiscount, setCouponDiscount] = useState<number>(0);
   const [activeCoupons, setActiveCoupons] = useState<ActiveCoupon[]>([]);
 
   useEffect(() => {
@@ -89,16 +97,8 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       };
     }
 
-    let disc = 0;
-    if (matched.type === 'percentage') {
-      const calc = Math.round((subtotal * (matched.discountPercent || 0)) / 100);
-      disc = Math.min(calc, matched.maxDiscount || calc, subtotal);
-    } else {
-      disc = Math.min(matched.discount || 0, subtotal);
-    }
-
+    const disc = couponDiscountFor(matched, subtotal);
     setCouponCode(matched.code);
-    setCouponDiscount(disc);
     const msg = `Discount of ₹${disc} applied with ${matched.code}!`;
     showToast(msg, 'success');
     return { success: true, message: msg };
@@ -106,7 +106,6 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const removeCoupon = () => {
     setCouponCode(null);
-    setCouponDiscount(0);
     showToast('Coupon removed', 'info');
   };
 
@@ -176,17 +175,28 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const clearCart = () => {
     setItems([]);
     setCouponCode(null);
-    setCouponDiscount(0);
   };
 
   const subtotal = items.reduce((sum, item) => {
     const price = typeof item.unitPrice === 'number' && item.unitPrice > 0 ? item.unitPrice : item.product.price;
     return sum + price * item.quantity;
   }, 0);
-  
+
+  // The discount follows the current cart (it used to be frozen at the moment the coupon was
+  // applied, so it went stale as items changed). A cart that drops below the coupon's minimum
+  // loses the coupon, since checkout would reject it.
+  const appliedCoupon = couponCode ? activeCoupons.find(c => c.code === couponCode) || null : null;
+  const qualifies = Boolean(appliedCoupon && subtotal >= (appliedCoupon.minOrderValue || 0));
+  useEffect(() => {
+    if (appliedCoupon && !qualifies && items.length > 0) {
+      setCouponCode(null);
+      showToast(`${appliedCoupon.code} removed: it needs a minimum order of ₹${appliedCoupon.minOrderValue}`, 'info');
+    }
+  }, [appliedCoupon, qualifies, items.length, showToast]);
+
   // Free delivery threshold: ₹499 (Swiggy style)
   const shippingFee = items.length === 0 ? 0 : (subtotal >= 499 ? 0 : 40);
-  const effectiveDiscount = Math.min(couponDiscount, subtotal);
+  const effectiveDiscount = appliedCoupon && qualifies ? couponDiscountFor(appliedCoupon, subtotal) : 0;
   const total = Math.max(0, subtotal - effectiveDiscount + shippingFee);
   const totalItems = items.reduce((sum, item) => sum + item.quantity, 0);
 

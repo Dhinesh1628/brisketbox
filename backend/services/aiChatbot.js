@@ -3,6 +3,8 @@ import { Product } from '../models/Product.js';
 import { Order } from '../models/Order.js';
 import { normalizePhone } from '../models/User.js';
 import { db } from '../db.js';
+import { COUPON_REGISTRY } from './couponService.js';
+import { calculateItemUnitPrice } from './pricingService.js';
 
 /**
  * Master Butcher & Culinary Concierge Engine
@@ -39,6 +41,13 @@ export async function processCustomerMessage(userMessage, userPhone = '', cartSu
   const fishTikka = getProd('prod_7');
   const feastBox = getProd('prod_8');
 
+  // Prices and pack sizes always come from the live catalog (never hard-coded), and a missing
+  // product never crashes a reply.
+  const nameOf = (p, fallback) => p?.name || fallback;
+  const rupees = (p) => (p && typeof p.price === 'number' ? `₹${p.price}` : '');
+  const priced = (p) => (p && typeof p.price === 'number' ? `₹${p.price} / ${p.unit || p.netWeight || '500g'}` : 'see app for price');
+  const withPrice = (label, p) => (rupees(p) ? `${label} (${rupees(p)})` : label);
+
   // =========================================================================
   // 0. DIRECT ACTION: VIEW / OPEN / CHECK CART & CHECKOUT
   // =========================================================================
@@ -59,7 +68,7 @@ export async function processCustomerMessage(userMessage, userPhone = '', cartSu
     if (cartSummary && cartSummary.items && cartSummary.items.length > 0) {
       const itemsList = cartSummary.items.map(i => `• ${i.qty}x *${i.name}* (${i.weight || '500g'}) — ₹${i.price * i.qty}`).join('\n');
       return {
-        reply: `🛒 *Here is what is currently in your BrisketBox Cart:*\n\n${itemsList}\n\n• *Subtotal:* ₹${cartSummary.subtotal}\n• *Total:* ₹${cartSummary.total || cartSummary.subtotal}\n${cartSummary.couponCode ? `• *Applied Deal:* ${cartSummary.couponCode} (20% OFF applied!)` : '• *Tip:* Type *"Apply 20% OFF"* to save 20% on your cart!'}\n\n⚡ *Express Dispatch:* Packed fresh for chilled doorstep delivery!\n\nI have unlocked the Cart Drawer for you below:`,
+        reply: `🛒 *Here is what is currently in your BrisketBox Cart:*\n\n${itemsList}\n\n• *Subtotal:* ₹${cartSummary.subtotal}\n• *Total:* ₹${cartSummary.total || cartSummary.subtotal}\n${cartSummary.couponCode ? `• *Applied Deal:* ${cartSummary.couponCode}` : '• *Tip:* Type *"Show deals"* to see today\'s coupons!'}\n\n⚡ *Express Dispatch:* Packed fresh for chilled doorstep delivery!\n\nI have unlocked the Cart Drawer for you below:`,
         action: {
           type: 'OPEN_CART'
         },
@@ -70,14 +79,14 @@ export async function processCustomerMessage(userMessage, userPhone = '', cartSu
           actionType: 'OPEN_CART'
         },
         suggestedReplies: [
-          cartSummary.couponCode ? "Proceed to Checkout" : "Apply 20% OFF Deal",
+          cartSummary.couponCode ? "Proceed to Checkout" : "Show today's deals",
           "Add 500g Surmai Steaks",
           "Delivery details"
         ]
       };
     } else {
       return {
-        reply: `🛒 *Your BrisketBox Cart is currently empty!*\n\nOur depot is stocked with fresh chicken, mutton and seafood.\n\nHere are the top picks you can add with 1 click:\n1. *${surmai?.name || 'Surmai Tawa Steaks'}* (₹799 / 500g)\n2. *${mutton?.name || 'Mutton Rogan Josh'}* (₹549 / 500g)\n3. *${prawns?.name || 'Jumbo Prawns'}* (₹449 / 500g)\n\nTell me what you'd like (e.g. *"Add 500g Surmai to my cart"*), or click below to view the catalog!`,
+        reply: `🛒 *Your BrisketBox Cart is currently empty!*\n\nOur depot is stocked with fresh chicken, mutton and seafood.\n\nHere are the top picks you can add with 1 click:\n1. *${nameOf(surmai, 'Surmai Steaks')}* (${priced(surmai)})\n2. *${nameOf(mutton, 'Mutton Curry Cut')}* (${priced(mutton)})\n3. *${nameOf(prawns, 'Jumbo Prawns')}* (${priced(prawns)})\n\nTell me what you'd like (e.g. *"Add 500g Surmai to my cart"*), or click below to view the catalog!`,
         action: {
           type: 'OPEN_CART'
         },
@@ -89,10 +98,10 @@ export async function processCustomerMessage(userMessage, userPhone = '', cartSu
         },
         products: [surmai, mutton, prawns].filter(Boolean),
         suggestedReplies: [
-          "Add Surmai Tawa Steaks (₹799)",
-          "Add Mutton Rogan Josh (₹549)",
-          "Add Jumbo Prawns (₹449)",
-          "Apply 20% OFF Deal"
+          withPrice("Add Surmai Steaks", surmai),
+          withPrice("Add Mutton Curry Cut", mutton),
+          withPrice("Add Jumbo Prawns", prawns),
+          "Show today's deals"
         ]
       };
     }
@@ -101,27 +110,48 @@ export async function processCustomerMessage(userMessage, userPhone = '', cartSu
   // =========================================================================
   // 1. DIRECT ACTION: APPLY COUPON / OFFERS
   // =========================================================================
-  if (lower.includes('apply coupon') || lower.includes('fresh20') || lower.includes('discount') || lower.includes('coupon') || lower.includes('offer') || lower.includes('deal')) {
+  if (lower.includes('apply coupon') || lower.includes('discount') || lower.includes('coupon') || lower.includes('offer') || lower.includes('deal')) {
+    // Only real, active coupons from the server registry: the checkout rejects any other code.
+    const now = new Date();
+    const coupons = Object.values(COUPON_REGISTRY)
+      .filter(c => c.isActive && (!c.validUntil || new Date(c.validUntil) > now));
+    const subtotal = Number(cartSummary?.subtotal) || 0;
+    const savingOn = (c) => (c.type === 'percentage'
+      ? Math.min(Math.round((subtotal * c.discountPercent) / 100), c.maxDiscount)
+      : Math.min(c.discount, subtotal));
+    // Best coupon this cart already qualifies for (per-customer limits are checked at checkout).
+    const best = coupons
+      .filter(c => subtotal > 0 && subtotal >= (c.minOrderValue || 0))
+      .sort((a, b) => savingOn(b) - savingOn(a))[0] || null;
+    const dealLines = coupons.map(c => `• *${c.code}*: ${c.description}`).join('\n');
+    const suggestedReplies = [
+      withPrice("Add Surmai Steaks", surmai),
+      withPrice("Add Mutton Curry Cut", mutton),
+      withPrice("Add Jumbo Prawns", prawns),
+      "View my Cart"
+    ];
+
+    if (!best) {
+      return {
+        reply: `🎟️ *Today's deals:*\n\n${dealLines || 'No coupons are running right now.'}\n\n${subtotal > 0 ? 'Your cart does not reach the minimum order for these yet. Add a little more and ask me again!' : 'Add some cuts to your cart and I can apply the best one for you.'}`,
+        suggestedReplies
+      };
+    }
+
     return {
-      reply: `🎉 *Deal Applied: 20% OFF with code FRESH20!*\n\n• *Discount:* 20% OFF on all fresh cuts\n• *Minimum Order:* ₹299\n• *Free Cold-Chain Delivery:* Automatically unlocked on orders above ₹499\n\nI have attached the coupon to your session. Ready to add your favorite cuts?`,
+      reply: `🎉 *Best deal for your cart: ${best.code}*\n\n• ${best.description}\n• *You save:* about ₹${savingOn(best)} on this cart\n\nOther deals:\n${dealLines}\n\nTap below to apply it. The final discount is confirmed at checkout.`,
       action: {
         type: 'APPLY_COUPON',
-        code: 'FRESH20',
-        discountPercent: 20
+        code: best.code
       },
       actionCard: {
-        title: 'Apply 20% OFF (FRESH20)',
-        subtitle: 'Valid on entire fresh catalog today',
+        title: `Apply ${best.code}`,
+        subtitle: best.description,
         buttonText: 'Apply Coupon to Cart',
         actionType: 'APPLY_COUPON',
-        code: 'FRESH20'
+        code: best.code
       },
-      suggestedReplies: [
-        "Add Surmai Tawa Steaks",
-        "Add Mutton Rogan Josh",
-        "Add Butter Garlic Prawns",
-        "View my Cart"
-      ]
+      suggestedReplies
     };
   }
 
@@ -159,26 +189,26 @@ export async function processCustomerMessage(userMessage, userPhone = '', cartSu
 
     if (targetProd) {
       return {
-        reply: `🛒 *Added to your BrisketBox Cart!* \n\n• *Item:* ${targetProd.name}\n• *Pack Size:* ${weight}\n• *Price:* ₹${weight === '1kg' ? targetProd.price * 2 - 50 : targetProd.price}\n• *Packaging:* Fresh cuts packed chilled with ice packs.\n\nDoorstep delivery in insulated packaging!`,
+        reply: `🛒 *Added to your BrisketBox Cart!* \n\n• *Item:* ${targetProd.name}\n• *Pack Size:* ${weight}\n• *Price:* ₹${calculateItemUnitPrice(targetProd, weight)}\n• *Packaging:* Fresh cuts packed chilled with ice packs.\n\nDoorstep delivery in insulated packaging!`,
         action: {
           type: 'ADD_TO_CART',
           productId: targetProd.id,
           productName: targetProd.name,
           quantity: qty,
           selectedWeight: weight,
-          price: targetProd.price
+          price: calculateItemUnitPrice(targetProd, weight)
         },
         actionCard: {
           title: `View Cart & Checkout (${targetProd.name})`,
-          subtitle: `₹${targetProd.price} • Doorstep delivery`,
+          subtitle: `₹${calculateItemUnitPrice(targetProd, weight)} • Doorstep delivery`,
           buttonText: 'Open Cart & Proceed',
           actionType: 'OPEN_CART'
         },
-        products: [targetProd],
+        products: [targetProd].filter(Boolean),
         suggestedReplies: [
-          "Apply 20% OFF Deal",
+          "Show today's deals",
           "Add Mutton Rogan Josh",
-          "How to get ₹250 box refund?",
+          "How is my order packed?",
           "Checkout Now"
         ]
       };
@@ -201,9 +231,9 @@ export async function processCustomerMessage(userMessage, userPhone = '', cartSu
           difficulty: 'Easy',
           servings: 'Serves 3-4'
         },
-        products: [surmai],
+        products: [surmai].filter(Boolean),
         suggestedReplies: [
-          "Add Surmai Steaks to Cart (₹799)",
+          withPrice("Add Surmai Steaks to Cart", surmai),
           "Rechado Pomfret Recipe",
           "Butter Garlic Prawns Recipe"
         ]
@@ -221,9 +251,9 @@ export async function processCustomerMessage(userMessage, userPhone = '', cartSu
           difficulty: 'Medium',
           servings: 'Serves 4'
         },
-        products: [mutton],
+        products: [mutton].filter(Boolean),
         suggestedReplies: [
-          "Add Mutton Rogan Josh Cut (₹549)",
+          withPrice("Add Mutton Curry Cut", mutton),
           "Nati Koli Pepper Roast Recipe",
           "Portions for 6 people?"
         ]
@@ -241,11 +271,11 @@ export async function processCustomerMessage(userMessage, userPhone = '', cartSu
           difficulty: 'Easy',
           servings: 'Serves 2-3'
         },
-        products: [prawns],
+        products: [prawns].filter(Boolean),
         suggestedReplies: [
-          "Add Jumbo Prawns (₹449)",
+          withPrice("Add Jumbo Prawns", prawns),
           "Surmai Tawa Fry Recipe",
-          "How to get ₹250 box refund?"
+          "How is my order packed?"
         ]
       };
     }
@@ -261,9 +291,9 @@ export async function processCustomerMessage(userMessage, userPhone = '', cartSu
           difficulty: 'Medium',
           servings: 'Serves 3-4'
         },
-        products: [natiKoli],
+        products: [natiKoli].filter(Boolean),
         suggestedReplies: [
-          "Add Nati Koli Cut (₹389)",
+          withPrice("Add Country Chicken Cut", natiKoli),
           "Add Chicken Breast Fillets",
           "Mutton Rogan Josh Recipe"
         ]
@@ -293,15 +323,15 @@ export async function processCustomerMessage(userMessage, userPhone = '', cartSu
         buttonText: 'Add Party Box to Cart',
         actionType: 'ADD_TO_CART',
         productId: 'prod_8',
-        productName: 'Grand Coastal Feast Box',
-        price: 1299
+        productName: nameOf(feastBox, 'Grand Coastal Feast Box'),
+        price: feastBox?.price ?? null
       },
-      products: [mutton, surmai, prawns],
+      products: [feastBox, mutton, surmai, prawns].filter(Boolean),
       suggestedReplies: [
         "Add 1kg Mutton Rogan Josh",
         "Add 500g Surmai Steaks",
         "Add 500g Jumbo Prawns",
-        "Apply 20% OFF Deal"
+        "Show today's deals"
       ]
     };
   }
@@ -328,7 +358,7 @@ export async function processCustomerMessage(userMessage, userPhone = '', cartSu
       suggestedReplies: [
         "View fish cuts",
         "View mutton cuts",
-        "Apply 20% OFF Deal"
+        "Show today's deals"
       ]
     };
   }
@@ -337,13 +367,13 @@ export async function processCustomerMessage(userMessage, userPhone = '', cartSu
   // =========================================================================
   if (lower.includes('surmai') || lower.includes('seer') || lower.includes('fish') || lower.includes('pomfret') || lower.includes('prawn') || lower.includes('tikka') || lower.includes('machli')) {
     return {
-      reply: `🐟 *Seafood Selection:*\n\n1. *${surmai.name}* (₹799 / 500g)\n   • *Cut:* Center-cut round steaks.\n   • *Best For:* Rava Tawa Fry or Fish Curry.\n\n2. *${pomfret.name}* (₹689 / 400g)\n   • *Cut:* Cleaned whole pomfret.\n   • *Best For:* Stuffed pan fry or curry.\n\n3. *${prawns.name}* (₹449 / 500g)\n   • *Cut:* Cleaned and deveined with tails on.\n   • *Best For:* Garlic Butter Prawns or Prawn Curry.\n\n4. *${fishTikka.name}* (₹349 / 350g)\n   • *Cut:* Boneless fish cubes spiced for pan-frying.\n   • *Best For:* Pan fry or grill.\n\nFresh cuts, portioned and packed chilled for delivery.`,
-      products: [surmai, pomfret, prawns, fishTikka],
+      reply: `🐟 *Seafood Selection:*\n\n1. *${nameOf(surmai, 'Surmai Steaks')}* (${priced(surmai)})\n   • *Cut:* Center-cut round steaks.\n   • *Best For:* Rava Tawa Fry or Fish Curry.\n\n2. *${nameOf(pomfret, 'White Pomfret')}* (${priced(pomfret)})\n   • *Cut:* Cleaned whole pomfret.\n   • *Best For:* Stuffed pan fry or curry.\n\n3. *${nameOf(prawns, 'Jumbo Prawns')}* (${priced(prawns)})\n   • *Cut:* Cleaned and deveined with tails on.\n   • *Best For:* Garlic Butter Prawns or Prawn Curry.\n\n4. *${nameOf(fishTikka, 'Fish Tikka')}* (${priced(fishTikka)})\n   • *Cut:* Boneless fish cubes spiced for pan-frying.\n   • *Best For:* Pan fry or grill.\n\nFresh cuts, portioned and packed chilled for delivery.`,
+      products: [surmai, pomfret, prawns, fishTikka].filter(Boolean),
       suggestedReplies: [
-        "Add Surmai Tawa Steaks (₹799)",
-        "Add Butter Garlic Prawns (₹449)",
+        withPrice("Add Surmai Steaks", surmai),
+        withPrice("Add Jumbo Prawns", prawns),
         "Surmai Tawa Fry Recipe",
-        "Apply 20% OFF Deal"
+        "Show today's deals"
       ]
     };
   }
@@ -353,13 +383,13 @@ export async function processCustomerMessage(userMessage, userPhone = '', cartSu
   // =========================================================================
   if (lower.includes('mutton') || lower.includes('goat') || lower.includes('gosht') || lower.includes('lamb') || lower.includes('biryani')) {
     return {
-      reply: `🥩 *Tender Goat (Mutton) Cuts:*\n\n• *Product:* ${mutton.name} (₹549 / 500g)\n• *Cut Specification:* Bone-in curry and biryani cuts including shoulder chunks, ribs, and marrow bones.\n• *Cleaning:* Cleaned and portioned cuts, packed chilled for delivery.\n• *Cooking Time:* Cooks tender in pressure cooker or slow-simmered in a pot.\n\nIdeal for Rogan Josh or Dum Biryani!`,
-      products: [mutton],
+      reply: `🥩 *Tender Goat (Mutton) Cuts:*\n\n• *Product:* ${nameOf(mutton, 'Mutton Curry Cut')} (${priced(mutton)})\n• *Cut Specification:* Bone-in curry and biryani cuts including shoulder chunks, ribs, and marrow bones.\n• *Cleaning:* Cleaned and portioned cuts, packed chilled for delivery.\n• *Cooking Time:* Cooks tender in pressure cooker or slow-simmered in a pot.\n\nIdeal for Rogan Josh or Dum Biryani!`,
+      products: [mutton].filter(Boolean),
       suggestedReplies: [
-        "Add Mutton Rogan Josh (₹549)",
+        withPrice("Add Mutton Curry Cut", mutton),
         "Mutton Rogan Josh Recipe",
         "Portion for 4 people?",
-        "Apply 20% OFF Deal"
+        "Show today's deals"
       ]
     };
   }
@@ -369,13 +399,13 @@ export async function processCustomerMessage(userMessage, userPhone = '', cartSu
   // =========================================================================
   if (lower.includes('chicken') || lower.includes('murga') || lower.includes('nati koli') || lower.includes('breast')) {
     return {
-      reply: `🍗 *Fresh Chicken Cuts:*\n\n1. *${chickenBreast.name}* (₹299 / 500g)\n   • *Cut:* Boneless breast fillets.\n   • *Best For:* Grilling, pan-searing, and curries.\n\n2. *${natiKoli.name}* (₹389 / 500g)\n   • *Cut:* Country chicken bone-in curry cuts.\n   • *Flavor Profile:* Firm muscle texture with deep flavor.\n   • *Best For:* Pepper Roast or country chicken curry.\n\nFresh cuts portioned and delivered chilled.`,
-      products: [chickenBreast, natiKoli],
+      reply: `🍗 *Fresh Chicken Cuts:*\n\n1. *${nameOf(chickenBreast, 'Chicken Breast')}* (${priced(chickenBreast)})\n   • *Cut:* Boneless breast fillets.\n   • *Best For:* Grilling, pan-searing, and curries.\n\n2. *${nameOf(natiKoli, 'Country Chicken')}* (${priced(natiKoli)})\n   • *Cut:* Country chicken bone-in curry cuts.\n   • *Flavor Profile:* Firm muscle texture with deep flavor.\n   • *Best For:* Pepper Roast or country chicken curry.\n\nFresh cuts portioned and delivered chilled.`,
+      products: [chickenBreast, natiKoli].filter(Boolean),
       suggestedReplies: [
-        "Add Chicken Breast (₹299)",
-        "Add Country Nati Koli (₹389)",
+        withPrice("Add Chicken Breast", chickenBreast),
+        withPrice("Add Country Chicken", natiKoli),
         "Nati Koli Pepper Roast Recipe",
-        "Apply 20% OFF Deal"
+        "Show today's deals"
       ]
     };
   }
@@ -397,7 +427,7 @@ export async function processCustomerMessage(userMessage, userPhone = '', cartSu
         reply: `🛵 *Order Tracking:*\n\nI couldn't find an order linked to this number yet. Once you place an order, message me again and I'll pull up its live tracking status.`,
         suggestedReplies: [
           "Check today's specials",
-          "Apply 20% OFF Deal"
+          "Show today's deals"
         ]
       };
     }
@@ -416,7 +446,7 @@ export async function processCustomerMessage(userMessage, userPhone = '', cartSu
       suggestedReplies: [
         "Order delivery details",
         "Check today's specials",
-        "Apply 20% OFF Deal"
+        "Show today's deals"
       ]
     };
   }
@@ -430,7 +460,7 @@ export async function processCustomerMessage(userMessage, userPhone = '', cartSu
       "Mutton Rogan Josh",
       "Jumbo Prawns",
       "Dinner for 4 people?",
-      "Apply 20% OFF Deal"
+      "Show today's deals"
     ]
   };
 }

@@ -112,6 +112,8 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
 
   // Rider Dashboard State
   const [orders, setOrders] = useState<Order[]>([]);
+  const ordersRef = useRef<Order[]>([]);
+  ordersRef.current = orders;
   const [loading, setLoading] = useState(true);
   const [currentScreen, setCurrentScreen] = useState<'runs' | 'returns' | 'map' | 'earnings'>('runs');
   const [isOnline, setIsOnline] = useState(true);
@@ -167,6 +169,11 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
   const [activeOffer, setActiveOffer] = useState<Order | null>(null);
   const [offerCountdown, setOfferCountdown] = useState<number>(30);
   const processedOfferIdsRef = useRef<Set<string>>(new Set());
+  // loadOrders runs from a polling interval created once per login, so it must read the latest
+  // orders / offer through refs. Reading the state directly saw the values from login time:
+  // the "new order" chime never played, and every poll reset a showing offer's 30s countdown.
+  const activeOfferRef = useRef<Order | null>(null);
+  activeOfferRef.current = activeOffer;
 
   // Customer Unreachable Protocol State
   const [unreachableModalOpen, setUnreachableModalOpen] = useState(false);
@@ -378,9 +385,11 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
         setCashInHand(me.cashInHand);
       }
       if (Array.isArray(data)) {
-        if (data.length > orders.length && orders.length > 0) {
+        const previous = ordersRef.current;
+        if (data.length > previous.length && previous.length > 0) {
           playOrderChime();
         }
+        ordersRef.current = data;
         setOrders(data);
 
         // Detect new incoming order offer for Swiggy/Zomato style offer card
@@ -389,7 +398,8 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
           !processedOfferIdsRef.current.has(o.id) && 
           ['CONFIRMED', 'PREPARING', 'QUALITY_CHECK', 'PACKED', 'READY_FOR_PICKUP'].includes(String(o.orderStatus || o.lifecycleStatus || '').toUpperCase())
         );
-        if (pendingOffer && !activeOffer) {
+        if (pendingOffer && !activeOfferRef.current) {
+          activeOfferRef.current = pendingOffer;
           setActiveOffer(pendingOffer);
           setOfferCountdown(30);
         }
@@ -451,15 +461,10 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
       }
     }, 2500);
 
+    // Only counts down; the timeout itself is handled by the effect below (a state updater
+    // must not send requests: React may run it twice).
     const countdownTimer = setInterval(() => {
-      setOfferCountdown(prev => {
-        if (prev <= 1) {
-          clearInterval(countdownTimer);
-          handleRejectOffer(activeOffer.id, 'Timeout (30s elapsed)');
-          return 0;
-        }
-        return prev - 1;
-      });
+      setOfferCountdown(prev => Math.max(0, prev - 1));
     }, 1000);
 
     return () => {
@@ -472,6 +477,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
     try {
       await api.acceptRiderOrder(orderId);
       processedOfferIdsRef.current.add(orderId);
+      activeOfferRef.current = null;
       setActiveOffer(null);
       showNotification('✓ Order offer accepted! Proceed to shop for pickup.');
       loadOrders();
@@ -483,14 +489,26 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
   const handleRejectOffer = async (orderId: string, reason = 'Declined by rider') => {
     try {
       await api.rejectRiderOrder(orderId, reason);
-      processedOfferIdsRef.current.add(orderId);
-      setActiveOffer(null);
       showNotification('Order offer rejected and returned to dispatch queue.');
-      loadOrders();
     } catch (err: any) {
       showNotification(err.message || 'Failed to reject offer');
+    } finally {
+      // Close the offer either way, so a failed reject (e.g. the run was already reassigned)
+      // cannot leave the alarm ringing; the order list below shows the real state.
+      processedOfferIdsRef.current.add(orderId);
+      activeOfferRef.current = null;
+      setActiveOffer(null);
+      loadOrders();
     }
   };
+
+  // Offer timed out without an answer: decline it so the run goes to the next rider.
+  useEffect(() => {
+    if (activeOffer && offerCountdown === 0) {
+      handleRejectOffer(activeOffer.id, 'Timeout (30s elapsed)');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [offerCountdown, activeOffer]);
 
   // Customer Unreachable 10-Minute Countdown
   useEffect(() => {
@@ -539,8 +557,6 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
   // Refs so the GPS watcher and upload timer are NOT torn down on every location update.
   const lastFixTimeRef = useRef<number | null>(null);
   const realCoordsRef = useRef<{ lat: number; lng: number } | null>(null); // null until a real fix arrives
-  const selectedOrderIdRef = useRef<string | null>(null);
-  selectedOrderIdRef.current = selectedOrder?.id ?? null;
   const isRiderOrAdmin = user?.role === 'rider' || user?.role === 'admin';
   // Called from the Retry tap so iOS sees the location request inside a user gesture.
   const requestFixNowRef = useRef<(() => void) | null>(null);
@@ -616,9 +632,10 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
     const ping = setInterval(() => {
       const coords = realCoordsRef.current;
       if (!coords) return;
+      // PATCH /rider/location also stamps the position on every active order of this rider, which
+      // is what the customer's live map reads. (A second per-order ping used to go to
+      // /orders/:id/status and was rejected every time.)
       api.updateRiderOnlineLocation(coords).catch(() => {});
-      const orderId = selectedOrderIdRef.current;
-      if (orderId) api.updateRiderLocation(orderId, coords).catch(() => {});
     }, 10000);
 
     return () => {

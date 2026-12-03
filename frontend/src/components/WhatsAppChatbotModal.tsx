@@ -120,11 +120,11 @@ export const WhatsAppChatbotModal: React.FC<WhatsAppChatbotModalProps> = ({
         showToast(toast);
         return `Added ${prod.name} (${action.selectedWeight || '500g'}) to your cart`;
       }
-    } else if (action.type === 'APPLY_COUPON') {
-      applyCoupon(action.code || 'FRESH20');
-      const toast = `Applied 20% OFF Deal (${action.code || 'FRESH20'})!`;
-      showToast(toast);
-      return `Coupon ${action.code || 'FRESH20'} applied (20% OFF)`;
+    } else if (action.type === 'APPLY_COUPON' && action.code) {
+      // Report what really happened: the cart rejects codes that are unknown or below minimum.
+      const result = applyCoupon(action.code);
+      showToast(result.message);
+      return result.success ? `Coupon ${action.code} applied` : null;
     } else if (action.type === 'OPEN_CART') {
       // Keep chat modal open so customer can read the full cart breakdown; ActionCard opens drawer on tap
       return `Cart reviewed`;
@@ -158,11 +158,11 @@ export const WhatsAppChatbotModal: React.FC<WhatsAppChatbotModalProps> = ({
     } else if (card.actionType === 'OPEN_RETURNS') {
       if (onNavigateTab) onNavigateTab('catalog');
       onClose();
-    } else if (card.actionType === 'APPLY_COUPON') {
-      applyCoupon(card.code || 'FRESH20');
-      showToast(`Applied 20% OFF Deal (${card.code || 'FRESH20'})!`);
+    } else if (card.actionType === 'APPLY_COUPON' && card.code) {
+      showToast(applyCoupon(card.code).message);
     } else if (card.actionType === 'ADD_TO_CART') {
-      const prod = products?.find(p => p.id === card.productId) || products?.[0];
+      // Never fall back to a different product: the card's price belongs to card.productId.
+      const prod = card.productId ? products?.find(p => p.id === card.productId) : products?.[0];
       if (prod) {
         addItem(prod, 1, prod.cutStyle || 'Master Butcher Cut', '500g', card.price || prod.price, prod.mrp);
         showToast(`Added ${prod.name} to cart`);
@@ -199,10 +199,12 @@ export const WhatsAppChatbotModal: React.FC<WhatsAppChatbotModalProps> = ({
         couponCode
       };
 
+      // Order lookups use the signed-in customer's own phone on the server, never a number sent here.
+      const token = localStorage.getItem('brisketbox_token') || localStorage.getItem('frost_token');
       const response = await fetch('/api/whatsapp/chatbot/chat', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: text, phone: whatsappNumber, cartSummary })
+        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify({ message: text, cartSummary })
       });
 
       const data = await response.json();

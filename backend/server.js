@@ -52,6 +52,7 @@ import analyticsRouter from './routes/analytics.js';
 import couponsRouter from './routes/coupons.js';
 import deliveryRouter from './routes/delivery.js';
 import { handleGoogleAuth } from './routes/googleAuth.js';
+import { catchAsyncErrors } from './services/asyncErrors.js';
 import crypto from 'crypto';
 import { calculateOrderPricing } from './services/pricingService.js';
 import { recordCouponUsage } from './services/couponService.js';
@@ -110,7 +111,7 @@ const __dirname = path.dirname(__filename);
 
 validateProductionEnv();
 
-const app = express();
+const app = catchAsyncErrors(express());
 const PORT = process.env.PORT || 5000;
 const RIDER_PAY_PER_DELIVERY = 50; // keep in sync with frontend/src/config/support.ts
 const PARTNER_PAYOUT_SHARE = 0.85; // shop's share of order value; keep in sync with ButcherStationPage
@@ -462,6 +463,9 @@ app.post('/api/auth/register', authLimiter, async (req, res) => {
     if (!name || !email || !password || typeof email !== 'string' || typeof password !== 'string') {
       return res.status(400).json({ error: 'Valid name, email, and password are required' });
     }
+    if (password.length < MIN_PASSWORD_LENGTH) {
+      return res.status(400).json({ error: `Your password must be at least ${MIN_PASSWORD_LENGTH} characters.` });
+    }
 
     const cleanEmail = email.trim().toLowerCase();
     const existing = await findUser({ email: cleanEmail });
@@ -631,12 +635,12 @@ app.post('/api/auth/login', authLimiter, async (req, res) => {
     const cleanPhone = input.replace(/[^0-9]/g, '');
     let user = await findUser({ email: input });
     if (!user && cleanPhone.length >= 10) {
-      const users = await findUsers();
-      user = users.find(u => {
-        if (!u.phone) return false;
-        const uPhoneClean = String(u.phone).replace(/[^0-9]/g, '');
-        return uPhoneClean.endsWith(cleanPhone) || cleanPhone.endsWith(uPhoneClean);
-      });
+      // Compare the last 10 digits exactly (so "+91 98765 43210" and "9876543210" match, but a short
+      // stored number can never match someone else's). One number may hold several accounts
+      // (e.g. customer and rider): sign in to the one whose password matches.
+      const last10 = cleanPhone.slice(-10);
+      const matches = (await findUsers()).filter(u => u.phone && String(u.phone).replace(/[^0-9]/g, '').slice(-10) === last10);
+      user = matches.find(u => u.password && bcrypt.compareSync(password, u.password)) || matches[0] || null;
     }
 
     const isPwMatch = Boolean(user && user.password && bcrypt.compareSync(password, user.password));
@@ -1134,6 +1138,9 @@ app.post('/api/rider/register', authLimiter, async (req, res) => {
     if (!name || !email || !password || !phone || typeof email !== 'string' || typeof password !== 'string') {
       return res.status(400).json({ error: 'Valid name, email, phone, and password strings are required for rider onboarding' });
     }
+    if (password.length < MIN_PASSWORD_LENGTH) {
+      return res.status(400).json({ error: `Your password must be at least ${MIN_PASSWORD_LENGTH} characters.` });
+    }
     for (const [field, value] of [['licenseDocImage', licenseDocImage], ['rcDocImage', rcDocImage], ['selfieImage', selfieImage]]) {
       if (value !== undefined && value !== null && value !== '' && !isValidDocumentDataUri(value)) {
         return res.status(400).json({ error: `${field} must be a base64 image or PDF data URI` });
@@ -1355,7 +1362,7 @@ app.patch('/api/rider/status', authenticate, requireRole('rider'), requireApprov
   // Going online picks up the oldest run that is waiting for a rider (placed while nobody was
   // available), skipping runs this rider already rejected. One run per toggle keeps load fair.
   if (online) {
-    const waiting = (await findOrders({ orderStatus: { $in: ['CONFIRMED', 'PREPARING', 'READY_FOR_PICKUP'] } }))
+    const waiting = (await findOrders({ orderStatus: { $in: ['CONFIRMED', 'PREPARING', 'QUALITY_CHECK', 'PACKED', 'READY_FOR_PICKUP'] } }))
       .filter(o => !o.riderId && !(o.riderRejectHistory || []).some(h => h.riderId === req.user.id))
       .sort((a, b) => new Date(a.createdAt || 0) - new Date(b.createdAt || 0));
     const run = waiting[0];
@@ -1397,7 +1404,7 @@ app.patch('/api/rider/location', authenticate, requireRole('rider'), requireAppr
     await updateUser(req.user.id, { lastLocation: riderLocation, lastLocationAt: new Date() });
     const activeOrders = await findOrders({
       riderId: req.user.id,
-      orderStatus: { $in: ['OUT_FOR_DELIVERY', 'ARRIVED', 'READY_FOR_PICKUP'] }
+      orderStatus: { $in: ['OUT_FOR_DELIVERY', 'ARRIVED', 'PACKED', 'READY_FOR_PICKUP'] }
     });
     for (const ord of activeOrders) {
       await updateOrder(ord.id, { riderLocation });
@@ -1421,7 +1428,13 @@ app.get('/api/rider/orders', authenticate, requireRole('rider'), requireApproved
   res.json(sanitized);
 });
 
-app.patch('/api/rider/orders/:id/lifecycle', authenticate, requireRole('rider'), requireApproved, pinLimiter, validate(riderLifecycleSchema), async (req, res) => {
+// The PIN limiter guards delivery-PIN guessing only. Applying it to every stage change made a rider
+// with two runs hit "Too many PIN attempts" just by marking them picked up / arrived.
+const pinLimiterForDelivery = (req, res, next) => (
+  normalizeLifecycle(req.body?.lifecycleStatus) === ORDER_LIFECYCLE.DELIVERED ? pinLimiter(req, res, next) : next()
+);
+
+app.patch('/api/rider/orders/:id/lifecycle', authenticate, requireRole('rider'), requireApproved, pinLimiterForDelivery, validate(riderLifecycleSchema), async (req, res) => {
   const { lifecycleStatus, pin, coolerReturned, podImage, notes } = req.body;
   const order = await findOrderById(req.params.id);
   if (!order) {
@@ -1517,8 +1530,12 @@ app.patch('/api/rider/orders/:id/lifecycle', authenticate, requireRole('rider'),
 app.post('/api/rider/orders/:id/accept', authenticate, requireRole('rider'), requireApproved, async (req, res) => {
   const order = await findOrderById(req.params.id);
   if (!order) return res.status(404).json({ error: 'Order not found' });
-  if (order.riderId && order.riderId !== req.user.id && req.user.role !== 'admin') {
-    return res.status(403).json({ error: 'Order is assigned to another courier partner' });
+  // Only the rider the run is offered to may accept it. Previously an unassigned run could be
+  // "accepted" by anyone, which stamped riderAcceptedAt without giving that rider the order.
+  if (req.user.role !== 'admin' && order.riderId !== req.user.id) {
+    return res.status(order.riderId ? 403 : 409).json({
+      error: order.riderId ? 'Order is assigned to another courier partner' : 'This run is no longer offered to you'
+    });
   }
 
   const updated = await updateOrder(order.id, {
@@ -1760,6 +1777,9 @@ app.post('/api/partner/register', authLimiter, async (req, res) => {
     if (!shopName || !ownerName || !email || !password || typeof email !== 'string' || typeof password !== 'string') {
       return res.status(400).json({ error: 'Valid shop name, owner name, email, and password strings are required' });
     }
+    if (password.length < MIN_PASSWORD_LENGTH) {
+      return res.status(400).json({ error: `Your password must be at least ${MIN_PASSWORD_LENGTH} characters.` });
+    }
     if (fssaiDocImage !== undefined && fssaiDocImage !== null && fssaiDocImage !== '' && !isValidDocumentDataUri(fssaiDocImage)) {
       return res.status(400).json({ error: 'fssaiDocImage must be a base64 image or PDF data URI' });
     }
@@ -1856,6 +1876,13 @@ app.post('/api/partner/login', authLimiter, async (req, res) => {
       return res.status(403).json({
         error: 'Your partner shop application is currently Pending Approval from BrisketBox Operations Admin.',
         approvalStatus: 'pending_approval'
+      });
+    }
+
+    if (user.approvalStatus === 'rejected') {
+      return res.status(403).json({
+        error: 'Your partner shop application was not approved by Operations.',
+        approvalStatus: 'rejected'
       });
     }
 
@@ -2135,9 +2162,14 @@ app.patch('/api/partner/products/:id/stock', authenticate, requireRole('partner'
   const { stock, inStock } = req.body;
   const prod = await findProductById(req.params.id);
   if (!prod) return res.status(404).json({ error: 'Product not found' });
+  // A shop may manage its own listings and the shared central catalog, never another shop's.
+  const ownShopIds = [req.user.shopId, req.user.id].filter(Boolean);
+  if (req.user.role !== 'admin' && prod.partnerId && !ownShopIds.includes(prod.partnerId)) {
+    return res.status(403).json({ error: 'You can only update stock for your own shop\'s products' });
+  }
 
   const updates = {};
-  if (typeof stock === 'number') updates.stock = stock;
+  if (typeof stock === 'number' && Number.isInteger(stock) && stock >= 0) updates.stock = stock;
   if (typeof inStock === 'boolean') updates.inStock = inStock;
 
   const updated = await updateProduct(prod.id, updates);
@@ -2216,15 +2248,6 @@ export async function autoDeclineStalePendingOrders(targetPartnerId = null) {
       continue;
     }
 
-    const currentPartnerId = order.partnerId;
-    const history = Array.isArray(order.partnerDeclineHistory) ? [...order.partnerDeclineHistory] : [];
-    history.push({
-      partnerId: currentPartnerId,
-      reason: 'timeout_no_response',
-      at: new Date(now).toISOString()
-    });
-
-    const distinctPartners = new Set(history.map(h => h.partnerId)).size;
     const paidAtMs = order.paidAt ? new Date(order.paidAt).getTime() : (order.createdAt ? new Date(order.createdAt).getTime() : now);
     // The 30-minute clock starts when the order became actionable for shops, not at payment.
     // For a scheduled order paid long before its slot, that is when its acceptance window opened
@@ -2233,70 +2256,91 @@ export async function autoDeclineStalePendingOrders(targetPartnerId = null) {
     const actionableSinceMs = Math.max(paidAtMs, acceptanceWindowOpenMs);
     const is30MinSincePayment = (now - actionableSinceMs) >= thirtyMinutesMs;
 
-    if (distinctPartners >= 3 || is30MinSincePayment) {
-      // Cancel properly through unified cancelOrder path so stock, delivery slot, and refund are released
-      const cancelReason = distinctPartners >= 3
-        ? 'Order auto-cancelled: Exceeded maximum partner rejection limit (3 partners timed out).'
-        : 'Order auto-cancelled: 30 minutes passed since payment without shop acceptance.';
-
-      try {
-        await cancelOrder({
-          orderId: order.id,
-          user: { role: 'admin', id: 'system_auto_decline' },
-          reason: cancelReason
-        });
-        await updateOrder(order.id, {
-          partnerDeclineHistory: history,
-          declineReason: 'timeout_no_response',
-          partnerDeclinedAt: new Date(now).toISOString()
-        });
-        broadcastEvent('order.cancelled', {
-          orderId: order.id,
-          status: 'CANCELLED',
-          lifecycleStatus: 'CANCELLED',
-          reason: cancelReason,
-          partnerId: currentPartnerId,
-          userId: order.userId
-        });
-      } catch (err) {
-        console.error(`Failed to cancel order ${order.id} on timeout:`, err);
-      }
-    } else {
-      // Offer the order to the next available shop (never one that already timed out on it).
-      // Only if no shop is available does it fall back to the admin dispatch queue.
-      const nextPartner = await assignPartnerForOrder(null, {
-        excludePartnerIds: history.map(h => h.partnerId)
-      });
-      await updateOrder(order.id, {
-        partnerId: nextPartner.partnerId,
-        partnerName: nextPartner.partnerName,
-        partnerAssignedAt: nextPartner.partnerAssignedAt,
-        partnerDeclineHistory: history,
-        needsReassignment: !nextPartner.partnerId,
-        declineReason: 'timeout_no_response',
-        partnerDeclinedAt: new Date(now).toISOString()
-      });
-
-      broadcastEvent('order.partner_timeout', {
-        orderId: order.id,
-        status: order.orderStatus,
-        lifecycleStatus: order.lifecycleStatus,
-        needsReassignment: !nextPartner.partnerId,
-        previousPartnerId: currentPartnerId,
-        partnerId: currentPartnerId,
-        userId: order.userId,
-        reason: 'timeout_no_response'
-      });
-      if (nextPartner.partnerId) {
-        notifyPartnerNewOrder({ ...order, partnerId: nextPartner.partnerId });
-        broadcastEvent('order.assigned', {
-          orderId: order.id,
-          partnerId: nextPartner.partnerId,
-          userId: order.userId
-        });
-      }
-    }
+    await passOrderToNextPartner(order, {
+      reasonCode: 'timeout_no_response',
+      now,
+      cancelIfExpired: is30MinSincePayment,
+      expiredCancelReason: 'Order auto-cancelled: 30 minutes passed since payment without shop acceptance.'
+    });
   }
+}
+
+/**
+ * The shop currently holding `order` gave it up (timed out or declined). Record that, then offer
+ * the order to the next available shop, never one that already gave it up. After 3 different
+ * shops (or when `cancelIfExpired`), cancel through cancelOrder so stock, slot and refund are released.
+ * With no other shop available, the order falls back to the admin dispatch queue.
+ */
+async function passOrderToNextPartner(order, { reasonCode, reasonText = null, now = Date.now(), cancelIfExpired = false, expiredCancelReason = '' }) {
+  const currentPartnerId = order.partnerId;
+  const atIso = new Date(now).toISOString();
+  const history = Array.isArray(order.partnerDeclineHistory) ? [...order.partnerDeclineHistory] : [];
+  history.push({ partnerId: currentPartnerId, reason: reasonCode, ...(reasonText ? { note: reasonText } : {}), at: atIso });
+
+  const distinctPartners = new Set(history.map(h => h.partnerId)).size;
+  const declineFields = {
+    partnerDeclineHistory: history,
+    declineReason: reasonText || reasonCode,
+    partnerDeclinedAt: atIso
+  };
+
+  if (distinctPartners >= 3 || cancelIfExpired) {
+    // Cancel properly through unified cancelOrder path so stock, delivery slot, and refund are released
+    const cancelReason = distinctPartners >= 3
+      ? `Order auto-cancelled: Exceeded maximum partner rejection limit (3 partners ${reasonCode === 'timeout_no_response' ? 'timed out' : 'declined or timed out'}).`
+      : expiredCancelReason;
+
+    try {
+      await cancelOrder({
+        orderId: order.id,
+        user: { role: 'admin', id: 'system_auto_decline' },
+        reason: cancelReason
+      });
+      await updateOrder(order.id, declineFields);
+      broadcastEvent('order.cancelled', {
+        orderId: order.id,
+        status: 'CANCELLED',
+        lifecycleStatus: 'CANCELLED',
+        reason: cancelReason,
+        partnerId: currentPartnerId,
+        userId: order.userId
+      });
+    } catch (err) {
+      console.error(`Failed to cancel order ${order.id} after ${reasonCode}:`, err);
+    }
+    return { cancelled: true, partnerId: null };
+  }
+
+  const nextPartner = await assignPartnerForOrder(null, {
+    excludePartnerIds: history.map(h => h.partnerId)
+  });
+  await updateOrder(order.id, {
+    partnerId: nextPartner.partnerId,
+    partnerName: nextPartner.partnerName,
+    partnerAssignedAt: nextPartner.partnerAssignedAt,
+    needsReassignment: !nextPartner.partnerId,
+    ...declineFields
+  });
+
+  broadcastEvent('order.partner_timeout', {
+    orderId: order.id,
+    status: order.orderStatus,
+    lifecycleStatus: order.lifecycleStatus,
+    needsReassignment: !nextPartner.partnerId,
+    previousPartnerId: currentPartnerId,
+    partnerId: currentPartnerId,
+    userId: order.userId,
+    reason: reasonCode
+  });
+  if (nextPartner.partnerId) {
+    notifyPartnerNewOrder({ ...order, partnerId: nextPartner.partnerId });
+    broadcastEvent('order.assigned', {
+      orderId: order.id,
+      partnerId: nextPartner.partnerId,
+      userId: order.userId
+    });
+  }
+  return { cancelled: false, partnerId: nextPartner.partnerId };
 }
 
 // NOTE: On Vercel serverless environments, background timers (setInterval) are best-effort
@@ -2416,6 +2460,30 @@ app.patch('/api/partner/orders/:id/status', authenticate, requireRole('partner')
 
   // If partner is marking handover to courier via status update, require and verify pickupCode
   const targetStatus = normalizeLifecycle(lifecycleStatus || status);
+
+  // "Decline order": a shop cannot cancel the customer's order, it hands it back. The order is
+  // offered to the next shop (cancelled only after 3 shops pass on it), exactly like a timeout.
+  if (targetStatus === ORDER_LIFECYCLE.CANCELLED && req.user.role !== 'admin') {
+    const isMine = Boolean(order.partnerId && (order.partnerId === req.user.shopId || order.partnerId === req.user.id));
+    const current = normalizeLifecycle(order.lifecycleStatus || order.orderStatus);
+    if (!isMine) {
+      return res.status(403).json({ error: 'Access denied: You are not the assigned partner shop for this order' });
+    }
+    if (current !== ORDER_LIFECYCLE.CONFIRMED || order.partnerAcceptedAt) {
+      return res.status(400).json({ error: 'Only new orders you have not accepted yet can be declined. Contact operations for this order.' });
+    }
+    const reasonText = typeof req.body.declineReason === 'string' && req.body.declineReason.trim()
+      ? req.body.declineReason.trim()
+      : 'Declined by shop';
+    const outcome = await passOrderToNextPartner(order, { reasonCode: 'declined_by_shop', reasonText });
+    return res.json({
+      success: true,
+      declined: true,
+      reassigned: Boolean(outcome.partnerId),
+      cancelled: outcome.cancelled,
+      orderId: order.id
+    });
+  }
   if (targetStatus === 'OUT_FOR_DELIVERY' || lifecycleStatus === 'PICKED_UP' || status === 'Out for Delivery') {
     const validPickupCode = String(order.pickupCode || '').trim();
     if (!validPickupCode) {
@@ -2485,6 +2553,9 @@ app.patch('/api/partner/orders/:id/status', authenticate, requireRole('partner')
 
   const updates = {
     lifecycleStatus: resolvedLifecycle,
+    // Keep orderStatus in step: the customer tracking page and admin dashboard read it first, so
+    // without this a customer saw "Confirmed" the whole time the shop was cutting and packing.
+    orderStatus: resolvedLifecycle === 'PACKED' ? 'PACKED' : normalizeLifecycle(resolvedLifecycle),
     status: status || (resolvedLifecycle === 'OUT_FOR_DELIVERY' ? 'Out for Delivery' : 'Cold Box Packed'),
     prepStage: prepStage || status,
     partnerId: req.user.shopId || order.partnerId,
@@ -3217,7 +3288,11 @@ const handleUpdateStatus = async (req, res) => {
   }
 
   // Normalize target status before checks. No status spelling may bypass PIN delivery.
-  const targetStatus = normalizeLifecycle(status || orderStatus || '');
+  // A request with no status at all (e.g. a rider GPS ping) changes no stage. Previously
+  // normalizeLifecycle('') turned it into CONFIRMED, which was rejected for orders on the road
+  // and, for an admin, rolled a running order back to CONFIRMED.
+  const requestedStatus = status || orderStatus;
+  const targetStatus = requestedStatus ? normalizeLifecycle(requestedStatus) : null;
 
   // Delivery CANNOT be marked via status update; it MUST go through PIN verification
   if (targetStatus === 'DELIVERED') {
@@ -3234,11 +3309,12 @@ const handleUpdateStatus = async (req, res) => {
     }
   }
 
-  const resolvedOrderStatus = targetStatus || order.orderStatus;
   const currentStatus = normalizeLifecycle(order.lifecycleStatus || order.orderStatus || order.status);
+  const resolvedOrderStatus = targetStatus || currentStatus;
+  const isStageChange = Boolean(targetStatus) && resolvedOrderStatus !== currentStatus;
 
   // Validate state machine transition & role permissions
-  if (resolvedOrderStatus && resolvedOrderStatus !== currentStatus) {
+  if (isStageChange) {
     if (!isValidTransition(currentStatus, resolvedOrderStatus)) {
       return res.status(400).json({
         error: `Invalid order state transition from '${currentStatus}' to '${resolvedOrderStatus}'.`
@@ -3255,14 +3331,11 @@ const handleUpdateStatus = async (req, res) => {
   const now = new Date();
   const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
 
-  if (resolvedOrderStatus === 'OUT_FOR_DELIVERY' && order.coolerId) {
+  if (isStageChange && resolvedOrderStatus === 'OUT_FOR_DELIVERY' && order.coolerId) {
     await updateCooler(order.coolerId, { status: 'in_transit' });
   }
 
-  const updatedOrder = await updateOrder(order.id, {
-    status: status || resolvedOrderStatus,
-    orderStatus: resolvedOrderStatus,
-    prepStage: status,
+  const updates = {
     coolerId: coolerId || order.coolerId,
     weighedWeight: weighedWeight || order.weighedWeight,
     batchLotId: batchLotId || order.batchLotId,
@@ -3270,7 +3343,40 @@ const handleUpdateStatus = async (req, res) => {
     butcherName: butcherName || order.butcherName,
     riderLocation: riderLocation || order.riderLocation,
     deliveryExecutive: deliveryExecutive || order.deliveryExecutive
-  });
+  };
+  if (targetStatus) {
+    // orderStatus and lifecycleStatus move together; the tracking page, rider app and state
+    // machine checks read different ones, so updating only orderStatus left them disagreeing.
+    updates.status = status || resolvedOrderStatus;
+    updates.orderStatus = resolvedOrderStatus;
+    updates.lifecycleStatus = resolvedOrderStatus;
+    updates.prepStage = status;
+  }
+  if (isStageChange) {
+    const stampKey = {
+      PREPARING: 'preparingAt',
+      READY_FOR_PICKUP: 'packedAt',
+      OUT_FOR_DELIVERY: 'pickedUpAt',
+      ARRIVED: 'arrivedAt',
+      RETURNED_TO_HUB: 'returnedToHubAt'
+    }[resolvedOrderStatus];
+    if (stampKey) {
+      updates.lifecycleTimestamps = { ...(order.lifecycleTimestamps || {}), [stampKey]: order.lifecycleTimestamps?.[stampKey] || now.toISOString() };
+    }
+  }
+
+  const updatedOrder = await updateOrder(order.id, updates);
+  if (isStageChange) {
+    broadcastEvent('order.status_changed', {
+      orderId: updatedOrder.id,
+      orderNumber: updatedOrder.orderNumber,
+      status: updatedOrder.orderStatus,
+      lifecycleStatus: updatedOrder.lifecycleStatus,
+      userId: updatedOrder.userId,
+      partnerId: updatedOrder.partnerId,
+      riderId: updatedOrder.riderId || null
+    });
+  }
 
   res.json(sanitizeOrderForUser(updatedOrder, req.user));
 };
@@ -3433,7 +3539,10 @@ app.post('/api/orders/:id/temperature', authenticate, async (req, res) => {
   }
 
   const isAdmin = req.user.role === 'admin';
-  const isApprovedPartner = req.user.role === 'partner' && req.user.approvalStatus === 'approved';
+  // A shop may log temperatures on its own orders (or ones no shop holds yet, like the rider rule
+  // below), never on an order another shop is preparing.
+  const isApprovedPartner = req.user.role === 'partner' && req.user.approvalStatus === 'approved' &&
+    (!order.partnerId || order.partnerId === req.user.shopId || order.partnerId === req.user.id);
   const isAssignedRider = req.user.role === 'rider' && req.user.approvalStatus === 'approved' && (order.riderId === req.user.id || !order.riderId);
 
   if (!isAdmin && !isApprovedPartner && !isAssignedRider) {
@@ -3908,6 +4017,8 @@ app.patch('/api/orders/:id/courier', authenticate, requireAdmin, async (req, res
 
 // Central Production Error Handler (Zero stack trace or internal path leaks)
 app.use((err, req, res, next) => {
+  // A handler that already answered and then failed: nothing more can be sent.
+  if (res.headersSent) return next(err);
   const isProd = process.env.NODE_ENV === 'production' || !!process.env.VERCEL;
   const statusCode = err.status || err.statusCode || (err.name === 'ZodError' ? 400 : 500);
 
@@ -3918,7 +4029,7 @@ app.use((err, req, res, next) => {
   if (err.name === 'ZodError') {
     return res.status(400).json({
       error: 'Request validation failed',
-      details: err.errors ? err.errors.map(e => ({ field: (e.path || []).join('.'), message: e.message })) : []
+      details: (err.issues || err.errors || []).map(e => ({ field: (e.path || []).join('.'), message: e.message }))
     });
   }
 

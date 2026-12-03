@@ -79,7 +79,14 @@ export const riderLifecycleSchema = z.object({
   podImage: z.string().optional(),
   notes: z.string().max(500).optional(),
   returnReason: z.string().max(500).optional(),
-  returnPhoto: z.string().optional()
+  returnPhoto: z.string().optional(),
+  // DELIVERED requests are forwarded to the handover handler, which reads these too
+  // (zod drops keys a schema does not list).
+  deliveryPin: z.string().optional(),
+  cashAmount: z.number().optional(),
+  cashCollected: z.union([z.boolean(), z.number()]).optional(),
+  temp: z.number().optional(),
+  temperature: z.number().optional()
 });
 
 export const partnerOrderStatusSchema = z.object({
@@ -92,7 +99,9 @@ export const partnerOrderStatusSchema = z.object({
   coolerId: z.string().optional(),
   itemPrepList: z.array(z.any()).optional(),
   dressingLossLog: z.any().optional(),
-  pickupCode: z.string().optional()
+  pickupCode: z.string().optional(),
+  declineReason: z.string().max(200).optional(),
+  prepTimeMins: z.number().optional()
 });
 
 export const coolerActionSchema = z.object({
@@ -120,10 +129,12 @@ export const validate = (schema, source = 'body') => (req, res, next) => {
     req[source] = parsed;
     next();
   } catch (err) {
-    if (err && err.errors) {
+    // zod v4 reports problems in `issues` (v3 used `errors`).
+    const issues = err?.issues || err?.errors;
+    if (Array.isArray(issues)) {
       return res.status(400).json({
         error: 'Validation failed',
-        details: err.errors.map(e => ({
+        details: issues.map(e => ({
           field: e.path.join('.'),
           message: e.message
         }))
