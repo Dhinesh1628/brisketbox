@@ -67,18 +67,19 @@ BrisketBox/
 │   └── server.js                 # API server entrypoint
 │
 ├── docs/                         # Technical documentation
-│   ├── BRANDING_AUDIT.md         # Comprehensive branding audit trail
-│   ├── PROJECT_ARCHITECTURE.md   # System architecture & mermaid diagrams
+│   ├── PROJECT_ARCHITECTURE.md   # System architecture & diagrams
 │   ├── DATABASE_SCHEMA.md        # Data dictionary & ER diagrams
 │   ├── API_DOCUMENTATION.md      # REST endpoints & payload examples
 │   ├── DEVELOPMENT_GUIDE.md      # Local setup & testing instructions
-│   ├── REBRANDING_REPORT.md      # Final migration summary
-│   └── presentations/            # Business & technical slide decks
+│   ├── CI.md                     # CI pipeline & checks
+│   └── diagrams/                 # Architecture & lifecycle SVGs
 │
-├── scripts/                      # Developer tooling & integration tests
+├── scripts/                      # Build, lint, and test runners
 │   ├── start-dev.js              # Concurrent dev server starter
-│   ├── test-workflows.js         # End-to-end integration test runner
-│   └── test-mongodb.js           # Database diagnostic utility
+│   ├── check-backend-syntax.js   # Node syntax verification
+│   ├── check-bundle-size.js      # Frontend bundle size budget check
+│   ├── lint-colors.js            # UI color token guard
+│   └── run-backend-tests.js      # Backend test suite runner
 │
 ├── api/                          # Vercel Serverless Gateway
 │   └── index.js
@@ -130,7 +131,8 @@ Visit **`http://localhost:5173/`** in your browser.
 | `npm run dev:backend` | Runs Express API in watch mode (`backend/`) |
 | `npm run dev:frontend` | Runs Vite frontend with HMR (`frontend/`) |
 | `npm run build` | Builds frontend production bundle (`frontend/dist/`) |
-| `npm run test` | Runs end-to-end integration tests (`scripts/test-workflows.js`) |
+| `npm run test` | Runs full syntax, color lint, audit, frontend & backend checks |
+| `npm run test:backend` | Runs backend unit and integration tests (`backend/tests/`) |
 | `npm run lint` | Runs Oxlint linter on frontend code |
 
 ---
@@ -148,12 +150,11 @@ Test users are provisioned with role-based access control. Accounts are authenti
 
 ## 📖 Extended Documentation
 
-- [Architecture & System Design](file:///docs/PROJECT_ARCHITECTURE.md)
-- [Database Schema & Data Dictionary](file:///docs/DATABASE_SCHEMA.md)
-- [REST API Reference](file:///docs/API_DOCUMENTATION.md)
-- [Developer & DevOps Guide](file:///docs/DEVELOPMENT_GUIDE.md)
-- [Rebranding & Restructuring Report](file:///docs/REBRANDING_REPORT.md)
-- [Branding Audit Trail](file:///docs/BRANDING_AUDIT.md)
+- [Architecture & System Design](docs/PROJECT_ARCHITECTURE.md)
+- [Database Schema & Data Dictionary](docs/DATABASE_SCHEMA.md)
+- [REST API Reference](docs/API_DOCUMENTATION.md)
+- [Developer & DevOps Guide](docs/DEVELOPMENT_GUIDE.md)
+- [CI Pipeline](docs/CI.md)
 
 ---
 
