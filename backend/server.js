@@ -40,7 +40,7 @@ import { db } from './db.js';
 import { connectMongoDB, getMongoStatus } from './mongo.js';
 import { assignFleetRiderForOrder, assignPartnerForOrder } from './dispatch.js';
 import { getPushPublicKey, saveSubscription, removeSubscription, notifyCustomerStatus, notifyOrderDispatched, notifyPartnerNewOrder, notifyRiderNewRun, flushPendingPushes, sendTestNotification, pushToUsers } from './services/pushService.js';
-import { computeWeightAdjustment, splitWeightRefund } from './services/weightBilling.js';
+import { computeWeightAdjustment, splitWeightRefund, buildWeightReport, parseGrams } from './services/weightBilling.js';
 import { getExpressAvailability } from './services/expressDelivery.js';
 import { customerOrderPolicy } from './services/orderPolicy.js';
 import { isOtpEnabled, sendOtp, verifyOtp, normalizeIndianMobile } from './services/otpService.js';
@@ -65,7 +65,7 @@ import { Refund } from './models/Refund.js';
 import { CashDeposit } from './models/CashDeposit.js';
 import { getRefundQueue, processOrderRefund, checkRefundStatus } from './services/refundService.js';
 import { debitWallet, creditWallet } from './services/walletService.js';
-import { reserveDeliverySlot, releaseDeliverySlot, getAvailableDeliverySlots } from './services/deliverySlotService.js';
+import { reserveDeliverySlot, releaseDeliverySlot, getAvailableDeliverySlots, getISTComponents } from './services/deliverySlotService.js';
 import { createBackup } from './scripts/backup.js';
 import { isValidDocumentDataUri } from './services/documentUpload.js';
 import { scheduleDocumentVerification, verifyDocumentWithGemini, isDocumentVerificationEnabled } from './services/documentVerificationService.js';
@@ -103,8 +103,15 @@ import {
   updatePayoutRequestIfStatus,
   findUserDocuments,
   createUserDocument,
-  updateUserDocument
+  updateUserDocument,
+  createPackPhoto,
+  findPackPhotoById,
+  deletePackPhoto
 } from './services/dataAccess.js';
+import { buildPassport, isPassportToken, newPassportToken, shopWeightRecord } from './services/passport.js';
+import { RECIPES, findRecipe, planRecipe, publicRecipe } from './services/recipes.js';
+import { createGroup, getGroupByCode, publicGroupView, listMyGroups, closeGroup } from './services/groupOrders.js';
+import { listUpcomingSpecialDays, addSpecialDay, removeSpecialDay } from './services/specialDays.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -2535,6 +2542,16 @@ app.patch('/api/partner/orders/:id/status', authenticate, requireRole('partner')
     });
   }
 
+  // A pre-order (booked days ahead) is cut fresh on its delivery day, not when it arrives.
+  if (order.isPreorder && req.user.role !== 'admin') {
+    const slotStart = getDeliverySlotStartTime(order);
+    if (slotStart && getISTComponents(slotStart).dateStr > getISTComponents(new Date()).dateStr) {
+      return res.status(400).json({
+        error: `This is a pre-order for ${order.deliverySlot || getISTComponents(slotStart).dateStr}. Start cutting it on the delivery day so it reaches the customer fresh.`
+      });
+    }
+  }
+
   const now = new Date();
   const nowIso = now.toISOString();
 
@@ -2544,11 +2561,17 @@ app.patch('/api/partner/orders/:id/status', authenticate, requireRole('partner')
   }
 
   const timestamps = { ...(order.lifecycleTimestamps || {}) };
+  if (normalizeLifecycle(resolvedLifecycle) === 'PREPARING') {
+    timestamps.preparingAt = timestamps.preparingAt || nowIso;
+  }
   if (resolvedLifecycle === 'PACKED' || status === 'Cold Box Packed') {
+    timestamps.preparingAt = timestamps.preparingAt || order.partnerAcceptedAt || nowIso;
     timestamps.packedAt = timestamps.packedAt || nowIso;
   }
   if (resolvedLifecycle === 'OUT_FOR_DELIVERY') {
     timestamps.pickedUpAt = timestamps.pickedUpAt || nowIso;
+    // The stored schema keeps outForDeliveryAt (pickedUpAt is not persisted by MongoDB).
+    timestamps.outForDeliveryAt = timestamps.outForDeliveryAt || nowIso;
   }
 
   const updates = {
@@ -2560,7 +2583,9 @@ app.patch('/api/partner/orders/:id/status', authenticate, requireRole('partner')
     prepStage: prepStage || status,
     partnerId: req.user.shopId || order.partnerId,
     partnerName: req.user.shopName || req.user.name || order.partnerName,
-    weighedWeight: weighedWeight || order.weighedWeight,
+    // The shop app sends "500g"; the order stores grams as a number (a string failed MongoDB's
+    // Number cast, so packing an order errored in production).
+    weighedWeight: parseGrams(weighedWeight) ?? order.weighedWeight ?? null,
     sealTag: sealTag || order.sealTag || ((resolvedLifecycle === 'PACKED' || status === 'Cold Box Packed') ? `FS-${crypto.randomInt(10000, 100000)}` : null),
     coolerId: coolerId || order.coolerId,
     batchLotId: batchLotId || order.batchLotId,
@@ -2604,6 +2629,14 @@ app.patch('/api/partner/orders/:id/status', authenticate, requireRole('partner')
     }
   }
 
+  // Honest-weight receipt and freshness passport, created once when the box is packed.
+  if (resolvedLifecycle === 'PACKED') {
+    if (!order.weightReport && Array.isArray(itemPrepList)) {
+      updates.weightReport = { ...buildWeightReport(order, itemPrepList, weightRefund || order.weightAdjustment), at: nowIso };
+    }
+    if (!order.passportToken) updates.passportToken = newPassportToken();
+  }
+
   const updatedOrder = await updateOrder(order.id, updates);
   if (weightRefund) {
     pushToUsers([updatedOrder.userId], {
@@ -2622,6 +2655,148 @@ app.patch('/api/partner/orders/:id/status', authenticate, requireRole('partner')
     riderId: updatedOrder.riderId || null
   });
   res.json(sanitizeOrderForUser(updatedOrder, req.user));
+});
+
+// ==========================================
+// 4B-2. FRESHNESS PASSPORT, PACK PHOTO, RECIPES, GROUP ORDERS, FESTIVAL DAYS
+// ==========================================
+
+// Public freshness passport (opened from the QR code on the seal label). No personal data.
+app.get('/api/passport/:token', async (req, res) => {
+  const token = String(req.params.token || '');
+  if (!isPassportToken(token)) return res.status(404).json({ error: 'Passport not found' });
+  const order = await findOrder({ passportToken: token });
+  if (!order) return res.status(404).json({ error: 'Passport not found' });
+  const shopRecord = await shopWeightRecord(order.partnerId).catch(() => null);
+  res.set('Cache-Control', 'no-store');
+  res.json(buildPassport(order, { shopRecord }));
+});
+
+// Photo of the packed order, taken at the scale by the shop preparing it.
+const PACK_PHOTO_MAX_CHARS = 900_000; // about 650 KB of image; the app sends ~150-250 KB
+const PACK_PHOTO_DATA_URI = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/]+=*)$/;
+const PACK_PHOTO_STAGES = ['PREPARING', 'QUALITY_CHECK', 'PACKED', 'READY_FOR_PICKUP'];
+
+app.post('/api/partner/orders/:id/pack-photo', authenticate, requireRole('partner'), requireApproved, async (req, res) => {
+  const order = await findOrderById(req.params.id);
+  if (!order) return res.status(404).json({ error: 'Order not found' });
+  const isMine = Boolean(order.partnerId && (order.partnerId === req.user.shopId || order.partnerId === req.user.id));
+  if (req.user.role !== 'admin' && !isMine) {
+    return res.status(403).json({ error: 'Access denied: You are not the assigned partner shop for this order' });
+  }
+  const stage = normalizeLifecycle(order.lifecycleStatus || order.orderStatus);
+  if (!PACK_PHOTO_STAGES.includes(stage) && !PACK_PHOTO_STAGES.includes(String(order.lifecycleStatus || '').toUpperCase())) {
+    return res.status(400).json({ error: 'A pack photo can be added while the order is being cut or packed, before the rider picks it up.' });
+  }
+  const image = typeof req.body?.image === 'string' ? req.body.image : '';
+  const match = image.match(PACK_PHOTO_DATA_URI);
+  if (!match) return res.status(400).json({ error: 'Send the photo as a JPEG, PNG or WebP image.' });
+  if (image.length > PACK_PHOTO_MAX_CHARS) return res.status(413).json({ error: 'The photo is too large. Please take it again.' });
+
+  const photo = await createPackPhoto({
+    id: `pp_${crypto.randomBytes(12).toString('hex')}`,
+    orderId: order.id,
+    partnerId: order.partnerId || null,
+    mimeType: match[1],
+    data: image
+  });
+  const previousId = order.packPhotoId;
+  const updated = await updateOrder(order.id, { packPhotoId: photo.id, packPhotoAt: new Date().toISOString() });
+  if (previousId && previousId !== photo.id) await deletePackPhoto(previousId).catch(() => {});
+
+  if (!previousId) {
+    pushToUsers([updated.userId], {
+      title: 'See your packed order',
+      body: `Order #${updated.orderNumber || updated.id} has been packed. Tap to see the photo from the shop.`,
+      url: '/tracking',
+      // Same tag as the "packed" status alert, so the phone shows one notification, not two.
+      tag: `order-${updated.id}`
+    });
+  }
+  broadcastEvent('order.pack_photo', { orderId: updated.id, userId: updated.userId, partnerId: updated.partnerId });
+  res.status(201).json({ success: true, packPhotoId: photo.id, packPhotoUrl: `/api/pack-photos/${photo.id}` });
+});
+
+app.get('/api/pack-photos/:id', async (req, res) => {
+  const id = String(req.params.id || '');
+  if (!/^pp_[a-f0-9]{24}$/.test(id)) return res.status(404).json({ error: 'Photo not found' });
+  const photo = await findPackPhotoById(id);
+  const match = typeof photo?.data === 'string' ? photo.data.match(PACK_PHOTO_DATA_URI) : null;
+  if (!match) return res.status(404).json({ error: 'Photo not found' });
+  res.set('Content-Type', match[1]);
+  // The id is random and a photo never changes (a retake gets a new id).
+  res.set('Cache-Control', 'public, max-age=604800, immutable');
+  res.send(Buffer.from(match[2], 'base64'));
+});
+
+// Recipe to cart: recipes for a cut, and a priced pack plan for N people.
+app.get('/api/recipes', (req, res) => {
+  const productId = typeof req.query.productId === 'string' ? req.query.productId : null;
+  res.json(RECIPES.filter(r => !productId || r.productId === productId).map(publicRecipe));
+});
+
+app.get('/api/recipes/:id/plan', async (req, res) => {
+  const recipe = findRecipe(req.params.id);
+  if (!recipe || recipe.id !== req.params.id) return res.status(404).json({ error: 'Recipe not found' });
+  const product = await findProductById(recipe.productId);
+  try {
+    res.json(planRecipe(recipe, Number(req.query.people), product));
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+// Apartment group orders
+app.post('/api/groups', authenticate, async (req, res) => {
+  try {
+    const group = await createGroup({ user: req.user, building: req.body?.building, pincode: req.body?.pincode, slotId: req.body?.slotId });
+    res.status(201).json(await publicGroupView(group));
+  } catch (err) {
+    if (!err.statusCode) throw err;
+    res.status(err.statusCode).json({ error: err.message });
+  }
+});
+
+app.get('/api/groups/mine', authenticate, async (req, res) => {
+  res.json(await listMyGroups(req.user));
+});
+
+app.get('/api/groups/:code', async (req, res) => {
+  const group = await getGroupByCode(req.params.code);
+  if (!group) return res.status(404).json({ error: 'Group not found. Check the code and try again.' });
+  res.json(await publicGroupView(group));
+});
+
+app.post('/api/groups/:code/close', authenticate, async (req, res) => {
+  try {
+    const group = await closeGroup(req.params.code, req.user);
+    res.json(await publicGroupView(group));
+  } catch (err) {
+    if (!err.statusCode) throw err;
+    res.status(err.statusCode).json({ error: err.message });
+  }
+});
+
+// Festival / pre-booking days
+app.get('/api/special-days', async (req, res) => {
+  const days = await listUpcomingSpecialDays().catch(() => []);
+  res.json(days.map(d => ({ id: d.id, date: d.date, name: d.name, maxOrdersPerSlot: d.maxOrdersPerSlot ?? null })));
+});
+
+app.post('/api/admin/special-days', authenticate, requireAdmin, async (req, res) => {
+  try {
+    const day = await addSpecialDay(req.body || {}, req.user.id);
+    res.status(201).json({ id: day.id, date: day.date, name: day.name, maxOrdersPerSlot: day.maxOrdersPerSlot ?? null });
+  } catch (err) {
+    if (!err.statusCode) throw err;
+    res.status(err.statusCode).json({ error: err.message });
+  }
+});
+
+app.delete('/api/admin/special-days/:id', authenticate, requireAdmin, async (req, res) => {
+  const removed = await removeSpecialDay(String(req.params.id || ''));
+  if (!removed) return res.status(404).json({ error: 'Festival day not found' });
+  res.json({ success: true });
 });
 
 // ==========================================
@@ -3337,7 +3512,7 @@ const handleUpdateStatus = async (req, res) => {
 
   const updates = {
     coolerId: coolerId || order.coolerId,
-    weighedWeight: weighedWeight || order.weighedWeight,
+    weighedWeight: parseGrams(weighedWeight) ?? order.weighedWeight ?? null,
     batchLotId: batchLotId || order.batchLotId,
     sealTag: sealTag || order.sealTag,
     butcherName: butcherName || order.butcherName,
@@ -3491,7 +3666,11 @@ app.post('/api/orders/:id/reschedule', authenticate, async (req, res) => {
     deliverySlotId: reserved.id,
     deliverySlot: reserved.label,
     slotStartTime: null,
-    rescheduleCount: (Number(order.rescheduleCount) || 0) + 1
+    rescheduleCount: (Number(order.rescheduleCount) || 0) + 1,
+    // Moving to a day after tomorrow (or a festival day) makes it a pre-order, and back again
+    // (unless the shop has already started it).
+    isPreorder: Boolean(reserved.isPreorder) && !order.partnerAcceptedAt,
+    specialDayName: reserved.event || null
   });
   broadcastEvent('order.status_changed', { orderId: updated.id, orderNumber: updated.orderNumber, partnerId: updated.partnerId, riderId: updated.riderId });
   res.json({ success: true, order: sanitizeOrderForUser(updated, req.user), policy: customerOrderPolicy(updated) });
@@ -3560,11 +3739,13 @@ app.post('/api/orders/:id/temperature', authenticate, async (req, res) => {
   const recordedBy = req.user.name || req.user.email || req.user.id;
 
   const now = new Date();
-  const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  // India time: the server runs in UTC on Vercel, so local hours were 5h30m behind.
+  const timeStr = getISTComponents(now).timeStr;
   const roundedTemp = Number(tempNum.toFixed(1));
 
   const logEntry = {
     time: timeStr,
+    at: now.toISOString(),
     temp: roundedTemp,
     event: req.body.event || req.body.notes || `Staff temperature check recorded by ${recordedBy} (${source === 'SENSOR' ? 'IoT Sensor Probe' : 'Calibrated Staff Thermometer'})`,
     source,

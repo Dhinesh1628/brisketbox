@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import crypto from 'crypto';
-import { DELIVERY_CONFIG, SLOT_HOLD_MINUTES, MAX_USER_ACTIVE_HOLDS } from '../config/deliverySlots.js';
+import { DELIVERY_CONFIG, SLOT_HOLD_MINUTES, MAX_USER_ACTIVE_HOLDS, PREBOOK_DAYS } from '../config/deliverySlots.js';
+import { findSpecialDays } from './dataAccess.js';
 import { DeliverySlot } from '../models/DeliverySlot.js';
 import { Order } from '../models/Order.js';
 import { db } from '../db.js';
@@ -50,6 +51,26 @@ export function getISTComponents(dateInput = new Date()) {
     timeStr,
     isoIST: `${dateStr}T${map.hour}:${map.minute}:${map.second}+05:30`
   };
+}
+
+/** "Sat, 6 Dec" in India time. */
+function shortDayLabel(date) {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: DELIVERY_CONFIG.TIMEZONE, weekday: 'short', day: 'numeric', month: 'short'
+  }).formatToParts(date);
+  const get = (t) => parts.find(p => p.type === t)?.value || '';
+  return `${get('weekday')}, ${get('day')} ${get('month')}`;
+}
+
+/** Festival days among the given dates (date -> day). Never throws: slots must always load. */
+async function specialDaysForDates(dates) {
+  try {
+    const wanted = new Set(dates);
+    const all = await findSpecialDays();
+    return new Map(all.filter(d => wanted.has(d.date)).map(d => [d.date, d]));
+  } catch {
+    return new Map();
+  }
 }
 
 /**
@@ -105,22 +126,25 @@ export async function getAvailableDeliverySlots(options = {}) {
 
   const istNow = getISTComponents(now);
 
-  // Generate for Today (day offset 0) and Tomorrow (day offset 1)
-  const days = [0, 1];
+  // Today and tomorrow are regular orders; later days (up to PREBOOK_DAYS) are pre-orders.
+  const days = Array.from({ length: PREBOOK_DAYS }, (_, i) => i);
   const allSlotDefs = [];
   const futureSlotIds = [];
+  const dayDates = days.map(d => getISTComponents(new Date(now.getTime() + d * 24 * 60 * 60 * 1000)));
+  const specialDays = await specialDaysForDates(dayDates.map(d => d.dateStr));
 
   for (const dayOffset of days) {
     const targetDate = new Date(now.getTime() + (dayOffset * 24 * 60 * 60 * 1000));
-    const istTarget = getISTComponents(targetDate);
+    const istTarget = dayDates[dayOffset];
     const isToday = dayOffset === 0;
-    const dayLabel = isToday ? 'Today' : 'Tomorrow';
+    const dayLabel = isToday ? 'Today' : (dayOffset === 1 ? 'Tomorrow' : shortDayLabel(targetDate));
+    const special = specialDays.get(istTarget.dateStr) || null;
 
     for (const win of DELIVERY_CONFIG.SLOT_WINDOWS) {
       const slotId = `${istTarget.dateStr}_${String(win.startHour).padStart(2, '0')}-${String(win.endHour).padStart(2, '0')}`;
       const startHourFormatted = formatHour12(win.startHour);
       const endHourFormatted = formatHour12(win.endHour);
-      const label = `${dayLabel}, ${startHourFormatted} - ${endHourFormatted}`;
+      const label = `${dayLabel}${special ? ` (${special.name})` : ''}, ${startHourFormatted} - ${endHourFormatted}`;
 
       // Slot start in UTC for precise cut-off comparison
       const slotStartIso = `${istTarget.dateStr}T${String(win.startHour).padStart(2, '0')}:00:00+05:30`;
@@ -139,8 +163,13 @@ export async function getAvailableDeliverySlots(options = {}) {
         startHour: win.startHour,
         endHour: win.endHour,
         isToday,
+        dayLabel,
         label,
-        isPastCutoff
+        isPastCutoff,
+        isPreorder: dayOffset >= 2 || Boolean(special),
+        event: special ? special.name : null,
+        // A test override wins; otherwise a festival day may set its own capacity.
+        maxOrders: options.maxOrdersPerSlot ?? special?.maxOrdersPerSlot ?? maxOrders
       });
     }
   }
@@ -177,7 +206,7 @@ export async function getAvailableDeliverySlots(options = {}) {
   const allSlots = [];
   for (const def of allSlotDefs) {
     const bookedCount = def.isPastCutoff ? 0 : (bookedCountsMap.get(def.slotId) || 0);
-    const availableCapacity = Math.max(0, maxOrders - bookedCount);
+    const availableCapacity = Math.max(0, def.maxOrders - bookedCount);
     const isFull = availableCapacity <= 0;
 
     const slotObj = {
@@ -186,12 +215,15 @@ export async function getAvailableDeliverySlots(options = {}) {
       startTime: `${String(def.startHour).padStart(2, '0')}:00`,
       endTime: `${String(def.endHour).padStart(2, '0')}:00`,
       isToday: def.isToday,
+      dayLabel: def.dayLabel,
       label: def.label,
       bookedCount,
-      maxCapacity: maxOrders,
+      maxCapacity: def.maxOrders,
       availableCapacity,
       isFull,
-      isPastCutoff: def.isPastCutoff
+      isPastCutoff: def.isPastCutoff,
+      isPreorder: def.isPreorder,
+      event: def.event
     };
 
     allSlots.push(slotObj);
@@ -218,16 +250,20 @@ export async function getAvailableDeliverySlots(options = {}) {
 async function ensureSlotDocument(matched) {
   for (let attempt = 1; attempt <= 2; attempt++) {
     try {
+      // The stored capacity is set when the slot is first booked and then left alone, except on a
+      // festival day: its capacity (which admin may set after the slot was first booked) applies.
+      const capacity = { maxOrders: matched.maxCapacity };
       await DeliverySlot.updateOne(
         { slotId: matched.id },
         {
+          ...(matched.event ? { $set: capacity } : {}),
           $setOnInsert: {
+            ...(matched.event ? {} : capacity),
             slotId: matched.id,
             date: matched.date,
             startTime: matched.startTime,
             endTime: matched.endTime,
             label: matched.label,
-            maxOrders: matched.maxCapacity,
             confirmedCount: 0,
             bookedCount: 0,
             holds: []
@@ -418,11 +454,14 @@ export async function reserveDeliverySlot(param, options = {}) {
           success: true,
           slot: {
             id: updated.slotId,
-            label: updated.label,
+            // Current label (the stored one dates from the first booking, before any festival name).
+            label: matched.label,
             date: updated.date,
             bookedCount: currentBookedCount,
             holdExpiresAt: isCod ? null : holdExpiresAt,
-            isHold: !isCod
+            isHold: !isCod,
+            isPreorder: Boolean(matched.isPreorder),
+            event: matched.event || null
           }
         };
       } catch (err) {
@@ -481,7 +520,9 @@ export async function reserveDeliverySlot(param, options = {}) {
       date: matched.date,
       bookedCount: (slotRecord.confirmedCount || 0) + slotRecord.holds.length,
       holdExpiresAt: isCod ? null : holdExpiresAt,
-      isHold: !isCod
+      isHold: !isCod,
+      isPreorder: Boolean(matched.isPreorder),
+      event: matched.event || null
     }
   };
 }

@@ -24,6 +24,8 @@ interface CartContextType {
     unitPrice?: number,
     unitMrp?: number
   ) => void;
+  /** Adds several cart lines at once (recipe planner), with one sound and one message. */
+  addBundle: (lines: Array<{ product: Product; quantity: number; selectedWeight: string; unitPrice: number }>, label: string) => void;
   removeItem: (itemIdOrProductId: string) => void;
   updateQuantity: (itemIdOrProductId: string, quantity: number) => void;
   clearCart: () => void;
@@ -155,6 +157,27 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setIsCartOpen(true);
   };
 
+  const addBundle: CartContextType['addBundle'] = (lines, label) => {
+    const valid = lines.filter(l => l.product && Number.isInteger(l.quantity) && l.quantity > 0);
+    if (valid.length === 0) return;
+    playPopSound();
+    setItems(prev => {
+      let next = [...prev];
+      for (const line of valid) {
+        const cut = line.product.cutStyle || 'Default';
+        const itemId = `${line.product.id}_${line.selectedWeight}_${cut}`.replace(/\s+/g, '_');
+        const finalMrp = line.product.mrp || Math.round(line.unitPrice * 1.25);
+        const existing = next.find(i => i.id === itemId);
+        next = existing
+          ? next.map(i => (i.id === itemId ? { ...i, quantity: i.quantity + line.quantity, unitPrice: line.unitPrice } : i))
+          : [...next, { id: itemId, product: line.product, quantity: line.quantity, selectedCutStyle: cut, selectedWeight: line.selectedWeight, unitPrice: line.unitPrice, unitMrp: finalMrp }];
+      }
+      return next;
+    });
+    showToast(`Added ${label} to cart`, 'success');
+    setIsCartOpen(true);
+  };
+
   const removeItem = (itemIdOrProductId: string) => {
     setItems(prev => prev.filter(item => item.id !== itemIdOrProductId && item.product.id !== itemIdOrProductId));
     showToast('Item removed from cart', 'info');
@@ -205,6 +228,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       value={{
         items,
         addItem,
+        addBundle,
         removeItem,
         updateQuantity,
         clearCart,

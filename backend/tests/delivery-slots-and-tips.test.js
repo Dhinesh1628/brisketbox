@@ -122,12 +122,13 @@ describe('Real Delivery Slots & Tip Capping Test Suite', () => {
     assert.equal(res.status, 200);
     assert.equal(res.data.hasTodaySlots, false, 'hasTodaySlots must be false after the last cut-off');
 
-    // Verify no slot contains "Today"
+    // Verify no slot contains "Today"; the earliest is tomorrow (later days are pre-order days).
     for (const slot of res.data.slots) {
       assert.equal(slot.isToday, false, 'No returned slot can be Today');
       assert.ok(!slot.label.toLowerCase().startsWith('today'), `Slot label "${slot.label}" must not say Today`);
-      assert.ok(slot.label.toLowerCase().startsWith('tomorrow'), `Slot label "${slot.label}" should be Tomorrow`);
     }
+    assert.ok(res.data.slots[0].label.toLowerCase().startsWith('tomorrow'), `First slot "${res.data.slots[0].label}" should be Tomorrow`);
+    assert.equal(res.data.slots[0].isPreorder, false);
   });
 
   // =========================================================================

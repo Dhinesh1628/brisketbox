@@ -27,8 +27,12 @@ import {
 } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
-import { api, type DeliverySlotsResponse } from '../api';
+import { api, type DeliverySlotsResponse, type DeliverySlotItem } from '../api';
 import type { Order, DeliveryAddress } from '../types';
+import { useActiveGroup, getActiveGroup, clearActiveGroup, groupShippingFee } from '../utils/activeGroup';
+
+/** Tab a slot belongs to: "Today", "Tomorrow" or a pre-order day such as "Sat, 6 Dec". */
+const dayKey = (s: DeliverySlotItem) => s.dayLabel || (s.isToday ? 'Today' : 'Tomorrow');
 
 interface CheckoutModalProps {
   isOpen: boolean;
@@ -96,8 +100,10 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   const [slotMode, setSlotMode] = useState<'express' | 'scheduled'>('scheduled');
   // Express (fixed fee, delivered within N minutes) is offered only when the server says it can be met.
   const [expressInfo, setExpressInfo] = useState<{ available: boolean; fee: number; minutes: number; reason: string | null } | null>(null);
-  const expressAvailable = Boolean(expressInfo?.available);
-  const [scheduledDay, setScheduledDay] = useState<'Today' | 'Tomorrow'>('Today');
+  // Building group order: the group fixes the slot (so no express) and the delivery fee is lower.
+  const activeGroup = useActiveGroup();
+  const expressAvailable = Boolean(expressInfo?.available) && !activeGroup;
+  const [scheduledDay, setScheduledDay] = useState<string>('Today');
   const [selectedSlotTime, setSelectedSlotTime] = useState('');
   const [selectedSlotId, setSelectedSlotId] = useState('');
 
@@ -106,21 +112,22 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
     api.getExpressAvailability()
       .then(info => {
         setExpressInfo(info);
-        setSlotMode(info.available ? 'express' : 'scheduled');
+        setSlotMode(info.available && !getActiveGroup() ? 'express' : 'scheduled');
       })
       .catch(() => { setExpressInfo(null); setSlotMode('scheduled'); });
   }, [isOpen]);
+
+  useEffect(() => {
+    if (activeGroup) setSlotMode('scheduled');
+  }, [activeGroup]);
 
   useEffect(() => {
     if (isOpen) {
       api.getDeliverySlots()
         .then((data) => {
           setSlotsData(data);
-          if (data.hasTodaySlots) {
-            setScheduledDay('Today');
-          } else {
-            setScheduledDay('Tomorrow');
-          }
+          const first = data.nextAvailableSlot || data.slots[0];
+          setScheduledDay(first ? dayKey(first) : 'Today');
           if (data.nextAvailableSlot) {
             setSelectedSlotId(data.nextAvailableSlot.id);
             setSelectedSlotTime(data.nextAvailableSlot.label);
@@ -153,7 +160,10 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   const userWalletBalance = user?.walletBalance || 0;
   const isWalletEligible = userWalletBalance > 0;
   const expressFee = slotMode === 'express' && expressAvailable ? (expressInfo?.fee || 0) : 0;
-  const grossPayableWithTip = total + tipAmount + expressFee;
+  // Same rule as the server: group orders pay the group fee (still free above ₹499).
+  const deliveryFee = activeGroup ? groupShippingFee(activeGroup, subtotal) : shippingFee;
+  const orderTotal = total - shippingFee + deliveryFee;
+  const grossPayableWithTip = orderTotal + tipAmount + expressFee;
   const walletDeduction = (useWallet && isWalletEligible) ? Math.min(userWalletBalance, grossPayableWithTip) : 0;
   const finalPayable = Math.max(0, grossPayableWithTip - walletDeduction);
   const isFullyWalletPaid = walletDeduction > 0 && finalPayable === 0;
@@ -163,6 +173,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [verifyingPayment, setVerifyingPayment] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [groupProblem, setGroupProblem] = useState(false);
   const [paymentFailedModal, setPaymentFailedModal] = useState<{ reason: string; orderId?: string } | null>(null);
 
   // Sync with user data if user logs in or profile changes
@@ -194,13 +205,12 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
 
   if (!isOpen) return null;
 
-  const availableDays: Array<'Today' | 'Tomorrow'> = slotsData?.hasTodaySlots
-    ? ['Today', 'Tomorrow']
-    : ['Tomorrow'];
+  // One tab per day that still has slots: Today, Tomorrow, then pre-order days ("Sat, 6 Dec").
+  const availableDays: string[] = [...new Set((slotsData?.slots || []).map(dayKey))];
+  const eventForDay = (day: string) => (slotsData?.slots || []).find(s => dayKey(s) === day && s.event)?.event || null;
 
-  const filteredSlots = (slotsData?.slots || []).filter(
-    s => s.isToday === (scheduledDay === 'Today')
-  );
+  const filteredSlots = (slotsData?.slots || []).filter(s => dayKey(s) === scheduledDay);
+  const chosenScheduledSlot = (slotsData?.slots || []).find(s => s.id === selectedSlotId) || null;
 
   const deliveryInstructionOptions = [
     'Leave with security guard',
@@ -258,10 +268,15 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
       ? null
       : (slotsData?.slots?.find(s => s.id === selectedSlotId) || slotsData?.nextAvailableSlot);
 
-    const deliverySlotId = isExpressOrder ? undefined : (chosenSlot?.id || selectedSlotId || slotsData?.nextAvailableSlot?.id);
-    const computedSlot = isExpressOrder
-      ? `Express · within ${expressInfo?.minutes} min`
-      : (chosenSlot?.label || selectedSlotTime || slotsData?.nextAvailableSlot?.label || 'Scheduled Delivery');
+    // A group order always uses the group's slot (the server enforces this too).
+    const deliverySlotId = activeGroup
+      ? activeGroup.slotId
+      : (isExpressOrder ? undefined : (chosenSlot?.id || selectedSlotId || slotsData?.nextAvailableSlot?.id));
+    const computedSlot = activeGroup
+      ? activeGroup.slotLabel
+      : isExpressOrder
+        ? `Express · within ${expressInfo?.minutes} min`
+        : (chosenSlot?.label || selectedSlotTime || slotsData?.nextAvailableSlot?.label || 'Scheduled Delivery');
 
     const instructionsSummary = selectedInstructionPills.join(' • ');
     const finalNotes = customNotes.trim() 
@@ -300,7 +315,8 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
       couponDiscount: couponDiscount || 0,
       paymentMethod,
       tipAmount,
-      useWallet: useWallet && isWalletEligible
+      useWallet: useWallet && isWalletEligible,
+      ...(activeGroup ? { groupCode: activeGroup.code } : {})
     };
 
     try {
@@ -433,6 +449,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
     } catch (err: any) {
       console.error('Checkout error:', err);
       setError(err.message || 'Error processing checkout. Please try again.');
+      setGroupProblem(Boolean(err.groupError));
       setIsSubmitting(false);
     }
   };
@@ -479,7 +496,16 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
         {error && (
           <div className="mt-4 p-3 rounded-xl bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 text-red-700 dark:text-red-300 text-xs flex items-center gap-2">
             <AlertCircle className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0" />
-            <span>{error}</span>
+            <span className="flex-1">{error}</span>
+            {groupProblem && activeGroup && (
+              <button
+                type="button"
+                onClick={() => { clearActiveGroup(); setGroupProblem(false); setError(null); setCheckoutStep(2); }}
+                className="shrink-0 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-red-200 dark:border-red-900 font-bold cursor-pointer"
+              >
+                Leave group
+              </button>
+            )}
           </div>
         )}
 
@@ -793,6 +819,23 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                   <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">Arrives Fresh</span>
                 </div>
 
+                {activeGroup && (
+                  <div className="p-3.5 rounded-xl border border-emerald-200 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-950/40 text-xs space-y-1.5">
+                    <div className="font-bold text-emerald-900 dark:text-emerald-200">Ordering with {activeGroup.building}</div>
+                    <p className="text-emerald-900/80 dark:text-emerald-200/80">
+                      Delivered with your neighbours' orders, {activeGroup.slotLabel}. Delivery fee ₹{activeGroup.deliveryFee} (free above ₹{activeGroup.freeDeliveryAbove}). Your address must be in pincode {activeGroup.pincode}.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => { clearActiveGroup(); setGroupProblem(false); }}
+                      className="font-bold underline text-emerald-900 dark:text-emerald-200 cursor-pointer"
+                    >
+                      Leave group and pick my own time
+                    </button>
+                  </div>
+                )}
+
+                {!activeGroup && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {/* Express Delivery Card */}
                   <div
@@ -839,34 +882,43 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                       <span className="text-[10px] font-bold text-gray-500 dark:text-gray-400">Flexible</span>
                     </div>
                     <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-1 leading-snug">
-                      Pick a convenient morning, afternoon, or evening time.
+                      Pick a time today or pre-book up to a week ahead.
                     </p>
                   </div>
                 </div>
+                )}
 
-                {slotMode === 'scheduled' && (
+                {!activeGroup && slotMode === 'scheduled' && (
                   <div className="p-3.5 bg-gray-50 dark:bg-slate-800/60 rounded-xl border border-gray-200 dark:border-slate-700 space-y-3">
-                    <div className="flex items-center gap-2">
-                      {availableDays.map(day => (
-                        <button
-                          key={day}
-                          type="button"
-                          onClick={() => setScheduledDay(day)}
-                          className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
-                            scheduledDay === day
-                              ? 'bg-gray-950 dark:bg-white text-white dark:text-gray-900'
-                              : 'bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-700'
-                          }`}
-                        >
-                          {day}
-                        </button>
-                      ))}
-                      {!slotsData?.hasTodaySlots && (
-                        <span className="text-[11px] text-neutral-500 dark:text-neutral-400">
-                          (Today's ordering cut-off has passed)
-                        </span>
-                      )}
+                    <div className="flex items-center gap-2 overflow-x-auto pb-1 -mx-1 px-1">
+                      {availableDays.map(day => {
+                        const event = eventForDay(day);
+                        return (
+                          <button
+                            key={day}
+                            type="button"
+                            onClick={() => setScheduledDay(day)}
+                            className={`shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                              scheduledDay === day
+                                ? 'bg-gray-950 dark:bg-white text-white dark:text-gray-900'
+                                : 'bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-700'
+                            }`}
+                          >
+                            {day}{event ? ` · ${event}` : ''}
+                          </button>
+                        );
+                      })}
                     </div>
+                    {!slotsData?.hasTodaySlots && (
+                      <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                        Today's ordering cut-off has passed.
+                      </p>
+                    )}
+                    {chosenScheduledSlot?.isPreorder && (
+                      <p className="text-[11px] text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 rounded-lg px-2.5 py-1.5">
+                        Pre-order{chosenScheduledSlot.event ? ` for ${chosenScheduledSlot.event}` : ''}: the shop cuts it fresh on the delivery day, not before.
+                      </p>
+                    )}
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       {filteredSlots.length === 0 ? (
@@ -889,7 +941,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                           >
                             <div className="font-bold text-gray-900 dark:text-white">{slot.startTime} - {slot.endTime}</div>
                             <div className="text-[10px] text-gray-500 dark:text-gray-400 flex items-center justify-between mt-0.5">
-                              <span>{slot.label.split(', ')[1] || slot.label}</span>
+                              <span>{slot.label.split(', ').slice(-1)[0] || slot.label}</span>
                               <span className="text-emerald-700 dark:text-emerald-400 font-semibold">{slot.availableCapacity} slots left</span>
                             </div>
                           </div>
@@ -1238,8 +1290,8 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                 )}
                 
                 <div className="flex justify-between text-gray-600 dark:text-gray-300">
-                  <span>Delivery Fee:</span>
-                  <span>{shippingFee === 0 ? <strong className="text-emerald-700 dark:text-emerald-400">FREE</strong> : `₹${shippingFee}`}</span>
+                  <span>Delivery Fee{activeGroup ? ' (building group)' : ''}:</span>
+                  <span>{deliveryFee === 0 ? <strong className="text-emerald-700 dark:text-emerald-400">FREE</strong> : `₹${deliveryFee}`}</span>
                 </div>
 
                 {expressFee > 0 && (

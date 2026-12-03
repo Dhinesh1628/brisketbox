@@ -35,13 +35,16 @@ import RescheduleModal from '../components/RescheduleModal';
 interface CustomerDashboardPageProps {
   onNavigateToTracking: (orderId?: string) => void;
   onNavigateToCatalog: () => void;
+  /** Opens the building group order page (optional). */
+  onOpenGroups?: () => void;
 }
 
 type TabType = 'orders' | 'profile' | 'payments' | 'wishlist' | 'addresses' | 'wallet';
 
 export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
   onNavigateToTracking,
-  onNavigateToCatalog
+  onNavigateToCatalog,
+  onOpenGroups
 }) => {
   const { user, refreshUser } = useAuth();
   const { addItem } = useCart();
@@ -367,6 +370,17 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
               <span>Refresh Orders</span>
             </button>
           </div>
+
+          {onOpenGroups && (
+            <button
+              type="button"
+              onClick={onOpenGroups}
+              className="w-full text-left p-3.5 rounded-2xl border border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-gray-300 dark:hover:border-slate-700 cursor-pointer"
+            >
+              <span className="block text-xs font-bold text-gray-950 dark:text-white">Order with your building</span>
+              <span className="block text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">Start or join a group order: one rider, one slot, ₹20 delivery.</span>
+            </button>
+          )}
 
           {loadingOrders ? (
             <div className="p-12 text-center text-xs text-gray-400">Loading your orders...</div>

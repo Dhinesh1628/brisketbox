@@ -17,7 +17,8 @@ const tempLogSchema = new mongoose.Schema({
   temp: { type: Number, required: true },
   event: { type: String, default: '' },
   source: { type: String, enum: ['STAFF_CHECK', 'SENSOR'], default: 'STAFF_CHECK' },
-  recordedBy: { type: String, default: null }
+  recordedBy: { type: String, default: null },
+  at: { type: String, default: null } // ISO timestamp (entries before Dec 2026 only have `time`)
 }, { _id: false });
 
 const orderSchema = new mongoose.Schema({
@@ -203,6 +204,23 @@ const orderSchema = new mongoose.Schema({
   batchLotId: { type: String, default: null },
   sealTag: { type: String, default: null },
   butcherName: { type: String, default: null },
+
+  // Honest weight: ordered vs packed grams for every weighed line, set when the box is packed
+  weightReport: { type: mongoose.Schema.Types.Mixed, default: null },
+  // Freshness passport: public page /passport/<token>, printed as a QR code on the seal label
+  passportToken: { type: String, default: null, index: true, sparse: true },
+  // Photo of the packed order taken by the shop
+  packPhotoId: { type: String, default: null },
+  packPhotoAt: { type: Date, default: null },
+  // Apartment group order this order belongs to (shared slot, shop and rider)
+  groupOrderId: { type: String, default: null, index: true },
+  groupCode: { type: String, default: null },
+  groupBuilding: { type: String, default: null },
+  groupPartnerId: { type: String, default: null },
+  groupRiderId: { type: String, default: null },
+  // Pre-booked days ahead (or for a festival day); the shop starts it on the delivery day
+  isPreorder: { type: Boolean, default: false },
+  specialDayName: { type: String, default: null },
 
   // Cold Chain Telemetry (real recorded values only - null when unrecorded)
   liveTemp: { type: Number, default: null },

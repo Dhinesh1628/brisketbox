@@ -223,6 +223,10 @@ describe('Live Security Hotfix & Access Control Suite', () => {
       'POST /api/iot/coldchain-ping',
       'GET /api/coupons/active',
       'GET /api/delivery/slots',
+      // December 2026 features: public, no personal data. Parameterised ones (passport token,
+      // pack photo id, recipe plan, group code) return 404 for the scanner's dummy values.
+      'GET /api/recipes',
+      'GET /api/special-days',
       'GET /api/delivery/express',
       // Tells the login screen whether to offer "Login with OTP"; returns only { enabled }
       'GET /api/auth/otp/config',

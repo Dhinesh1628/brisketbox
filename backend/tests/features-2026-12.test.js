@@ -1,0 +1,386 @@
+// Tests for the six December 2026 features: honest-weight receipt, freshness passport, pack photo,
+// recipe to cart, festival / pre-booking days, and apartment group orders.
+import { describe, it, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import jwt from 'jsonwebtoken';
+import { db } from '../db.js';
+
+process.env.NODE_ENV = 'test'; // disables the server's background timers so the process can exit
+process.env.JWT_SECRET = process.env.JWT_SECRET || 'test_jwt_secret_features_suite_32bytes_long_x!';
+process.env.RAZORPAY_WEBHOOK_SECRET = process.env.RAZORPAY_WEBHOOK_SECRET || 'test_webhook_secret_key_12345';
+process.env.RAZORPAY_KEY_ID = process.env.RAZORPAY_KEY_ID || 'rzp_test_placeholder';
+process.env.RAZORPAY_KEY_SECRET = process.env.RAZORPAY_KEY_SECRET || 'test_secret_placeholder';
+
+let server;
+let baseUrl;
+const JWT_SECRET = process.env.JWT_SECRET;
+
+const request = async (path, options = {}) => {
+  const res = await fetch(`${baseUrl}${path}`, {
+    method: options.method || 'GET',
+    headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
+    body: options.body ? JSON.stringify(options.body) : undefined,
+    signal: AbortSignal.timeout(10000)
+  });
+  const type = res.headers.get('content-type') || '';
+  let data = null;
+  if (type.includes('application/json')) data = await res.json().catch(() => null);
+  else data = Buffer.from(await res.arrayBuffer());
+  return { status: res.status, data, type };
+};
+const auth = (u) => ({ Authorization: `Bearer ${jwt.sign({ id: u.id, email: u.email, role: u.role }, JWT_SECRET, { expiresIn: '1h' })}` });
+
+// 1x1 PNG
+const PNG_B64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+
+describe('December 2026 features', () => {
+  const run = Date.now().toString(36);
+  const users = {
+    customer: { id: `ft_cust_${run}`, name: 'Asha Rao', email: `ft.cust.${run}@example.com`, role: 'customer', phone: '+919811100011', city: 'Bengaluru' },
+    neighbour: { id: `ft_nb_${run}`, name: 'Ravi Kumar', email: `ft.nb.${run}@example.com`, role: 'customer', phone: '+919822200022', city: 'Bengaluru' },
+    shopA: { id: `ft_partA_${run}`, shopId: `ft_shopA_${run}`, shopName: 'Fresh Cuts Indiranagar', name: 'Imran Shaikh', email: `ft.a.${run}@example.com`, role: 'partner', approvalStatus: 'approved' },
+    shopB: { id: `ft_partB_${run}`, shopId: `ft_shopB_${run}`, shopName: 'Shop B', name: 'Owner B', email: `ft.b.${run}@example.com`, role: 'partner', approvalStatus: 'approved' },
+    rider: { id: `ft_rider_${run}`, name: 'Feature Rider', email: `ft.rider.${run}@example.com`, role: 'rider', approvalStatus: 'approved', isOnline: true },
+    admin: { id: `ft_admin_${run}`, name: 'Admin', email: `ft.admin.${run}@example.com`, role: 'admin' }
+  };
+  const address = (pincode) => ({ fullName: 'Test', email: 't@example.com', phone: '9811100011', flatNo: '4B', building: 'Prestige Lakeside', street: '1st Main', city: 'Bengaluru', state: 'Karnataka', pincode });
+  let hidden = [];
+  let cheapProduct;
+
+  before(async () => {
+    const app = (await import('../server.js')).default;
+    await new Promise(resolve => { server = app.listen(0, () => { baseUrl = `http://127.0.0.1:${server.address().port}`; resolve(); }); });
+    Object.values(users).forEach(u => db.insert('users', u));
+    hidden = db.get('users').filter(u => (u.role === 'partner' || u.role === 'rider') && u.approvalStatus === 'approved' && !Object.values(users).some(x => x.id === u.id));
+    hidden.forEach(u => db.update('users', u.id, { approvalStatus: 'hidden_for_test' }));
+    cheapProduct = db.get('products').filter(p => (p.stock ?? 0) > 5 && p.price < 499 && !/egg/i.test(p.unit || '')).sort((a, b) => a.price - b.price)[0];
+    assert.ok(cheapProduct, 'a cheap in-stock product exists');
+  });
+
+  after(async () => {
+    hidden.forEach(u => db.update('users', u.id, { approvalStatus: 'approved' }));
+    db.get('orders').filter(o => String(o.id).includes(run) || [users.customer.id, users.neighbour.id].includes(o.userId)).map(o => o.id).forEach(id => db.delete('orders', id));
+    (db.get('groupOrders') || []).filter(g => [users.customer.id, users.neighbour.id].includes(g.organiserId)).forEach(g => db.delete('groupOrders', g.id));
+    (db.get('packPhotos') || []).filter(p => String(p.orderId).includes(run)).forEach(p => db.delete('packPhotos', p.id));
+    Object.values(users).forEach(u => db.delete('users', u.id));
+    if (server) await new Promise(r => server.close(r));
+  });
+
+  const insertOrder = (suffix, extra = {}) => {
+    const id = `ft_order_${suffix}_${run}`;
+    db.insert('orders', {
+      id, orderNumber: `BB-FT-${suffix}-${run}`, userId: users.customer.id, customerName: users.customer.name,
+      customerPhone: users.customer.phone, customerEmail: users.customer.email, deliveryAddress: '4B Prestige Lakeside',
+      partnerId: users.shopA.shopId, partnerName: users.shopA.shopName, partnerAssignedAt: new Date().toISOString(),
+      orderStatus: 'CONFIRMED', lifecycleStatus: 'CONFIRMED', status: 'Confirmed',
+      paymentMethod: 'Cash on Delivery (Pay at Doorstep)', paymentStatus: 'PENDING', deliveryPin: '4321', pickupCode: '1234',
+      items: [
+        { productId: 'prod_1', name: 'Surmai Steaks', price: 600, quantity: 1, netWeight: '500g', unit: '500g' },
+        { productId: 'prod_4', name: 'Mutton Curry Cut', price: 1000, quantity: 1, netWeight: '1kg', unit: '1kg' }
+      ],
+      subtotal: 1600, total: 1600, totalAmount: 1600, createdAt: new Date().toISOString(), tempLog: [], ...extra
+    });
+    return id;
+  };
+
+  describe('Honest weight, passport and pack photo', () => {
+    let orderId;
+    let passportToken;
+
+    it('records ordered vs packed weight, refunds the short line, and issues a passport', async () => {
+      orderId = insertOrder('pack');
+      const accept = await request(`/api/partner/orders/${orderId}/status`, { method: 'PATCH', headers: auth(users.shopA), body: { status: 'Preparing Cut', lifecycleStatus: 'PREPARING' } });
+      assert.equal(accept.status, 200, JSON.stringify(accept.data));
+      assert.ok(db.findById('orders', orderId).lifecycleTimestamps.preparingAt, 'cutting start time recorded');
+
+      const temp = await request(`/api/orders/${orderId}/temperature`, { method: 'POST', headers: auth(users.shopA), body: { temp: 2.1, source: 'STAFF_CHECK' } });
+      assert.equal(temp.status, 200);
+      assert.ok(temp.data.recordedEntry.at, 'reading has an ISO timestamp');
+      assert.match(temp.data.recordedEntry.time, /^\d{2}:\d{2}$/);
+
+      const pack = await request(`/api/partner/orders/${orderId}/status`, {
+        method: 'PATCH', headers: auth(users.shopA),
+        body: {
+          status: 'Cold Box Packed', lifecycleStatus: 'READY_FOR_PICKUP', weighedWeight: '500g', batchLotId: 'LOT-1', coolerId: 'BOX-1',
+          itemPrepList: [{ productId: 'prod_1', weighedGrams: 450 }, { productId: 'prod_4', weighedGrams: 1010 }]
+        }
+      });
+      assert.equal(pack.status, 200, JSON.stringify(pack.data));
+      const order = db.findById('orders', orderId);
+      assert.equal(order.weighedWeight, 500, 'stored as grams (a "500g" string broke MongoDB)');
+      const [surmai, mutton] = order.weightReport.items;
+      assert.equal(surmai.status, 'under');
+      assert.equal(surmai.orderedGrams, 500);
+      assert.equal(surmai.packedGrams, 450);
+      assert.equal(surmai.refund, 60); // 600 x 50/500
+      assert.equal(mutton.status, 'full');
+      assert.equal(order.weightReport.allFull, false);
+      assert.equal(order.weightReport.totalRefund, order.weightAdjustment.amount);
+      assert.match(order.passportToken, /^[A-Za-z0-9_-]{12}$/);
+      passportToken = order.passportToken;
+    });
+
+    it('serves the public passport without any personal data', async () => {
+      const res = await request(`/api/passport/${passportToken}`);
+      assert.equal(res.status, 200);
+      const p = res.data;
+      assert.equal(p.shop.name, users.shopA.shopName);
+      assert.equal(p.shop.butcher, 'Imran');
+      assert.equal(p.batchLotId, 'LOT-1');
+      assert.equal(p.items[0].packedGrams, 450);
+      assert.equal(p.items[0].weightStatus, 'under');
+      assert.equal(p.weight.allFull, false);
+      assert.equal(p.coldChain.count, 1);
+      assert.equal(p.coldChain.allSafe, true);
+      assert.ok(p.timeline.packedAt && p.timeline.cuttingStartedAt);
+      assert.deepEqual(p.shop.record, { orders: 1, fullWeightPercent: 0 });
+      const json = JSON.stringify(p);
+      for (const secret of [users.customer.name, users.customer.phone, users.customer.email, '4321', '1234', 'Prestige', users.customer.id]) {
+        assert.ok(!json.includes(secret), `passport must not contain ${secret}`);
+      }
+      assert.equal((await request('/api/passport/not-a-token')).status, 404);
+      assert.equal((await request('/api/passport/AAAAAAAAAAAA')).status, 404);
+    });
+
+    it('takes a pack photo from the shop preparing the order only, and serves it', async () => {
+      const other = await request(`/api/partner/orders/${orderId}/pack-photo`, { method: 'POST', headers: auth(users.shopB), body: { image: `data:image/png;base64,${PNG_B64}` } });
+      assert.equal(other.status, 403);
+      const bad = await request(`/api/partner/orders/${orderId}/pack-photo`, { method: 'POST', headers: auth(users.shopA), body: { image: 'data:text/html;base64,PHNjcmlwdD4=' } });
+      assert.equal(bad.status, 400);
+      const cust = await request(`/api/partner/orders/${orderId}/pack-photo`, { method: 'POST', headers: auth(users.customer), body: { image: `data:image/png;base64,${PNG_B64}` } });
+      assert.equal(cust.status, 403);
+
+      const ok = await request(`/api/partner/orders/${orderId}/pack-photo`, { method: 'POST', headers: auth(users.shopA), body: { image: `data:image/png;base64,${PNG_B64}` } });
+      assert.equal(ok.status, 201, JSON.stringify(ok.data));
+      const img = await request(ok.data.packPhotoUrl);
+      assert.equal(img.status, 200);
+      assert.equal(img.type, 'image/png');
+      assert.deepEqual(img.data, Buffer.from(PNG_B64, 'base64'));
+
+      // A retake replaces the old photo.
+      const retake = await request(`/api/partner/orders/${orderId}/pack-photo`, { method: 'POST', headers: auth(users.shopA), body: { image: `data:image/png;base64,${PNG_B64}` } });
+      assert.equal(retake.status, 201);
+      assert.equal((await request(ok.data.packPhotoUrl)).status, 404, 'old photo removed');
+      assert.equal(db.findById('orders', orderId).packPhotoId, retake.data.packPhotoId);
+      const passport = await request(`/api/passport/${passportToken}`);
+      assert.equal(passport.data.packPhotoUrl, retake.data.packPhotoUrl);
+      assert.equal((await request('/api/pack-photos/pp_nothere')).status, 404);
+    });
+
+    it('rejects a pack photo before the shop has started the order', async () => {
+      const fresh = insertOrder('nophoto');
+      const res = await request(`/api/partner/orders/${fresh}/pack-photo`, { method: 'POST', headers: auth(users.shopA), body: { image: `data:image/png;base64,${PNG_B64}` } });
+      assert.equal(res.status, 400);
+    });
+
+    it('marks a fully weighed order as full weight and counts it in the shop record', async () => {
+      const id = insertOrder('full', { lifecycleStatus: 'PREPARING', orderStatus: 'PREPARING', partnerAcceptedAt: new Date().toISOString() });
+      const pack = await request(`/api/partner/orders/${id}/status`, {
+        method: 'PATCH', headers: auth(users.shopA),
+        body: { status: 'Cold Box Packed', lifecycleStatus: 'READY_FOR_PICKUP', itemPrepList: [{ productId: 'prod_1', weighedGrams: 505 }, { productId: 'prod_4', weighedGrams: 995 }] }
+      });
+      assert.equal(pack.status, 200, JSON.stringify(pack.data));
+      const order = db.findById('orders', id);
+      assert.equal(order.weightReport.allFull, true, '995g of 1kg is within the 2% scale tolerance');
+      assert.equal(order.weightAdjustment, undefined);
+      const passport = await request(`/api/passport/${order.passportToken}`);
+      assert.deepEqual(passport.data.shop.record, { orders: 2, fullWeightPercent: 50 });
+    });
+  });
+
+  describe('Recipe to cart', () => {
+    it('lists recipes for a cut and plans the cheapest packs for N people', async () => {
+      const list = await request('/api/recipes?productId=prod_4');
+      assert.equal(list.status, 200);
+      assert.deepEqual(list.data.map(r => r.id).sort(), ['mutton-biryani', 'mutton-rogan-josh']);
+
+      const plan = await request('/api/recipes/mutton-rogan-josh/plan?people=6');
+      assert.equal(plan.status, 200, JSON.stringify(plan.data));
+      assert.equal(plan.data.gramsNeeded, 1200);
+      assert.ok(plan.data.gramsPacked >= 1200);
+      const product = db.findById('products', 'prod_4');
+      const { calculateItemUnitPrice } = await import('../services/pricingService.js');
+      for (const item of plan.data.items) {
+        assert.equal(item.unitPrice, calculateItemUnitPrice(product, item.selectedWeight), 'priced exactly like checkout');
+        assert.ok(Number.isInteger(item.quantity) && item.quantity >= 1 && item.quantity <= 20);
+      }
+      assert.equal(plan.data.total, plan.data.items.reduce((s, i) => s + i.lineTotal, 0));
+
+      assert.equal((await request('/api/recipes/mutton-rogan-josh/plan?people=0')).status, 400);
+      assert.equal((await request('/api/recipes/mutton-rogan-josh/plan?people=abc')).status, 400);
+      assert.equal((await request('/api/recipes/mutton-rogan-josh/plan?people=31')).status, 400);
+      assert.equal((await request('/api/recipes/nope/plan?people=4')).status, 404);
+    });
+
+    it('never picks a pricier pack mix than needed', async () => {
+      const { choosePacks } = await import('../services/recipes.js');
+      const product = { id: 'x', price: 100 }; // 500g 100, 800g 152, 1kg 185
+      const cost = (packs) => packs.reduce((s, p) => s + p.unitPrice * p.quantity, 0);
+      for (const grams of [150, 500, 501, 800, 900, 1000, 1200, 1500, 2500, 7500]) {
+        const packs = choosePacks(grams, product);
+        const total = packs.reduce((s, p) => s + p.grams * p.quantity, 0);
+        assert.ok(total >= grams, `${grams}g covered`);
+        // Brute force over all mixes to confirm the cheapest was chosen.
+        let best = Infinity;
+        for (let a = 0; a <= 10; a++) for (let b = 0; b <= 10; b++) for (let c = 0; c <= 10; c++) {
+          if (a * 1000 + b * 800 + c * 500 >= grams && a + b + c > 0) best = Math.min(best, a * 185 + b * 152 + c * 100);
+        }
+        assert.equal(cost(packs), best, `cheapest mix for ${grams}g`);
+      }
+    });
+
+    it('chatbot "Cook ... for 6" returns an add-all action with the planned packs', async () => {
+      const res = await request('/api/whatsapp/chatbot/chat', { method: 'POST', body: { message: 'Cook Kashmiri Mutton Rogan Josh for 6' } });
+      assert.equal(res.status, 200);
+      assert.equal(res.data.action.type, 'ADD_BUNDLE');
+      const plan = await request('/api/recipes/mutton-rogan-josh/plan?people=6');
+      assert.deepEqual(res.data.action.items, plan.data.items);
+      const biryani = await request('/api/whatsapp/chatbot/chat', { method: 'POST', body: { message: 'Cook Hyderabadi Mutton Biryani for 10' } });
+      assert.equal(biryani.data.action.items.reduce((s, i) => s + (i.selectedWeight === '1kg' ? 1000 : i.selectedWeight === '800g' ? 800 : 500) * i.quantity, 0) >= 2500, true);
+      const recipe = await request('/api/whatsapp/chatbot/chat', { method: 'POST', body: { message: 'Rechado Pomfret Recipe' } });
+      assert.match(recipe.data.reply, /Rechado Pomfret/);
+      const portions = await request('/api/whatsapp/chatbot/chat', { method: 'POST', body: { message: 'Portions for 6 people?' } });
+      assert.notEqual(portions.data.action?.type, 'ADD_BUNDLE', 'portion guide is unchanged');
+    });
+  });
+
+  describe('Festival days and pre-orders', () => {
+    const { getISTComponents } = { getISTComponents: (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(d) };
+    const dayPlus = (n) => getISTComponents(new Date(Date.now() + n * 86400000));
+    let specialId;
+
+    it('offers 7 days of slots: today and tomorrow are regular, later days are pre-orders', async () => {
+      const res = await request('/api/delivery/slots');
+      const dates = [...new Set(res.data.slots.map(s => s.date))];
+      assert.ok(dates.length >= 6, `about a week of dates (${dates.length})`);
+      assert.ok(res.data.slots.filter(s => s.date === dayPlus(1)).every(s => !s.isPreorder && s.dayLabel === 'Tomorrow'));
+      assert.ok(res.data.slots.filter(s => s.date === dayPlus(3)).every(s => s.isPreorder));
+    });
+
+    it('only admins add festival days, with validation, and their slots carry the name and capacity', async () => {
+      const date = dayPlus(3);
+      assert.equal((await request('/api/admin/special-days', { method: 'POST', headers: auth(users.customer), body: { date, name: 'Bakrid' } })).status, 403);
+      assert.equal((await request('/api/admin/special-days', { method: 'POST', headers: auth(users.admin), body: { date: dayPlus(-1), name: 'Past' } })).status, 400);
+      assert.equal((await request('/api/admin/special-days', { method: 'POST', headers: auth(users.admin), body: { date: dayPlus(30), name: 'Too far' } })).status, 400);
+      assert.equal((await request('/api/admin/special-days', { method: 'POST', headers: auth(users.admin), body: { date: '2026-13-45', name: 'Bad' } })).status, 400);
+      const created = await request('/api/admin/special-days', { method: 'POST', headers: auth(users.admin), body: { date, name: 'Bakrid', maxOrdersPerSlot: 3 } });
+      assert.equal(created.status, 201, JSON.stringify(created.data));
+      specialId = created.data.id;
+      assert.equal((await request('/api/admin/special-days', { method: 'POST', headers: auth(users.admin), body: { date, name: 'Again' } })).status, 409);
+
+      const list = await request('/api/special-days');
+      assert.ok(list.data.some(d => d.id === specialId && d.name === 'Bakrid'));
+      const slots = (await request('/api/delivery/slots')).data.slots.filter(s => s.date === date);
+      assert.ok(slots.length > 0);
+      assert.ok(slots.every(s => s.event === 'Bakrid' && s.isPreorder && s.maxCapacity === 3 && s.label.includes('(Bakrid)')));
+    });
+
+    it('places a festival pre-order, keeps the shop from starting it early, and caps COD pre-orders', async () => {
+      const slot = (await request('/api/delivery/slots')).data.slots.find(s => s.date === dayPlus(3));
+      const place = () => request('/api/payments/create-order', {
+        method: 'POST', headers: auth(users.customer),
+        body: { items: [{ productId: cheapProduct.id, quantity: 1 }], paymentMethod: 'cod', deliverySlotId: slot.id, addressDetails: address('560038') }
+      });
+      const first = await place();
+      assert.equal(first.status, 201, JSON.stringify(first.data));
+      const order = first.data.order;
+      assert.equal(order.isPreorder, true);
+      assert.equal(order.specialDayName, 'Bakrid');
+      assert.match(order.deliverySlot, /Bakrid/);
+
+      const holder = order.partnerId === users.shopA.shopId ? users.shopA : users.shopB;
+      assert.equal(order.partnerId, holder.shopId);
+      const start = await request(`/api/partner/orders/${order.id}/status`, { method: 'PATCH', headers: auth(holder), body: { status: 'Preparing Cut', lifecycleStatus: 'PREPARING' } });
+      assert.equal(start.status, 400);
+      assert.match(start.data.error, /pre-order/i);
+      // Declining (handing it to another shop) is still allowed.
+      const decline = await request(`/api/partner/orders/${order.id}/status`, { method: 'PATCH', headers: auth(holder), body: { lifecycleStatus: 'CANCELLED', declineReason: 'Closed that day' } });
+      assert.equal(decline.status, 200, JSON.stringify(decline.data));
+
+      assert.equal((await place()).status, 201);
+      const third = await place();
+      assert.equal(third.status, 400);
+      assert.match(third.data.error, /cash-on-delivery pre-orders/);
+    });
+
+    it('removes a festival day', async () => {
+      assert.equal((await request(`/api/admin/special-days/${specialId}`, { method: 'DELETE', headers: auth(users.admin) })).status, 200);
+      assert.equal((await request(`/api/admin/special-days/${specialId}`, { method: 'DELETE', headers: auth(users.admin) })).status, 404);
+    });
+  });
+
+  describe('Apartment group orders', () => {
+    let code;
+    let slotId;
+
+    it('starts a group with validation and shows it publicly without personal data', async () => {
+      const slots = (await request('/api/delivery/slots')).data.slots;
+      slotId = slots.find(s => s.date === new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date(Date.now() + 86400000))).id;
+      assert.equal((await request('/api/groups', { method: 'POST', body: { building: 'Prestige Lakeside', pincode: '560038', slotId } })).status, 401);
+      assert.equal((await request('/api/groups', { method: 'POST', headers: auth(users.shopA), body: { building: 'Prestige Lakeside', pincode: '560038', slotId } })).status, 403);
+      assert.equal((await request('/api/groups', { method: 'POST', headers: auth(users.customer), body: { building: 'P', pincode: '560038', slotId } })).status, 400);
+      assert.equal((await request('/api/groups', { method: 'POST', headers: auth(users.customer), body: { building: 'Prestige Lakeside', pincode: '5600', slotId } })).status, 400);
+      assert.equal((await request('/api/groups', { method: 'POST', headers: auth(users.customer), body: { building: 'Prestige Lakeside', pincode: '560038', slotId: '2020-01-01_06-08' } })).status, 400);
+
+      const created = await request('/api/groups', { method: 'POST', headers: auth(users.customer), body: { building: '  Prestige   Lakeside ', pincode: '560 038', slotId } });
+      assert.equal(created.status, 201, JSON.stringify(created.data));
+      code = created.data.code;
+      assert.match(code, /^[A-Z2-9]{6}$/);
+      assert.equal(created.data.building, 'Prestige Lakeside');
+      assert.equal(created.data.isOpen, true);
+      assert.equal(created.data.memberCount, 0);
+
+      const pub = await request(`/api/groups/${code.toLowerCase()}`);
+      assert.equal(pub.status, 200);
+      assert.equal(pub.data.organiserFirstName, 'Asha');
+      assert.ok(!JSON.stringify(pub.data).includes(users.customer.id) && !JSON.stringify(pub.data).includes('Rao'));
+      assert.equal((await request('/api/groups/ZZZZZZ')).status, 404);
+    });
+
+    it('a neighbour joins: same slot, shop and rider, and the lower delivery fee', async () => {
+      const group = db.get('groupOrders').find(g => g.code === code);
+      const join = await request('/api/payments/create-order', {
+        method: 'POST', headers: auth(users.neighbour),
+        body: { items: [{ productId: cheapProduct.id, quantity: 1 }], paymentMethod: 'cod', groupCode: code, deliverySlotId: 'ignored', addressDetails: address('560038') }
+      });
+      assert.equal(join.status, 201, JSON.stringify(join.data));
+      const order = join.data.order;
+      assert.equal(order.groupOrderId, group.id);
+      assert.equal(order.deliverySlotId, group.slotId, 'the group slot is used, not the requested one');
+      assert.equal(order.shippingFee, 20);
+      assert.equal(order.partnerId, group.partnerId);
+      assert.equal(order.riderId, group.riderId);
+
+      const pub = await request(`/api/groups/${code}`);
+      assert.equal(pub.data.memberCount, 1);
+      const mine = await request('/api/groups/mine', { headers: auth(users.neighbour) });
+      assert.equal(mine.status, 200);
+      assert.deepEqual(mine.data.map(g => g.code), [code]);
+      assert.deepEqual(mine.data[0].myOrderIds, [order.id]);
+      assert.equal(mine.data[0].isOrganiser, false);
+    });
+
+    it('refuses wrong pincode, guests, express and unknown codes', async () => {
+      const body = (extra) => ({ items: [{ productId: cheapProduct.id, quantity: 1 }], paymentMethod: 'cod', groupCode: code, addressDetails: address('560038'), ...extra });
+      const wrongPin = await request('/api/payments/create-order', { method: 'POST', headers: auth(users.neighbour), body: body({ addressDetails: address('560001') }) });
+      assert.equal(wrongPin.status, 400);
+      assert.match(wrongPin.data.error, /560038/);
+      assert.equal(wrongPin.data.groupError, true);
+      assert.equal((await request('/api/payments/create-order', { method: 'POST', body: body({ paymentMethod: 'razorpay' }) })).status, 401);
+      assert.equal((await request('/api/payments/create-order', { method: 'POST', headers: auth(users.neighbour), body: body({ deliveryType: 'express' }) })).status, 400);
+      assert.equal((await request('/api/payments/create-order', { method: 'POST', headers: auth(users.neighbour), body: body({ groupCode: 'ZZZZZZ' }) })).status, 404);
+    });
+
+    it('only the organiser closes it, and a closed group takes no orders', async () => {
+      assert.equal((await request(`/api/groups/${code}/close`, { method: 'POST', headers: auth(users.neighbour) })).status, 403);
+      const closed = await request(`/api/groups/${code}/close`, { method: 'POST', headers: auth(users.customer) });
+      assert.equal(closed.status, 200);
+      assert.equal(closed.data.isOpen, false);
+      const late = await request('/api/payments/create-order', {
+        method: 'POST', headers: auth(users.neighbour),
+        body: { items: [{ productId: cheapProduct.id, quantity: 1 }], paymentMethod: 'cod', groupCode: code, addressDetails: address('560038') }
+      });
+      assert.equal(late.status, 409);
+    });
+  });
+});

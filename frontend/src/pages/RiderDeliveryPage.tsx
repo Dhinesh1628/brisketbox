@@ -1581,6 +1581,14 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                             {RIDER_STAGE_LABEL[stage] || stage.replace(/_/g, ' ')}
                           </span>
                         </div>
+                        {ord.groupOrderId && (() => {
+                          const sameDrop = activeOrders.filter(o => o.groupOrderId === ord.groupOrderId).length;
+                          return (
+                            <p className="mt-1 inline-flex items-center px-2 py-0.5 rounded-md bg-slate-100 text-slate-800 text-[11px] font-bold">
+                              Group drop · {ord.groupBuilding || 'same building'}{sameDrop > 1 ? ` · ${sameDrop} orders` : ''}
+                            </p>
+                          );
+                        })()}
                         <p className="text-xs text-slate-500 mt-0.5">
                           {(ord.items || []).length} Pack(s) • ₹{ord.total} • {ord.paymentMethod || 'Payment not recorded'}
                         </p>

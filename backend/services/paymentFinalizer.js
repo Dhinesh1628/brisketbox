@@ -15,8 +15,8 @@ import { confirmDeliverySlotHold, releaseDeliverySlot } from './deliverySlotServ
  * Assigns an active, approved delivery executive for the order.
  * If no approved rider is available, keeps riderId null so it displays in admin dispatch queue.
  */
-export async function assignRealRider(session = null) {
-  return await assignFleetRiderForOrder(session);
+export async function assignRealRider(session = null, preferRiderId = null) {
+  return await assignFleetRiderForOrder(session, { preferRiderId });
 }
 
 /**
@@ -246,7 +246,7 @@ export async function finalizePayment({
         }
 
         // Assign real approved rider & available cooler
-        const riderInfo = await assignRealRider(session);
+        const riderInfo = await assignRealRider(session, claimed.groupRiderId || null);
         let coolerInfo = { coolerId: claimed.coolerId, coolerModel: claimed.coolerModel };
         if (!coolerInfo.coolerId) {
           coolerInfo = await assignAvailableCooler(
@@ -261,7 +261,7 @@ export async function finalizePayment({
         claimed.riderName = riderInfo.riderName;
         claimed.deliveryExecutive = riderInfo.deliveryExecutive;
         if (!claimed.partnerId) {
-          const partnerInfo = await assignPartnerForOrder(session);
+          const partnerInfo = await assignPartnerForOrder(session, { preferPartnerId: claimed.groupPartnerId || null });
           claimed.partnerId = partnerInfo.partnerId;
           claimed.partnerName = partnerInfo.partnerName;
           claimed.partnerAssignedAt = partnerInfo.partnerAssignedAt;
@@ -415,7 +415,7 @@ export async function finalizePayment({
     }
   }
 
-  const riderInfo = await assignRealRider();
+  const riderInfo = await assignRealRider(null, order.groupRiderId || null);
   let coolerInfo = { coolerId: order.coolerId, coolerModel: order.coolerModel };
   if (!coolerInfo.coolerId) {
     coolerInfo = await assignAvailableCooler(order.orderNumber || order.id, order.userId, order.customerName);
@@ -425,7 +425,7 @@ export async function finalizePayment({
   order.riderName = riderInfo.riderName;
   order.deliveryExecutive = riderInfo.deliveryExecutive;
   if (!order.partnerId) {
-    const partnerInfo = await assignPartnerForOrder();
+    const partnerInfo = await assignPartnerForOrder(null, { preferPartnerId: order.groupPartnerId || null });
     order.partnerId = partnerInfo.partnerId;
     order.partnerName = partnerInfo.partnerName;
     order.partnerAssignedAt = partnerInfo.partnerAssignedAt;

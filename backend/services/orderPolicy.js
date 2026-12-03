@@ -76,7 +76,10 @@ export function customerOrderPolicy(order, now = new Date()) {
   }
   result.canCancel = true;
   result.cancelUntil = new Date(cutoff).toISOString();
-  if ((Number(order?.rescheduleCount) || 0) >= POLICY.maxReschedules) {
+  if (order?.groupOrderId) {
+    // The whole building's orders travel together in the group's slot.
+    result.rescheduleReason = `This order is delivered with your building group (${order.groupBuilding || 'group order'}), so its time cannot be changed. You can still cancel it.`;
+  } else if ((Number(order?.rescheduleCount) || 0) >= POLICY.maxReschedules) {
     result.rescheduleReason = `An order can be rescheduled at most ${POLICY.maxReschedules} times.`;
   } else if (String(order?.paymentStatus || '').toUpperCase() === 'PENDING_PAYMENT' || stages.includes('PENDING_PAYMENT')) {
     result.rescheduleReason = 'Complete payment before rescheduling.';

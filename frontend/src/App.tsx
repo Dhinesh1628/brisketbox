@@ -23,6 +23,8 @@ const RiderDeliveryPage = lazy(() => import('./pages/RiderDeliveryPage').then(m 
 const ButcherStationPage = lazy(() => import('./pages/ButcherStationPage').then(m => ({ default: m.ButcherStationPage })));
 const CustomerDashboardPage = lazy(() => import('./pages/CustomerDashboardPage').then(m => ({ default: m.CustomerDashboardPage })));
 const OrderTrackingPage = lazy(() => import('./pages/OrderTrackingPage').then(m => ({ default: m.OrderTrackingPage })));
+const PassportPage = lazy(() => import('./pages/PassportPage').then(m => ({ default: m.PassportPage })));
+const GroupOrderPage = lazy(() => import('./pages/GroupOrderPage').then(m => ({ default: m.GroupOrderPage })));
 
 // Lazy-load overlay modals
 const CheckoutModal = lazy(() => import('./components/CheckoutModal').then(m => ({ default: m.CheckoutModal })));
@@ -41,10 +43,12 @@ const PageLoadingSpinner = () => (
 );
 
 interface RouteState {
-  page: 'home' | 'catalog' | 'tracking' | 'dashboard' | 'admin' | 'rider' | 'butcher' | 'product';
+  page: 'home' | 'catalog' | 'tracking' | 'dashboard' | 'admin' | 'rider' | 'butcher' | 'product' | 'passport' | 'group';
   category?: string;
   productId?: string;
   orderId?: string;
+  token?: string;
+  groupCode?: string;
 }
 
 const parseCurrentRoute = (): RouteState => {
@@ -61,6 +65,15 @@ const parseCurrentRoute = (): RouteState => {
   if (pathname.startsWith('/tracking') || hash === 'tracking') {
     const parts = pathname.split('/');
     return { page: 'tracking', orderId: parts[2] || '' };
+  }
+
+  if (pathname.startsWith('/passport/')) {
+    return { page: 'passport', token: decodeURIComponent(pathname.split('/')[2] || '') };
+  }
+
+  if (pathname === '/group' || pathname.startsWith('/group/')) {
+    const code = decodeURIComponent(pathname.split('/')[2] || '');
+    return { page: 'group', groupCode: code || undefined };
   }
 
   if (pathname.startsWith('/category/')) {
@@ -290,6 +303,18 @@ const MainApp: React.FC = () => {
           description={`Order fresh ${selectedCategory.toLowerCase()} cuts delivered chilled.`}
           path={`/category/${selectedCategory.toLowerCase()}`}
         />
+      ) : route.page === 'passport' ? (
+        <SEOHead
+          title="Freshness Passport | BrisketBox"
+          description="Where and when your order was cut and packed, what it weighed, and how cold it was kept."
+          path={`/passport/${route.token || ''}`}
+        />
+      ) : route.page === 'group' ? (
+        <SEOHead
+          title="Building Group Order | BrisketBox"
+          description="Order fresh meat with your neighbours: one rider, one slot, lower delivery fee."
+          path={route.groupCode ? `/group/${route.groupCode}` : '/group'}
+        />
       ) : route.page === 'tracking' ? (
         <SEOHead 
           title="Order Tracking | BrisketBox"
@@ -353,6 +378,18 @@ const MainApp: React.FC = () => {
         )}
 
         <Suspense fallback={<PageLoadingSpinner />}>
+          {route.page === 'passport' && route.token && (
+            <PassportPage token={route.token} onNavigateHome={() => navigate('/')} />
+          )}
+
+          {route.page === 'group' && (
+            <GroupOrderPage
+              code={route.groupCode}
+              onNavigate={navigate}
+              onOpenAuth={() => handleOpenAuth('customer')}
+            />
+          )}
+
           {currentTab === 'tracking' && (
             <OrderTrackingPage
               onNavigateToCatalog={() => handleTabChange('catalog')}
@@ -368,6 +405,7 @@ const MainApp: React.FC = () => {
                 onNavigateToCatalog={() => {
                   handleTabChange('catalog');
                 }}
+                onOpenGroups={() => navigate('/group')}
               />
             ) : (
               <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 p-8 text-center max-w-md mx-auto my-12 space-y-3">
@@ -506,6 +544,14 @@ const MainApp: React.FC = () => {
                     className="min-h-[44px] sm:min-h-0 flex items-center py-2 sm:py-0.5 px-1 text-emerald-800 dark:text-emerald-300 font-bold hover:text-emerald-900 dark:hover:text-emerald-200 cursor-pointer gap-1.5 focus-visible:ring-2 focus-visible:ring-neutral-400"
                   >
                     <span>Contact Support & Concierge</span>
+                  </button>
+                </li>
+                <li>
+                  <button
+                    onClick={() => navigate('/group')}
+                    className="min-h-[44px] sm:min-h-0 flex items-center py-2 sm:py-0.5 px-1 text-gray-700 dark:text-gray-300 hover:text-black dark:hover:text-white cursor-pointer focus-visible:ring-2 focus-visible:ring-neutral-400"
+                  >
+                    Order with your building (group order)
                   </button>
                 </li>
                 <li>

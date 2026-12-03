@@ -17,6 +17,9 @@ import { deductStock, releaseStock } from '../services/stockService.js';
 import { finalizePayment, releasePaymentReservations } from '../services/paymentFinalizer.js';
 import { reserveDeliverySlot, releaseDeliverySlot, getAvailableDeliverySlots } from '../services/deliverySlotService.js';
 import { getExpressAvailability } from '../services/expressDelivery.js';
+import { resolveGroupForCheckout, noteGroupMemberOrder } from '../services/groupOrders.js';
+import { findOrders } from '../services/dataAccess.js';
+import { GROUP_DELIVERY_FEE, MAX_OPEN_COD_PREORDERS } from '../config/deliverySlots.js';
 
 const router = express.Router();
 
@@ -111,6 +114,16 @@ router.post('/create-order', async (req, res) => {
       return res.status(400).json({ error: 'Please sign in to use BrisketBox Wallet balance' });
     }
 
+    // Apartment group order: the group fixes the slot, shop and rider, and the delivery fee is lower.
+    let group = null;
+    if (req.body.groupCode) {
+      try {
+        group = await resolveGroupForCheckout({ groupCode: req.body.groupCode, user: reqAuthUser, addressDetails, isGuest, isExpress });
+      } catch (groupErr) {
+        return res.status(groupErr.statusCode || 400).json({ error: groupErr.message, groupError: true });
+      }
+    }
+
     // 1. CRITICAL: Tested Server-Side Pricing Function (Ignores all client discounts/prices)
     let pricing;
     try {
@@ -121,7 +134,8 @@ router.post('/create-order', async (req, res) => {
         useWallet: Boolean(useWallet),
         tipAmount,
         deliveryType: isExpress ? 'express' : 'scheduled',
-        expressFee: express?.fee || 0
+        expressFee: express?.fee || 0,
+        groupDeliveryFee: group ? GROUP_DELIVERY_FEE : null
       });
     } catch (pricingErr) {
       return res.status(400).json({ error: pricingErr.message });
@@ -146,7 +160,7 @@ router.post('/create-order', async (req, res) => {
 
     // Real Delivery Slot: Atomic reservation & validation based on India time (Asia/Kolkata)
     let reservedSlot = null;
-    const requestedSlotId = (req.body.deliverySlotId || deliverySlot || '').trim();
+    const requestedSlotId = group ? group.slotId : String(req.body.deliverySlotId || deliverySlot || '').trim();
 
     try {
       if (isExpress) {
@@ -179,6 +193,20 @@ router.post('/create-order', async (req, res) => {
       return res.status(400).json({ error: slotErr.message });
     }
 
+    // Cash-on-delivery pre-orders are capped per customer, so festival slots are not tied up by
+    // orders nobody pays for.
+    if (reservedSlot?.isPreorder && isCod) {
+      const open = (await findOrders({ userId: user.id, isPreorder: true }))
+        .filter(o => /cash|\bcod\b/i.test(String(o.paymentMethod || '')) &&
+          !['DELIVERED', 'CANCELLED', 'FAILED', 'EXPIRED', 'RETURNED_TO_HUB', 'REFUNDED'].includes(String(o.orderStatus || '').toUpperCase()));
+      if (open.length >= MAX_OPEN_COD_PREORDERS) {
+        await releaseDeliverySlot({ slotId: reservedSlot.id, orderId: orderNumber, isConfirmed: true });
+        return res.status(400).json({
+          error: `You already have ${open.length} cash-on-delivery pre-orders open. Pay online for this one, or wait until one is delivered.`
+        });
+      }
+    }
+
     const assignedDeliverySlot = isExpress
       ? `Express · within ${express.minutes} min`
       : (reservedSlot ? reservedSlot.label : (deliverySlot || 'Today, Express Delivery'));
@@ -187,6 +215,21 @@ router.post('/create-order', async (req, res) => {
       : { deliveryType: 'scheduled', expressFee: 0, promisedBy: null };
     const assignedDeliverySlotId = reservedSlot ? reservedSlot.id : null;
     const assignedHoldExpiresAt = reservedSlot ? reservedSlot.holdExpiresAt : null;
+    const extraOrderFields = {
+      isPreorder: Boolean(reservedSlot?.isPreorder),
+      specialDayName: reservedSlot?.event || null,
+      ...(group ? {
+        groupOrderId: group.id,
+        groupCode: group.code,
+        groupBuilding: group.building,
+        groupPartnerId: group.partnerId || null,
+        groupRiderId: group.riderId || null
+      } : {})
+    };
+    const dispatchPrefs = {
+      rider: { preferRiderId: group?.riderId || null },
+      partner: { preferPartnerId: group?.partnerId || null }
+    };
 
     // Upfront Wallet Balance Check & Debit (Prevents simultaneous multi-tab double spending)
     if (walletDeduction > 0) {
@@ -267,8 +310,8 @@ router.post('/create-order', async (req, res) => {
         }
       }
 
-      const assignedRider = await assignFleetRiderForOrder();
-      const assignedPartner = await assignPartnerForOrder();
+      const assignedRider = await assignFleetRiderForOrder(null, dispatchPrefs.rider);
+      const assignedPartner = await assignPartnerForOrder(null, dispatchPrefs.partner);
       const order = await createOrderRecord({
         orderNumber,
         user,
@@ -296,8 +339,10 @@ router.post('/create-order', async (req, res) => {
         walletDebited: true,
         assignedRider,
         assignedPartner,
-        guestToken
+        guestToken,
+        extraOrderFields
       });
+      if (group) await noteGroupMemberOrder(group, order).catch(() => {});
       notifyOrderDispatched(order);
 
       return res.status(201).json({
@@ -367,8 +412,8 @@ router.post('/create-order', async (req, res) => {
         }
       }
 
-      const assignedRider = await assignFleetRiderForOrder();
-      const assignedPartner = await assignPartnerForOrder();
+      const assignedRider = await assignFleetRiderForOrder(null, dispatchPrefs.rider);
+      const assignedPartner = await assignPartnerForOrder(null, dispatchPrefs.partner);
       const order = await createOrderRecord({
         orderNumber,
         user,
@@ -396,8 +441,10 @@ router.post('/create-order', async (req, res) => {
         walletDebited: walletDeduction > 0,
         assignedRider,
         assignedPartner,
-        guestToken
+        guestToken,
+        extraOrderFields
       });
+      if (group) await noteGroupMemberOrder(group, order).catch(() => {});
       notifyOrderDispatched(order);
 
       return res.status(201).json({
@@ -494,7 +541,8 @@ router.post('/create-order', async (req, res) => {
       razorpayOrderId,
       amountInPaise,
       assignedRider: null,
-      guestToken
+      guestToken,
+      extraOrderFields
     });
 
     res.status(200).json({
@@ -1004,7 +1052,8 @@ async function createOrderRecord(params) {
     assignedPartner = null,
     stockDeducted = false,
     walletDebited = false,
-    guestToken = null
+    guestToken = null,
+    extraOrderFields = {}
   } = params;
 
   let assignedCooler = null;
@@ -1099,7 +1148,9 @@ async function createOrderRecord(params) {
     pinAttempts: 0,
     pinLockedUntil: null,
     createdAt: new Date().toISOString(),
-    deliveryNotes: deliveryNotes || ''
+    deliveryNotes: deliveryNotes || '',
+    // Pre-order / festival-day and apartment-group fields (set by create-order only)
+    ...extraOrderFields
   };
 
   if (isMongo) {

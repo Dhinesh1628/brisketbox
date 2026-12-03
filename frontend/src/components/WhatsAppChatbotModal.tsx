@@ -23,16 +23,20 @@ import {
 } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import type { Product } from '../types';
+import type { RecipePlanItem } from '../api';
 
 interface ActionCardData {
   title: string;
   subtitle?: string;
   buttonText: string;
-  actionType: 'ADD_TO_CART' | 'APPLY_COUPON' | 'OPEN_CART' | 'OPEN_TRACKING' | 'OPEN_RETURNS';
+  actionType: 'ADD_TO_CART' | 'ADD_BUNDLE' | 'APPLY_COUPON' | 'OPEN_CART' | 'OPEN_TRACKING' | 'OPEN_RETURNS';
   productId?: string;
   productName?: string;
   price?: number;
   code?: string;
+  /** ADD_BUNDLE ("Cook X for N"): the packs to add, priced by the server. */
+  items?: RecipePlanItem[];
+  label?: string;
 }
 
 interface RecipeData {
@@ -68,7 +72,7 @@ export const WhatsAppChatbotModal: React.FC<WhatsAppChatbotModalProps> = ({
   whatsappNumber,
   onNavigateTab
 }) => {
-  const { items, subtotal, total, couponCode, addItem, applyCoupon, setIsCartOpen } = useCart();
+  const { items, subtotal, total, couponCode, addItem, addBundle, applyCoupon, setIsCartOpen } = useCart();
   const [messages, setMessages] = useState<Message[]>([
     {
       id: 'msg_welcome',
@@ -160,6 +164,18 @@ export const WhatsAppChatbotModal: React.FC<WhatsAppChatbotModalProps> = ({
       onClose();
     } else if (card.actionType === 'APPLY_COUPON' && card.code) {
       showToast(applyCoupon(card.code).message);
+    } else if (card.actionType === 'ADD_BUNDLE' && card.items?.length) {
+      // Added only when the customer taps the card (the reply says "tap below").
+      const lines = card.items.flatMap(it => {
+        const prod = products?.find(p => p.id === it.productId);
+        return prod ? [{ product: prod, quantity: it.quantity, selectedWeight: it.selectedWeight, unitPrice: it.unitPrice }] : [];
+      });
+      if (lines.length === card.items.length) {
+        addBundle(lines, card.label || card.title);
+        showToast(`Added ${card.label || card.title} to cart`);
+      } else {
+        showToast('That cut is not available right now.');
+      }
     } else if (card.actionType === 'ADD_TO_CART') {
       // Never fall back to a different product: the card's price belongs to card.productId.
       const prod = card.productId ? products?.find(p => p.id === card.productId) : products?.[0];

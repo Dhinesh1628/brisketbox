@@ -59,6 +59,7 @@ import { SUPPORT_EMAIL } from '../config/support';
 import ForgotPasswordModal from '../components/ForgotPasswordModal';
 import EmailCodeField from '../components/EmailCodeField';
 import type { Order, Product } from '../types';
+import { isUpcomingPreorder, UpcomingPreordersPanel, PackPhotoButton, SealLabelButton } from '../components/ShopPackTools';
 
 interface ButcherStationPageProps {
   onBackToStore?: () => void;
@@ -731,7 +732,9 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
   const isWithinTolerance = Math.abs(parseFloat(weightPercent)) <= 5.0;
 
   // Pipeline order classification
-  const newIncomingOrders = orders.filter(o => 
+  // Pre-orders for a later day wait in the pre-order plan until their delivery day.
+  const newIncomingOrders = orders.filter(o =>
+    !isUpcomingPreorder(o) &&
     (!o.lifecycleStatus || o.lifecycleStatus === 'CONFIRMED' || o.lifecycleStatus === 'PENDING') &&
     o.status !== 'Cold Box Packed' &&
     o.status !== 'Delivered' &&
@@ -784,6 +787,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
 
   // Filtered orders according to search & quick chips
   const filteredOrders = orders.filter(o => {
+    if (isUpcomingPreorder(o)) return false;
     if (orderSegmentTab === 'new' && !newIncomingOrders.some(x => x.id === o.id)) return false;
     if (orderSegmentTab === 'preparing' && !preparingOrders.some(x => x.id === o.id)) return false;
     if (orderSegmentTab === 'ready' && !readyOrders.some(x => x.id === o.id)) return false;
@@ -1904,6 +1908,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
         {/* ========================================================================= */}
         {partnerTab === 'orders' && (
           <div className="space-y-4 animate-in fade-in">
+            <UpcomingPreordersPanel orders={orders} />
             
             {/* Order Pulse & Audio Alert Banner (Figma Node: 1165:1184) */}
             <div className="bg-[#d11243] text-white p-3.5 rounded-xl shadow-xs flex items-center justify-between gap-3">
@@ -2046,6 +2051,16 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                             }`}>
                               {order.lifecycleStatus || order.status}
                             </span>
+                            {order.groupOrderId && (
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-gray-100 text-gray-800">
+                                Group · {order.groupBuilding || order.groupCode}
+                              </span>
+                            )}
+                            {order.isPreorder && (
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-gray-100 text-gray-800">
+                                Pre-order{order.specialDayName ? ` · ${order.specialDayName}` : ''}
+                              </span>
+                            )}
                           </div>
 
                           <div className="flex items-center gap-2 text-xs text-gray-500 mt-1">
@@ -2224,6 +2239,18 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                               <Bike className="w-3.5 h-3.5" />
                               <span>Handover to Courier</span>
                             </button>
+                          </div>
+                        )}
+                        {isReady && (
+                          <div className="w-full flex flex-wrap items-start gap-2">
+                            <PackPhotoButton
+                              order={order}
+                              onUploaded={packPhotoId => {
+                                setOrders(prev => prev.map(o => o.id === order.id ? { ...o, packPhotoId } : o));
+                                showNotification('Pack photo added. The customer can see it now.');
+                              }}
+                            />
+                            <SealLabelButton order={order} />
                           </div>
                         )}
 

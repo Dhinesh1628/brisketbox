@@ -25,6 +25,7 @@ import { generateAndPrintInvoice } from '../utils/invoiceGenerator';
 import { getOrderDeliveryPin } from '../utils/pinHelper';
 import EnableNotificationsButton from '../components/EnableNotificationsButton';
 import RateDeliveryCard from '../components/RateDeliveryCard';
+import OrderFreshnessCard from '../components/OrderFreshnessCard';
 
 interface OrderTrackingPageProps {
   onNavigateToCatalog: () => void;
@@ -754,6 +755,8 @@ export const OrderTrackingPage: React.FC<OrderTrackingPageProps> = ({ onNavigate
               </div>
             </div>
           </div>
+
+          <OrderFreshnessCard order={currentOrder} />
 
           {/* Temperature Log: Real Staff / Sensor Checks */}
           <div className="bg-white dark:bg-slate-900 p-5 rounded-3xl border border-gray-200 dark:border-slate-800 shadow-sm space-y-3">

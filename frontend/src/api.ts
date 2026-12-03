@@ -89,7 +89,57 @@ export interface DeliverySlotItem {
   availableCapacity: number;
   isFull: boolean;
   isPastCutoff: boolean;
+  /** "Today", "Tomorrow" or "Sat, 6 Dec" */
+  dayLabel?: string;
+  /** Booked more than a day ahead (or a festival day): the shop cuts it on the delivery day. */
+  isPreorder?: boolean;
+  /** Festival day name, e.g. "Bakrid" */
+  event?: string | null;
 }
+
+export interface Passport {
+  orderRef: string;
+  stage: 'packed' | 'on_the_way' | 'delivered' | 'cancelled';
+  sealTag: string | null;
+  batchLotId: string | null;
+  shop: { name: string; butcher: string | null; city: string | null; record: { orders: number; fullWeightPercent: number } | null };
+  timeline: { orderedAt: string | null; cuttingStartedAt: string | null; packedAt: string | null; pickedUpAt: string | null; deliveredAt: string | null };
+  items: Array<{ name: string; cutStyle: string | null; packSize: string | null; quantity: number; orderedGrams: number | null; packedGrams: number | null; weightStatus: 'full' | 'under' | 'unweighed' | null; refund: number }>;
+  weight: { allFull: boolean; totalRefund: number } | null;
+  coldChain: { readings: Array<{ at: string | null; time: string | null; temp: number; source: string }>; count: number; min: number | null; max: number | null; safeMaxC: number; allSafe: boolean };
+  packPhotoUrl: string | null;
+}
+
+export interface RecipeSummary { id: string; title: string; productId: string; gramsPerPerson: number }
+export interface RecipePlanItem { productId: string; name: string; selectedWeight: string; quantity: number; unitPrice: number; lineTotal: number }
+export interface RecipePlan {
+  recipe: { id: string; title: string; gramsPerPerson: number };
+  people: number;
+  gramsNeeded: number;
+  gramsPacked: number;
+  items: RecipePlanItem[];
+  total: number;
+}
+
+export interface GroupView {
+  code: string;
+  building: string;
+  pincode: string;
+  slotId: string;
+  slotLabel: string;
+  closesAt: string;
+  isOpen: boolean;
+  status: 'open' | 'closed';
+  memberCount: number;
+  maxMembers: number;
+  organiserFirstName: string;
+  deliveryFee: number;
+  freeDeliveryAbove: number;
+  isOrganiser?: boolean;
+  myOrderIds?: string[];
+}
+
+export interface SpecialDay { id: string; date: string; name: string; maxOrdersPerSlot: number | null }
 
 export interface DeliverySlotsResponse {
   currentTimeIST: string;
@@ -255,6 +305,7 @@ export const api = {
     couponCode?: string | null;
     couponDiscount?: number;
     useWallet?: boolean;
+    groupCode?: string;
   }) {
     const res = await fetch(`${API_BASE}/payments/create-order`, {
       method: 'POST',
@@ -264,9 +315,67 @@ export const api = {
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
       const msg = err.details ? `${err.error || 'Failed to initialize payment'} (${err.details})` : (err.error || 'Failed to initialize payment');
-      throw new Error(msg);
+      // groupError: the problem is the building group (closed, full, wrong pincode), not the order.
+      throw Object.assign(new Error(msg), { groupError: Boolean(err.groupError) });
     }
     return res.json();
+  },
+
+  // Freshness passport (public)
+  async getPassport(token: string): Promise<Passport> {
+    return safeFetchJson<Passport>(`${API_BASE}/passport/${encodeURIComponent(token)}`, {}, 'This freshness passport could not be found.');
+  },
+
+  async uploadPackPhoto(orderId: string, image: string): Promise<{ success: boolean; packPhotoId: string; packPhotoUrl: string }> {
+    return safeFetchJson(
+      `${API_BASE}/partner/orders/${encodeURIComponent(orderId)}/pack-photo`,
+      { method: 'POST', headers: getHeaders(), body: JSON.stringify({ image }) },
+      'Could not upload the pack photo.'
+    );
+  },
+
+  // Recipe to cart
+  async getRecipes(productId?: string): Promise<RecipeSummary[]> {
+    const q = productId ? `?productId=${encodeURIComponent(productId)}` : '';
+    return safeFetchJson<RecipeSummary[]>(`${API_BASE}/recipes${q}`, {}, 'Could not load recipes.');
+  },
+
+  async getRecipePlan(recipeId: string, people: number): Promise<RecipePlan> {
+    return safeFetchJson<RecipePlan>(
+      `${API_BASE}/recipes/${encodeURIComponent(recipeId)}/plan?people=${people}`,
+      {},
+      'Could not plan this recipe.'
+    );
+  },
+
+  // Apartment group orders
+  async createGroup(data: { building: string; pincode: string; slotId: string }): Promise<GroupView> {
+    return safeFetchJson<GroupView>(`${API_BASE}/groups`, { method: 'POST', headers: getHeaders(), body: JSON.stringify(data) }, 'Could not start the group order.');
+  },
+
+  async getGroup(code: string): Promise<GroupView> {
+    return safeFetchJson<GroupView>(`${API_BASE}/groups/${encodeURIComponent(code)}`, {}, 'Group not found.');
+  },
+
+  async getMyGroups(): Promise<GroupView[]> {
+    return safeFetchJson<GroupView[]>(`${API_BASE}/groups/mine`, { headers: getHeaders() }, 'Could not load your group orders.');
+  },
+
+  async closeGroup(code: string): Promise<GroupView> {
+    return safeFetchJson<GroupView>(`${API_BASE}/groups/${encodeURIComponent(code)}/close`, { method: 'POST', headers: getHeaders() }, 'Could not close the group.');
+  },
+
+  // Festival / pre-booking days
+  async getSpecialDays(): Promise<SpecialDay[]> {
+    return safeFetchJson<SpecialDay[]>(`${API_BASE}/special-days`, {}, 'Could not load festival days.');
+  },
+
+  async addSpecialDay(data: { date: string; name: string; maxOrdersPerSlot?: number | null }): Promise<SpecialDay> {
+    return safeFetchJson<SpecialDay>(`${API_BASE}/admin/special-days`, { method: 'POST', headers: getHeaders(), body: JSON.stringify(data) }, 'Could not add the festival day.');
+  },
+
+  async deleteSpecialDay(id: string): Promise<void> {
+    await safeFetchJson(`${API_BASE}/admin/special-days/${encodeURIComponent(id)}`, { method: 'DELETE', headers: getHeaders() }, 'Could not remove the festival day.');
   },
 
   async verifyPayment(verificationData: {

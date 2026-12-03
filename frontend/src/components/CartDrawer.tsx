@@ -4,6 +4,7 @@ import { useCart } from '../context/CartContext';
 import { useFocusTrap } from '../hooks/useFocusTrap';
 import { QuantityStepper } from './QuantityStepper';
 import { api, type DeliverySlotsResponse } from '../api';
+import { useActiveGroup, groupShippingFee } from '../utils/activeGroup';
 
 interface CartDrawerProps {
   onCheckout: () => void;
@@ -25,8 +26,12 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ onCheckout }) => {
     applyCoupon,
     removeCoupon,
     activeCoupons,
-    total 
+    total: cartTotal
   } = useCart();
+  // Building group orders pay the lower group delivery fee (same rule as checkout and the server).
+  const activeGroup = useActiveGroup();
+  const deliveryFee = activeGroup ? groupShippingFee(activeGroup, subtotal) : shippingFee;
+  const total = cartTotal - shippingFee + deliveryFee;
 
   useFocusTrap(isCartOpen, drawerRef, () => setIsCartOpen(false));
 
@@ -340,10 +345,12 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ onCheckout }) => {
                         Delivery
                       </div>
                       <div className="text-neutral-500 dark:text-neutral-400">
-                        {slotsData ? (
+                        {activeGroup ? (
+                          `With your ${activeGroup.building} group, ${activeGroup.slotLabel}`
+                        ) : slotsData ? (
                           slotsData.hasTodaySlots
-                            ? 'Slots available today: pick one at checkout'
-                            : 'Next slots are tomorrow: pick one at checkout'
+                            ? 'Slots available today, or pre-book up to a week ahead'
+                            : 'Next slots are tomorrow, or pre-book up to a week ahead'
                         ) : (
                           'Pick a delivery slot at checkout'
                         )}
@@ -372,8 +379,8 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ onCheckout }) => {
                     </div>
                   )}
                   <div className="flex justify-between text-gray-600 dark:text-gray-300">
-                    <span>Delivery Fee:</span>
-                    <span>{shippingFee === 0 ? <strong className="text-emerald-700 dark:text-emerald-400">FREE</strong> : `₹${shippingFee}`}</span>
+                    <span>Delivery Fee{activeGroup ? ' (building group)' : ''}:</span>
+                    <span>{deliveryFee === 0 ? <strong className="text-emerald-700 dark:text-emerald-400">FREE</strong> : `₹${deliveryFee}`}</span>
                   </div>
                 </div>
               </>

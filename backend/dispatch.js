@@ -73,17 +73,21 @@ export function isRiderOnline(rider) {
  * falls back to any approved rider so orders are never silently stuck when nobody has
  * toggled online yet. Riders in excludeRiderIds (e.g. who rejected this offer) are skipped.
  */
-export async function assignFleetRiderForOrder(session = null, { excludeRiderIds = [] } = {}) {
+export async function assignFleetRiderForOrder(session = null, { excludeRiderIds = [], preferRiderId = null } = {}) {
   const approved = (await loadUsers({ role: 'rider', approvalStatus: 'approved' }, session))
     .filter(r => !excludeRiderIds.includes(r.id));
   if (approved.length === 0) return { ...EMPTY_RIDER };
 
-  const online = approved.filter(isRiderOnline);
-  const pool = online.length > 0 ? online : approved;
+  // Apartment group orders all go to the group's rider while that rider is still approved.
+  let selected = preferRiderId ? approved.find(r => r.id === preferRiderId) : null;
+  if (!selected) {
+    const online = approved.filter(isRiderOnline);
+    const pool = online.length > 0 ? online : approved;
 
-  const counts = countOpen(await loadOpenOrders('riderId', session), 'riderId', pool.map(r => r.id));
-  const selected = pickLeastLoaded(pool, counts, r => r.id, roundRobinPointer);
-  roundRobinPointer = (roundRobinPointer + 1) % 10000;
+    const counts = countOpen(await loadOpenOrders('riderId', session), 'riderId', pool.map(r => r.id));
+    selected = pickLeastLoaded(pool, counts, r => r.id, roundRobinPointer);
+    roundRobinPointer = (roundRobinPointer + 1) % 10000;
+  }
 
   const vehicleInfo = selected.vehicleType
     ? `${selected.vehicleType}${selected.vehicleNumber ? ` (${selected.vehicleNumber})` : ''}`
@@ -108,14 +112,18 @@ export const partnerKey = (p) => p.shopId || p.id;
  * Shops in excludePartnerIds (already timed out / declined this order) are skipped.
  * Returns empty fields when no shop is available, so the order lands in the admin dispatch queue.
  */
-export async function assignPartnerForOrder(session = null, { excludePartnerIds = [] } = {}) {
+export async function assignPartnerForOrder(session = null, { excludePartnerIds = [], preferPartnerId = null } = {}) {
   const partners = (await loadUsers({ role: 'partner', approvalStatus: 'approved' }, session))
     .filter(p => p.acceptingOrders !== false && !excludePartnerIds.includes(partnerKey(p)));
   if (partners.length === 0) return { ...EMPTY_PARTNER };
 
-  const counts = countOpen(await loadOpenOrders('partnerId', session), 'partnerId', partners.map(partnerKey));
-  const selected = pickLeastLoaded(partners, counts, partnerKey, partnerRoundRobinPointer);
-  partnerRoundRobinPointer = (partnerRoundRobinPointer + 1) % 10000;
+  // Apartment group orders all go to the group's shop while it is approved and open.
+  let selected = preferPartnerId ? partners.find(p => partnerKey(p) === preferPartnerId) : null;
+  if (!selected) {
+    const counts = countOpen(await loadOpenOrders('partnerId', session), 'partnerId', partners.map(partnerKey));
+    selected = pickLeastLoaded(partners, counts, partnerKey, partnerRoundRobinPointer);
+    partnerRoundRobinPointer = (partnerRoundRobinPointer + 1) % 10000;
+  }
 
   return {
     partnerId: partnerKey(selected),

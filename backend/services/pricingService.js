@@ -49,7 +49,9 @@ export async function calculateOrderPricing({
   useWallet = false,
   tipAmount = 0,
   deliveryType = 'scheduled',
-  expressFee: expressFeeConfig = 0
+  expressFee: expressFeeConfig = 0,
+  // Server-decided reduced delivery fee (apartment group orders); never taken from the client.
+  groupDeliveryFee = null
 }) {
   if (!Array.isArray(items) || items.length === 0) {
     throw new Error('Please add at least one cut to your cold box');
@@ -115,7 +117,8 @@ export async function calculateOrderPricing({
   }
 
   // 2. Shipping Fees
-  const shippingFee = subtotal >= 499 ? 0 : 40;
+  const standardFee = typeof groupDeliveryFee === 'number' && groupDeliveryFee >= 0 ? Math.min(40, groupDeliveryFee) : 40;
+  const shippingFee = subtotal >= 499 ? 0 : standardFee;
   const MAX_TIP_INR = Number(process.env.MAX_TIP_INR) || 200;
   const rawTip = Number(tipAmount) || 0;
   if (rawTip > MAX_TIP_INR) {

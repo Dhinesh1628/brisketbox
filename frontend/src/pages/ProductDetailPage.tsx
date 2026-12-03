@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { 
   ChevronRight, Plus, Check, ArrowRight, Utensils
 } from 'lucide-react';
@@ -10,6 +10,8 @@ import { QuantityStepper } from '../components/QuantityStepper';
 import { DEFAULT_HONEST_PRODUCTS } from '../data/honestProducts';
 import { getProductWeightOptions } from '../utils/weightUtils';
 import { getProductVisual } from '../data/productVisuals';
+
+const RecipePlanner = lazy(() => import('../components/RecipePlanner'));
 
 interface ProductDetailPageProps {
   productId: string;
@@ -292,6 +294,10 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
               </button>
             )}
           </div>
+
+          <Suspense fallback={null}>
+            <RecipePlanner product={product} />
+          </Suspense>
 
           {/* Storage & Handling Notes */}
           <div className="pt-4 border-t border-neutral-200 dark:border-neutral-800 text-xs text-neutral-600 dark:text-neutral-400 space-y-1">

@@ -6,6 +6,9 @@ import { Cooler } from '../models/Cooler.js';
 import { Contact } from '../models/Contact.js';
 import { PayoutRequest } from '../models/PayoutRequest.js';
 import { UserDocument } from '../models/UserDocument.js';
+import { PackPhoto } from '../models/PackPhoto.js';
+import { GroupOrder } from '../models/GroupOrder.js';
+import { SpecialDay } from '../models/SpecialDay.js';
 import { db } from '../db.js';
 
 const isProd = process.env.NODE_ENV === 'production';
@@ -283,6 +286,119 @@ export async function updateUserDocument(id, updates) {
     return await UserDocument.findOneAndUpdate({ id }, { $set: updates }, { new: true }).lean();
   }
   return db.update('userDocuments', id, updates);
+}
+
+// =========================================================================
+// PACK PHOTOS
+// =========================================================================
+export async function createPackPhoto(doc) {
+  ensureOnline();
+  if (isMongo()) {
+    const created = await PackPhoto.create(doc);
+    return created.toObject ? created.toObject() : created;
+  }
+  return db.insert('packPhotos', { ...doc, createdAt: new Date().toISOString() });
+}
+
+export async function findPackPhotoById(id) {
+  ensureOnline();
+  if (isMongo()) {
+    return await PackPhoto.findOne({ id }).lean();
+  }
+  return db.findById('packPhotos', id) || null;
+}
+
+export async function deletePackPhoto(id) {
+  ensureOnline();
+  if (isMongo()) {
+    await PackPhoto.deleteOne({ id });
+    return;
+  }
+  db.delete('packPhotos', id);
+}
+
+// =========================================================================
+// GROUP ORDERS
+// =========================================================================
+export async function createGroupOrder(doc) {
+  ensureOnline();
+  if (isMongo()) {
+    const created = await GroupOrder.create(doc);
+    return created.toObject ? created.toObject() : created;
+  }
+  return db.insert('groupOrders', { ...doc, createdAt: new Date().toISOString() });
+}
+
+export async function findGroupOrder(filter) {
+  ensureOnline();
+  if (isMongo()) {
+    return await GroupOrder.findOne(filter).lean();
+  }
+  return (db.get('groupOrders') || []).find(matchFilter(filter)) || null;
+}
+
+export async function findGroupOrders(filter = {}) {
+  ensureOnline();
+  if (isMongo()) {
+    return await GroupOrder.find(filter).sort({ createdAt: -1 }).lean();
+  }
+  return (db.get('groupOrders') || []).filter(matchFilter(filter));
+}
+
+export async function updateGroupOrder(id, updates) {
+  ensureOnline();
+  if (isMongo()) {
+    return await GroupOrder.findOneAndUpdate({ id }, { $set: updates }, { new: true }).lean();
+  }
+  return db.update('groupOrders', id, updates);
+}
+
+// =========================================================================
+// SPECIAL (FESTIVAL) DAYS
+// =========================================================================
+export async function findSpecialDays(filter = {}) {
+  ensureOnline();
+  if (isMongo()) {
+    return await SpecialDay.find(filter).sort({ date: 1 }).lean();
+  }
+  return (db.get('specialDays') || [])
+    .filter(matchFilter(filter))
+    .sort((a, b) => String(a.date).localeCompare(String(b.date)));
+}
+
+export async function createSpecialDay(doc) {
+  ensureOnline();
+  if (isMongo()) {
+    const created = await SpecialDay.create(doc);
+    return created.toObject ? created.toObject() : created;
+  }
+  return db.insert('specialDays', { ...doc, createdAt: new Date().toISOString() });
+}
+
+export async function deleteSpecialDay(id) {
+  ensureOnline();
+  if (isMongo()) {
+    const res = await SpecialDay.deleteOne({ id });
+    return res.deletedCount > 0;
+  }
+  return Boolean(db.delete('specialDays', id));
+}
+
+/** The shop's most recent packed orders that have an honest-weight report (newest first). */
+export async function findRecentWeighedOrders(partnerId, limit = 100) {
+  ensureOnline();
+  if (!partnerId) return [];
+  if (isMongo()) {
+    return await Order.find({ partnerId, weightReport: { $ne: null } })
+      .sort({ createdAt: -1 })
+      .limit(limit)
+      .select({ weightReport: 1, createdAt: 1 })
+      .lean();
+  }
+  return (db.get('orders') || [])
+    .filter(o => o.partnerId === partnerId && o.weightReport)
+    .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0))
+    .slice(0, limit);
 }
 
 

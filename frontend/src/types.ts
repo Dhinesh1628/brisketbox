@@ -121,6 +121,7 @@ export interface TempLogEntry {
   event: string;
   source?: 'STAFF_CHECK' | 'SENSOR';
   recordedBy?: string | null;
+  at?: string | null;
 }
 
 export interface OrderItem {
@@ -178,6 +179,21 @@ export type OrderPipelineStatus =
   | 'CANCELLED';
 
 export type PaymentStatus = 'PENDING' | 'PAID' | 'FAILED' | 'REFUNDED' | 'REFUND_PENDING';
+
+/** Ordered vs packed weight for each weighed line, recorded when the shop packs the order. */
+export interface WeightReport {
+  items: Array<{
+    productId: string;
+    name: string;
+    orderedGrams: number;
+    packedGrams: number | null;
+    status: 'full' | 'under' | 'unweighed';
+    refund: number;
+  }>;
+  allFull: boolean;
+  totalRefund: number;
+  at?: string;
+}
 
 export interface Order {
   id: string;
@@ -237,10 +253,19 @@ export interface Order {
   pickupLockedUntil?: string | null;
   coolerReturned?: boolean;
   coolerDetails?: Cooler;
-  weighedWeight?: string;
+  weighedWeight?: number | string;
   batchLotId?: string;
   sealTag?: string;
   butcherName?: string;
+  weightReport?: WeightReport | null;
+  passportToken?: string | null;
+  packPhotoId?: string | null;
+  packPhotoAt?: string | null;
+  groupOrderId?: string | null;
+  groupCode?: string | null;
+  groupBuilding?: string | null;
+  isPreorder?: boolean;
+  specialDayName?: string | null;
   podImage?: string;
   handoverNotes?: string;
   deliveredAt?: string;

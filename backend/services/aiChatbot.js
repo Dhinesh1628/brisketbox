@@ -5,6 +5,7 @@ import { normalizePhone } from '../models/User.js';
 import { db } from '../db.js';
 import { COUPON_REGISTRY } from './couponService.js';
 import { calculateItemUnitPrice } from './pricingService.js';
+import { findRecipe, planRecipe } from './recipes.js';
 
 /**
  * Master Butcher & Culinary Concierge Engine
@@ -156,6 +157,48 @@ export async function processCustomerMessage(userMessage, userPhone = '', cartSu
   }
 
   // =========================================================================
+  // 1B. RECIPE TO CART: "Cook Mutton Rogan Josh for 6"
+  // =========================================================================
+  const peopleMatch = lower.match(/\bfor\s+(\d{1,2})\b/);
+  const plannedRecipe = peopleMatch && (lower.includes('cook') || lower.includes('make') || /\bpeople|persons?|guests\b/.test(lower))
+    ? findRecipe(lower)
+    : null;
+  if (plannedRecipe) {
+    const product = getProd(plannedRecipe.productId);
+    try {
+      const plan = planRecipe(plannedRecipe, parseInt(peopleMatch[1], 10), product);
+      const packs = plan.items.map(i => `• ${i.quantity} x ${i.selectedWeight} ${i.name} — ₹${i.lineTotal}`).join('\n');
+      return {
+        reply: `🍽️ *${plan.recipe.title} for ${plan.people}*\n\nAbout ${plan.recipe.gramsPerPerson}g per person, so you need ${plan.gramsNeeded}g. The best-value packs:\n${packs}\n\n• *Total:* ₹${plan.total} (${plan.gramsPacked}g)\n\nTap below to add them all to your cart.`,
+        action: {
+          type: 'ADD_BUNDLE',
+          items: plan.items,
+          label: `${plan.recipe.title} for ${plan.people}`
+        },
+        actionCard: {
+          title: `${plan.recipe.title} for ${plan.people}`,
+          subtitle: `${plan.gramsPacked}g • ₹${plan.total}`,
+          buttonText: 'Add all to cart',
+          actionType: 'ADD_BUNDLE',
+          items: plan.items,
+          label: `${plan.recipe.title} for ${plan.people}`
+        },
+        products: [product].filter(Boolean),
+        suggestedReplies: [
+          `Cook ${plannedRecipe.title} for ${Math.max(1, plan.people - 2)}`,
+          `Cook ${plannedRecipe.title} for ${Math.min(30, plan.people + 2)}`,
+          'View my cart'
+        ]
+      };
+    } catch (planErr) {
+      return {
+        reply: `🍽️ ${planErr.message}`,
+        suggestedReplies: ['Show me fresh cuts', 'Portions for 6 people?']
+      };
+    }
+  }
+
+  // =========================================================================
   // 2. DIRECT ACTION: ADD TO CART RECOGNITION
   // =========================================================================
   if (lower.includes('add to cart') || lower.includes('add') || lower.includes('order') || lower.includes('buy') || lower.includes('khareed') || lower.includes('pack')) {
@@ -220,6 +263,46 @@ export async function processCustomerMessage(userMessage, userPhone = '', cartSu
   // =========================================================================
   if (lower.includes('recipe') || lower.includes('cook') || lower.includes('how to make') || lower.includes('banaye') || lower.includes('kaise banaye') || lower.includes('masala') || lower.includes('marinate')) {
     
+    // Goan Rechado Pomfret Recipe (was suggested by other replies but had no answer)
+    if (lower.includes('pomfret') || lower.includes('rechado') || lower.includes('paplet')) {
+      return {
+        reply: `👨‍🍳 *Chef Master Recipe: Goan Rechado Pomfret*\n\n⏱️ *Prep Time:* 20 Mins • *Cook Time:* 12 Mins • *Serves:* 2\n\n📌 *Ingredients:*\n• 1 whole Pomfret (about 400g), cleaned with slits on both sides\n• 8 Kashmiri chillies + 1 tsp cumin + 6 peppercorns + 4 cloves\n• 8 garlic cloves + 1 inch ginger + 1/2 tsp turmeric\n• 3 tbsp toddy or coconut vinegar + 1 tsp sugar + salt\n• Oil for shallow frying\n\n🔥 *Step-by-Step Method:*\n1. *Masala:* Soak the chillies in the vinegar for 15 mins, then grind everything into a thick red paste.\n2. *Stuff:* Fill the slits and the belly cavity with the masala. Rest for 15 mins.\n3. *Fry:* Shallow fry on medium heat for 5-6 mins per side until the masala caramelises.\n4. *Serve:* With lemon wedges, onion rings and pao or rice.\n\n💡 *Master Butcher Tip:* Deep slits down to the bone let the rechado reach the centre, so the whole fish is flavoured, not just the skin.`,
+        recipe: {
+          title: 'Goan Rechado Pomfret',
+          prepTime: '20 mins',
+          cookTime: '12 mins',
+          difficulty: 'Medium',
+          servings: 'Serves 2'
+        },
+        products: [pomfret].filter(Boolean),
+        suggestedReplies: [
+          "Cook Goan Rechado Pomfret for 4",
+          withPrice("Add Pomfret", pomfret),
+          "Surmai Tawa Fry Recipe"
+        ]
+      };
+    }
+
+    // Mutton Biryani Recipe (checked before Rogan Josh, which also matches "mutton")
+    if (lower.includes('biryani') || lower.includes('biriyani')) {
+      return {
+        reply: `👨‍🍳 *Chef Master Recipe: Hyderabadi Mutton Biryani*\n\n⏱️ *Prep Time:* 30 Mins (+ 4 hrs marination) • *Cook Time:* 60 Mins • *Serves:* 4\n\n📌 *Ingredients:*\n• 1kg Mutton Curry Cut (bone-in)\n• 1 cup thick yogurt + 2 tbsp ginger-garlic paste + 2 tsp red chilli powder\n• 3 onions, sliced and fried golden (birista)\n• 3 cups aged basmati rice, soaked 30 mins\n• Whole spices, mint, coriander, saffron milk and 4 tbsp ghee\n\n🔥 *Step-by-Step Method:*\n1. *Marinate:* Mix mutton with yogurt, ginger-garlic, chilli, half the birista, mint and salt. Rest at least 4 hours.\n2. *Rice:* Boil rice with whole spices until 70% cooked, then drain.\n3. *Layer:* Spread the raw marinated mutton in a heavy pot, cover with rice, birista, saffron milk and ghee.\n4. *Dum:* Seal the lid with dough. Cook 10 mins on high, then 45 mins on the lowest heat.\n5. *Rest:* Leave sealed for 10 mins before opening.\n\n💡 *Master Butcher Tip:* Use pieces with some bone and fat; they stay juicy through the long dum.`,
+        recipe: {
+          title: 'Hyderabadi Mutton Biryani',
+          prepTime: '30 mins',
+          cookTime: '60 mins',
+          difficulty: 'Hard',
+          servings: 'Serves 4'
+        },
+        products: [mutton].filter(Boolean),
+        suggestedReplies: [
+          "Cook Hyderabadi Mutton Biryani for 6",
+          "Cook Hyderabadi Mutton Biryani for 10",
+          withPrice("Add Mutton Curry Cut", mutton)
+        ]
+      };
+    }
+
     // Surmai Tawa Fry Recipe
     if (lower.includes('surmai') || lower.includes('fish') || lower.includes('tawa fry')) {
       return {
@@ -233,6 +316,7 @@ export async function processCustomerMessage(userMessage, userPhone = '', cartSu
         },
         products: [surmai].filter(Boolean),
         suggestedReplies: [
+          "Cook Crispy Surmai Tawa Fry for 4",
           withPrice("Add Surmai Steaks to Cart", surmai),
           "Rechado Pomfret Recipe",
           "Butter Garlic Prawns Recipe"
@@ -253,9 +337,9 @@ export async function processCustomerMessage(userMessage, userPhone = '', cartSu
         },
         products: [mutton].filter(Boolean),
         suggestedReplies: [
+          "Cook Kashmiri Mutton Rogan Josh for 6",
           withPrice("Add Mutton Curry Cut", mutton),
-          "Nati Koli Pepper Roast Recipe",
-          "Portions for 6 people?"
+          "Nati Koli Pepper Roast Recipe"
         ]
       };
     }
@@ -273,9 +357,9 @@ export async function processCustomerMessage(userMessage, userPhone = '', cartSu
         },
         products: [prawns].filter(Boolean),
         suggestedReplies: [
+          "Cook Butter Garlic Prawns for 4",
           withPrice("Add Jumbo Prawns", prawns),
-          "Surmai Tawa Fry Recipe",
-          "How is my order packed?"
+          "Surmai Tawa Fry Recipe"
         ]
       };
     }
@@ -293,8 +377,8 @@ export async function processCustomerMessage(userMessage, userPhone = '', cartSu
         },
         products: [natiKoli].filter(Boolean),
         suggestedReplies: [
+          "Cook Andhra Nati Koli Pepper Roast for 4",
           withPrice("Add Country Chicken Cut", natiKoli),
-          "Add Chicken Breast Fillets",
           "Mutton Rogan Josh Recipe"
         ]
       };

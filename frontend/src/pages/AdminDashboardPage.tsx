@@ -48,6 +48,7 @@ import { CoolerHealthChecker } from '../components/CoolerHealthChecker';
 import { RiderAnalyticsDashboard } from '../components/RiderAnalyticsDashboard';
 import AdminDocumentsModal from '../components/AdminDocumentsModal';
 import AdminPayoutsPanel from '../components/AdminPayoutsPanel';
+import AdminSpecialDaysPanel from '../components/AdminSpecialDaysPanel';
 
 const DEG = '°C';
 
@@ -1149,6 +1150,7 @@ export const AdminDashboardPage: React.FC = () => {
       {/* ======================================================== */}
       {activeTab === 'orders' && (
         <div className="space-y-4">
+          <AdminSpecialDaysPanel />
           {/* Controls: Search and Status Filter */}
           <div className="bg-[var(--ac-surface)] p-4 rounded-md border border-[var(--ac-border)] shadow-2xs flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 text-xs">
             <div className="relative flex-1 max-w-md">
