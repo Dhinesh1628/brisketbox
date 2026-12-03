@@ -544,7 +544,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                       </div>
                       <div className="text-xs text-neutral-400 font-semibold flex items-center gap-1.5">
                         <span>₹{slide.price}</span>
-                        <span className={slide.inStock ? 'text-emerald-400' : 'text-rose-300'}>{slide.inStock ? 'In stock' : 'Out of stock'}</span>
+                        <span className={slide.inStock ? 'text-emerald-400' : 'text-neutral-400'}>{slide.inStock ? 'In stock' : 'Out of stock'}</span>
                       </div>
                     </div>
                   </div>
