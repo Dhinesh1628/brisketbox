@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { X, FileText, Loader2, ExternalLink, Sparkles, AlertTriangle, RefreshCw } from 'lucide-react';
+import { X, FileText, Loader2, ExternalLink, Sparkles, AlertTriangle, RefreshCw, CheckCircle2, XCircle, HelpCircle } from 'lucide-react';
 import { api } from '../api';
 
 interface AiVerification {
@@ -29,6 +29,27 @@ const DOC_LABELS: Record<string, string> = {
   selfie: 'Selfie / Photo ID',
   fssaiDoc: 'FSSAI Certificate'
 };
+
+const FIELD_LABELS: Record<string, string> = {
+  name: 'Name',
+  documentNumber: 'Document number',
+  expiryDate: 'Expiry date'
+};
+
+/** A single pass/fail/unknown line: ✓ green, ✗ red, ? muted — never just a bare true/false. */
+function CheckRow({ label, state, detail }: { label: string; state: 'pass' | 'fail' | 'unknown'; detail?: string | null }) {
+  const Icon = state === 'pass' ? CheckCircle2 : state === 'fail' ? XCircle : HelpCircle;
+  const color = state === 'pass' ? 'text-[var(--ac-green-text)]' : state === 'fail' ? 'text-[var(--ac-red-text)]' : 'text-[var(--ac-muted)]';
+  return (
+    <div className={`flex items-start gap-1.5 ${color}`}>
+      <Icon className="w-3.5 h-3.5 mt-0.5 shrink-0" />
+      <div>
+        <span className="text-[var(--ac-text-strong)]">{label}</span>
+        {detail ? <span className="text-[var(--ac-muted)]"> — {detail}</span> : null}
+      </div>
+    </div>
+  );
+}
 
 interface Props {
   userId: string;
@@ -97,30 +118,81 @@ function AiVerificationPanel({
     );
   }
 
-  const flags: string[] = [];
-  if (verification.readable === false) flags.push('Unreadable image');
-  if (verification.looksLikeExpectedType === false) flags.push('Does not look like the expected document type');
-  if (verification.expired === true) flags.push('Appears expired');
-  for (const mismatch of verification.fieldMismatches || []) flags.push(`Mismatch: ${mismatch}`);
-  for (const concern of verification.concerns || []) flags.push(concern);
+  const hasAnyFlag =
+    verification.readable === false ||
+    verification.looksLikeExpectedType === false ||
+    verification.expired === true ||
+    (verification.fieldMismatches?.length ?? 0) > 0 ||
+    (verification.concerns?.length ?? 0) > 0;
+
+  const fields = Object.entries(verification.extractedFields || {}).filter(([, v]) => v);
 
   return (
-    <div className="px-3 py-2 border-t border-[var(--ac-border)] text-[11px] space-y-1">
-      <div className="flex items-center gap-1.5 font-semibold text-[var(--ac-text-strong)]">
-        <Sparkles className="w-3 h-3" /> AI pre-check
+    <div className="px-3 py-2 border-t border-[var(--ac-border)] text-[11px] space-y-2">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-1.5 font-semibold text-[var(--ac-text-strong)]">
+          <Sparkles className="w-3 h-3" /> AI pre-check
+        </div>
+        <span
+          className={`flex items-center gap-1 px-1.5 py-0.5 rounded font-semibold ${
+            hasAnyFlag ? 'bg-[var(--ac-red-bg)] text-[var(--ac-red-text)]' : 'bg-[var(--ac-green-bg)] text-[var(--ac-green-text)]'
+          }`}
+        >
+          {hasAnyFlag ? <XCircle className="w-3 h-3" /> : <CheckCircle2 className="w-3 h-3" />}
+          {hasAnyFlag ? 'Needs attention' : 'Looks valid'}
+        </span>
       </div>
-      {verification.summary && <div className="text-[var(--ac-muted)]">{verification.summary}</div>}
-      {flags.length > 0 ? (
+
+      <div className="space-y-1">
+        <CheckRow label="Readable" state={verification.readable === false ? 'fail' : verification.readable === true ? 'pass' : 'unknown'} />
+        <CheckRow
+          label="Correct document type"
+          state={verification.looksLikeExpectedType === false ? 'fail' : verification.looksLikeExpectedType === true ? 'pass' : 'unknown'}
+        />
+        <CheckRow
+          label="Not expired"
+          state={verification.expired === true ? 'fail' : verification.expired === false ? 'pass' : 'unknown'}
+          detail={verification.extractedFields?.expiryDate ? `Expiry: ${verification.extractedFields.expiryDate}` : null}
+        />
+        {fields.length > 0 && (
+          <CheckRow
+            label="Matches what was submitted"
+            state={(verification.fieldMismatches?.length ?? 0) > 0 ? 'fail' : 'pass'}
+          />
+        )}
+      </div>
+
+      {fields.length > 0 && (
+        <div className="rounded border border-[var(--ac-border)] bg-[var(--ac-raised)] px-2 py-1.5 space-y-0.5">
+          <div className="text-[var(--ac-muted)] font-semibold">Extracted from the document</div>
+          {fields.map(([key, value]) => (
+            <div key={key} className="flex justify-between gap-2">
+              <span className="text-[var(--ac-muted)]">{FIELD_LABELS[key] || key}</span>
+              <span className="text-[var(--ac-text-strong)] font-mono">{value}</span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {verification.summary && <div className="text-[var(--ac-muted)] italic">"{verification.summary}"</div>}
+
+      {((verification.fieldMismatches?.length ?? 0) > 0 || (verification.concerns?.length ?? 0) > 0) && (
         <ul className="space-y-0.5">
-          {flags.map((f, i) => (
-            <li key={i} className="flex items-start gap-1 text-[var(--ac-red-text)]">
-              <AlertTriangle className="w-3 h-3 mt-0.5 shrink-0" /> {f}
+          {(verification.fieldMismatches || []).map((f, i) => (
+            <li key={`mismatch-${i}`} className="flex items-start gap-1 text-[var(--ac-red-text)]">
+              <AlertTriangle className="w-3 h-3 mt-0.5 shrink-0" /> Mismatch: {f}
+            </li>
+          ))}
+          {(verification.concerns || []).map((c, i) => (
+            <li key={`concern-${i}`} className="flex items-start gap-1 text-[var(--ac-red-text)]">
+              <AlertTriangle className="w-3 h-3 mt-0.5 shrink-0" /> {c}
             </li>
           ))}
         </ul>
-      ) : (
-        <div className="text-[var(--ac-muted)]">No issues flagged — still your call to confirm.</div>
       )}
+
+      {!hasAnyFlag && <div className="text-[var(--ac-muted)]">No issues flagged — still your call to confirm.</div>}
+
       {recheckError && <div className="text-[var(--ac-red-text)]">{recheckError}</div>}
       {recheckButton}
     </div>
