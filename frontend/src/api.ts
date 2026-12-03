@@ -1120,6 +1120,18 @@ export const api = {
     return res.json();
   },
 
+  async recheckUserDocument(userId: string, docId: string): Promise<any> {
+    const res = await fetch(`${API_BASE}/admin/users/${encodeURIComponent(userId)}/documents/${encodeURIComponent(docId)}/recheck`, {
+      method: 'POST',
+      headers: getHeaders()
+    });
+    if (!res.ok) {
+      const e = await res.json().catch(() => ({}));
+      throw new Error(e.error || 'Failed to run AI re-check');
+    }
+    return res.json();
+  },
+
   async getAdminRiders(): Promise<any[]> {
     const res = await fetch(`${API_BASE}/admin/riders`, { headers: getHeaders() });
     if (!res.ok) throw new Error('Failed to fetch riders list');

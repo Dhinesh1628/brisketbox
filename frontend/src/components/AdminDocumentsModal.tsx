@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { X, FileText, Loader2, ExternalLink, Sparkles, AlertTriangle } from 'lucide-react';
+import { X, FileText, Loader2, ExternalLink, Sparkles, AlertTriangle, RefreshCw } from 'lucide-react';
 import { api } from '../api';
 
 interface AiVerification {
@@ -40,20 +40,59 @@ interface Props {
  * Shows Gemini's pre-check for one document, when AI verification is configured. This is
  * advisory only: it never decides approve/reject, it just surfaces what the AI could read so
  * the admin isn't the one squinting at a phone photo to transcribe a license number.
+ *
+ * The re-check button covers documents uploaded before this feature existed (verification is
+ * null forever otherwise, since nothing re-triggers it) and lets an admin retry after a
+ * transient failure or after the applicant re-submits a clearer photo.
  */
-function AiVerificationPanel({ verification }: { verification?: AiVerification | null }) {
+function AiVerificationPanel({
+  userId, docId, verification, onUpdated
+}: {
+  userId: string; docId: string; verification?: AiVerification | null; onUpdated: (v: AiVerification) => void;
+}) {
+  const [isChecking, setIsChecking] = useState(false);
+  const [recheckError, setRecheckError] = useState<string | null>(null);
+
+  const runRecheck = async () => {
+    setIsChecking(true);
+    setRecheckError(null);
+    try {
+      const updated = await api.recheckUserDocument(userId, docId);
+      onUpdated(updated.aiVerification);
+    } catch (err: any) {
+      setRecheckError(err.message || 'AI re-check failed');
+    } finally {
+      setIsChecking(false);
+    }
+  };
+
+  const recheckButton = (
+    <button
+      onClick={runRecheck}
+      disabled={isChecking}
+      className="mt-1 flex items-center gap-1 text-[var(--ac-accent)] hover:underline disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+    >
+      {isChecking ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}
+      {verification ? 'Re-check with AI' : 'Check with AI'}
+    </button>
+  );
+
   if (!verification) {
     return (
-      <div className="px-3 py-2 border-t border-[var(--ac-border)] text-[11px] text-[var(--ac-muted)] flex items-center gap-1.5">
-        <Sparkles className="w-3 h-3" /> AI pre-check pending or not configured
+      <div className="px-3 py-2 border-t border-[var(--ac-border)] text-[11px] text-[var(--ac-muted)] space-y-1">
+        <div className="flex items-center gap-1.5"><Sparkles className="w-3 h-3" /> AI pre-check pending or not configured</div>
+        {recheckError && <div className="text-[var(--ac-red-text)]">{recheckError}</div>}
+        {recheckButton}
       </div>
     );
   }
 
   if (!verification.ok) {
     return (
-      <div className="px-3 py-2 border-t border-[var(--ac-border)] text-[11px] text-[var(--ac-muted)] flex items-center gap-1.5">
-        <AlertTriangle className="w-3 h-3" /> AI pre-check unavailable: {verification.error || 'unknown error'}
+      <div className="px-3 py-2 border-t border-[var(--ac-border)] text-[11px] text-[var(--ac-muted)] space-y-1">
+        <div className="flex items-center gap-1.5"><AlertTriangle className="w-3 h-3" /> AI pre-check unavailable: {verification.error || 'unknown error'}</div>
+        {recheckError && <div className="text-[var(--ac-red-text)]">{recheckError}</div>}
+        {recheckButton}
       </div>
     );
   }
@@ -82,6 +121,8 @@ function AiVerificationPanel({ verification }: { verification?: AiVerification |
       ) : (
         <div className="text-[var(--ac-muted)]">No issues flagged — still your call to confirm.</div>
       )}
+      {recheckError && <div className="text-[var(--ac-red-text)]">{recheckError}</div>}
+      {recheckButton}
     </div>
   );
 }
@@ -164,7 +205,14 @@ export default function AdminDocumentsModal({ userId, userName, onClose }: Props
                         </a>
                       )}
                     </div>
-                    <AiVerificationPanel verification={d.aiVerification} />
+                    <AiVerificationPanel
+                      userId={userId}
+                      docId={d.id}
+                      verification={d.aiVerification}
+                      onUpdated={(verification) => {
+                        setDocs(prev => prev && prev.map(doc => doc.id === d.id ? { ...doc, aiVerification: verification } : doc));
+                      }}
+                    />
                   </div>
                 );
               })}

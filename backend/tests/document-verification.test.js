@@ -1,10 +1,16 @@
 import { describe, it, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
+import jwt from 'jsonwebtoken';
 
 process.env.NODE_ENV = 'test';
+process.env.JWT_SECRET = process.env.JWT_SECRET || 'test_jwt_secret_doc_verification_suite_32bytes!';
+process.env.RAZORPAY_WEBHOOK_SECRET = process.env.RAZORPAY_WEBHOOK_SECRET || 'test_webhook_secret_key_12345';
+process.env.RAZORPAY_KEY_ID = process.env.RAZORPAY_KEY_ID || 'rzp_test_placeholder';
+process.env.RAZORPAY_KEY_SECRET = process.env.RAZORPAY_KEY_SECRET || 'test_secret_placeholder';
 
 const { db } = await import('../db.js');
 const validDataUri = `data:image/png;base64,${Buffer.from('fake-license-photo-bytes').toString('base64')}`;
+const makeToken = (user) => jwt.sign({ id: user.id, role: user.role, email: user.email }, process.env.JWT_SECRET, { expiresIn: '1h' });
 
 describe('verifyDocumentWithGemini', () => {
   const originalFetch = global.fetch;
@@ -122,5 +128,82 @@ describe('scheduleDocumentVerification', () => {
     assert.equal(stored.aiVerification.summary, 'ok');
 
     db.delete('userDocuments', docId);
+  });
+});
+
+// Covers documents uploaded before this feature existed (verification stays null forever
+// otherwise) and lets an admin retry after a transient failure, without re-registering.
+describe('POST /api/admin/users/:id/documents/:docId/recheck', () => {
+  const originalFetch = global.fetch;
+  let server;
+  let baseUrl;
+  let adminToken;
+  let rider;
+  let docId;
+
+  before(async () => {
+    process.env.GEMINI_API_KEY = process.env.GEMINI_API_KEY || 'test_gemini_key';
+    const app = (await import('../server.js')).default;
+    await new Promise(r => { server = app.listen(0, () => { baseUrl = `http://127.0.0.1:${server.address().port}`; r(); }); });
+
+    const runId = Date.now().toString(36);
+    const admin = { id: `admin_recheck_${runId}`, name: 'Ops Admin', email: `admin.recheck.${runId}@example.com`, role: 'admin' };
+    rider = {
+      id: `rider_recheck_${runId}`, name: 'Ravi Kumar', email: `rider.recheck.${runId}@example.com`,
+      role: 'rider', approvalStatus: 'pending_approval', licenseNumber: 'KA01DL1234'
+    };
+    db.insert('users', admin);
+    db.insert('users', rider);
+    adminToken = makeToken(admin);
+
+    docId = `doc_recheck_${runId}`;
+    db.insert('userDocuments', { id: docId, userId: rider.id, docType: 'licenseDoc', data: validDataUri, aiVerification: null });
+  });
+  after(async () => {
+    db.delete('userDocuments', docId);
+    db.delete('users', rider.id);
+    global.fetch = originalFetch;
+    if (server) await new Promise(r => server.close(r));
+  });
+
+  it('requires admin auth', async () => {
+    const res = await fetch(`${baseUrl}/api/admin/users/${rider.id}/documents/${docId}/recheck`, { method: 'POST' });
+    assert.equal(res.status, 401);
+  });
+
+  it('runs the check synchronously and returns the updated document with its verdict', async () => {
+    // Only intercept the call to Gemini; the test's own request to the local test server must
+    // still go through the real fetch, or this would break the HTTP call below, not just mock it.
+    global.fetch = async (url, ...rest) => {
+      if (String(url).includes('generativelanguage.googleapis.com')) {
+        return {
+          ok: true,
+          json: async () => ({
+            candidates: [{ content: { parts: [{ text: JSON.stringify({ readable: true, fieldMismatches: [], summary: 'Looks fine.' }) }] } }]
+          })
+        };
+      }
+      return originalFetch(url, ...rest);
+    };
+
+    const res = await fetch(`${baseUrl}/api/admin/users/${rider.id}/documents/${docId}/recheck`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminToken}` }
+    });
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.aiVerification.ok, true);
+    assert.equal(body.aiVerification.summary, 'Looks fine.');
+
+    const stored = db.findById('userDocuments', docId);
+    assert.equal(stored.aiVerification.summary, 'Looks fine.', 'must persist the re-check result, not just return it');
+  });
+
+  it('404s for a document that does not belong to the given user id', async () => {
+    const res = await fetch(`${baseUrl}/api/admin/users/usr_someone_else/documents/${docId}/recheck`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminToken}` }
+    });
+    assert.equal(res.status, 404);
   });
 });

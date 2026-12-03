@@ -68,7 +68,7 @@ import { debitWallet, creditWallet } from './services/walletService.js';
 import { reserveDeliverySlot, releaseDeliverySlot, getAvailableDeliverySlots } from './services/deliverySlotService.js';
 import { createBackup } from './scripts/backup.js';
 import { isValidDocumentDataUri } from './services/documentUpload.js';
-import { scheduleDocumentVerification } from './services/documentVerificationService.js';
+import { scheduleDocumentVerification, verifyDocumentWithGemini, isDocumentVerificationEnabled } from './services/documentVerificationService.js';
 import {
   findCooler,
   getTemperatureCheck,
@@ -106,7 +106,8 @@ import {
   createPayoutRequest,
   updatePayoutRequestIfStatus,
   findUserDocuments,
-  createUserDocument
+  createUserDocument,
+  updateUserDocument
 } from './services/dataAccess.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -2592,6 +2593,31 @@ app.get('/api/admin/users/:id/documents/:docId', authenticate, requireAdmin, asy
   const doc = docs[0];
   if (!doc) return res.status(404).json({ error: 'Document not found' });
   res.json(doc);
+});
+
+// Manual AI re-check: covers documents uploaded before AI verification existed, or where the
+// first check errored out. Runs synchronously (unlike the fire-and-forget check at upload time)
+// so the admin gets the result in the same request instead of having to poll or refresh.
+app.post('/api/admin/users/:id/documents/:docId/recheck', authenticate, requireAdmin, async (req, res) => {
+  if (!isDocumentVerificationEnabled()) {
+    return res.status(409).json({ error: 'AI document verification is not configured (GEMINI_API_KEY missing).' });
+  }
+
+  const docs = await findUserDocuments({ userId: req.params.id, id: req.params.docId });
+  const doc = docs[0];
+  if (!doc) return res.status(404).json({ error: 'Document not found' });
+
+  const applicant = await findUserById(req.params.id);
+  const submittedFields = {
+    licenseDoc: { name: applicant?.name, licenseNumber: applicant?.licenseNumber },
+    rcDoc: { vehicleNumber: applicant?.vehicleNumber },
+    selfie: { name: applicant?.name },
+    fssaiDoc: { shopName: applicant?.shopName, ownerName: applicant?.name, fssaiNumber: applicant?.fssaiNumber }
+  }[doc.docType] || {};
+
+  const verdict = await verifyDocumentWithGemini({ dataUri: doc.data, docType: doc.docType, submittedFields });
+  const updated = await updateUserDocument(doc.id, { aiVerification: verdict });
+  res.json(updated);
 });
 
 // --- Payouts (manual settlement): admin pays by UPI/bank outside the app, then records it here ---
