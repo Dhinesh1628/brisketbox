@@ -109,7 +109,7 @@ import {
   deletePackPhoto
 } from './services/dataAccess.js';
 import { buildPassport, isPassportToken, newPassportToken, shopWeightRecord } from './services/passport.js';
-import { checkServiceArea, orderServiceCity, serviceCityFromName, SERVICE_CITIES, DEFAULT_SERVICE_CITY } from './services/serviceArea.js';
+import { checkServiceArea, orderServiceCity, serviceCityFromName, staffCity, SERVICE_CITIES, DEFAULT_SERVICE_CITY } from './services/serviceArea.js';
 import { RECIPES, findRecipe, planRecipe, publicRecipe } from './services/recipes.js';
 import { createGroup, getGroupByCode, publicGroupView, listMyGroups, closeGroup } from './services/groupOrders.js';
 import { listUpcomingSpecialDays, addSpecialDay, removeSpecialDay } from './services/specialDays.js';
@@ -2967,9 +2967,20 @@ app.patch('/api/admin/orders/:id/assign', authenticate, requireAdmin, async (req
   const order = await findOrderById(req.params.id);
   if (!order) return res.status(404).json({ error: 'Order not found' });
 
+  // Same city only: a city's orders go to that city's shops and riders (Mumbai shop -> Mumbai rider).
+  const partner = partnerId ? await findUser({ $or: [{ shopId: partnerId }, { id: partnerId }] }) : null;
+  const rider = riderId ? await findUserById(riderId) : null;
+  const currentShop = !partner && order.partnerId ? await findUser({ $or: [{ shopId: order.partnerId }, { id: order.partnerId }] }) : null;
+  const orderCity = orderServiceCity(order) || (partner ? staffCity(partner) : currentShop ? staffCity(currentShop) : null);
+  if (orderCity && partner && staffCity(partner) !== orderCity) {
+    return res.status(400).json({ error: `${partner.shopName || partner.name} is in ${staffCity(partner)}, but this order is for ${orderCity}. Choose a ${orderCity} shop.` });
+  }
+  if (orderCity && rider && staffCity(rider) !== orderCity) {
+    return res.status(400).json({ error: `${rider.name} rides in ${staffCity(rider)}, but this order is for ${orderCity}. Choose a ${orderCity} rider.` });
+  }
+
   const updates = {};
   if (riderId) {
-    const rider = await findUserById(riderId);
     if (rider) {
       updates.riderId = rider.id;
       updates.riderName = rider.name.split(' ')[0];
@@ -2988,7 +2999,6 @@ app.patch('/api/admin/orders/:id/assign', authenticate, requireAdmin, async (req
   }
 
   if (partnerId) {
-    const partner = await findUser({ $or: [{ shopId: partnerId }, { id: partnerId }] });
     if (partner) {
       updates.partnerId = partner.shopId || partner.id;
       updates.partnerName = partner.shopName || partner.name;

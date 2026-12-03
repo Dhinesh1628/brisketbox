@@ -458,6 +458,16 @@ describe('December 2026 features', () => {
         assert.equal(placed.serviceCity, 'Mumbai');
         assert.equal(placed.city, 'Mumbai', 'the order city follows the address, not the profile');
         assert.match(placed.deliveryAddress, /Mumbai - 400050/);
+
+        // Admin manual assign keeps to the city too: Mumbai order -> Mumbai rider and shop only.
+        const wrongRider = await request(`/api/admin/orders/${placed.id}/assign`, { method: 'PATCH', headers: auth(users.admin), body: { riderId: users.rider.id } });
+        assert.equal(wrongRider.status, 400);
+        assert.match(wrongRider.data.error, /rides in Bengaluru, but this order is for Mumbai/);
+        const wrongShop = await request(`/api/admin/orders/${placed.id}/assign`, { method: 'PATCH', headers: auth(users.admin), body: { partnerId: users.shopA.shopId } });
+        assert.equal(wrongShop.status, 400);
+        const rightRider = await request(`/api/admin/orders/${placed.id}/assign`, { method: 'PATCH', headers: auth(users.admin), body: { riderId: mRider.id } });
+        assert.equal(rightRider.status, 200);
+        assert.equal(rightRider.data.riderId, mRider.id);
         assert.equal(placed.partnerId, mShop.shopId);
         assert.equal(placed.riderId, mRider.id);
       } finally {

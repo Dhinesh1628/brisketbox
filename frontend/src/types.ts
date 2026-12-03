@@ -264,6 +264,8 @@ export interface Order {
   groupOrderId?: string | null;
   groupCode?: string | null;
   groupBuilding?: string | null;
+  /** Delivery city (Bengaluru, Kolkata or Mumbai). */
+  serviceCity?: string | null;
   isPreorder?: boolean;
   specialDayName?: string | null;
   podImage?: string;

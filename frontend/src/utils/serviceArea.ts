@@ -35,6 +35,17 @@ export const serviceCityFromName = (name?: string | null): string | null =>
 export const isServicePincode = (pin?: string | null) => cityForPincode(pin) !== null;
 export const isServiceCityName = (name?: string | null) => serviceCityFromName(name) !== null;
 
+/** City a shop or rider works in (older accounts have none and are in Bengaluru). */
+export const staffCityOf = (u: { city?: string | null } | null | undefined) => serviceCityFromName(u?.city) || 'Bengaluru';
+
+/** Delivery city of an order: stored on new orders, else from its pincode or city. */
+export const orderCityOf = (o: { serviceCity?: string | null; addressDetails?: { pincode?: string; city?: string } | null; deliveryAddress?: string; city?: string } | null | undefined): string | null =>
+  serviceCityFromName(o?.serviceCity)
+  || cityForPincode(o?.addressDetails?.pincode)
+  || cityForPincode(String(o?.deliveryAddress || '').match(/\b(\d{6})\b/)?.[1])
+  || serviceCityFromName(o?.addressDetails?.city || o?.city)
+  || null;
+
 export type AreaStatus = 'serviceable' | 'not_serviceable' | 'unknown';
 
 /** The chosen address decides (by pincode, else its city); otherwise the chosen city. */

@@ -49,7 +49,7 @@ import { RiderAnalyticsDashboard } from '../components/RiderAnalyticsDashboard';
 import AdminDocumentsModal from '../components/AdminDocumentsModal';
 import AdminPayoutsPanel from '../components/AdminPayoutsPanel';
 import AdminSpecialDaysPanel from '../components/AdminSpecialDaysPanel';
-import { SERVICE_CITIES, serviceCityFromName } from '../utils/serviceArea';
+import { SERVICE_CITIES, serviceCityFromName, orderCityOf, staffCityOf } from '../utils/serviceArea';
 
 const DEG = '°C';
 
@@ -2540,7 +2540,7 @@ export const AdminDashboardPage: React.FC = () => {
 
               <div>
                 <label className="block text-[var(--ac-text)] font-bold mb-1">
-                  Assign Approved Fleet Rider
+                  Assign Approved Fleet Rider{orderCityOf(orderToAssignCourier) ? ` (${orderCityOf(orderToAssignCourier)} riders only)` : ''}
                 </label>
                 <select
                   value={selectedRiderId}
@@ -2553,12 +2553,12 @@ export const AdminDashboardPage: React.FC = () => {
                   required
                 >
                   <option value="">-- Choose Approved Delivery Rider --</option>
-                  {adminRiders.filter(r => r.approvalStatus === 'approved').map(r => (
+                  {adminRiders.filter(r => r.approvalStatus === 'approved' && (!orderCityOf(orderToAssignCourier) || staffCityOf(r) === orderCityOf(orderToAssignCourier))).map(r => (
                     <option key={r.id} value={r.id}>
                       {r.name} • {r.vehicleType || 'EV Scooter'} ({r.phone || 'Verified'}) {r.online ? '[Online]' : '[Offline]'}
                     </option>
                   ))}
-                  {adminRiders.filter(r => r.approvalStatus === 'approved').length === 0 && (
+                  {adminRiders.filter(r => r.approvalStatus === 'approved' && (!orderCityOf(orderToAssignCourier) || staffCityOf(r) === orderCityOf(orderToAssignCourier))).length === 0 && (
                     <option disabled value="">No approved riders found. Please approve a rider in the Fleet tab.</option>
                   )}
                 </select>

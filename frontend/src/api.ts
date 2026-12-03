@@ -1215,7 +1215,10 @@ export const api = {
       headers: getHeaders(),
       body: JSON.stringify(data)
     });
-    if (!res.ok) throw new Error('Failed to assign rider or shop to order');
+    if (!res.ok) {
+      const body = await res.json().catch(() => null);
+      throw new Error(body?.error || 'Failed to assign rider or shop to order');
+    }
     return res.json();
   },
 

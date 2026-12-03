@@ -109,7 +109,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   const [selectedSlotId, setSelectedSlotId] = useState('');
 
   // Express is checked for the shops and riders of the delivery city (once the pincode is known).
-  const expressPin = isServicePincode(pincode) ? pincode.replace(/D/g, '') : '';
+  const expressPin = isServicePincode(pincode) ? pincode.replace(/\D/g, '') : '';
   useEffect(() => {
     if (!isOpen) return;
     api.getExpressAvailability(expressPin || undefined)

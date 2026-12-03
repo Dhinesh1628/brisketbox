@@ -27,6 +27,12 @@ const isMongo = () => Boolean(mongoose.connection && mongoose.connection.readySt
 function matchFilter(filter) {
   return (item) => {
     for (const [key, val] of Object.entries(filter)) {
+      if (key === '$or') {
+        // Same meaning as MongoDB: any one of the sub-filters matches. (Ignoring it matched every
+        // record, so a lookup by shop id returned whichever user came first.)
+        if (!Array.isArray(val) || !val.some(sub => matchFilter(sub)(item))) return false;
+        continue;
+      }
       if (typeof val === 'object' && val !== null) {
         if (val.$in && !val.$in.includes(item[key])) return false;
         if (val.$ne !== undefined && item[key] === val.$ne) return false;
