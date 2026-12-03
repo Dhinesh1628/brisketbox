@@ -1,5 +1,5 @@
 import { MapPin } from 'lucide-react';
-import { SERVICE_CITY } from '../utils/serviceArea';
+import { SERVICE_CITY_LIST } from '../utils/serviceArea';
 
 /** Shown instead of the shop when the chosen location is outside the delivery area. */
 export default function NoDeliveryNotice({ place, onChangeLocation }: { place: string; onChangeLocation: () => void }) {
@@ -10,7 +10,7 @@ export default function NoDeliveryNotice({ place, onChangeLocation }: { place: s
       </div>
       <h1 className="text-lg font-bold text-neutral-900 dark:text-white">No delivery in this location</h1>
       <p className="text-sm text-neutral-600 dark:text-neutral-400">
-        We don't deliver to {place || 'this location'} yet. BrisketBox currently delivers only in <strong className="text-neutral-900 dark:text-white">{SERVICE_CITY}</strong>.
+        We don't deliver to {place || 'this location'} yet. BrisketBox currently delivers only in <strong className="text-neutral-900 dark:text-white">{SERVICE_CITY_LIST}</strong>.
       </p>
       <button
         type="button"

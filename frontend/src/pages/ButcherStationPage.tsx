@@ -59,6 +59,7 @@ import { SUPPORT_EMAIL } from '../config/support';
 import ForgotPasswordModal from '../components/ForgotPasswordModal';
 import EmailCodeField from '../components/EmailCodeField';
 import type { Order, Product } from '../types';
+import { SERVICE_CITIES } from '../utils/serviceArea';
 import { isUpcomingPreorder, UpcomingPreordersPanel, PackPhotoButton, SealLabelButton } from '../components/ShopPackTools';
 
 interface ButcherStationPageProps {
@@ -93,6 +94,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
     email: '',
     phone: '',
     password: '',
+    city: 'Bengaluru',
     address: '',
     fssaiNumber: '',
     fssaiDocImage: '',
@@ -1015,6 +1017,19 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
               </div>
 
               <EmailCodeField email={regForm.email} code={regEmailCode} onCodeChange={setRegEmailCode} />
+
+              <div>
+                <label className="block text-slate-700 font-bold text-xs mb-1.5" htmlFor="shop-city">City</label>
+                <select
+                  id="shop-city"
+                  value={regForm.city}
+                  onChange={(e) => setRegForm({ ...regForm, city: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl bg-gray-50 border border-gray-300 text-[#0f172a] focus:outline-none focus:border-[#d11243] focus:bg-white"
+                >
+                  {SERVICE_CITIES.map(c => <option key={c} value={c}>{c}</option>)}
+                </select>
+                <p className="text-[11px] text-gray-500 mt-1">You will get orders from customers in this city only.</p>
+              </div>
 
               <div>
                 <label className="block text-slate-700 font-bold text-xs mb-1.5">Shop Address</label>

@@ -88,11 +88,13 @@ router.post('/create-order', async (req, res) => {
     if (!area.ok) {
       return res.status(400).json({ error: area.reason, notServiceable: true });
     }
+    // The delivery city on the order follows the address (its pincode), not the profile.
+    const deliveryCity = area.city || city || 'Bengaluru';
 
     // Express is only accepted when it can actually be delivered in time (checked server-side).
     let express = null;
     if (isExpress) {
-      express = await getExpressAvailability();
+      express = await getExpressAvailability(new Date(), { city: area.city });
       if (!express.available) {
         return res.status(400).json({ error: express.reason || 'Express delivery is not available right now. Please pick a scheduled slot.' });
       }
@@ -223,6 +225,7 @@ router.post('/create-order', async (req, res) => {
     const assignedDeliverySlotId = reservedSlot ? reservedSlot.id : null;
     const assignedHoldExpiresAt = reservedSlot ? reservedSlot.holdExpiresAt : null;
     const extraOrderFields = {
+      serviceCity: area.city,
       isPreorder: Boolean(reservedSlot?.isPreorder),
       specialDayName: reservedSlot?.event || null,
       ...(group ? {
@@ -234,8 +237,9 @@ router.post('/create-order', async (req, res) => {
       } : {})
     };
     const dispatchPrefs = {
-      rider: { preferRiderId: group?.riderId || null },
-      partner: { preferPartnerId: group?.partnerId || null }
+      // Only shops and riders in the order's own city.
+      rider: { preferRiderId: group?.riderId || null, city: area.city },
+      partner: { preferPartnerId: group?.partnerId || null, city: area.city }
     };
 
     // Upfront Wallet Balance Check & Debit (Prevents simultaneous multi-tab double spending)
@@ -331,14 +335,14 @@ router.post('/create-order', async (req, res) => {
         deliveryPin,
         totalAmount: 0,
         walletDeduction,
-        deliveryAddress: deliveryAddress || `${addressDetails?.flatNo || ''}, ${addressDetails?.building || ''}, ${addressDetails?.street || ''}, ${city || 'Bengaluru'} - ${addressDetails?.pincode || ''}`,
+        deliveryAddress: deliveryAddress || `${addressDetails?.flatNo || ''}, ${addressDetails?.building || ''}, ${addressDetails?.street || ''}, ${deliveryCity} - ${addressDetails?.pincode || ''}`,
         addressDetails,
         deliverySlotId: assignedDeliverySlotId,
         deliverySlot: assignedDeliverySlot,
         holdExpiresAt: assignedHoldExpiresAt,
         ...deliveryMeta,
         deliveryNotes,
-        city: city || 'Bengaluru',
+        city: deliveryCity,
         paymentMethod: 'BrisketBox Wallet (Fully Paid)',
         paymentStatus: 'PAID',
         orderStatus: 'CONFIRMED',
@@ -433,14 +437,14 @@ router.post('/create-order', async (req, res) => {
         deliveryPin,
         totalAmount: netPayable,
         walletDeduction,
-        deliveryAddress: deliveryAddress || `${addressDetails?.flatNo || ''}, ${addressDetails?.building || ''}, ${addressDetails?.street || ''}, ${city || 'Bengaluru'} - ${addressDetails?.pincode || ''}`,
+        deliveryAddress: deliveryAddress || `${addressDetails?.flatNo || ''}, ${addressDetails?.building || ''}, ${addressDetails?.street || ''}, ${deliveryCity} - ${addressDetails?.pincode || ''}`,
         addressDetails,
         deliverySlotId: assignedDeliverySlotId,
         deliverySlot: assignedDeliverySlot,
         holdExpiresAt: assignedHoldExpiresAt,
         ...deliveryMeta,
         deliveryNotes,
-        city: city || 'Bengaluru',
+        city: deliveryCity,
         paymentMethod: 'Cash on Delivery (Pay at Doorstep)',
         paymentStatus: 'PENDING',
         orderStatus: 'CONFIRMED',
@@ -494,7 +498,7 @@ router.post('/create-order', async (req, res) => {
           notes: {
             orderNumber,
             userId: user.id,
-            city: city || 'Bengaluru'
+            city: deliveryCity
           }
         };
         const rzpOrder = await razorpayInstance.orders.create(options);
@@ -532,14 +536,14 @@ router.post('/create-order', async (req, res) => {
       deliveryPin,
       totalAmount: netPayable,
       walletDeduction,
-      deliveryAddress: deliveryAddress || `${addressDetails?.flatNo || ''}, ${addressDetails?.building || ''}, ${addressDetails?.street || ''}, ${city || 'Bengaluru'} - ${addressDetails?.pincode || ''}`,
+      deliveryAddress: deliveryAddress || `${addressDetails?.flatNo || ''}, ${addressDetails?.building || ''}, ${addressDetails?.street || ''}, ${deliveryCity} - ${addressDetails?.pincode || ''}`,
       addressDetails,
       deliverySlotId: assignedDeliverySlotId,
       deliverySlot: assignedDeliverySlot,
       holdExpiresAt: assignedHoldExpiresAt,
       ...deliveryMeta,
       deliveryNotes,
-      city: city || 'Bengaluru',
+      city: deliveryCity,
       paymentMethod: walletDeduction > 0 ? `Wallet (₹${walletDeduction}) + Razorpay (₹${netPayable})` : 'razorpay',
       paymentStatus: 'PENDING',
       orderStatus: 'PENDING_PAYMENT',

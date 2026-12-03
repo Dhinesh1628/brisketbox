@@ -109,6 +109,7 @@ import {
   deletePackPhoto
 } from './services/dataAccess.js';
 import { buildPassport, isPassportToken, newPassportToken, shopWeightRecord } from './services/passport.js';
+import { checkServiceArea, orderServiceCity, serviceCityFromName, SERVICE_CITIES, DEFAULT_SERVICE_CITY } from './services/serviceArea.js';
 import { RECIPES, findRecipe, planRecipe, publicRecipe } from './services/recipes.js';
 import { createGroup, getGroupByCode, publicGroupView, listMyGroups, closeGroup } from './services/groupOrders.js';
 import { listUpcomingSpecialDays, addSpecialDay, removeSpecialDay } from './services/specialDays.js';
@@ -798,9 +799,15 @@ app.post('/api/orders', authenticate, async (req, res) => {
   } = req.body;
   const isExpress = req.body?.deliveryType === 'express';
 
+  // Delivery area: refused before any pricing, stock or slot work.
+  const area = checkServiceArea({ addressDetails: req.body?.addressDetails, deliveryAddress, city });
+  if (!area.ok) {
+    return res.status(400).json({ error: area.reason, notServiceable: true });
+  }
+
   let express = null;
   if (isExpress) {
-    express = await getExpressAvailability();
+    express = await getExpressAvailability(new Date(), { city: area.city });
     if (!express.available) {
       return res.status(400).json({ error: express.reason || 'Express delivery is not available right now. Please pick a scheduled slot.' });
     }
@@ -934,9 +941,10 @@ app.post('/api/orders', authenticate, async (req, res) => {
 
   const now = new Date();
   const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-  const assignedRider = await assignFleetRiderForOrder();
+  // Only shops and riders in the order's city (admin queue if none is available there).
+  const assignedRider = await assignFleetRiderForOrder(null, { city: area.city });
   // Auto-dispatch to an available partner shop (falls back to admin queue if none is accepting orders)
-  const assignedPartner = await assignPartnerForOrder();
+  const assignedPartner = await assignPartnerForOrder(null, { city: area.city });
 
   const order = {
     id: orderNumber,
@@ -947,7 +955,8 @@ app.post('/api/orders', authenticate, async (req, res) => {
     customerEmail: req.user.email,
     customerPhone: req.user.phone ? normalizePhone(req.user.phone) : '',
     deliveryAddress: deliveryAddress || req.user.address || 'Address provided at checkout',
-    city: city || req.user.city || '',
+    city: area.city || city || req.user.city || '',
+    serviceCity: area.city,
     items: processedItems,
     subtotal,
     discountAmount,
@@ -1145,6 +1154,11 @@ app.post('/api/rider/register', authLimiter, async (req, res) => {
     if (!name || !email || !password || !phone || typeof email !== 'string' || typeof password !== 'string') {
       return res.status(400).json({ error: 'Valid name, email, phone, and password strings are required for rider onboarding' });
     }
+    // Which city the rider works in: orders are only offered within the same city.
+    const workCity = req.body?.city ? serviceCityFromName(req.body.city) : DEFAULT_SERVICE_CITY;
+    if (!workCity) {
+      return res.status(400).json({ error: `Choose a city we deliver in: ${SERVICE_CITIES.join(', ')}.` });
+    }
     if (password.length < MIN_PASSWORD_LENGTH) {
       return res.status(400).json({ error: `Your password must be at least ${MIN_PASSWORD_LENGTH} characters.` });
     }
@@ -1243,7 +1257,8 @@ app.post('/api/rider/register', authLimiter, async (req, res) => {
       password: bcrypt.hashSync(String(password), 10),
       role: 'rider',
       approvalStatus: 'pending_approval',
-      address: typeof address === 'string' ? address : 'Bengaluru',
+      city: workCity,
+      address: typeof address === 'string' ? address : workCity,
       vehicleType: typeof vehicleType === 'string' ? vehicleType : 'Electric 2-Wheeler (EV)',
       vehicleNumber: typeof vehicleNumber === 'string' ? vehicleNumber : 'KA-04-EV-TEMP',
       licenseNumber: typeof licenseNumber === 'string' ? licenseNumber : 'DL-TEMP-PENDING',
@@ -1576,7 +1591,8 @@ app.post('/api/rider/orders/:id/reject', authenticate, requireRole('rider'), req
     { riderId: req.user.id, reason: req.body.reason || 'Declined or timed out by courier partner', at: new Date().toISOString() }
   ];
   const nextRider = await assignFleetRiderForOrder(null, {
-    excludeRiderIds: rejectHistory.map(h => h.riderId)
+    excludeRiderIds: rejectHistory.map(h => h.riderId),
+    city: orderServiceCity(order)
   });
   await updateOrder(order.id, {
     riderId: nextRider.riderId,
@@ -1784,6 +1800,11 @@ app.post('/api/partner/register', authLimiter, async (req, res) => {
     if (!shopName || !ownerName || !email || !password || typeof email !== 'string' || typeof password !== 'string') {
       return res.status(400).json({ error: 'Valid shop name, owner name, email, and password strings are required' });
     }
+    // Which city the shop works in: orders are only offered within the same city.
+    const workCity = req.body?.city ? serviceCityFromName(req.body.city) : DEFAULT_SERVICE_CITY;
+    if (!workCity) {
+      return res.status(400).json({ error: `Choose a city we deliver in: ${SERVICE_CITIES.join(', ')}.` });
+    }
     if (password.length < MIN_PASSWORD_LENGTH) {
       return res.status(400).json({ error: `Your password must be at least ${MIN_PASSWORD_LENGTH} characters.` });
     }
@@ -1832,7 +1853,8 @@ app.post('/api/partner/register', authLimiter, async (req, res) => {
       password: bcrypt.hashSync(String(password), 10),
       role: 'partner',
       approvalStatus: 'pending_approval',
-      address: typeof address === 'string' ? address : 'Bengaluru Depot',
+      city: workCity,
+      address: typeof address === 'string' ? address : `${workCity} Depot`,
       fssaiNumber: cleanFssai,
       fssaiDocId,
       fssaiDocUrl,
@@ -2319,7 +2341,8 @@ async function passOrderToNextPartner(order, { reasonCode, reasonText = null, no
   }
 
   const nextPartner = await assignPartnerForOrder(null, {
-    excludePartnerIds: history.map(h => h.partnerId)
+    excludePartnerIds: history.map(h => h.partnerId),
+    city: orderServiceCity(order)
   });
   await updateOrder(order.id, {
     partnerId: nextPartner.partnerId,
@@ -2924,6 +2947,19 @@ app.patch('/api/admin/partners/:id/approval', authenticate, requireAdmin, async 
   if (!updated) return res.status(404).json({ error: 'Partner shop not found' });
   const { password: _, ...safePartner } = updated;
   res.json(safePartner);
+});
+
+// Admin: change the city a shop or rider works in (orders are only offered within one city).
+app.patch('/api/admin/users/:id/city', authenticate, requireAdmin, async (req, res) => {
+  const city = serviceCityFromName(req.body?.city);
+  if (!city) return res.status(400).json({ error: `Choose one of: ${SERVICE_CITIES.join(', ')}.` });
+  const target = await findUserById(req.params.id);
+  if (!target || !['partner', 'rider'].includes(target.role)) {
+    return res.status(404).json({ error: 'Shop or rider not found' });
+  }
+  const updated = await updateUser(target.id, { city });
+  const { password: _, ...safe } = updated;
+  res.json(safe);
 });
 
 app.patch('/api/admin/orders/:id/assign', authenticate, requireAdmin, async (req, res) => {

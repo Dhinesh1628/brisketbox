@@ -591,6 +591,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   const indianCities = [
     { name: 'Bengaluru', locality: 'Indiranagar, 560038' },
+    { name: 'Kolkata', locality: 'Park Street, 700016' },
     { name: 'Mumbai', locality: 'Bandra West, 400050' },
     { name: 'Hyderabad', locality: 'Banjara Hills, 500034' },
     { name: 'Delhi NCR', locality: 'Gurugram CyberCity, 122002' },

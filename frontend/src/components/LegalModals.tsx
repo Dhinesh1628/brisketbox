@@ -63,7 +63,7 @@ export const LegalModal: React.FC<LegalModalProps> = ({ type, onClose }) => {
               <strong>1. Information Collection:</strong> We collect your name, delivery address, and contact number solely for order fulfillment, delivery updates, and customer support.
             </p>
             <p>
-              <strong>2. Data Usage:</strong> Your delivery coordinates are shared only with the assigned local delivery partner (currently in Bengaluru, where BrisketBox delivers) to complete your drop-off.
+              <strong>2. Data Usage:</strong> Your delivery coordinates are shared only with the assigned local delivery partner (in the city your order is delivered in) to complete your drop-off.
             </p>
             <p>
               <strong>3. Payment Security:</strong> We do not store debit/credit card numbers or UPI PINs. Transactions are processed through RBI-licensed payment gateways.

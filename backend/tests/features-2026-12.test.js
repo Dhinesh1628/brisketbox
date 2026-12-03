@@ -383,8 +383,8 @@ describe('December 2026 features', () => {
       assert.equal(late.status, 409);
     });
   });
-  describe('Delivery area: Bengaluru only', () => {
-    it('refuses orders and groups outside Bengaluru, before any stock or slot is taken', async () => {
+  describe('Delivery area: Bengaluru, Kolkata and Mumbai', () => {
+    it('refuses orders and groups outside the three cities, before any stock or slot is taken', async () => {
       const slots = await request('/api/delivery/slots');
       const slot = slots.data.slots[0];
       const stockBefore = db.get('products').find(p => p.id === cheapProduct.id).stock;
@@ -393,10 +393,16 @@ describe('December 2026 features', () => {
       const hyd = await request('/api/payments/create-order', { method: 'POST', headers: auth(users.customer), body: body({ ...address('500034'), city: 'Hyderabad' }) });
       assert.equal(hyd.status, 400);
       assert.equal(hyd.data.notServiceable, true);
-      assert.match(hyd.data.error, /only in Bengaluru/);
+      assert.match(hyd.data.error, /only in Bengaluru, Kolkata and Mumbai/);
 
-      const byCity = await request('/api/payments/create-order', { method: 'POST', headers: auth(users.customer), body: { items: [{ productId: cheapProduct.id, quantity: 1 }], paymentMethod: 'cod', deliverySlotId: slot.id, deliveryAddress: 'Flat 2, Bandra West', city: 'Mumbai' } });
-      assert.equal(byCity.status, 400, 'a named non-Bengaluru city without a pincode is refused');
+      const thane = await request('/api/payments/create-order', { method: 'POST', headers: auth(users.customer), body: body({ ...address('400601'), city: 'Thane' }) });
+      assert.equal(thane.status, 400, 'Thane (4006xx) is outside the Mumbai area');
+
+      const byCity = await request('/api/payments/create-order', { method: 'POST', headers: auth(users.customer), body: { items: [{ productId: cheapProduct.id, quantity: 1 }], paymentMethod: 'cod', deliverySlotId: slot.id, deliveryAddress: 'Flat 2, Adyar', city: 'Chennai' } });
+      assert.equal(byCity.status, 400, 'a named city outside the area without a pincode is refused');
+
+      const legacy = await request('/api/orders', { method: 'POST', headers: auth(users.customer), body: { items: [{ productId: cheapProduct.id, quantity: 1 }], deliveryAddress: 'Road 12, Banjara Hills, Hyderabad 500034' } });
+      assert.equal(legacy.status, 400, 'the older orders route checks the area too');
 
       assert.equal(db.get('products').find(p => p.id === cheapProduct.id).stock, stockBefore, 'no stock taken');
 
@@ -405,14 +411,71 @@ describe('December 2026 features', () => {
       assert.match(group.data.error, /only in Bengaluru/);
     });
 
-    it('accepts a Bengaluru pincode', async () => {
-      const { checkServiceArea, isServicePincode } = await import('../services/serviceArea.js');
-      assert.equal(isServicePincode('560 103'), true);
-      assert.equal(isServicePincode('400050'), false);
-      assert.equal(checkServiceArea({ addressDetails: address('560038') }).ok, true);
-      assert.equal(checkServiceArea({ deliveryAddress: 'Indiranagar, Bengaluru 560038' }).ok, true);
-      assert.equal(checkServiceArea({ city: 'Bangalore' }).ok, true);
-      assert.equal(checkServiceArea({ addressDetails: { ...address('560038'), city: 'Hyderabad' } }).ok, true, 'the pincode decides');
+    it('maps pincodes and names to the right city', async () => {
+      const { checkServiceArea, cityForPincode, serviceCityFromName, staffCity } = await import('../services/serviceArea.js');
+      assert.equal(cityForPincode('560 103'), 'Bengaluru');
+      assert.equal(cityForPincode('700091'), 'Kolkata');
+      assert.equal(cityForPincode('400050'), 'Mumbai');
+      assert.equal(cityForPincode('400104'), 'Mumbai');
+      assert.equal(cityForPincode('400703'), null, 'Navi Mumbai is not included by default');
+      assert.equal(cityForPincode('500034'), null);
+      assert.equal(serviceCityFromName('Calcutta'), 'Kolkata');
+      assert.equal(serviceCityFromName('Bombay'), 'Mumbai');
+      assert.equal(serviceCityFromName('Bangalore'), 'Bengaluru');
+      assert.equal(checkServiceArea({ addressDetails: address('700020') }).city, 'Kolkata', 'the pincode decides over the city text');
+      assert.equal(checkServiceArea({ deliveryAddress: 'Bandra West, Mumbai 400050' }).city, 'Mumbai');
+      assert.equal(staffCity({}), 'Bengaluru', 'older shop and rider accounts are in Bengaluru');
+    });
+
+    it('offers an order only to shops and riders in its own city', async () => {
+      const { assignPartnerForOrder, assignFleetRiderForOrder } = await import('../dispatch.js');
+      const { getExpressAvailability } = await import('../services/expressDelivery.js');
+      const mShop = { id: `ft_partM_${run}`, shopId: `ft_shopM_${run}`, shopName: 'Mumbai Cuts', name: 'Owner M', email: `ft.m.${run}@example.com`, role: 'partner', approvalStatus: 'approved', city: 'Mumbai' };
+      const mRider = { id: `ft_riderM_${run}`, name: 'Mumbai Rider', email: `ft.rm.${run}@example.com`, role: 'rider', approvalStatus: 'approved', isOnline: true, city: 'Mumbai' };
+      db.insert('users', mShop);
+      db.insert('users', mRider);
+      try {
+        for (let i = 0; i < 4; i++) {
+          assert.equal((await assignPartnerForOrder(null, { city: 'Mumbai' })).partnerId, mShop.shopId);
+          assert.equal((await assignFleetRiderForOrder(null, { city: 'Mumbai' })).riderId, mRider.id);
+          assert.notEqual((await assignPartnerForOrder(null, { city: 'Bengaluru' })).partnerId, mShop.shopId);
+          assert.notEqual((await assignFleetRiderForOrder(null, { city: 'Bengaluru' })).riderId, mRider.id);
+        }
+        assert.equal((await assignPartnerForOrder(null, { city: 'Kolkata' })).partnerId, null, 'no Kolkata shop: the order waits in the admin queue');
+        assert.equal((await assignFleetRiderForOrder(null, { city: 'Kolkata' })).riderId, null);
+        const noon = new Date('2026-12-04T06:30:00.000Z');
+        const kol = await getExpressAvailability(noon, { city: 'Kolkata' });
+        assert.equal(kol.available, false, 'no express where the city has no shop');
+
+        // A Mumbai checkout goes to the Mumbai shop and is stored with its city.
+        const slots = await request('/api/delivery/slots');
+        const res = await request('/api/payments/create-order', {
+          method: 'POST', headers: auth(users.customer),
+          body: { items: [{ productId: cheapProduct.id, quantity: 1 }], paymentMethod: 'cod', deliverySlotId: slots.data.slots[0].id, addressDetails: { ...address('400050'), city: 'Mumbai', state: 'Maharashtra' } }
+        });
+        assert.equal(res.status, 201, JSON.stringify(res.data).slice(0, 300));
+        const placed = res.data.order;
+        assert.equal(placed.serviceCity, 'Mumbai');
+        assert.equal(placed.city, 'Mumbai', 'the order city follows the address, not the profile');
+        assert.match(placed.deliveryAddress, /Mumbai - 400050/);
+        assert.equal(placed.partnerId, mShop.shopId);
+        assert.equal(placed.riderId, mRider.id);
+      } finally {
+        db.delete('users', mShop.id);
+        db.delete('users', mRider.id);
+      }
+    });
+
+    it('records the city on shop and rider sign-up, and admin can change it', async () => {
+      const bad = await request('/api/partner/register', { method: 'POST', body: { shopName: 'X Shop', ownerName: 'X', email: `ft.x.${run}@example.com`, password: 'longpassword1', city: 'Hyderabad' } });
+      assert.equal(bad.status, 400);
+      assert.match(bad.data.error, /Bengaluru, Kolkata, Mumbai/);
+      const setCity = await request(`/api/admin/users/${users.rider.id}/city`, { method: 'PATCH', headers: auth(users.admin), body: { city: 'Calcutta' } });
+      assert.equal(setCity.status, 200);
+      assert.equal(setCity.data.city, 'Kolkata');
+      assert.equal((await request(`/api/admin/users/${users.rider.id}/city`, { method: 'PATCH', headers: auth(users.customer), body: { city: 'Mumbai' } })).status, 403);
+      assert.equal((await request(`/api/admin/users/${users.customer.id}/city`, { method: 'PATCH', headers: auth(users.admin), body: { city: 'Mumbai' } })).status, 404, 'only shops and riders');
+      await request(`/api/admin/users/${users.rider.id}/city`, { method: 'PATCH', headers: auth(users.admin), body: { city: 'Bengaluru' } });
     });
   });
 });

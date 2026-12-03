@@ -47,6 +47,7 @@ import { SUPPORT_EMAIL, RIDER_PAY_PER_DELIVERY } from '../config/support';
 import ForgotPasswordModal from '../components/ForgotPasswordModal';
 import EmailCodeField from '../components/EmailCodeField';
 import type { Order } from '../types';
+import { SERVICE_CITIES } from '../utils/serviceArea';
 
 interface RiderDeliveryPageProps {
   onBackToStore?: () => void;
@@ -88,6 +89,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
     email: '',
     phone: '',
     password: '',
+    city: 'Bengaluru',
     address: `Bengaluru, ${REGION_CONFIG.city || 'Karnataka'}`,
     vehicleType: 'Electric 2-Wheeler (EV)',
     vehicleNumber: '',
@@ -1031,6 +1033,19 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                   placeholder="••••••••"
                   className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 focus:outline-none focus:border-[#d11243] focus:bg-white"
                 />
+              </div>
+
+              <div>
+                <label className="block text-slate-700 font-bold mb-1" htmlFor="rider-city">City</label>
+                <select
+                  id="rider-city"
+                  value={regForm.city}
+                  onChange={(e) => setRegForm({ ...regForm, city: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 focus:outline-none focus:border-[#d11243] focus:bg-white"
+                >
+                  {SERVICE_CITIES.map(c => <option key={c} value={c}>{c}</option>)}
+                </select>
+                <p className="text-[11px] text-slate-500 mt-1">You will get deliveries in this city only.</p>
               </div>
 
               <div className="grid grid-cols-2 gap-2">

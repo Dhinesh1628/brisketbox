@@ -3,7 +3,7 @@ import { createGroupOrder, findGroupOrder, findGroupOrders, findOrders, updateGr
 import { getAvailableDeliverySlots } from './deliverySlotService.js';
 import { assignPartnerForOrder, assignFleetRiderForOrder } from '../dispatch.js';
 import { GROUP_DELIVERY_FEE, DELIVERY_CONFIG } from '../config/deliverySlots.js';
-import { isServicePincode, NOT_SERVICEABLE_MESSAGE } from './serviceArea.js';
+import { isServicePincode, cityForPincode, NOT_SERVICEABLE_MESSAGE } from './serviceArea.js';
 
 /**
  * Apartment group orders. A neighbour starts a group for their building and a delivery slot and
@@ -66,7 +66,8 @@ export async function createGroup({ user, building, pincode, slotId }, now = new
 
   // One shop and one rider for the whole building (members fall back to normal dispatch if either
   // becomes unavailable).
-  const [partner, rider] = await Promise.all([assignPartnerForOrder(), assignFleetRiderForOrder()]);
+  const city = cityForPincode(pin);
+  const [partner, rider] = await Promise.all([assignPartnerForOrder(null, { city }), assignFleetRiderForOrder(null, { city })]);
 
   let code = newCode();
   for (let i = 0; i < 4 && await findGroupOrder({ code }); i++) code = newCode();

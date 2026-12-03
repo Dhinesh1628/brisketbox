@@ -149,8 +149,10 @@ export interface DeliverySlotsResponse {
 }
 
 export const api = {
-  async getExpressAvailability(): Promise<{ available: boolean; fee: number; minutes: number; reason: string | null; promisedBy: string | null }> {
-    const res = await fetch(`${API_BASE}/delivery/express`);
+  /** Express availability, for the shops and riders of the pincode's city when one is given. */
+  async getExpressAvailability(pincode?: string): Promise<{ available: boolean; fee: number; minutes: number; reason: string | null; promisedBy: string | null }> {
+    const q = pincode ? `?pincode=${encodeURIComponent(pincode)}` : '';
+    const res = await fetch(`${API_BASE}/delivery/express${q}`);
     if (!res.ok) return { available: false, fee: 0, minutes: 0, reason: 'Express delivery is not available right now.', promisedBy: null };
     return res.json();
   },
@@ -366,6 +368,11 @@ export const api = {
   },
 
   // Festival / pre-booking days
+  /** Admin: set the city a shop or rider works in. */
+  async setStaffCity(userId: string, city: string): Promise<{ id: string; city: string }> {
+    return safeFetchJson(`${API_BASE}/admin/users/${encodeURIComponent(userId)}/city`, { method: 'PATCH', headers: getHeaders(), body: JSON.stringify({ city }) }, 'Could not change the city.');
+  },
+
   async getSpecialDays(): Promise<SpecialDay[]> {
     return safeFetchJson<SpecialDay[]>(`${API_BASE}/special-days`, {}, 'Could not load festival days.');
   },

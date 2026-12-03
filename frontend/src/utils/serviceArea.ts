@@ -1,24 +1,39 @@
 import type { DeliveryAddress } from '../types';
 
 /**
- * Where BrisketBox delivers: Bengaluru only for now (pincodes starting 560). The server applies
- * the same rule at checkout (backend/services/serviceArea.js); keep the two in step.
+ * Where BrisketBox delivers. The server applies the same rule at checkout
+ * (backend/services/serviceArea.js); keep the two in step.
+ * Pincodes: Bengaluru 560xxx, Kolkata 700xxx, Mumbai 400001-400199.
  */
-export const SERVICE_CITY = 'Bengaluru';
-
-const PREFIXES = String(import.meta.env.VITE_SERVICE_PINCODE_PREFIXES || '560')
-  .split(',')
-  .map(p => p.trim())
-  .filter(p => /^\d{1,6}$/.test(p));
-
-const CITY_NAMES = /\b(bengaluru|bangalore|bengalooru|blr)\b/i;
-
-export const isServicePincode = (pin?: string | null) => {
-  const clean = String(pin || '').replace(/\D/g, '');
-  return clean.length === 6 && (PREFIXES.length ? PREFIXES : ['560']).some(p => clean.startsWith(p));
+const prefixes = (key: string, fallback: string[]) => {
+  const list = String((import.meta.env as Record<string, string | undefined>)[key] || '')
+    .split(',').map(p => p.trim()).filter(p => /^\d{1,6}$/.test(p));
+  return list.length ? list : fallback;
 };
 
-export const isServiceCityName = (city?: string | null) => CITY_NAMES.test(String(city || ''));
+export const SERVICE_AREAS = [
+  { city: 'Bengaluru', names: /\b(bengaluru|bangalore|bengalooru|blr)\b/i, prefixes: prefixes('VITE_SERVICE_PINCODES_BENGALURU', ['560']) },
+  { city: 'Kolkata', names: /\b(kolkata|calcutta)\b/i, prefixes: prefixes('VITE_SERVICE_PINCODES_KOLKATA', ['700']) },
+  { city: 'Mumbai', names: /\b(mumbai|bombay)\b/i, prefixes: prefixes('VITE_SERVICE_PINCODES_MUMBAI', ['4000', '4001']) }
+] as const;
+
+export const SERVICE_CITIES: string[] = SERVICE_AREAS.map(a => a.city);
+/** "Bengaluru, Kolkata and Mumbai" */
+export const SERVICE_CITY_LIST = SERVICE_CITIES.length > 1
+  ? `${SERVICE_CITIES.slice(0, -1).join(', ')} and ${SERVICE_CITIES[SERVICE_CITIES.length - 1]}`
+  : SERVICE_CITIES[0];
+
+export const cityForPincode = (pin?: string | null): string | null => {
+  const clean = String(pin || '').replace(/\D/g, '');
+  if (clean.length !== 6) return null;
+  return SERVICE_AREAS.find(a => a.prefixes.some(p => clean.startsWith(p)))?.city || null;
+};
+
+export const serviceCityFromName = (name?: string | null): string | null =>
+  SERVICE_AREAS.find(a => a.names.test(String(name || '')))?.city || null;
+
+export const isServicePincode = (pin?: string | null) => cityForPincode(pin) !== null;
+export const isServiceCityName = (name?: string | null) => serviceCityFromName(name) !== null;
 
 export type AreaStatus = 'serviceable' | 'not_serviceable' | 'unknown';
 
@@ -36,4 +51,4 @@ export function areaStatus(address: DeliveryAddress | null | undefined, selected
   return 'unknown';
 }
 
-export const NOT_SERVICEABLE_MESSAGE = `Sorry, we don't deliver to this location yet. BrisketBox currently delivers only in ${SERVICE_CITY}.`;
+export const NOT_SERVICEABLE_MESSAGE = `Sorry, we don't deliver to this location yet. BrisketBox currently delivers only in ${SERVICE_CITY_LIST}.`;

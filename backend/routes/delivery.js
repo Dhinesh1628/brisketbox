@@ -1,6 +1,7 @@
 import express from 'express';
 import { getAvailableDeliverySlots } from '../services/deliverySlotService.js';
 import { getExpressAvailability } from '../services/expressDelivery.js';
+import { cityForPincode, serviceCityFromName } from '../services/serviceArea.js';
 
 const router = express.Router();
 
@@ -23,10 +24,12 @@ router.get('/slots', async (req, res) => {
 /**
  * GET /api/delivery/express
  * Whether express delivery (fixed fee, delivered within N minutes) can be offered right now.
+ * Optional ?pincode= or ?city= limits it to shops and riders in that city.
  */
 router.get('/express', async (req, res) => {
   try {
-    res.json(await getExpressAvailability());
+    const city = cityForPincode(req.query.pincode) || serviceCityFromName(req.query.city) || null;
+    res.json(await getExpressAvailability(new Date(), { city }));
   } catch (err) {
     console.error('[Express Availability Error]:', err);
     res.status(500).json({ error: 'Failed to check express availability' });

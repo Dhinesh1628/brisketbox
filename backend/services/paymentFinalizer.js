@@ -10,13 +10,14 @@ import { creditWallet, debitWallet } from './walletService.js';
 import { assignFleetRiderForOrder, assignPartnerForOrder } from '../dispatch.js';
 import { notifyOrderDispatched } from './pushService.js';
 import { confirmDeliverySlotHold, releaseDeliverySlot } from './deliverySlotService.js';
+import { orderServiceCity } from './serviceArea.js';
 
 /**
  * Assigns an active, approved delivery executive for the order.
  * If no approved rider is available, keeps riderId null so it displays in admin dispatch queue.
  */
-export async function assignRealRider(session = null, preferRiderId = null) {
-  return await assignFleetRiderForOrder(session, { preferRiderId });
+export async function assignRealRider(session = null, preferRiderId = null, city = null) {
+  return await assignFleetRiderForOrder(session, { preferRiderId, city });
 }
 
 /**
@@ -246,7 +247,7 @@ export async function finalizePayment({
         }
 
         // Assign real approved rider & available cooler
-        const riderInfo = await assignRealRider(session, claimed.groupRiderId || null);
+        const riderInfo = await assignRealRider(session, claimed.groupRiderId || null, orderServiceCity(claimed));
         let coolerInfo = { coolerId: claimed.coolerId, coolerModel: claimed.coolerModel };
         if (!coolerInfo.coolerId) {
           coolerInfo = await assignAvailableCooler(
@@ -261,7 +262,7 @@ export async function finalizePayment({
         claimed.riderName = riderInfo.riderName;
         claimed.deliveryExecutive = riderInfo.deliveryExecutive;
         if (!claimed.partnerId) {
-          const partnerInfo = await assignPartnerForOrder(session, { preferPartnerId: claimed.groupPartnerId || null });
+          const partnerInfo = await assignPartnerForOrder(session, { preferPartnerId: claimed.groupPartnerId || null, city: orderServiceCity(claimed) });
           claimed.partnerId = partnerInfo.partnerId;
           claimed.partnerName = partnerInfo.partnerName;
           claimed.partnerAssignedAt = partnerInfo.partnerAssignedAt;
@@ -415,7 +416,7 @@ export async function finalizePayment({
     }
   }
 
-  const riderInfo = await assignRealRider(null, order.groupRiderId || null);
+  const riderInfo = await assignRealRider(null, order.groupRiderId || null, orderServiceCity(order));
   let coolerInfo = { coolerId: order.coolerId, coolerModel: order.coolerModel };
   if (!coolerInfo.coolerId) {
     coolerInfo = await assignAvailableCooler(order.orderNumber || order.id, order.userId, order.customerName);
@@ -425,7 +426,7 @@ export async function finalizePayment({
   order.riderName = riderInfo.riderName;
   order.deliveryExecutive = riderInfo.deliveryExecutive;
   if (!order.partnerId) {
-    const partnerInfo = await assignPartnerForOrder(null, { preferPartnerId: order.groupPartnerId || null });
+    const partnerInfo = await assignPartnerForOrder(null, { preferPartnerId: order.groupPartnerId || null, city: orderServiceCity(order) });
     order.partnerId = partnerInfo.partnerId;
     order.partnerName = partnerInfo.partnerName;
     order.partnerAssignedAt = partnerInfo.partnerAssignedAt;

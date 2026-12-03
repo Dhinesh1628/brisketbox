@@ -49,6 +49,7 @@ import { RiderAnalyticsDashboard } from '../components/RiderAnalyticsDashboard';
 import AdminDocumentsModal from '../components/AdminDocumentsModal';
 import AdminPayoutsPanel from '../components/AdminPayoutsPanel';
 import AdminSpecialDaysPanel from '../components/AdminSpecialDaysPanel';
+import { SERVICE_CITIES, serviceCityFromName } from '../utils/serviceArea';
 
 const DEG = '°C';
 
@@ -273,6 +274,18 @@ export const AdminDashboardPage: React.FC = () => {
       setAdminRiders(prev => prev.map(r => r.id === riderId ? { ...r, approvalStatus: status as any } : r));
     } catch (err: any) {
       alert(err.message || 'Failed to update rider approval');
+    }
+  };
+
+  // A shop or rider only gets orders from its own city.
+  const handleStaffCity = async (userId: string, city: string) => {
+    try {
+      const updated = await api.setStaffCity(userId, city);
+      setAdminRiders(prev => prev.map(r => r.id === userId ? { ...r, city: updated.city } : r));
+      setAdminPartners(prev => prev.map(p => p.id === userId ? { ...p, city: updated.city } : p));
+      showNotification(`City set to ${updated.city}. New orders from ${updated.city} only.`);
+    } catch (err: any) {
+      alert(err.message || 'Failed to change the city');
     }
   };
 
@@ -2099,7 +2112,14 @@ export const AdminDashboardPage: React.FC = () => {
                           </td>
                           <td className="py-3 px-4">
                             <div className="font-semibold text-[var(--ac-text-strong)]">{r.phone || '—'}</div>
-                            <div className="text-[var(--ac-muted)] text-[11px]">{r.city || '—'}</div>
+                            <select
+                              aria-label="City"
+                              value={serviceCityFromName(r.city) || 'Bengaluru'}
+                              onChange={(e) => handleStaffCity(r.id, e.target.value)}
+                              className="mt-0.5 text-[11px] bg-transparent border border-[var(--ac-border)] rounded px-1 py-0.5 text-[var(--ac-text-strong)] cursor-pointer"
+                            >
+                              {SERVICE_CITIES.map(c => <option key={c} value={c}>{c}</option>)}
+                            </select>
                           </td>
                           <td className="py-3 px-4">
                             <div className="font-semibold text-[var(--ac-text-strong)]">{r.vehicleType || 'Not provided'}</div>
@@ -2246,7 +2266,14 @@ export const AdminDashboardPage: React.FC = () => {
                           </td>
                           <td className="py-3 px-4">
                             <div className="max-w-xs truncate font-medium text-[var(--ac-text-strong)]">{p.address || '—'}</div>
-                            <div className="text-[var(--ac-muted)] text-[11px]">{p.city || '—'}</div>
+                            <select
+                              aria-label="City"
+                              value={serviceCityFromName(p.city) || 'Bengaluru'}
+                              onChange={(e) => handleStaffCity(p.id, e.target.value)}
+                              className="mt-0.5 text-[11px] bg-transparent border border-[var(--ac-border)] rounded px-1 py-0.5 text-[var(--ac-text-strong)] cursor-pointer"
+                            >
+                              {SERVICE_CITIES.map(c => <option key={c} value={c}>{c}</option>)}
+                            </select>
                           </td>
                           <td className="py-3 px-4 font-mono text-[11px] text-[var(--ac-text-strong)]">
                             {p.fssaiNumber || <span className="text-[var(--ac-red-text)] font-sans font-semibold">Not provided</span>}

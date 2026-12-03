@@ -218,6 +218,8 @@ const orderSchema = new mongoose.Schema({
   groupBuilding: { type: String, default: null },
   groupPartnerId: { type: String, default: null },
   groupRiderId: { type: String, default: null },
+  // Delivery city (Bengaluru, Kolkata or Mumbai): orders go only to shops and riders in this city.
+  serviceCity: { type: String, default: null },
   // Pre-booked days ahead (or for a festival day); the shop starts it on the delivery day
   isPreorder: { type: Boolean, default: false },
   specialDayName: { type: String, default: null },

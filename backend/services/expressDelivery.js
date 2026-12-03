@@ -3,6 +3,7 @@ import { db } from '../db.js';
 import { User } from '../models/User.js';
 import { DELIVERY_CONFIG } from '../config/deliverySlots.js';
 import { getISTComponents } from './deliverySlotService.js';
+import { staffCity } from './serviceArea.js';
 
 /**
  * Express delivery: delivered within EXPRESS_MINUTES for a flat EXPRESS_FEE, as an alternative to
@@ -29,9 +30,11 @@ async function countUsers(filter, extra = () => true) {
 
 /**
  * @param {Date} [now]
+ * @param {{ city?: string|null }} [options] - only count shops and riders in this city
  * @returns {Promise<{available: boolean, fee: number, minutes: number, reason: string|null, promisedBy: string|null}>}
  */
-export async function getExpressAvailability(now = new Date()) {
+export async function getExpressAvailability(now = new Date(), { city = null } = {}) {
+  const inCity = (u) => !city || staffCity(u) === city;
   const { fee, minutes } = EXPRESS_CONFIG;
   const base = { available: false, fee, minutes, promisedBy: null };
   const ist = getISTComponents(now);
@@ -42,9 +45,9 @@ export async function getExpressAvailability(now = new Date()) {
   if (minutesNow < opens) return { ...base, reason: `Express delivery starts at ${String(DELIVERY_CONFIG.OPENING_HOUR).padStart(2, '0')}:00` };
   if (minutesNow > lastStart) return { ...base, reason: 'Express delivery has closed for today. Please pick a scheduled slot.' };
 
-  const shops = await countUsers({ role: 'partner', approvalStatus: 'approved' }, u => u.acceptingOrders !== false);
+  const shops = await countUsers({ role: 'partner', approvalStatus: 'approved' }, u => u.acceptingOrders !== false && inCity(u));
   if (shops === 0) return { ...base, reason: 'No butcher shop is taking express orders right now.' };
-  const riders = await countUsers({ role: 'rider', approvalStatus: 'approved' }, u => u.isOnline === true || u.online === true);
+  const riders = await countUsers({ role: 'rider', approvalStatus: 'approved' }, u => (u.isOnline === true || u.online === true) && inCity(u));
   if (riders === 0) return { ...base, reason: 'No delivery rider is available for express right now.' };
 
   return { ...base, available: true, reason: null, promisedBy: new Date(now.getTime() + minutes * 60 * 1000).toISOString() };

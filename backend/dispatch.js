@@ -1,3 +1,4 @@
+import { staffCity } from './services/serviceArea.js';
 import mongoose from 'mongoose';
 import { db } from './db.js';
 import { User } from './models/User.js';
@@ -72,10 +73,11 @@ export function isRiderOnline(rider) {
  * Prefers riders who are ONLINE (like Licious/Swiggy, only active riders get offers);
  * falls back to any approved rider so orders are never silently stuck when nobody has
  * toggled online yet. Riders in excludeRiderIds (e.g. who rejected this offer) are skipped.
+ * With a city, only that city's riders are considered (never a rider in another city).
  */
-export async function assignFleetRiderForOrder(session = null, { excludeRiderIds = [], preferRiderId = null } = {}) {
+export async function assignFleetRiderForOrder(session = null, { excludeRiderIds = [], preferRiderId = null, city = null } = {}) {
   const approved = (await loadUsers({ role: 'rider', approvalStatus: 'approved' }, session))
-    .filter(r => !excludeRiderIds.includes(r.id));
+    .filter(r => !excludeRiderIds.includes(r.id) && (!city || staffCity(r) === city));
   if (approved.length === 0) return { ...EMPTY_RIDER };
 
   // Apartment group orders all go to the group's rider while that rider is still approved.
@@ -111,10 +113,11 @@ export const partnerKey = (p) => p.shopId || p.id;
  * accepting orders (store not paused), least-loaded first, round-robin among ties.
  * Shops in excludePartnerIds (already timed out / declined this order) are skipped.
  * Returns empty fields when no shop is available, so the order lands in the admin dispatch queue.
+ * With a city, only that city's shops are considered (never a shop in another city).
  */
-export async function assignPartnerForOrder(session = null, { excludePartnerIds = [], preferPartnerId = null } = {}) {
+export async function assignPartnerForOrder(session = null, { excludePartnerIds = [], preferPartnerId = null, city = null } = {}) {
   const partners = (await loadUsers({ role: 'partner', approvalStatus: 'approved' }, session))
-    .filter(p => p.acceptingOrders !== false && !excludePartnerIds.includes(partnerKey(p)));
+    .filter(p => p.acceptingOrders !== false && !excludePartnerIds.includes(partnerKey(p)) && (!city || staffCity(p) === city));
   if (partners.length === 0) return { ...EMPTY_PARTNER };
 
   // Apartment group orders all go to the group's shop while it is approved and open.

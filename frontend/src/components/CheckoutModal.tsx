@@ -30,7 +30,7 @@ import { useAuth } from '../context/AuthContext';
 import { api, type DeliverySlotsResponse, type DeliverySlotItem } from '../api';
 import type { Order, DeliveryAddress } from '../types';
 import { useActiveGroup, getActiveGroup, clearActiveGroup, groupShippingFee } from '../utils/activeGroup';
-import { isServicePincode, NOT_SERVICEABLE_MESSAGE, SERVICE_CITY } from '../utils/serviceArea';
+import { isServicePincode, NOT_SERVICEABLE_MESSAGE } from '../utils/serviceArea';
 
 /** Tab a slot belongs to: "Today", "Tomorrow" or a pre-order day such as "Sat, 6 Dec". */
 const dayKey = (s: DeliverySlotItem) => s.dayLabel || (s.isToday ? 'Today' : 'Tomorrow');
@@ -108,15 +108,17 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   const [selectedSlotTime, setSelectedSlotTime] = useState('');
   const [selectedSlotId, setSelectedSlotId] = useState('');
 
+  // Express is checked for the shops and riders of the delivery city (once the pincode is known).
+  const expressPin = isServicePincode(pincode) ? pincode.replace(/D/g, '') : '';
   useEffect(() => {
     if (!isOpen) return;
-    api.getExpressAvailability()
+    api.getExpressAvailability(expressPin || undefined)
       .then(info => {
         setExpressInfo(info);
         setSlotMode(info.available && !getActiveGroup() ? 'express' : 'scheduled');
       })
       .catch(() => { setExpressInfo(null); setSlotMode('scheduled'); });
-  }, [isOpen]);
+  }, [isOpen, expressPin]);
 
   useEffect(() => {
     if (activeGroup) setSlotMode('scheduled');
@@ -244,7 +246,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
       return false;
     }
     if (!isServicePincode(cleanPin)) {
-      setError(`${NOT_SERVICEABLE_MESSAGE} Please use a ${SERVICE_CITY} address (pincode starting 560).`);
+      setError(`${NOT_SERVICEABLE_MESSAGE} Please check the pincode, or use an address in one of these cities.`);
       return false;
     }
     return true;

@@ -15,7 +15,7 @@ import {
   Sparkles
 } from 'lucide-react';
 import type { DeliveryAddress } from '../types';
-import { isServiceCityName, SERVICE_CITY } from '../utils/serviceArea';
+import { isServiceCityName, SERVICE_CITY_LIST } from '../utils/serviceArea';
 
 interface LocationSelectorModalProps {
   isOpen: boolean;
@@ -46,6 +46,14 @@ const POPULAR_LOCALITIES: Record<string, { area: string; pincode: string }[]> = 
     { area: 'JP Nagar, 7th Phase', pincode: '560078' },
     { area: 'Malleshwaram, Margosa Road', pincode: '560003' }
   ],
+  'Kolkata': [
+    { area: 'Park Street', pincode: '700016' },
+    { area: 'Salt Lake, Sector V', pincode: '700091' },
+    { area: 'New Town, Action Area I', pincode: '700156' },
+    { area: 'Ballygunge', pincode: '700019' },
+    { area: 'Gariahat', pincode: '700029' },
+    { area: 'Behala', pincode: '700034' }
+  ],
   'Mumbai': [
     { area: 'Bandra West, Pali Hill', pincode: '400050' },
     { area: 'Powai, Hiranandani Gardens', pincode: '400076' },
@@ -74,7 +82,8 @@ const POPULAR_LOCALITIES: Record<string, { area: string; pincode: string }[]> = 
   ]
 };
 
-const CITIES = ['Bengaluru', 'Hyderabad', 'Mumbai', 'Delhi NCR', 'Pune', 'Chennai'];
+// Cities we deliver in come first; the rest are shown as "Coming soon".
+const CITIES = ['Bengaluru', 'Kolkata', 'Mumbai', 'Hyderabad', 'Delhi NCR', 'Pune', 'Chennai'];
 
 // Helper function to smartly format and deduplicate Indian addresses (Swiggy / Zomato standard)
 const formatIndianGpsAddress = (addr: any, fallbackCity: string) => {
@@ -655,7 +664,7 @@ export const LocationSelectorModal: React.FC<LocationSelectorModalProps> = ({
           {/* City Quick Pills */}
           <div className="space-y-1.5">
             <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 block">
-              Now delivering in {SERVICE_CITY} only:
+              We deliver in {SERVICE_CITY_LIST}:
             </span>
             <div className="flex flex-wrap gap-1.5">
               {CITIES.map(c => (
