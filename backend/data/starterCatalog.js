@@ -2,7 +2,8 @@
  * Starter catalogue: everyday cuts for Bengaluru, Kolkata and Mumbai (chicken, mutton, fish, eggs).
  * Admin adds these once from Admin -> Products ("Add starter catalogue"); products that already
  * exist (same id) are skipped, so pressing it twice is harmless. Prices are drafts: edit them in
- * Admin -> Products. Pictures are plain "photo coming soon" cards until real shop photos are uploaded.
+ * Admin -> Products. Reference prices (where a match exists) follow Licious Bangalore listings as of
+ * December 2026. Pictures are plain "photo coming soon" cards until real shop photos are uploaded.
  */
 
 const IMG = {
@@ -26,39 +27,39 @@ export const placeholderImageFor = (category) => {
 const ROWS = [
   // Chicken (10)
   ['sc_chicken_curry_small', 'Chicken Curry Cut - Small Pieces', 'Fresh Chicken', 219, 249, '500g', '500g', '550g', '12-18 Pieces', 'Serves 3-4', 'Curry Cut', 'Bone-in pieces from the whole bird, cut small for curries, biryani and saaru.'],
-  ['sc_chicken_curry_large', 'Chicken Curry Cut - Large Pieces', 'Fresh Chicken', 219, 249, '500g', '500g', '550g', '7-11 Pieces', 'Serves 3-4', 'Curry Cut', 'Bigger bone-in pieces that stay juicy in slow-cooked gravies and roasts.'],
-  ['sc_chicken_curry_family', 'Chicken Curry Cut - Family Pack', 'Fresh Chicken', 399, 469, '1kg', '1kg', '1.1kg', '24-36 Pieces', 'Serves 6', 'Curry Cut', 'A 1 kg pack of small curry-cut pieces for family meals and Sunday cooking.'],
+  ['sc_chicken_curry_large', 'Chicken Curry Cut - Large Pieces', 'Fresh Chicken', 205, 244, '500g', '500g', '550g', '7-11 Pieces', 'Serves 3-4', 'Curry Cut', 'Bigger bone-in pieces that stay juicy in slow-cooked gravies and roasts.'],
+  ['sc_chicken_curry_family', 'Chicken Curry Cut - Family Pack', 'Fresh Chicken', 390, 453, '1kg', '1kg', '1.1kg', '24-36 Pieces', 'Serves 6', 'Curry Cut', 'A 1 kg pack of small curry-cut pieces for family meals and Sunday cooking.'],
   ['sc_chicken_whole', 'Whole Chicken with Skin', 'Fresh Chicken', 349, 399, '1 bird (~1kg)', '900g-1kg', '1.1kg', '1 Whole Bird', 'Serves 4', 'Whole Cleaned', 'Whole bird, skin on, cleaned and ready to roast, grill or cut at home.'],
   ['sc_chicken_thigh_boneless', 'Chicken Thigh Boneless', 'Fresh Chicken', 319, 359, '450g', '450g', '480g', '8-12 Pieces', 'Serves 3', 'Boneless Fillet', 'Boneless thigh meat that stays tender for tikka, kebabs and stir-fries.'],
-  ['sc_chicken_drumsticks', 'Chicken Drumsticks - Pack of 6', 'Fresh Chicken', 299, 349, '6 pcs', '450-500g', '520g', '6 Pieces', 'Serves 2-3', 'Assorted Cuts', 'Six skinless drumsticks for tandoori, fry and ghee roast.'],
+  ['sc_chicken_drumsticks', 'Chicken Drumsticks - Pack of 6', 'Fresh Chicken', 318, 378, '6 pcs', '450-500g', '520g', '6 Pieces', 'Serves 2-3', 'Assorted Cuts', 'Six skinless drumsticks for tandoori, fry and ghee roast.'],
   ['sc_chicken_wings', 'Chicken Wings', 'Fresh Chicken', 229, 259, '500g', '500g', '520g', '10-14 Pieces', 'Serves 2-3', 'Assorted Cuts', 'Whole wings, cleaned, for chilli chicken, fry and barbecue.'],
   ['sc_chicken_lollipop', 'Chicken Lollipop - 8 Pieces', 'Fresh Chicken', 249, 289, '8 pcs', '350-400g', '420g', '8 Pieces', 'Serves 2', 'Assorted Cuts', 'Wing lollipops, frenched and ready to marinate for a party starter.'],
-  ['sc_chicken_mince', 'Chicken Mince (Keema)', 'Fresh Chicken', 289, 329, '450g', '450g', '470g', 'Minced', 'Serves 3-4', 'Assorted Cuts', 'Freshly minced boneless chicken for keema, kebabs and cutlets.'],
+  ['sc_chicken_mince', 'Chicken Mince (Keema)', 'Fresh Chicken', 329, 347, '450g', '450g', '470g', 'Minced', 'Serves 3-4', 'Assorted Cuts', 'Freshly minced boneless chicken for keema, kebabs and cutlets.'],
   ['sc_chicken_liver_gizzard', 'Chicken Liver & Gizzard', 'Fresh Chicken', 109, 129, '250g', '250g', '270g', 'Assorted', 'Serves 2', 'Assorted Cuts', 'Cleaned liver and gizzard for a quick masala fry.'],
   // Mutton (7)
   ['sc_mutton_boneless', 'Goat Boneless', 'Tender Mutton', 449, 499, '250g', '250g', '270g', '10-14 Pieces', 'Serves 2', 'Boneless Fillet', 'Lean boneless goat pieces for pepper fry, kebabs and quick curries.'],
-  ['sc_mutton_mince', 'Goat Mince (Keema)', 'Tender Mutton', 699, 779, '450g', '450g', '470g', 'Minced', 'Serves 3-4', 'Assorted Cuts', 'Freshly minced goat meat for keema pav, kheema unde and seekh kebab.'],
+  ['sc_mutton_mince', 'Goat Mince (Keema)', 'Tender Mutton', 375, 436, '225g', '225g', '240g', 'Minced', 'Serves 1-2', 'Assorted Cuts', 'Freshly minced goat meat for keema pav, kheema unde and seekh kebab.'],
   ['sc_mutton_chops', 'Goat Chops', 'Tender Mutton', 649, 719, '500g', '500g', '520g', '6-9 Pieces', 'Serves 3', 'Assorted Cuts', 'Rib and shoulder chops for mutton chaap and pepper chops.'],
-  ['sc_mutton_shoulder_curry', 'Goat Shoulder Curry Cut', 'Tender Mutton', 629, 699, '500g', '500g', '520g', '10-14 Pieces', 'Serves 3-4', 'Curry Cut', 'Bone-in shoulder pieces for kosha mangsho, rassa and slow curries.'],
+  ['sc_mutton_shoulder_curry', 'Goat Shoulder Curry Cut', 'Tender Mutton', 995, 1093, '500g', '500g', '520g', '10-14 Pieces', 'Serves 3-4', 'Curry Cut', 'Bone-in shoulder pieces for kosha mangsho, rassa and slow curries.'],
   ['sc_mutton_paya', 'Goat Paya (Trotters)', 'Tender Mutton', 299, 349, '4 pcs', '500-600g', '650g', '4 Trotters', 'Serves 3-4', 'Assorted Cuts', 'Cleaned and cut trotters for paya and kaal soup.'],
   ['sc_mutton_liver', 'Goat Liver', 'Tender Mutton', 249, 289, '250g', '250g', '270g', 'Chunks', 'Serves 2', 'Assorted Cuts', 'Fresh goat liver in chunks for a masala fry.'],
   ['sc_mutton_brain', 'Goat Brain (Bheja)', 'Tender Mutton', 149, 179, '1 pc', '100-120g', '130g', '1 Piece', 'Serves 1', 'Whole Cleaned', 'Cleaned goat brain for bheja fry.'],
   // Fish & seafood (12)
-  ['sc_fish_rohu', 'Rohu - Bengali Cut', 'Fish & Seafood', 249, 289, '500g', '500g', '520g', '6-9 Pieces', 'Serves 3', 'Steaks', 'Freshwater rohu in Bengali-style pieces for macher jhol and fish fry.'],
+  ['sc_fish_rohu', 'Rohu - Bengali Cut', 'Fish & Seafood', 284, 355, '500g', '500g', '520g', '6-9 Pieces', 'Serves 3', 'Steaks', 'Freshwater rohu in Bengali-style pieces for macher jhol and fish fry.'],
   ['sc_fish_katla', 'Katla - Bengali Cut', 'Fish & Seafood', 279, 319, '500g', '500g', '520g', '5-8 Pieces', 'Serves 3', 'Steaks', 'Katla in Bengali-style pieces for doi katla and kalia.'],
   ['sc_fish_bhetki', 'Bhetki Fillet', 'Fish & Seafood', 399, 449, '250g', '250g', '260g', '2-4 Fillets', 'Serves 2', 'Boneless Fillet', 'Boneless bhetki fillets for paturi, fish fry and kabiraji.'],
   ['sc_fish_pabda', 'Pabda - Whole Cleaned', 'Fish & Seafood', 499, 559, '500g', '450-500g', '520g', '6-10 Fish', 'Serves 3', 'Whole Cleaned', 'Small whole pabda, cleaned and gutted, for pabda jhal.'],
   ['sc_fish_hilsa', 'Hilsa (Ilish) - Bengali Cut', 'Fish & Seafood', 999, 1149, '500g', '500g', '520g', '5-7 Pieces', 'Serves 3', 'Steaks', 'Seasonal hilsa for shorshe ilish. Available only when in season.', 0],
-  ['sc_fish_bangda', 'Bangda (Indian Mackerel) - Whole Cleaned', 'Fish & Seafood', 329, 369, '500g', '450-500g', '520g', '3-5 Fish', 'Serves 2-3', 'Whole Cleaned', 'Whole mackerel, cleaned with tail, for rava fry and curry.'],
+  ['sc_fish_bangda', 'Bangda (Indian Mackerel) - Whole Cleaned', 'Fish & Seafood', 459, 499, '500g', '450-500g', '520g', '3-5 Fish', 'Serves 2-3', 'Whole Cleaned', 'Whole mackerel, cleaned with tail, for rava fry and curry.'],
   ['sc_fish_rawas', 'Rawas (Indian Salmon) Steaks', 'Fish & Seafood', 749, 849, '500g', '500g', '520g', '5-7 Steaks', 'Serves 3', 'Steaks', 'Rawas steaks for tawa fry and Koli-style curry.'],
   ['sc_fish_bombil', 'Bombil (Bombay Duck) - Cleaned', 'Fish & Seafood', 299, 349, '500g', '450-500g', '520g', '8-12 Fish', 'Serves 2-3', 'Whole Cleaned', 'Cleaned bombil for crisp bombil fry. Very delicate: cook the same day.'],
-  ['sc_fish_basa', 'Basa Fillet', 'Fish & Seafood', 229, 259, '250g', '250g', '260g', '2-3 Fillets', 'Serves 2', 'Boneless Fillet', 'Mild boneless fillets for fish fingers, fry and grilling.'],
-  ['sc_fish_small_prawns', 'Small Prawns - Cleaned & Deveined', 'Fish & Seafood', 349, 399, '250g', '250g', '260g', '30-45 Pieces', 'Serves 2', 'Whole Cleaned', 'Small prawns, shelled and deveined, for koliwada, kolambi curry and pulao.'],
+  ['sc_fish_basa', 'Basa Fillet', 'Fish & Seafood', 257, 345, '250g', '250g', '260g', '2-3 Fillets', 'Serves 2', 'Boneless Fillet', 'Mild boneless fillets for fish fingers, fry and grilling.'],
+  ['sc_fish_small_prawns', 'Small Prawns - Cleaned & Deveined', 'Fish & Seafood', 425, 485, '250g', '250g', '260g', '30-45 Pieces', 'Serves 2', 'Whole Cleaned', 'Small prawns, shelled and deveined, for koliwada, kolambi curry and pulao.'],
   ['sc_fish_crab', 'Mud Crab - Cleaned', 'Fish & Seafood', 549, 619, '500g', '500g', '550g', '2-3 Crabs', 'Serves 2', 'Whole Cleaned', 'Cleaned and cut mud crab for crab masala and crab curry.'],
   ['sc_fish_squid_rings', 'Squid Rings', 'Fish & Seafood', 299, 339, '250g', '250g', '260g', 'Rings', 'Serves 2', 'Assorted Cuts', 'Cleaned squid cut into rings for fry and butter-garlic.'],
   // Eggs (6)
   ['sc_eggs_classic_6', 'Classic Eggs - Pack of 6', 'Eggs', 59, 69, '6 pcs', '6 eggs', '6 eggs', '6 Eggs', 'Serves 2-3', 'Whole', 'Farm-fresh white eggs.'],
-  ['sc_eggs_classic_12', 'Classic Eggs - Pack of 12', 'Eggs', 109, 129, '12 pcs', '12 eggs', '12 eggs', '12 Eggs', 'Serves 4-6', 'Whole', 'Farm-fresh white eggs, family pack.'],
+  ['sc_eggs_classic_12', 'Classic Eggs - Pack of 12', 'Eggs', 180, 222, '12 pcs', '12 eggs', '12 eggs', '12 Eggs', 'Serves 4-6', 'Whole', 'Farm-fresh white eggs, family pack.'],
   ['sc_eggs_classic_30', 'Classic Eggs - Tray of 30', 'Eggs', 249, 289, '30 pcs', '30 eggs', '30 eggs', '30 Eggs', 'Serves 10+', 'Whole', 'A full tray of farm-fresh white eggs.'],
   ['sc_eggs_brown_6', 'Brown Eggs - Pack of 6', 'Eggs', 89, 99, '6 pcs', '6 eggs', '6 eggs', '6 Eggs', 'Serves 2-3', 'Whole', 'Brown-shell eggs.'],
   ['sc_eggs_country_6', 'Country (Nati) Eggs - Pack of 6', 'Eggs', 119, 139, '6 pcs', '6 eggs', '6 eggs', '6 Eggs', 'Serves 2-3', 'Whole', 'Smaller country-hen eggs with a rich yolk.'],
