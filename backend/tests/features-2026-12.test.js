@@ -1,6 +1,7 @@
 // Tests for the six December 2026 features: honest-weight receipt, freshness passport, pack photo,
 // recipe to cart, festival / pre-booking days, and apartment group orders.
 import { describe, it, before, after } from 'node:test';
+import { STARTER_CATALOG } from '../data/starterCatalog.js';
 import assert from 'node:assert/strict';
 import jwt from 'jsonwebtoken';
 import { db } from '../db.js';
@@ -486,6 +487,35 @@ describe('December 2026 features', () => {
       assert.equal((await request(`/api/admin/users/${users.rider.id}/city`, { method: 'PATCH', headers: auth(users.customer), body: { city: 'Mumbai' } })).status, 403);
       assert.equal((await request(`/api/admin/users/${users.customer.id}/city`, { method: 'PATCH', headers: auth(users.admin), body: { city: 'Mumbai' } })).status, 404, 'only shops and riders');
       await request(`/api/admin/users/${users.rider.id}/city`, { method: 'PATCH', headers: auth(users.admin), body: { city: 'Bengaluru' } });
+    });
+  });
+
+  describe('Starter catalogue', () => {
+    it('admin adds 35 chicken, mutton, fish and egg products once; others cannot', async () => {
+      const ids = STARTER_CATALOG.map(p => p.id);
+      const cleanup = () => ids.forEach(id => db.findById('products', id) && db.delete('products', id));
+      cleanup();
+      try {
+        assert.equal(STARTER_CATALOG.length, 35);
+        assert.ok(!STARTER_CATALOG.some(p => /pork/i.test(p.name + p.category)));
+        const denied = await request('/api/admin/products/starter-catalog', { method: 'POST', headers: auth(users.customer) });
+        assert.equal(denied.status, 403);
+        const first = await request('/api/admin/products/starter-catalog', { method: 'POST', headers: auth(users.admin) });
+        assert.equal(first.status, 201);
+        assert.equal(first.data.added, 35);
+        const again = await request('/api/admin/products/starter-catalog', { method: 'POST', headers: auth(users.admin) });
+        assert.equal(again.data.added, 0);
+        assert.equal(again.data.skipped, 35);
+        const list = await request('/api/products');
+        const all = Array.isArray(list.data) ? list.data : list.data.products;
+        const eggs = all.filter(p => p.category === 'Eggs');
+        assert.equal(eggs.length, 6);
+        assert.equal(all.find(p => p.id === 'sc_fish_hilsa').stock, 0, 'hilsa is seasonal, starts out of stock');
+        assert.match(all.find(p => p.id === 'sc_chicken_wings').image, /placeholder-chicken/);
+        for (const p of STARTER_CATALOG) assert.ok(p.price > 0 && p.mrp >= p.price && p.unit && p.netWeight && p.grossWeight && p.description, p.id);
+      } finally {
+        cleanup();
+      }
     });
   });
 });

@@ -109,6 +109,7 @@ import {
   deletePackPhoto
 } from './services/dataAccess.js';
 import { buildPassport, isPassportToken, newPassportToken, shopWeightRecord } from './services/passport.js';
+import { STARTER_CATALOG, placeholderImageFor } from './data/starterCatalog.js';
 import { checkServiceArea, orderServiceCity, serviceCityFromName, staffCity, SERVICE_CITIES, DEFAULT_SERVICE_CITY } from './services/serviceArea.js';
 import { RECIPES, findRecipe, planRecipe, publicRecipe } from './services/recipes.js';
 import { createGroup, getGroupByCode, publicGroupView, listMyGroups, closeGroup } from './services/groupOrders.js';
@@ -756,13 +757,26 @@ app.post('/api/products', authenticate, requireAdmin, async (req, res) => {
     origin: origin || 'Direct Sourcing',
     cutStyle: cutStyle || 'Butcher Fresh Cut',
     stock: parseInt(stock, 10) || 25,
-    image: image || '/images/products/prod_1.webp',
+    image: image || placeholderImageFor(category),
+    imageUrl: image || placeholderImageFor(category),
     sealed: true,
     inStock: true
   };
 
   const created = await createProduct(newProduct);
   res.status(201).json(created);
+});
+
+// Admin: add the starter catalogue (chicken, mutton, fish, eggs). Existing ids are skipped,
+// so it can be pressed again safely and never overwrites prices or stock admin has edited.
+app.post('/api/admin/products/starter-catalog', authenticate, requireAdmin, async (req, res) => {
+  const added = [];
+  let skipped = 0;
+  for (const product of STARTER_CATALOG) {
+    if (await findProductById(product.id)) { skipped++; continue; }
+    added.push(await createProduct({ ...product, sealed: true, inStock: product.stock > 0 }));
+  }
+  res.status(201).json({ added: added.length, skipped, total: STARTER_CATALOG.length, products: added });
 });
 
 app.put('/api/products/:id', authenticate, requireAdmin, async (req, res) => {
@@ -2177,8 +2191,8 @@ app.post('/api/partner/products', authenticate, requireRole('partner'), requireA
     origin: origin || 'Direct Sourcing',
     cutStyle: cutStyle || 'Butcher Fresh Cut',
     stock: parseInt(stock, 10) || 30,
-    image: image || '/images/products/prod_1.webp',
-    imageUrl: image || '/images/products/prod_1.webp',
+    image: image || placeholderImageFor(category),
+    imageUrl: image || placeholderImageFor(category),
     sealed: true,
     inStock: true
   };

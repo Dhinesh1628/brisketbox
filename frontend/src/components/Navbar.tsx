@@ -77,6 +77,8 @@ export const CATEGORY_NAV_DATA: CategoryNavGroup[] = [
       { name: 'Curry Cuts', searchTerm: 'Curry Cut' },
       { name: 'Boneless & Breast Fillets', searchTerm: 'Boneless' },
       { name: 'Country Chicken (Nati Koli)', searchTerm: 'Country Chicken' },
+      { name: 'Drumsticks, Wings & Lollipop', searchTerm: 'Wings' },
+      { name: 'Chicken Keema', searchTerm: 'Chicken Mince' },
       { name: 'Biryani Cuts', searchTerm: 'Biryani' },
       { name: 'Chicken Combos', searchTerm: 'Combo' }
     ]
@@ -89,7 +91,8 @@ export const CATEGORY_NAV_DATA: CategoryNavGroup[] = [
     subCategories: [
       { name: 'Biryani & Curry Cut', searchTerm: 'Biryani' },
       { name: 'Rich Rogan Josh Cuts', searchTerm: 'Rogan Josh' },
-      { name: 'Tender Goat Ribs & Shoulder', searchTerm: 'Mutton' },
+      { name: 'Goat Chops & Shoulder', searchTerm: 'Goat' },
+      { name: 'Keema, Paya & Liver', searchTerm: 'Goat' },
       { name: 'Mutton Curry Cuts (Bone-in)', searchTerm: 'Curry Cut' },
       { name: 'Special Feast Combos', searchTerm: 'Feast' }
     ]
@@ -103,8 +106,21 @@ export const CATEGORY_NAV_DATA: CategoryNavGroup[] = [
       { name: 'Surmai (Seer Fish) Steaks', searchTerm: 'Surmai' },
       { name: 'White Pomfret (Whole Cleaned)', searchTerm: 'Pomfret' },
       { name: 'Jumbo Sea Prawns (Deveined)', searchTerm: 'Prawns' },
-      { name: 'Center-Cut Round Steaks', searchTerm: 'Steaks' },
+      { name: 'Bengali Fish: Rohu, Katla, Bhetki', searchTerm: 'Bengali' },
+      { name: 'Bangda, Rawas & Bombil', searchTerm: 'Rawas' },
+      { name: 'Crab & Squid', searchTerm: 'Crab' },
       { name: 'Fresh Seafood Selection', categoryFilter: 'Fish & Seafood' }
+    ]
+  },
+  {
+    id: 'eggs',
+    name: 'Eggs',
+    categoryValue: 'Eggs',
+    image: '/images/products/placeholder-eggs.webp',
+    subCategories: [
+      { name: 'Classic Eggs', searchTerm: 'Classic Eggs' },
+      { name: 'Brown & Country Eggs', searchTerm: 'Eggs' },
+      { name: 'Duck Eggs', searchTerm: 'Duck' }
     ]
   },
   {

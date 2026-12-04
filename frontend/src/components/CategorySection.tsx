@@ -34,6 +34,12 @@ export const CATEGORIES: CategoryCircleItem[] = [
     badgeColor: 'bg-neutral-800 dark:bg-neutral-200 text-white dark:text-neutral-900'
   },
   {
+    id: 'eggs',
+    name: 'Eggs',
+    value: 'Eggs',
+    image: '/images/products/placeholder-eggs.webp'
+  },
+  {
     id: 'ready_to_cook',
     name: 'Ready to Cook',
     value: 'Ready to Cook',

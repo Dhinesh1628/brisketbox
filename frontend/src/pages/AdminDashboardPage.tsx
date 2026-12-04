@@ -430,6 +430,22 @@ export const AdminDashboardPage: React.FC = () => {
   };
 
   // Add Product to Catalog
+  // Starter catalogue: chicken, mutton, fish and eggs with draft prices (skips any already added).
+  const [starterBusy, setStarterBusy] = useState(false);
+  const handleAddStarterCatalog = async () => {
+    if (!window.confirm('Add the starter catalogue: 35 chicken, mutton, fish and egg products with draft prices and "photo coming soon" pictures? Products already added are skipped. You can edit or remove any of them afterwards.')) return;
+    setStarterBusy(true);
+    try {
+      const result = await api.addStarterCatalog();
+      if (result.products?.length) setProducts(prev => [...result.products, ...prev]);
+      showNotification(result.added ? `Added ${result.added} products${result.skipped ? ` (${result.skipped} were already in the catalogue)` : ''}. Check prices and stock below.` : 'All starter products are already in the catalogue.');
+    } catch (err: any) {
+      alert(err.message || 'Could not add the starter catalogue');
+    } finally {
+      setStarterBusy(false);
+    }
+  };
+
   const handleAddProduct = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
@@ -1342,6 +1358,14 @@ export const AdminDashboardPage: React.FC = () => {
             <h3 className="font-bold text-xs uppercase tracking-wider text-gray-500">
               BrisketBox Catalog Management ({products.length} Products)
             </h3>
+            <div className="flex flex-wrap gap-2">
+            <button
+              onClick={handleAddStarterCatalog}
+              disabled={starterBusy}
+              className="px-3 py-1.5 bg-[var(--ac-raised)] border border-[var(--ac-border)] text-[var(--ac-text-strong)] rounded-lg font-bold text-xs cursor-pointer disabled:opacity-50"
+            >
+              {starterBusy ? 'Adding…' : 'Add starter catalogue (35)'}
+            </button>
             <button
               onClick={() => setShowAddProductModal(true)}
               className="px-3 py-1.5 bg-[#d11243] hover:bg-[#b80f3b] text-white rounded-lg font-bold text-xs flex items-center gap-1 cursor-pointer"
@@ -1349,6 +1373,7 @@ export const AdminDashboardPage: React.FC = () => {
               <Plus className="w-3.5 h-3.5" />
               <span>Add Fresh Cut</span>
             </button>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -2640,6 +2665,7 @@ export const AdminDashboardPage: React.FC = () => {
                     <option value="Fish & Seafood">Fish & Seafood</option>
                     <option value="Tender Mutton">Tender Mutton</option>
                     <option value="Fresh Chicken">Fresh Chicken</option>
+                    <option value="Eggs">Eggs</option>
                     <option value="Ready to Cook">Ready to Cook</option>
                     <option value="Combo Box">Combo Box</option>
                   </select>
@@ -2781,6 +2807,7 @@ export const AdminDashboardPage: React.FC = () => {
                     <option value="Fish & Seafood">Fish & Seafood</option>
                     <option value="Tender Mutton">Tender Mutton</option>
                     <option value="Fresh Chicken">Fresh Chicken</option>
+                    <option value="Eggs">Eggs</option>
                     <option value="Ready to Cook">Ready to Cook</option>
                     <option value="Combo Box">Combo Box</option>
                   </select>

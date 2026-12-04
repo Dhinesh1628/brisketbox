@@ -17,7 +17,7 @@ interface CatalogPageProps {
   onNavigateHome: () => void;
 }
 
-const CATEGORIES = ['All', 'Chicken', 'Mutton', 'Seafood', 'Combos'];
+const CATEGORIES = ['All', 'Chicken', 'Mutton', 'Seafood', 'Eggs', 'Combos'];
 const CUT_STYLES = ['All', 'Curry Cut', 'Steaks', 'Boneless Fillet', 'Whole Cleaned', 'Assorted Cuts'];
 const PRICE_FILTERS = [
   { label: 'All Prices', value: 'all' },

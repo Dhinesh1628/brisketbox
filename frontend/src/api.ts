@@ -247,6 +247,15 @@ export const api = {
     return res.json();
   },
 
+  async addStarterCatalog(): Promise<{ added: number; skipped: number; total: number; products: Product[] }> {
+    const res = await fetch(`${API_BASE}/admin/products/starter-catalog`, { method: 'POST', headers: getHeaders() });
+    if (!res.ok) {
+      const err = await res.json().catch(() => null);
+      throw new Error(err?.error || 'Failed to add the starter catalogue');
+    }
+    return res.json();
+  },
+
   async createProduct(productData: Partial<Product>): Promise<Product> {
     const res = await fetch(`${API_BASE}/products`, {
       method: 'POST',
