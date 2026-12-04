@@ -138,35 +138,6 @@ describe('Registration email checks', () => {
     }
   });
 
-  it('admin "Send test email": admin only, reports what Gmail said with a hint, never the password', async () => {
-    const jwt = (await import('jsonwebtoken')).default;
-    const admin = { id: `ev_admin_${run}`, name: 'Admin', email: `ev.admin.${run}@realmail.in`, role: 'admin' };
-    const cust = { id: `ev_cust_${run}`, name: 'Cust', email: `ev.cust.${run}@realmail.in`, role: 'customer' };
-    db.insert('users', admin); db.insert('users', cust); created.push(admin.id, cust.id);
-    const call = async (u, body) => {
-      const res = await fetch(`${baseUrl}/api/admin/email/test`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${jwt.sign({ id: u.id, email: u.email, role: u.role }, process.env.JWT_SECRET, { expiresIn: '1h' })}` }, body: JSON.stringify(body) });
-      return { status: res.status, data: await res.json(), raw: res };
-    };
-    assert.equal((await call(cust, { to: 'x@realmail.in' })).status, 403);
-    assert.equal((await call(admin, { to: 'not-an-email' })).status, 400);
-
-    const sent = [];
-    reset.__setResetTestHooks({ emailEnabled: true, email: async (to, code, kind) => { sent.push({ to, kind }); } });
-    const ok = await call(admin, { to: `t.${run}@realmail.in` });
-    assert.equal(ok.status, 200, JSON.stringify(ok.data));
-    assert.equal(ok.data.ok, true);
-    assert.deepEqual(sent, [{ to: `t.${run}@realmail.in`, kind: 'test' }]);
-
-    reset.__setResetTestHooks({ emailEnabled: true, email: async () => { throw Object.assign(new Error('Invalid login: 535-5.7.8 Username and Password not accepted'), { code: 'EAUTH', responseCode: 535 }); } });
-    const bad = await call(admin, { to: `t.${run}@realmail.in` });
-    assert.equal(bad.status, 502);
-    assert.match(bad.data.error, /535/);
-    assert.match(bad.data.hint, /app password/i);
-    assert.equal(typeof bad.data.setup.passwordLength, 'number');
-    assert.equal('pass' in bad.data.setup, false, 'the password itself is never returned');
-    reset.__setResetTestHooks({ emailEnabled: true, email: async (to, code) => { mails.push({ to, code }); } });
-  });
-
   it('without email sending configured, real addresses still register (no code step) but fake ones are blocked', async () => {
     reset.__setResetTestHooks({ emailEnabled: false, email: async (to, code) => { mails.push({ to, code }); } });
     try {

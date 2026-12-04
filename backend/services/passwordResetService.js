@@ -34,16 +34,6 @@ let emailSender = async (to, code, kind = 'reset') => {
       auth: { user: SMTP.user, pass: SMTP.pass }
     });
   }
-  if (kind === 'test') {
-    await transporter.sendMail({
-      from: SMTP.from || `BrisketBox <${SMTP.user}>`,
-      to,
-      subject: 'BrisketBox test email',
-      text: 'This is a test from BrisketBox admin. Email sending works, so sign-up codes will arrive.',
-      html: '<p>This is a test from BrisketBox admin.</p><p><b>Email sending works</b>, so sign-up codes will arrive.</p>'
-    });
-    return;
-  }
   const what = kind === 'verify' ? 'email verification' : 'password reset';
   const ignore = kind === 'verify'
     ? "If you didn't try to create a BrisketBox account, ignore this email."
@@ -200,39 +190,3 @@ export async function sendEmailVerificationCode(email, now = Date.now()) {
 
 export const verifyEmailVerificationCode = (email, code, now = Date.now()) =>
   verifyPasswordResetCode(verifyKey(email), code, now);
-
-// ---------------------------------------------------------------------------
-// Admin "Send test email": sends one message and reports Gmail's exact answer, with a plain hint.
-// Never returns the password itself, only its length (an app password is 16 letters).
-// ---------------------------------------------------------------------------
-function hintFor(err) {
-  const text = `${err?.code || ''} ${err?.responseCode || ''} ${err?.message || ''}`;
-  if (/application-specific password required|534/i.test(text)) return 'Gmail wants an app password. SMTP_PASS looks like your normal Gmail password: create an App password and use that.';
-  if (/535|username and password not accepted|invalid login|EAUTH/i.test(text)) return 'Gmail rejected the login. Check SMTP_USER is exactly the Gmail address that made the app password, then create a new App password, paste it into SMTP_PASS and redeploy.';
-  if (/ETIMEDOUT|ECONNECTION|ECONNREFUSED|ESOCKET|ENOTFOUND/i.test(text)) return 'Could not reach the mail server. Check SMTP_HOST and SMTP_PORT (leave both empty for Gmail).';
-  if (/550|553|sender address|not owned/i.test(text)) return 'Gmail refused the From address. Make MAIL_FROM use the same Gmail as SMTP_USER, or remove MAIL_FROM.';
-  return 'Send this message to support to look into.';
-}
-
-/** @returns {Promise<{ ok: boolean, error?: string, hint?: string, setup: object }>} */
-export async function sendTestEmail(to) {
-  const setup = {
-    configured: isEmailResetEnabled(),
-    user: SMTP.user || '(missing)',
-    host: SMTP.host,
-    port: SMTP.port,
-    from: SMTP.from || `BrisketBox <${SMTP.user}>`,
-    passwordLength: SMTP.pass.length
-  };
-  if (!isEmailResetEnabled()) {
-    return { ok: false, error: 'Email sending is not set up.', hint: 'Add SMTP_USER and SMTP_PASS in Vercel, then redeploy.', setup };
-  }
-  try {
-    await emailSender(to, '', 'test');
-    return { ok: true, setup };
-  } catch (err) {
-    const error = [err?.responseCode, err?.code, err?.message].filter(Boolean).join(' · ').slice(0, 400);
-    console.warn('[Email test] send failed:', error);
-    return { ok: false, error, hint: hintFor(err), setup };
-  }
-}
