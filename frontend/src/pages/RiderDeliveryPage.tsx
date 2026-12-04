@@ -42,7 +42,8 @@ import {
   Mail,
   Star,
   TrendingUp,
-  Settings
+  Settings,
+  Building2
 } from 'lucide-react';
 import { api } from '../api';
 import { useAuth } from '../context/AuthContext';
@@ -129,6 +130,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
   const [currentScreen, setCurrentScreen] = useState<'home' | 'orders' | 'current' | 'earnings' | 'profile'>('home');
   const [ordersTab, setOrdersTab] = useState<'active' | 'completed'>('active');
   const [focusOrderId, setFocusOrderId] = useState<string | null>(null);
+  const [profilePage, setProfilePage] = useState<null | 'personal' | 'documents' | 'vehicle' | 'bank' | 'settings' | 'help'>(null);
   const [earningsToday, setEarningsToday] = useState<number>(user?.earningsToday || 0);
   const [isOnline, setIsOnline] = useState(true);
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
@@ -850,12 +852,9 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
       }
       playOrderChime();
       setOrders(prev => prev.map(o => o.id === updated.id ? updated : o));
-      showNotification(`✓ Verified Delivery! ₹${RIDER_PAY_PER_DELIVERY} added to your shift earnings.`);
-      
-      setTimeout(() => {
-        setSelectedOrder(null);
-        setHandoverSuccess(false);
-      }, 2200);
+      showNotification(`✓ Delivered! ₹${RIDER_PAY_PER_DELIVERY} added to today's earnings.`);
+      loadOrders();
+      // The "Delivery completed" screen stays until the rider taps "Back to Home".
     } catch (err: any) {
       if (err.locked || err.remainingSec) {
         setPinLockoutSeconds(err.remainingSec || 300);
@@ -1372,6 +1371,11 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
   const isCodOrder = (o: Order) => /cash|cod/i.test(String(o.paymentMethod || ''));
   const itemsSummary = (o: Order) => (o.items || []).map(i => `${i.quantity}× ${i.name}`).join(', ');
   const itemCount = (o: Order) => (o.items || []).reduce((s, i) => s + (Number(i.quantity) || 1), 0);
+  const timeOf = (iso?: string | null) => {
+    if (!iso) return '';
+    const t = new Date(iso);
+    return Number.isNaN(t.getTime()) ? '' : t.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+  };
 
   // Completed deliveries per day for the last 7 days (rider pay is a flat amount per delivery).
   const dayKey = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
@@ -1553,12 +1557,28 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
               <span className="w-8 h-8 rounded-full bg-orange-50 text-orange-500 flex items-center justify-center"><Store className="w-4 h-4" /></span>
               <span className="w-px flex-1 bg-slate-200 my-1" />
             </div>
-            <div className="pb-2 min-w-0">
-              <span className="block text-[11px] font-bold text-orange-600">Pickup</span>
+            <div className="pb-2 min-w-0 flex-1">
+              <span className="flex justify-between gap-2 text-[11px] font-bold text-orange-600">
+                <span>Pickup</span>
+                {timeOf(ord.outForDeliveryAt) ? <span className="text-emerald-600">Picked up {timeOf(ord.outForDeliveryAt)}</span>
+                  : timeOf(ord.riderAcceptedAt) ? <span className="text-slate-500">Accepted {timeOf(ord.riderAcceptedAt)}</span> : null}
+              </span>
               <span className="block text-sm font-bold text-slate-900">{ord.partnerName || 'Partner shop'}</span>
               {ord.coolerId && <span className="block text-[11px] text-slate-500">Cold box {ord.coolerId}</span>}
             </div>
           </div>
+          {(stage === 'OUT_FOR_DELIVERY' || stage === 'ARRIVED_AT_CUSTOMER') && (
+            <div className="flex gap-3">
+              <div className="flex flex-col items-center">
+                <span className="w-8 h-8 rounded-full bg-orange-500 text-white flex items-center justify-center"><Bike className="w-4 h-4" /></span>
+                <span className="w-px flex-1 bg-slate-200 my-1" />
+              </div>
+              <div className="pb-2 min-w-0">
+                <span className="block text-[11px] font-bold text-orange-600">{stage === 'ARRIVED_AT_CUSTOMER' ? 'Arrived' : 'On the way'}</span>
+                <span className="block text-xs text-slate-600">{stage === 'ARRIVED_AT_CUSTOMER' ? 'You are at the customer’s address' : 'Heading to the customer'}</span>
+              </div>
+            </div>
+          )}
           <div className="flex gap-3">
             <span className="w-8 h-8 rounded-full bg-orange-50 text-orange-500 flex items-center justify-center shrink-0"><MapPin className="w-4 h-4" /></span>
             <div className="min-w-0 flex-1">
@@ -1873,6 +1893,12 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                     </div>
                   ))
                 )}
+                {deliveredOrders.length > 0 && (
+                  <div className="p-3.5 flex items-center justify-between text-sm bg-orange-50/60 rounded-b-2xl">
+                    <span className="font-bold text-slate-900">Total earnings ({deliveredOrders.length} deliveries)</span>
+                    <span className="font-black text-orange-600">₹{deliveredOrders.length * RIDER_PAY_PER_DELIVERY}</span>
+                  </div>
+                )}
               </div>
             )}
           </>
@@ -1956,116 +1982,257 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
         )}
 
         {/* ========================= PROFILE ========================= */}
-        {currentScreen === 'profile' && (
-          <>
-            {screenTitle({ title: 'Profile' })}
-            <section className={`${card} p-4 flex items-center gap-3`}>
-              <span className="w-14 h-14 rounded-full bg-orange-500 text-white text-xl font-black flex items-center justify-center shrink-0">
-                {firstName.charAt(0).toUpperCase()}
-              </span>
-              <div className="min-w-0">
-                <span className="block font-black text-slate-900 truncate">{user.name}</span>
-                <span className="block text-xs text-slate-500 truncate">{user.email}</span>
-                <span className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold">
-                  <ShieldCheck className="w-3 h-3" />
-                  Approved rider{user.city ? ` · ${user.city}` : ''}
-                </span>
-              </div>
+        {currentScreen === 'profile' && (() => {
+          const u = user as typeof user & { licenseDocUrl?: string; rcDocUrl?: string; selfieDocUrl?: string; licenseDocId?: string; rcDocId?: string; selfieDocId?: string };
+          const approved = u.approvalStatus === 'approved';
+          const pageTitle: Record<string, string> = {
+            personal: 'Personal information', documents: 'Documents', vehicle: 'Vehicle information',
+            bank: 'Payment details', settings: 'Settings', help: 'Help & support'
+          };
+          const detailRows = (rows: [string, string | undefined | null][]) => (
+            <section className={`${card} divide-y divide-slate-100`}>
+              {rows.map(([label, value]) => (
+                <div key={label} className="px-4 py-3">
+                  <span className="block text-[11px] text-slate-500">{label}</span>
+                  <span className="block text-sm font-bold text-slate-900 break-all">{value || 'Not added'}</span>
+                </div>
+              ))}
             </section>
+          );
+          const changeNote = <p className="text-[11px] text-slate-500 px-1">To change these details, contact BrisketBox support. Changes are checked by our team first.</p>;
 
-            {[
-              {
-                title: 'Personal information',
-                icon: <UserRound className="w-4 h-4" />,
-                rows: [['Name', user.name], ['Phone', user.phone], ['Email', user.email], ['City', user.city]]
-              },
-              {
-                title: 'Vehicle',
-                icon: <Bike className="w-4 h-4" />,
-                rows: [['Type', user.vehicleType], ['Number', user.vehicleNumber], ['Driving licence', user.licenseNumber]]
-              },
-              {
-                title: 'Payment details',
-                icon: <CreditCard className="w-4 h-4" />,
-                rows: [['UPI ID', user.upiId]]
-              }
-            ].map(group => (
-              <section key={group.title} className={`${card} p-4 space-y-2`}>
-                <h2 className="flex items-center gap-2 font-black text-sm text-slate-900">
-                  <span className="text-orange-500">{group.icon}</span>
-                  {group.title}
-                </h2>
-                <dl className="text-xs divide-y divide-slate-100">
-                  {group.rows.map(([label, value]) => (
-                    <div key={label} className="flex justify-between gap-3 py-2">
-                      <dt className="text-slate-500">{label}</dt>
-                      <dd className="font-bold text-slate-900 text-right break-all">{value || 'Not added'}</dd>
+          if (profilePage) {
+            return (
+              <>
+                <div className="flex items-center gap-2 pt-1">
+                  <button onClick={() => setProfilePage(null)} aria-label="Back to profile" className="p-1 -ml-1 text-slate-700 cursor-pointer">
+                    <ArrowLeft className="w-5 h-5" />
+                  </button>
+                  <h1 className="text-xl font-black text-slate-900">{pageTitle[profilePage]}</h1>
+                </div>
+
+                {profilePage === 'personal' && (
+                  <>
+                    <div className="flex flex-col items-center gap-1 py-2">
+                      <span className="w-20 h-20 rounded-full bg-orange-500 text-white text-3xl font-black flex items-center justify-center">{firstName.charAt(0).toUpperCase()}</span>
+                      <span className="font-black text-slate-900">{u.name}</span>
+                      {u.phone && <span className="text-xs text-slate-500">{u.phone}</span>}
                     </div>
-                  ))}
-                </dl>
-              </section>
-            ))}
-            <p className="text-[11px] text-slate-500 px-1">To change these details, contact BrisketBox support.</p>
+                    {detailRows([['Full name', u.name], ['Email', u.email], ['Mobile number', u.phone], ['Delivery city', u.city]])}
+                    {changeNote}
+                  </>
+                )}
 
-            <section className={`${card} p-4 space-y-3`}>
-              <h2 className="flex items-center gap-2 font-black text-sm text-slate-900">
-                <Settings className="w-4 h-4 text-orange-500" />
-                Settings
-              </h2>
-              <div className="flex items-center justify-between gap-3 text-xs">
-                <span className="font-bold text-slate-800">Online for orders</span>
-                {OnlineSwitch}
-              </div>
-              <div className="flex items-center justify-between gap-3 text-xs">
-                <span className="font-bold text-slate-800">New order sound</span>
-                <button
-                  onClick={() => { setSoundEnabled(!soundEnabled); if (!soundEnabled) playOrderChime(); }}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${soundEnabled ? 'bg-orange-50 text-orange-700 border-orange-200' : 'bg-white text-slate-500 border-slate-300'}`}
-                >
-                  {soundEnabled ? 'On' : 'Off'}
-                </button>
-              </div>
-              <div className="flex items-center justify-between gap-3 text-xs">
-                <span className="font-bold text-slate-800">Notifications</span>
-                <EnableNotificationsButton />
-              </div>
-              <div className="flex items-center justify-between gap-3 text-xs">
-                <span className="font-bold text-slate-800">Location</span>
-                <span className={`font-bold ${gpsError || gpsSignalLost ? 'text-rose-600' : lastGpsPing ? 'text-emerald-600' : 'text-slate-500'}`}>
-                  {!isOnline ? 'Off while offline' : gpsError ? 'Blocked' : gpsSignalLost ? 'No signal' : lastGpsPing ? `Updated ${lastGpsPing}` : 'Finding…'}
+                {profilePage === 'vehicle' && (
+                  <>
+                    <div className="flex justify-center py-2">
+                      <span className="w-20 h-20 rounded-2xl bg-orange-50 text-orange-500 flex items-center justify-center"><Bike className="w-10 h-10" /></span>
+                    </div>
+                    {detailRows([['Vehicle type', u.vehicleType], ['Vehicle number', u.vehicleNumber], ['Driving licence number', u.licenseNumber]])}
+                    {changeNote}
+                  </>
+                )}
+
+                {profilePage === 'documents' && (
+                  <>
+                    <div className="flex items-start gap-3 p-3.5 rounded-2xl bg-orange-50 border border-orange-200 text-xs">
+                      <ShieldCheck className="w-5 h-5 text-orange-500 shrink-0" />
+                      <span className="text-slate-700">
+                        <strong className="block text-orange-700">{approved ? 'Your documents were checked and approved' : 'Your documents are being checked'}</strong>
+                        Keep them up to date to avoid interruptions.
+                      </span>
+                    </div>
+                    <section className={`${card} divide-y divide-slate-100`}>
+                      {([
+                        ['Driving licence', u.licenseDocId || u.licenseDocUrl, u.licenseNumber],
+                        ['Vehicle RC', u.rcDocId || u.rcDocUrl, u.vehicleNumber],
+                        ['Selfie photo', u.selfieDocId || u.selfieDocUrl, '']
+                      ] as [string, string | undefined, string | undefined][]).map(([label, doc, sub]) => (
+                        <div key={label} className="px-4 py-3 flex items-center justify-between gap-3">
+                          <div className="min-w-0">
+                            <span className="block text-sm font-bold text-slate-900">{label}</span>
+                            {sub && <span className="block text-[11px] text-slate-500 truncate">{sub}</span>}
+                          </div>
+                          {!doc ? (
+                            <span className="text-[11px] font-bold text-slate-400 shrink-0">Not uploaded</span>
+                          ) : approved ? (
+                            <span className="flex items-center gap-1 text-[11px] font-bold text-emerald-600 shrink-0"><CheckCircle2 className="w-3.5 h-3.5" />Verified</span>
+                          ) : (
+                            <span className="text-[11px] font-bold text-amber-600 shrink-0">Under review</span>
+                          )}
+                        </div>
+                      ))}
+                    </section>
+                    {changeNote}
+                  </>
+                )}
+
+                {profilePage === 'bank' && (
+                  <>
+                    <div className="flex items-start gap-3 p-3.5 rounded-2xl bg-orange-50 border border-orange-200 text-xs">
+                      <Building2 className="w-5 h-5 text-orange-500 shrink-0" />
+                      <span className="text-slate-700">Your rider pay is sent to this UPI ID.</span>
+                    </div>
+                    {detailRows([['UPI ID', u.upiId]])}
+                    {changeNote}
+                  </>
+                )}
+
+                {profilePage === 'settings' && (
+                  <section className={`${card} divide-y divide-slate-100`}>
+                    <div className="px-4 py-3 flex items-center justify-between gap-3">
+                      <div>
+                        <span className="block text-sm font-bold text-slate-900">Online for orders</span>
+                        <span className="block text-[11px] text-slate-500">Receive new delivery offers</span>
+                      </div>
+                      {OnlineSwitch}
+                    </div>
+                    <div className="px-4 py-3 flex items-center justify-between gap-3">
+                      <div>
+                        <span className="block text-sm font-bold text-slate-900">New order sound</span>
+                        <span className="block text-[11px] text-slate-500">Ring and vibrate when an order arrives</span>
+                      </div>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={soundEnabled}
+                        aria-label="New order sound"
+                        onClick={() => { setSoundEnabled(!soundEnabled); if (!soundEnabled) playOrderChime(); }}
+                        className={`relative w-12 h-7 rounded-full transition cursor-pointer shrink-0 ${soundEnabled ? 'bg-orange-500' : 'bg-slate-300'}`}
+                      >
+                        <span className={`absolute top-1 w-5 h-5 rounded-full bg-white shadow transition-all ${soundEnabled ? 'left-6' : 'left-1'}`} />
+                      </button>
+                    </div>
+                    <div className="px-4 py-3 flex items-center justify-between gap-3">
+                      <div>
+                        <span className="block text-sm font-bold text-slate-900">Notifications</span>
+                        <span className="block text-[11px] text-slate-500">Order alerts when the app is closed</span>
+                      </div>
+                      <EnableNotificationsButton />
+                    </div>
+                    <div className="px-4 py-3 flex items-center justify-between gap-3">
+                      <div>
+                        <span className="block text-sm font-bold text-slate-900">Location</span>
+                        <span className="block text-[11px] text-slate-500">Needed to receive orders near you</span>
+                      </div>
+                      <span className={`text-xs font-bold shrink-0 ${gpsError || gpsSignalLost ? 'text-rose-600' : lastGpsPing ? 'text-emerald-600' : 'text-slate-500'}`}>
+                        {!isOnline ? 'Off while offline' : gpsError ? 'Blocked' : gpsSignalLost ? 'No signal' : lastGpsPing ? 'Working' : 'Finding…'}
+                      </span>
+                    </div>
+                  </section>
+                )}
+
+                {profilePage === 'help' && (
+                  <>
+                    <div className="p-4 rounded-2xl bg-orange-50 border border-orange-200">
+                      <span className="block text-lg font-black text-orange-600">Need help?</span>
+                      <span className="block text-xs text-slate-700">We're here to help you with orders, pay and your account.</span>
+                    </div>
+                    <section className={`${card} divide-y divide-slate-100`}>
+                      {SUPPORT_EMAIL ? (
+                        <a href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('Rider help: ' + (u.name || ''))}`} className="px-4 py-3 flex items-center gap-3">
+                          <span className="w-9 h-9 rounded-xl bg-orange-50 text-orange-500 flex items-center justify-center shrink-0"><Mail className="w-4 h-4" /></span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block text-sm font-bold text-slate-900">Email support</span>
+                            <span className="block text-[11px] text-slate-500 truncate">{SUPPORT_EMAIL}</span>
+                          </span>
+                          <ChevronRight className="w-4 h-4 text-slate-400" />
+                        </a>
+                      ) : (
+                        <p className="px-4 py-3 text-xs text-slate-500">Contact your BrisketBox operations manager for help.</p>
+                      )}
+                      <div className="px-4 py-3 flex items-center gap-3">
+                        <span className="w-9 h-9 rounded-xl bg-orange-50 text-orange-500 flex items-center justify-center shrink-0"><AlertCircle className="w-4 h-4" /></span>
+                        <span className="min-w-0">
+                          <span className="block text-sm font-bold text-slate-900">Problem with a delivery?</span>
+                          <span className="block text-[11px] text-slate-500">Open the order in Current and tap "Can't deliver?"</span>
+                        </span>
+                      </div>
+                    </section>
+                  </>
+                )}
+              </>
+            );
+          }
+
+          const menu: { key: 'personal' | 'documents' | 'vehicle' | 'bank' | 'settings' | 'help' | 'earnings'; label: string; hint: string; icon: React.ReactNode }[] = [
+            { key: 'personal', label: 'Personal information', hint: 'Name, mobile number and city', icon: <UserRound className="w-4 h-4" /> },
+            { key: 'documents', label: 'Documents', hint: 'Licence, RC and selfie', icon: <FileText className="w-4 h-4" /> },
+            { key: 'vehicle', label: 'Vehicle information', hint: 'Vehicle type and number', icon: <Bike className="w-4 h-4" /> },
+            { key: 'bank', label: 'Payment details', hint: 'Where your pay is sent', icon: <Building2 className="w-4 h-4" /> },
+            { key: 'earnings', label: 'Earnings', hint: 'Daily earnings and history', icon: <Wallet className="w-4 h-4" /> },
+            { key: 'settings', label: 'Settings', hint: 'Online, sound and notifications', icon: <Settings className="w-4 h-4" /> },
+            { key: 'help', label: 'Help & support', hint: 'Get help with orders and pay', icon: <HelpCircle className="w-4 h-4" /> },
+          ];
+
+          return (
+            <>
+              <div className="flex items-center justify-between pt-1">
+                <h1 className="text-xl font-black text-slate-900">Profile</h1>
+                <span className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border ${isOnline ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-600 border-slate-200'}`}>
+                  <span className={`w-2 h-2 rounded-full ${isOnline ? 'bg-emerald-500' : 'bg-slate-400'}`} />
+                  {isOnline ? 'Online' : 'Offline'}
                 </span>
               </div>
-            </section>
 
-            <section className={`${card} p-4 space-y-2`}>
-              <h2 className="flex items-center gap-2 font-black text-sm text-slate-900">
-                <HelpCircle className="w-4 h-4 text-orange-500" />
-                Help & support
-              </h2>
-              {SUPPORT_EMAIL ? (
-                <a href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('Rider help: ' + (user.name || ''))}`} className="flex items-center gap-2 text-xs font-bold text-orange-600">
-                  <Mail className="w-4 h-4" />
-                  {SUPPORT_EMAIL}
-                </a>
-              ) : (
-                <p className="text-xs text-slate-500">Contact your BrisketBox operations manager for help.</p>
-              )}
-            </section>
-
-            <div className="flex gap-2">
-              {onBackToStore && (
-                <button onClick={onBackToStore} className={`${outlineBtn} flex-1 py-2.5 text-xs flex items-center justify-center gap-1.5`}>
-                  <Store className="w-4 h-4" />
-                  <span>Back to store</span>
+              <section className="rounded-2xl bg-orange-500 text-white p-4 pb-0 shadow-sm">
+                <button onClick={() => setProfilePage('personal')} className="w-full flex items-center gap-3 text-left cursor-pointer">
+                  <span className="w-14 h-14 rounded-full bg-white text-orange-500 text-xl font-black flex items-center justify-center shrink-0">{firstName.charAt(0).toUpperCase()}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-lg font-black truncate">{u.name}</span>
+                    <span className="flex items-center gap-1 text-xs text-orange-50">
+                      <Star className="w-3.5 h-3.5 fill-current" />
+                      {u.rating ? `${u.rating} (${u.ratingCount || 0} reviews)` : 'New rider'}
+                      {u.city ? ` · ${u.city}` : ''}
+                    </span>
+                  </span>
+                  <ChevronRight className="w-5 h-5 shrink-0" />
                 </button>
-              )}
-              <button onClick={logout} className="flex-1 py-2.5 bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 font-bold rounded-xl text-xs transition cursor-pointer flex items-center justify-center gap-1.5">
-                <LogOut className="w-4 h-4" />
-                <span>Sign out</span>
-              </button>
-            </div>
-          </>
-        )}
+                <div className="grid grid-cols-2 gap-px mt-4 -mx-4 bg-orange-100 rounded-b-2xl overflow-hidden translate-y-px">
+                  <div className="bg-white text-center py-3">
+                    <span className="block text-lg font-black text-slate-900">{deliveredOrders.length}</span>
+                    <span className="block text-[11px] text-slate-500">Completed deliveries</span>
+                  </div>
+                  <div className="bg-white text-center py-3">
+                    <span className="block text-lg font-black text-slate-900">₹{deliveredOrders.length * RIDER_PAY_PER_DELIVERY}</span>
+                    <span className="block text-[11px] text-slate-500">Total earned</span>
+                  </div>
+                </div>
+              </section>
+
+              <h2 className="text-xs font-bold text-slate-500 px-1 pt-1">Account</h2>
+              <section className={`${card} divide-y divide-slate-100`}>
+                {menu.map(item => (
+                  <button
+                    key={item.key}
+                    onClick={() => (item.key === 'earnings' ? setCurrentScreen('earnings') : setProfilePage(item.key))}
+                    className="w-full px-4 py-3 flex items-center gap-3 text-left cursor-pointer hover:bg-slate-50"
+                  >
+                    <span className="w-9 h-9 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 flex items-center justify-center shrink-0">{item.icon}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-bold text-slate-900">{item.label}</span>
+                      <span className="block text-[11px] text-slate-500 truncate">{item.hint}</span>
+                    </span>
+                    <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                  </button>
+                ))}
+              </section>
+
+              <div className="flex gap-2">
+                {onBackToStore && (
+                  <button onClick={onBackToStore} className={`${outlineBtn} flex-1 py-2.5 text-xs flex items-center justify-center gap-1.5`}>
+                    <Store className="w-4 h-4" />
+                    <span>Back to store</span>
+                  </button>
+                )}
+                <button onClick={logout} className="flex-1 py-2.5 bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 font-bold rounded-xl text-xs transition cursor-pointer flex items-center justify-center gap-1.5">
+                  <LogOut className="w-4 h-4" />
+                  <span>Sign out</span>
+                </button>
+              </div>
+            </>
+          );
+        })()}
       </main>
 
       {/* Bottom tab bar */}
@@ -2089,7 +2256,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
             return (
               <button
                 key={item.key}
-                onClick={() => setCurrentScreen(item.key)}
+                onClick={() => { setCurrentScreen(item.key); if (item.key === 'profile') setProfilePage(null); }}
                 className={`flex flex-col items-center gap-0.5 py-2.5 cursor-pointer ${active ? 'text-orange-600' : 'text-slate-500 hover:text-slate-800'}`}
                 aria-current={active ? 'page' : undefined}
               >
@@ -2123,12 +2290,41 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
             </div>
 
             {handoverSuccess ? (
-              <div className="py-8 text-center space-y-3">
-                <div className="w-14 h-14 rounded-full bg-emerald-500 text-white flex items-center justify-center mx-auto">
-                  <CheckCircle2 className="w-8 h-8" />
+              <div className="pt-4 text-center space-y-4">
+                <div className="w-16 h-16 rounded-full bg-emerald-50 ring-8 ring-emerald-50/60 text-emerald-600 flex items-center justify-center mx-auto">
+                  <CheckCircle2 className="w-9 h-9" />
                 </div>
-                <h4 className="text-base font-black text-slate-900">Delivery Verified & Complete!</h4>
-                <p className="text-xs text-slate-500">Cold box recorded.</p>
+                <div>
+                  <h4 className="text-lg font-black text-slate-900">Delivery completed</h4>
+                  <p className="text-xs text-slate-500">Great job! The order was delivered successfully.</p>
+                </div>
+                <div className="rounded-2xl border border-slate-200 divide-y divide-slate-100 text-left text-xs">
+                  <div className="flex justify-between p-3">
+                    <span className="font-bold text-slate-900">Order #{selectedOrder.orderNumber || selectedOrder.id}</span>
+                    <span className="font-black text-orange-600">+₹{RIDER_PAY_PER_DELIVERY}</span>
+                  </div>
+                  {(selectedOrder.paymentMethod?.toLowerCase().includes('cash') || selectedOrder.paymentMethod?.toLowerCase().includes('cod')) && (
+                    <div className="flex justify-between p-3 text-slate-600">
+                      <span>Cash collected (deposit at hub)</span>
+                      <span className="font-bold text-slate-900">₹{Number(cashCollectedInput) || selectedOrder.total}</span>
+                    </div>
+                  )}
+                  <div className="flex justify-between p-3 text-slate-600">
+                    <span>Cold box</span>
+                    <span className="font-bold text-slate-900">{isReturningBox ? `Returned (${scannedBoxId})` : 'Left with customer'}</span>
+                  </div>
+                  <div className="flex justify-between p-3">
+                    <span className="font-bold text-slate-900">Your earnings</span>
+                    <span className="font-black text-slate-900">₹{RIDER_PAY_PER_DELIVERY}</span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => { setSelectedOrder(null); setHandoverSuccess(false); setCashCollectedInput(''); setCurrentScreen('home'); }}
+                  className="w-full py-3 bg-orange-500 hover:bg-orange-600 text-white font-bold rounded-xl transition cursor-pointer"
+                >
+                  Back to Home
+                </button>
               </div>
             ) : (
               <div className="space-y-4">
