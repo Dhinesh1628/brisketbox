@@ -736,7 +736,6 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
       setOrders(prev => prev.map(o => o.id === updated.id ? updated : o));
       playButcherChime();
       const ordNum = selectedOrder.orderNumber || selectedOrder.id.slice(-6).toUpperCase();
-      showNotification(`✓ Order #${ordNum} Ready for Courier Pickup! (Seal Tag: ${updated.sealTag || 'Issued'})`);
       setPackedCelebration({
         orderNumber: ordNum,
         weight: `${weighedGrams}g`,
@@ -896,7 +895,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
               <h1 className="text-2xl font-black text-slate-900">{authMode === 'login' ? 'Welcome back' : 'Become a BrisketBox partner'}</h1>
               <p className="text-xs text-slate-500 mt-0.5">
                 {authMode === 'login'
-                  ? 'Sign in to manage cuts, scale tare & cold-box dispatch.'
+                  ? 'Sign in to see, cut and pack your orders.'
                   : 'Register your meat & seafood store on BrisketBox.'}
               </p>
             </div>
@@ -938,19 +937,19 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
           {authMode === 'login' ? (
             <form onSubmit={handlePartnerLogin} className="space-y-4 text-xs">
               <div>
-                <label className="block text-slate-700 font-bold text-xs mb-1.5">Partner Email / Terminal ID</label>
+                <label className="block text-slate-700 font-bold text-xs mb-1.5">Email</label>
                 <input
                   type="email"
                   required
                   value={loginEmail}
                   onChange={(e) => setLoginEmail(e.target.value)}
-                  placeholder="partner@brisketbox.in"
+                  placeholder="yourshop@gmail.com"
                   className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 text-slate-900 focus:outline-none focus:border-[#d11243] focus:ring-2 focus:ring-rose-100 shadow-xs transition"
                 />
               </div>
 
               <div>
-                <label className="block text-slate-700 font-bold text-xs mb-1.5">Station Access Key</label>
+                <label className="block text-slate-700 font-bold text-xs mb-1.5">Password</label>
                 <input
                   type="password"
                   required
