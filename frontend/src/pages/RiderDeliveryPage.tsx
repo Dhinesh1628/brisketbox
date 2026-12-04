@@ -33,7 +33,16 @@ import {
   WifiOff,
   Check,
   CreditCard,
-  X
+  X,
+  Home,
+  ClipboardList,
+  Wallet,
+  UserRound,
+  HelpCircle,
+  Mail,
+  Star,
+  TrendingUp,
+  Settings
 } from 'lucide-react';
 import { api } from '../api';
 import { useAuth } from '../context/AuthContext';
@@ -117,7 +126,10 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
   const ordersRef = useRef<Order[]>([]);
   ordersRef.current = orders;
   const [loading, setLoading] = useState(true);
-  const [currentScreen, setCurrentScreen] = useState<'runs' | 'returns' | 'map' | 'earnings'>('runs');
+  const [currentScreen, setCurrentScreen] = useState<'home' | 'orders' | 'current' | 'earnings' | 'profile'>('home');
+  const [ordersTab, setOrdersTab] = useState<'active' | 'completed'>('active');
+  const [focusOrderId, setFocusOrderId] = useState<string | null>(null);
+  const [earningsToday, setEarningsToday] = useState<number>(user?.earningsToday || 0);
   const [isOnline, setIsOnline] = useState(true);
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [actionNotice, setActionNotice] = useState<string | null>(null);
@@ -385,6 +397,9 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
       ]);
       if (me && typeof me.cashInHand === 'number') {
         setCashInHand(me.cashInHand);
+      }
+      if (me && typeof me.earningsToday === 'number') {
+        setEarningsToday(me.earningsToday);
       }
       if (Array.isArray(data)) {
         const previous = ordersRef.current;
@@ -1346,86 +1361,376 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
   );
   const deliveredOrders = orders.filter((o) => o.orderStatus === 'DELIVERED');
 
-  return (
-    <div className="min-h-screen w-full overflow-x-hidden bg-[#f4f6f8] text-slate-900 flex flex-col font-sans selection:bg-[#d11243]">
-      
-      {/* Top Rider Partner Header */}
-      <header className="sticky top-0 z-40 bg-white border-b border-slate-200/90 text-slate-900 shadow-xs px-4 sm:px-6 py-2.5">
-        <div className="max-w-4xl w-full mx-auto flex items-center justify-between gap-3 min-w-0">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 shrink-0 rounded-xl bg-gradient-to-br from-[#d11243] to-rose-700 flex items-center justify-center font-black text-white shadow-md">
-              <Bike className="w-5 h-5" />
-            </div>
+  // ---------------------------------------------------------------------------
+  // Rider app look: orange theme with bottom tabs (Home, Orders, Current, Earnings, Profile).
+  // Every action still calls the same handlers as before (offer, PIN handover, cash, cold box,
+  // customer unreachable), so only the screens changed.
+  // ---------------------------------------------------------------------------
+  const firstName = String(user.name || 'Rider').trim().split(/\s+/)[0];
+  const hourNow = new Date().getHours();
+  const greeting = hourNow < 12 ? 'Good morning' : hourNow < 17 ? 'Good afternoon' : 'Good evening';
+  const isCodOrder = (o: Order) => /cash|cod/i.test(String(o.paymentMethod || ''));
+  const itemsSummary = (o: Order) => (o.items || []).map(i => `${i.quantity}× ${i.name}`).join(', ');
+  const itemCount = (o: Order) => (o.items || []).reduce((s, i) => s + (Number(i.quantity) || 1), 0);
+
+  // Completed deliveries per day for the last 7 days (rider pay is a flat amount per delivery).
+  const dayKey = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+  const last7Days = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date();
+    d.setHours(0, 0, 0, 0);
+    d.setDate(d.getDate() - (6 - i));
+    return d;
+  });
+  const perDay = last7Days.map(d => ({
+    label: d.toLocaleDateString('en-IN', { weekday: 'short' }),
+    count: deliveredOrders.filter(o => {
+      const t = new Date(o.deliveredAt || o.createdAt);
+      return !Number.isNaN(t.getTime()) && dayKey(t) === dayKey(d);
+    }).length
+  }));
+  const weekDeliveries = perDay.reduce((s, d) => s + d.count, 0);
+  const busiestDay = Math.max(1, ...perDay.map(d => d.count));
+
+  const currentOrder = activeOrders.find(o => o.id === focusOrderId) || activeOrders[0] || null;
+  const openCurrent = (ord: Order) => { setFocusOrderId(ord.id); setCurrentScreen('current'); };
+
+  const card = 'bg-white rounded-2xl border border-slate-200/90 shadow-xs';
+  const orangeBtn = 'bg-orange-500 hover:bg-orange-600 text-white font-bold rounded-xl transition cursor-pointer';
+  const outlineBtn = 'bg-white hover:bg-orange-50 text-orange-600 border border-orange-500 font-bold rounded-xl transition cursor-pointer';
+
+  const OnlineSwitch = (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={isOnline}
+      aria-label={isOnline ? 'Go offline' : 'Go online'}
+      onClick={handleToggleOnline}
+      className={`relative w-12 h-7 rounded-full transition cursor-pointer shrink-0 ${isOnline ? 'bg-emerald-500' : 'bg-slate-300'}`}
+    >
+      <span className={`absolute top-1 w-5 h-5 rounded-full bg-white shadow transition-all ${isOnline ? 'left-6' : 'left-1'}`} />
+    </button>
+  );
+
+  const screenTitle = ({ title, count, back }: { title: string; count?: number; back?: boolean }) => (
+    <div className="flex items-center gap-2 pt-1">
+      {back && (
+        <button onClick={() => setCurrentScreen('orders')} aria-label="Back to orders" className="p-1 -ml-1 text-slate-700 cursor-pointer">
+          <ArrowLeft className="w-5 h-5" />
+        </button>
+      )}
+      <h1 className="text-xl font-black text-slate-900">{title}</h1>
+      {count !== undefined && count > 0 && (
+        <span className="min-w-5 h-5 px-1.5 rounded-full bg-orange-500 text-white text-[11px] font-black flex items-center justify-center">{count}</span>
+      )}
+    </div>
+  );
+
+  const statTile = ({ icon, value, label, onClick, tone = 'orange' }: { icon: React.ReactNode; value: React.ReactNode; label: string; onClick?: () => void; tone?: 'orange' | 'amber' }) => (
+    <div
+      onClick={onClick}
+      className={`flex items-center gap-2.5 p-3 rounded-xl ${tone === 'amber' ? 'bg-amber-50 border border-amber-200' : 'bg-orange-50/70'} ${onClick ? 'cursor-pointer hover:brightness-95' : ''}`}
+    >
+      <span className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${tone === 'amber' ? 'bg-amber-100 text-amber-700' : 'bg-white text-orange-500'}`}>{icon}</span>
+      <div className="min-w-0">
+        <span className="block text-base font-black text-slate-900 leading-tight truncate">{value}</span>
+        <span className="block text-[11px] text-slate-500 font-medium">{label}</span>
+      </div>
+    </div>
+  );
+
+  const EmptyOrders = (
+    <div className={`${card} p-8 text-center space-y-3`}>
+      <div className="w-16 h-16 mx-auto rounded-2xl bg-orange-50 flex items-center justify-center">
+        <Package className="w-8 h-8 text-orange-500" />
+      </div>
+      <h3 className="font-black text-slate-900">{isOnline ? 'Waiting for orders' : 'You are offline'}</h3>
+      <p className="text-xs text-slate-500 max-w-xs mx-auto">
+        {isOnline ? 'Stay online. New orders from partner shops in your city will pop up here.' : 'Go online to start receiving delivery orders.'}
+      </p>
+      {isOnline ? (
+        <button onClick={loadOrders} className={`${outlineBtn} px-4 py-2 text-xs inline-flex items-center gap-1.5`}>
+          <RefreshCw className="w-3.5 h-3.5" />
+          <span>Refresh</span>
+        </button>
+      ) : (
+        <button onClick={handleToggleOnline} className={`${orangeBtn} px-5 py-2.5 text-xs`}>Go online</button>
+      )}
+    </div>
+  );
+
+  /** Compact order card used on Home and in the Orders list. */
+  const orderSummaryCard = (ord: Order) => {
+    const stage = riderStageOf(ord);
+    return (
+      <div className={`${card} p-4 space-y-3`}>
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-start gap-3 min-w-0">
+            <span className="w-10 h-10 rounded-xl bg-orange-500 text-white flex items-center justify-center shrink-0">
+              <Package className="w-5 h-5" />
+            </span>
             <div className="min-w-0">
-              <span className="font-black text-sm tracking-tight text-slate-900 block truncate">{user.name}</span>
-              <p className="text-[11px] text-slate-500 font-medium truncate">
-                {[user.vehicleType, user.vehicleNumber].filter(Boolean).join(' • ') || 'Delivery rider'}
-              </p>
+              <span className="block font-black text-sm text-slate-900 truncate">Order #{ord.orderNumber || ord.id}</span>
+              <span className="flex items-center gap-1 text-[11px] text-slate-500 truncate">
+                <Store className="w-3 h-3 shrink-0" />
+                {ord.partnerName || 'Partner shop'}
+              </span>
             </div>
           </div>
+          <div className="text-right shrink-0">
+            <span className="block font-black text-sm text-slate-900">₹{ord.total}</span>
+            <span className="inline-block mt-0.5 px-2 py-0.5 rounded-full bg-orange-50 text-orange-700 text-[10px] font-bold">
+              {RIDER_STAGE_LABEL[stage] || stage.replace(/_/g, ' ')}
+            </span>
+          </div>
+        </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <EnableNotificationsButton compactOnMobile />
-            {/* Audio Dispatch Chime Toggle */}
-            <button
-              onClick={() => {
-                setSoundEnabled(!soundEnabled);
-                if (!soundEnabled) playOrderChime();
-              }}
-              title={soundEnabled ? "Audio Alerts: ON" : "Audio Alerts: OFF"}
-              className={`p-2 rounded-xl border transition cursor-pointer ${
-                soundEnabled ? 'bg-slate-100 text-[#d11243] border-slate-200 hover:bg-slate-200' : 'bg-white text-slate-400 border-slate-200 hover:bg-slate-100'
-              }`}
+        <div className="flex items-start gap-2 text-xs">
+          <MapPin className="w-4 h-4 text-orange-500 shrink-0 mt-0.5" />
+          <div className="min-w-0">
+            <span className="block font-bold text-slate-900 truncate">{ord.customerName}</span>
+            <span className="block text-[11px] text-slate-500 line-clamp-2">{ord.deliveryAddress}</span>
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200/80 text-xs">
+          <span className="flex items-center gap-1.5 text-slate-700 min-w-0">
+            <Bike className="w-4 h-4 text-orange-500 shrink-0" />
+            <span className="truncate">{itemCount(ord)} item{itemCount(ord) === 1 ? '' : 's'} · {itemsSummary(ord) || 'Pack'}</span>
+          </span>
+          {isCodOrder(ord) && <span className="shrink-0 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-black">CASH</span>}
+        </div>
+
+        {stage === 'AWAITING_ACCEPT' ? (
+          <div className="flex gap-2">
+            <button onClick={() => handleRejectOffer(ord.id)} className={`${outlineBtn} flex-1 py-2.5 text-xs`}>Decline</button>
+            <button onClick={() => handleAcceptOffer(ord.id)} className={`${orangeBtn} flex-1 py-2.5 text-xs`}>Accept order</button>
+          </div>
+        ) : (
+          <button onClick={() => openCurrent(ord)} className={`${orangeBtn} w-full py-2.5 text-xs flex items-center justify-center gap-1.5`}>
+            <span>Open order</span>
+            <ChevronRight className="w-4 h-4" />
+          </button>
+        )}
+      </div>
+    );
+  };
+
+  /** Full current-order view: route map, pickup code, customer, and the next step. */
+  const currentOrderView = (ord: Order) => {
+    const stage = riderStageOf(ord);
+    const headline: Record<string, string> = {
+      AWAITING_ACCEPT: 'New order waiting for you',
+      SHOP_PREPARING: 'Head to the shop',
+      READY_AT_SHOP: 'Packed and ready for pickup',
+      OUT_FOR_DELIVERY: 'On the way to the customer',
+      ARRIVED_AT_CUSTOMER: "At the customer's door",
+    };
+    return (
+      <div className="space-y-3">
+        <div className="flex items-center gap-3 p-3.5 rounded-2xl bg-orange-50 border border-orange-200">
+          <span className="w-10 h-10 rounded-full bg-white text-orange-500 flex items-center justify-center shrink-0">
+            <Clock className="w-5 h-5" />
+          </span>
+          <div className="min-w-0">
+            <span className="block font-black text-sm text-orange-700">{headline[stage] || 'Current order'}</span>
+            <span className="block text-[11px] text-slate-600">Order #{ord.orderNumber || ord.id} · ₹{ord.total} · {ord.paymentMethod || 'Payment not recorded'}</span>
+          </div>
+        </div>
+
+        {ord.groupOrderId && (() => {
+          const sameDrop = activeOrders.filter(o => o.groupOrderId === ord.groupOrderId).length;
+          return (
+            <p className="inline-flex items-center px-2.5 py-1 rounded-lg bg-slate-100 text-slate-800 text-[11px] font-bold">
+              Group drop · {ord.groupBuilding || 'same building'}{sameDrop > 1 ? ` · ${sameDrop} orders` : ''}
+            </p>
+          );
+        })()}
+
+        {/* Pickup and drop-off */}
+        <div className={`${card} p-4 space-y-3`}>
+          <div className="flex gap-3">
+            <div className="flex flex-col items-center">
+              <span className="w-8 h-8 rounded-full bg-orange-50 text-orange-500 flex items-center justify-center"><Store className="w-4 h-4" /></span>
+              <span className="w-px flex-1 bg-slate-200 my-1" />
+            </div>
+            <div className="pb-2 min-w-0">
+              <span className="block text-[11px] font-bold text-orange-600">Pickup</span>
+              <span className="block text-sm font-bold text-slate-900">{ord.partnerName || 'Partner shop'}</span>
+              {ord.coolerId && <span className="block text-[11px] text-slate-500">Cold box {ord.coolerId}</span>}
+            </div>
+          </div>
+          <div className="flex gap-3">
+            <span className="w-8 h-8 rounded-full bg-orange-50 text-orange-500 flex items-center justify-center shrink-0"><MapPin className="w-4 h-4" /></span>
+            <div className="min-w-0 flex-1">
+              <span className="block text-[11px] font-bold text-orange-600">Drop-off</span>
+              <span className="block text-sm font-bold text-slate-900">{ord.customerName}</span>
+              <span className="block text-xs text-slate-600 leading-snug">{ord.deliveryAddress}</span>
+              <span className="block text-[11px] font-mono text-slate-400 mt-0.5">
+                •••• •••• {ord.customerPhone ? ord.customerPhone.slice(-4) : (ord.addressDetails?.phone ? ord.addressDetails.phone.slice(-4) : '••••')}
+              </span>
+            </div>
+          </div>
+          {ord.deliveryNotes && (
+            <p className="text-xs text-amber-900 bg-amber-50 p-2.5 rounded-lg border border-amber-200 font-medium">Note: "{ord.deliveryNotes}"</p>
+          )}
+          <div className="flex gap-2 pt-1">
+            <a
+              href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(ord.deliveryAddress + `, ${REGION_CONFIG.city}`)}&travelmode=two_wheeler`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={`${orangeBtn} flex-1 py-2.5 text-xs flex items-center justify-center gap-1.5`}
             >
-              {soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
-            </button>
-
-            {/* Network indicator: only shown when the phone has actually lost internet */}
-            {isOffline && (
-              <div className="px-2 py-1 rounded-xl text-[10px] font-bold border flex items-center gap-1 bg-amber-50 text-amber-800 border-amber-300">
-                <WifiOff className="w-3 h-3 text-amber-600" />
-                <span>No internet</span>
-              </div>
-            )}
-
-            {/* GPS status (the banner below explains any problem; on phones the banner alone is shown) */}
-            {isOnline && (
-              <div className={`hidden sm:flex px-2 py-1 rounded-xl text-[10px] font-bold border items-center gap-1 ${
-                gpsError || gpsSignalLost ? 'bg-rose-50 text-rose-700 border-rose-300' : lastGpsPing ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-600 border-slate-200'
-              }`}>
-                <Navigation className="w-3 h-3" />
-                <span>{gpsError ? 'Location off' : gpsSignalLost ? 'GPS lost' : lastGpsPing ? `GPS ${lastGpsPing}` : 'Finding GPS…'}</span>
-              </div>
-            )}
-
-            {/* Live Online Toggle */}
-            <button
-              onClick={handleToggleOnline}
-              className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition flex items-center gap-1.5 cursor-pointer border ${
-                isOnline
-                  ? 'bg-emerald-50 border-emerald-300 text-emerald-700'
-                  : 'bg-slate-100 border-slate-300 text-slate-600'
-              }`}
-            >
-              <span className={`w-2 h-2 rounded-full ${isOnline ? 'bg-emerald-500' : 'bg-slate-400'}`} />
-              <span>{isOnline ? 'ONLINE' : 'OFFLINE'}</span>
-            </button>
-
-            <button
-              onClick={logout}
-              title="Sign Out of Rider App"
-              className="p-2 rounded-xl bg-slate-100 hover:bg-rose-50 text-slate-500 hover:text-rose-600 border border-slate-200 transition cursor-pointer"
-            >
-              <LogOut className="w-4 h-4" />
+              <Navigation className="w-3.5 h-3.5" />
+              <span>Navigate</span>
+            </a>
+            <button onClick={() => handleInitiateCall(ord.id)} className={`${outlineBtn} flex-1 py-2.5 text-xs flex items-center justify-center gap-1.5`}>
+              <Phone className="w-3.5 h-3.5" />
+              <span>Call customer</span>
             </button>
           </div>
         </div>
-      </header>
 
-      {/* Main Rider App Viewport */}
-      <main className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 pt-5 pb-28 space-y-4 min-w-0">
+        <div className={`${card} p-4 space-y-2`}>
+          <span className="block text-xs font-bold text-slate-500">Items ({itemCount(ord)})</span>
+          <ul className="text-xs text-slate-800 space-y-1">
+            {(ord.items || []).map((it, idx) => (
+              <li key={`${it.productId}-${idx}`} className="flex justify-between gap-2">
+                <span className="min-w-0 truncate">{it.quantity}× {it.name}</span>
+                {it.netWeight && <span className="text-slate-400 shrink-0">{it.netWeight}</span>}
+              </li>
+            ))}
+          </ul>
+        </div>
 
-        {/* GPS Signal Lost Warning Banner */}
+        {/* Route map */}
+        <RiderDeliveryMap
+          riderCoords={currentCoords}
+          customerAddress={ord.deliveryAddress}
+          customerCoords={ord.addressDetails?.lat != null ? { lat: Number(ord.addressDetails.lat), lng: Number(ord.addressDetails.lng) } : null}
+          shopName={ord.partnerName || 'Partner shop'}
+          riderLabel="You"
+          className="h-48 w-full rounded-2xl overflow-hidden border border-slate-200 shadow-2xs"
+        />
+
+        {(stage === 'SHOP_PREPARING' || stage === 'READY_AT_SHOP') && (
+          <div className={`rounded-2xl p-4 text-xs border ${stage === 'READY_AT_SHOP' ? 'bg-emerald-50 border-emerald-200' : 'bg-amber-50 border-amber-200'}`}>
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <span className={`text-[11px] font-black block ${stage === 'READY_AT_SHOP' ? 'text-emerald-800' : 'text-amber-800'}`}>
+                  {stage === 'READY_AT_SHOP' ? 'Packed: show this pickup code' : 'Shop is preparing this order'}
+                </span>
+                <span className="text-[11px] text-slate-700 font-medium block mt-0.5">
+                  {stage === 'READY_AT_SHOP'
+                    ? `Show this code to the butcher at ${ord.partnerName || 'the shop'}. The run starts as soon as they enter it.`
+                    : `Head to ${ord.partnerName || 'the shop'}. When it is packed, show this code to the butcher.`}
+                </span>
+              </div>
+              <span className="shrink-0 font-mono font-black text-xl text-slate-900 bg-white border border-slate-300 px-3 py-1.5 rounded-xl tracking-[0.3em] shadow-2xs">
+                {ord.pickupCode || '••••'}
+              </span>
+            </div>
+          </div>
+        )}
+
+        <div className="space-y-2 pt-1">
+          {stage === 'AWAITING_ACCEPT' && (
+            <div className="flex gap-2">
+              <button onClick={() => handleRejectOffer(ord.id)} className={`${outlineBtn} flex-1 py-3 text-sm`}>Decline</button>
+              <button onClick={() => handleAcceptOffer(ord.id)} className={`${orangeBtn} flex-1 py-3 text-sm`}>Accept order</button>
+            </div>
+          )}
+          {stage === 'OUT_FOR_DELIVERY' && (
+            <button onClick={() => handleAdvanceLifecycle(ord, 'ARRIVED_AT_CUSTOMER')} className={`${orangeBtn} w-full py-3 text-sm flex items-center justify-center gap-1.5`}>
+              <MapPin className="w-4 h-4" />
+              <span>I've arrived at the customer</span>
+            </button>
+          )}
+          {(stage === 'ARRIVED_AT_CUSTOMER' || stage === 'OUT_FOR_DELIVERY') && (
+            <button
+              onClick={() => handleOpenHandover(ord)}
+              className={stage === 'ARRIVED_AT_CUSTOMER'
+                ? 'w-full py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-sm transition cursor-pointer shadow-md flex items-center justify-center gap-1.5'
+                : `${outlineBtn} w-full py-2.5 text-xs flex items-center justify-center gap-1.5`}
+            >
+              <Lock className="w-4 h-4" />
+              <span>{stage === 'ARRIVED_AT_CUSTOMER' ? 'Enter customer PIN & complete delivery' : 'Complete delivery (customer PIN)'}</span>
+            </button>
+          )}
+          {(stage === 'ARRIVED_AT_CUSTOMER' || stage === 'OUT_FOR_DELIVERY') && (
+            <button
+              onClick={() => {
+                setSelectedOrder(ord);
+                setUnreachableModalOpen(true);
+                setUnreachableTimerActive(true);
+              }}
+              className="w-full py-2.5 bg-white hover:bg-slate-50 text-slate-600 border border-slate-300 font-bold rounded-xl text-xs transition cursor-pointer flex items-center justify-center gap-1.5"
+            >
+              <AlertCircle className="w-3.5 h-3.5" />
+              <span>Can't deliver? Customer not reachable</span>
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  const NAV_ITEMS: { key: typeof currentScreen; label: string; icon: React.ReactNode }[] = [
+    { key: 'home', label: 'Home', icon: <Home className="w-5 h-5" /> },
+    { key: 'orders', label: 'Orders', icon: <ClipboardList className="w-5 h-5" /> },
+    { key: 'current', label: 'Current', icon: <Bike className="w-6 h-6" /> },
+    { key: 'earnings', label: 'Earnings', icon: <Wallet className="w-5 h-5" /> },
+    { key: 'profile', label: 'Profile', icon: <UserRound className="w-5 h-5" /> },
+  ];
+
+  return (
+    <div className="min-h-screen w-full overflow-x-hidden bg-[#f6f6f7] text-slate-900 flex flex-col font-sans selection:bg-orange-200">
+
+      {/* HOME: orange greeting header with the online switch */}
+      {currentScreen === 'home' && (
+        <header className="bg-orange-500 text-white px-4 pt-4 pb-6 rounded-b-3xl shadow-sm">
+          <div className="max-w-md mx-auto space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-black text-sm tracking-tight">BrisketBox Rider</span>
+              <div className="flex items-center gap-1.5">
+                {isOffline && (
+                  <span className="px-2 py-1 rounded-full text-[10px] font-bold bg-white/20 flex items-center gap-1">
+                    <WifiOff className="w-3 h-3" />
+                    No internet
+                  </span>
+                )}
+                <EnableNotificationsButton compactOnMobile />
+                <button
+                  onClick={() => { setSoundEnabled(!soundEnabled); if (!soundEnabled) playOrderChime(); }}
+                  aria-label={soundEnabled ? 'Turn order sound off' : 'Turn order sound on'}
+                  className="p-2 rounded-full bg-white/15 hover:bg-white/25 cursor-pointer"
+                >
+                  {soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+            <div>
+              <h1 className="text-2xl font-black leading-tight">{greeting}, {firstName}!</h1>
+              <p className="text-sm text-orange-50">Ready to deliver fresh meat today?</p>
+            </div>
+            <div className="flex items-center gap-3 p-3.5 rounded-2xl bg-white text-slate-900 shadow-sm">
+              <span className={`w-3 h-3 rounded-full shrink-0 ${isOnline ? 'bg-emerald-500' : 'bg-slate-400'}`} />
+              <div className="flex-1 min-w-0">
+                <span className="block font-black text-sm">{isOnline ? "You're online" : "You're offline"}</span>
+                <span className="block text-[11px] text-slate-500">
+                  {isOnline
+                    ? (gpsError ? 'Location is off: turn it on to get orders' : gpsSignalLost ? 'Looking for GPS signal…' : 'Accepting orders · Stay safe!')
+                    : 'Go online to receive orders'}
+                </span>
+              </div>
+              {OnlineSwitch}
+            </div>
+          </div>
+        </header>
+      )}
+
+      <main className={`flex-1 max-w-md w-full mx-auto px-4 ${currentScreen === 'home' ? 'pt-4' : 'pt-5'} pb-28 space-y-4 min-w-0`}>
+
+        {/* GPS problem banner (all tabs) */}
         {isOnline && (gpsError || gpsSignalLost) && (
           <div className={`p-3 border rounded-2xl text-xs font-bold flex items-center justify-between gap-2 ${gpsError ? 'bg-amber-50 border-amber-300 text-amber-900' : 'bg-rose-50 border-rose-300 text-rose-800 animate-pulse'}`}>
             <div className="flex items-center gap-2">
@@ -1457,50 +1762,15 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
           </div>
         )}
 
-        {/* Action Notice Toast */}
+        {/* Action notice */}
         {actionNotice && (
-          <div className="p-3 bg-emerald-950/90 border border-emerald-700 text-emerald-200 rounded-2xl text-xs font-bold flex items-center gap-2 animate-in fade-in">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+          <div className="p-3 bg-slate-900 text-white rounded-2xl text-xs font-bold flex items-center gap-2 animate-in fade-in">
+            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
             <span>{actionNotice}</span>
           </div>
         )}
 
-        {/* Top Active Shift KPI Card */}
-        <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/90 shadow-xs space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-bold text-slate-500">Shift Earnings:</span>
-              <span className="text-xl font-black font-mono text-emerald-600">
-                ₹{user.earningsToday !== undefined ? user.earningsToday : 0}
-              </span>
-            </div>
-            <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold border border-emerald-200 flex items-center gap-1">
-              <Award className="w-3 h-3 text-amber-400" />
-              <span>{user.rating ? `${user.rating} Rating` : 'New rider'}</span>
-            </span>
-          </div>
-
-          <div className="grid grid-cols-3 gap-2 text-center pt-1 border-t border-slate-100">
-            <div className="p-2 rounded-xl bg-slate-50/80 border border-slate-200/70">
-              <span className="text-[10px] text-slate-500 block uppercase font-bold">Assigned</span>
-              <span className="text-base font-black text-slate-900">{activeOrders.length}</span>
-            </div>
-            <div className="p-2 rounded-xl bg-slate-50/80 border border-slate-200/70">
-              <span className="text-[10px] text-slate-500 block uppercase font-bold">Completed</span>
-              <span className="text-base font-black text-emerald-600">{deliveredOrders.length}</span>
-            </div>
-            <div 
-              onClick={() => setIsCashDepositModalOpen(true)}
-              title="Click to view Cash in Hand & Deposit at Hub"
-              className="p-2 rounded-xl bg-amber-50/90 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 hover:border-amber-400 hover:bg-amber-100/80 transition cursor-pointer shadow-xs"
-            >
-              <span className="text-[10px] text-amber-900 dark:text-amber-300 block uppercase font-bold">Cash in Hand</span>
-              <span className="text-base font-black text-amber-900 dark:text-amber-300 font-mono">₹{cashInHand}</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Offline Queue Resilience Banner */}
+        {/* Deliveries saved while offline */}
         {offlineQueueCount > 0 && (() => {
           let hasFailed = false;
           try {
@@ -1508,279 +1778,329 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
             hasFailed = Array.isArray(q) && q.some((item: any) => item.status === 'failed');
           } catch {}
           return (
-            <div className={`p-3 rounded-xl border text-xs flex items-center justify-between shadow-xs ${
-              hasFailed ? 'bg-rose-50 border-rose-200 text-rose-900' : 'bg-amber-50 border-amber-200 text-amber-900'
-            }`}>
+            <div className={`p-3 rounded-2xl border text-xs flex items-center justify-between gap-2 ${hasFailed ? 'bg-rose-50 border-rose-200 text-rose-900' : 'bg-amber-50 border-amber-200 text-amber-900'}`}>
               <div className="flex items-center gap-2">
                 <Clock className={`w-4 h-4 shrink-0 ${hasFailed ? 'text-rose-500' : 'text-amber-500'}`} />
                 <span>
-                  {hasFailed ? (
-                    <strong className="text-rose-700">Sync failed – re-verify PIN with customer</strong>
-                  ) : (
-                    <><strong>{offlineQueueCount} run(s)</strong> stored locally in offline elevator queue (Pending Sync).</>
-                  )}
+                  {hasFailed
+                    ? <strong className="text-rose-700">Sync failed: re-check the PIN with the customer</strong>
+                    : <><strong>{offlineQueueCount} delivery(s)</strong> saved on this phone, waiting for internet.</>}
                 </span>
               </div>
               <button
                 onClick={syncOfflineQueue}
-                className={`px-2.5 py-1 rounded-lg font-black text-[10px] cursor-pointer ${
-                  hasFailed ? 'bg-rose-600 hover:bg-rose-500 text-white' : 'bg-amber-500 hover:bg-amber-400 text-slate-950'
-                }`}
+                className={`px-2.5 py-1 rounded-lg font-black text-[10px] cursor-pointer shrink-0 ${hasFailed ? 'bg-rose-600 hover:bg-rose-500 text-white' : 'bg-amber-500 hover:bg-amber-400 text-slate-950'}`}
               >
-                {hasFailed ? 'Retry Sync' : 'Sync Now'}
+                {hasFailed ? 'Retry' : 'Sync now'}
               </button>
             </div>
           );
         })()}
 
-        {/* View Tabs - Clean Industrial Segmented Bar */}
-        <div className="flex border-b border-slate-200 bg-white rounded-xl px-2 shadow-xs">
-          <button
-            onClick={() => setCurrentScreen('runs')}
-            className={`flex-1 py-3 text-xs font-bold transition border-b-2 flex items-center justify-center gap-2 cursor-pointer ${
-              currentScreen === 'runs' 
-                ? 'border-[#d11243] text-[#d11243]' 
-                : 'border-transparent text-slate-500 hover:text-slate-800'
-            }`}
-          >
-            <Package className="w-4 h-4" />
-            <span>Active Deliveries ({activeOrders.length})</span>
-          </button>
-          <button
-            onClick={() => setCurrentScreen('earnings')}
-            className={`flex-1 py-3 text-xs font-bold transition border-b-2 flex items-center justify-center gap-2 cursor-pointer ${
-              currentScreen === 'earnings' 
-                ? 'border-[#d11243] text-[#d11243]' 
-                : 'border-transparent text-slate-500 hover:text-slate-800'
-            }`}
-          >
-            <IndianRupee className="w-4 h-4" />
-            <span>Delivery History ({deliveredOrders.length})</span>
-          </button>
-        </div>
-
-        {/* SCREEN 1: ACTIVE RUNS WITH 8-STAGE LIFECYCLE */}
-        {currentScreen === 'runs' && (
-          <div className="space-y-4">
-            {activeOrders.length === 0 ? (
-              <div className="p-8 text-center bg-slate-900/60 rounded-3xl border border-slate-800/80 space-y-3">
-                <Bike className="w-10 h-10 text-gray-600 mx-auto" />
-                <h3 className="font-bold text-white text-sm">No Active Delivery Runs</h3>
-                <p className="text-xs text-gray-500 max-w-xs mx-auto">
-                  Stay Online. Newly prepared meat orders from partner butcher stations will appear here.
-                </p>
-                <button
-                  onClick={loadOrders}
-                  className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-800 rounded-xl text-xs font-bold cursor-pointer transition inline-flex items-center gap-1.5"
-                >
-                  <RefreshCw className="w-3.5 h-3.5" />
-                  <span>Refresh Queue</span>
-                </button>
+        {/* ========================= HOME ========================= */}
+        {currentScreen === 'home' && (
+          <>
+            <section className={`${card} p-4 space-y-3`}>
+              <div className="flex items-center justify-between">
+                <h2 className="font-black text-slate-900">Today's overview</h2>
+                <button onClick={() => setCurrentScreen('earnings')} className="text-xs font-bold text-orange-600 cursor-pointer">View earnings</button>
               </div>
-            ) : (
-              activeOrders.map((ord) => {
-                const stage = riderStageOf(ord);
+              <div className="grid grid-cols-2 gap-2">
+                {statTile({ icon: <IndianRupee className="w-4 h-4" />, value: `₹${earningsToday}`, label: 'Earnings' })}
+                {statTile({ icon: <CheckCircle2 className="w-4 h-4" />, value: perDay[6].count, label: 'Delivered today' })}
+                {statTile({ icon: <Package className="w-4 h-4" />, value: activeOrders.length, label: 'Active orders' })}
+                {statTile({ icon: <Banknote className="w-4 h-4" />, value: `₹${cashInHand}`, label: 'Cash in hand · deposit', tone: 'amber', onClick: () => setIsCashDepositModalOpen(true) })}
+              </div>
+            </section>
 
-                return (
-                  <div 
-                    key={ord.id} 
-                    className="p-4 sm:p-5 rounded-2xl bg-white border border-slate-200/90 space-y-4 shadow-xs"
-                  >
-                    <div className="flex items-start justify-between">
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="font-black text-sm text-slate-900 font-mono">
-                            #{ord.orderNumber || ord.id}
-                          </span>
-                          <span className="px-2 py-0.5 rounded-full bg-rose-50 text-[#d11243] border border-rose-200 text-[10px] font-black uppercase">
-                            {RIDER_STAGE_LABEL[stage] || stage.replace(/_/g, ' ')}
-                          </span>
-                        </div>
-                        {ord.groupOrderId && (() => {
-                          const sameDrop = activeOrders.filter(o => o.groupOrderId === ord.groupOrderId).length;
-                          return (
-                            <p className="mt-1 inline-flex items-center px-2 py-0.5 rounded-md bg-slate-100 text-slate-800 text-[11px] font-bold">
-                              Group drop · {ord.groupBuilding || 'same building'}{sameDrop > 1 ? ` · ${sameDrop} orders` : ''}
-                            </p>
-                          );
-                        })()}
-                        <p className="text-xs text-slate-500 mt-0.5">
-                          {(ord.items || []).length} Pack(s) • ₹{ord.total} • {ord.paymentMethod || 'Payment not recorded'}
-                        </p>
-                      </div>
-
-                      {ord.coolerId && (
-                        <div className="text-right">
-                          <span className="text-[10px] text-slate-500 block">Cold Box</span>
-                          <span className="font-mono text-emerald-700 font-bold text-xs bg-slate-50 border border-slate-200 px-2 py-0.5 rounded">{ord.coolerId}</span>
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Embedded In-App OpenStreetMap Leaflet Map */}
-                    <div className="space-y-1">
-                      <div className="flex items-center justify-between text-[11px] font-bold text-slate-500">
-                        <span>Route to customer</span>
-                      </div>
-                      <RiderDeliveryMap
-                        riderCoords={currentCoords}
-                        customerAddress={ord.deliveryAddress}
-                        customerCoords={ord.addressDetails?.lat != null ? { lat: Number(ord.addressDetails.lat), lng: Number(ord.addressDetails.lng) } : null}
-                        shopName={ord.partnerName || 'Partner shop'}
-                        riderLabel="You"
-                        className="h-44 w-full rounded-xl overflow-hidden border border-slate-200 shadow-2xs"
-                      />
-                    </div>
-
-                    {/* Customer & Address Card with Masked Calling & Navigation */}
-                    <div className="p-3.5 rounded-xl bg-slate-50/90 border border-slate-200/80 space-y-2.5 text-xs">
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <span className="font-extrabold text-slate-900 text-sm block">{ord.customerName}</span>
-                          <span className="text-[11px] font-mono text-slate-500">
-                            •••• •••• {ord.customerPhone ? ord.customerPhone.slice(-4) : (ord.addressDetails?.phone ? ord.addressDetails.phone.slice(-4) : '••••')}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-1.5">
-                          <a
-                            href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(ord.deliveryAddress + `, ${REGION_CONFIG.city}`)}&travelmode=two_wheeler`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white flex items-center gap-1 font-bold text-[11px] transition shadow-xs"
-                          >
-                            <Navigation className="w-3 h-3 text-blue-200" />
-                            <span>Navigate</span>
-                          </a>
-                          <button
-                            onClick={() => handleInitiateCall(ord.id)}
-                            className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white flex items-center gap-1 font-bold text-[11px] shadow-xs cursor-pointer"
-                          >
-                            <Phone className="w-3 h-3" />
-                            <span>Call (Masked)</span>
-                          </button>
-                        </div>
-                      </div>
-                      <div className="flex items-start gap-1.5 text-slate-700">
-                        <MapPin className="w-3.5 h-3.5 text-[#d11243] shrink-0 mt-0.5" />
-                        <span className="leading-snug">{ord.deliveryAddress}</span>
-                      </div>
-                      {ord.deliveryNotes && (
-                        <p className="text-xs text-amber-900 bg-amber-50 p-2.5 rounded-lg border border-amber-200 font-medium">
-                          Note: "{ord.deliveryNotes}"
-                        </p>
-                      )}
-                    </div>
-
-                    {/* Next step for the rider, driven by the real order stage */}
-                    {(stage === 'SHOP_PREPARING' || stage === 'READY_AT_SHOP') && (
-                      <div className={`rounded-xl p-3 text-xs border ${stage === 'READY_AT_SHOP' ? 'bg-emerald-50 border-emerald-200' : 'bg-amber-50 border-amber-200'}`}>
-                        <div className="flex items-center justify-between gap-3">
-                          <div className="min-w-0">
-                            <span className={`text-[10px] font-black uppercase tracking-wide block ${stage === 'READY_AT_SHOP' ? 'text-emerald-800' : 'text-amber-800'}`}>
-                              {stage === 'READY_AT_SHOP' ? 'Packed: ready for pickup' : 'Shop is preparing this order'}
-                            </span>
-                            <span className="text-[11px] text-slate-700 font-medium block mt-0.5">
-                              {stage === 'READY_AT_SHOP'
-                                ? `Show this code to the butcher at ${ord.partnerName || 'the shop'}. The run starts as soon as they enter it.`
-                                : `Head to ${ord.partnerName || 'the shop'}. When it is packed, show this code to the butcher.`}
-                            </span>
-                          </div>
-                          <span className="shrink-0 font-mono font-black text-lg text-slate-900 bg-white border border-slate-300 px-3 py-1 rounded-lg tracking-[0.3em] shadow-2xs">
-                            {ord.pickupCode || '••••'}
-                          </span>
-                        </div>
-                      </div>
-                    )}
-
-                    <div className="pt-1 flex flex-wrap gap-2">
-                      {stage === 'AWAITING_ACCEPT' && (
-                        <>
-                          <button
-                            onClick={() => handleAcceptOffer(ord.id)}
-                            className="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs transition cursor-pointer shadow-md"
-                          >
-                            Accept Delivery Run
-                          </button>
-                          <button
-                            onClick={() => handleRejectOffer(ord.id)}
-                            className="px-3 py-2.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 font-bold rounded-xl text-xs transition cursor-pointer"
-                          >
-                            Decline
-                          </button>
-                        </>
-                      )}
-
-                      {stage === 'OUT_FOR_DELIVERY' && (
-                        <button
-                          onClick={() => handleAdvanceLifecycle(ord, 'ARRIVED_AT_CUSTOMER')}
-                          className="flex-1 py-2.5 bg-[#d11243] hover:bg-[#b80f3b] text-white font-bold rounded-xl text-xs transition cursor-pointer shadow-sm flex items-center justify-center gap-1.5"
-                        >
-                          <MapPin className="w-3.5 h-3.5" />
-                          <span>Arrived at Customer Doorstep</span>
-                        </button>
-                      )}
-
-                      {(stage === 'ARRIVED_AT_CUSTOMER' || stage === 'OUT_FOR_DELIVERY') && (
-                        <button
-                          onClick={() => handleOpenHandover(ord)}
-                          className={stage === 'ARRIVED_AT_CUSTOMER'
-                            ? 'flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs transition cursor-pointer shadow-md flex items-center justify-center gap-1.5'
-                            : 'px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 font-bold rounded-xl text-xs transition cursor-pointer flex items-center gap-1.5'}
-                        >
-                          <Lock className="w-3.5 h-3.5" />
-                          <span>{stage === 'ARRIVED_AT_CUSTOMER' ? 'Verify Customer PIN & Complete Handover' : 'Doorstep Handover'}</span>
-                        </button>
-                      )}
-
-                      {(stage === 'ARRIVED_AT_CUSTOMER' || stage === 'OUT_FOR_DELIVERY') && (
-                        <button
-                          onClick={() => {
-                            setSelectedOrder(ord);
-                            setUnreachableModalOpen(true);
-                            setUnreachableTimerActive(true);
-                          }}
-                          className="py-2.5 px-3 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 font-bold rounded-xl text-xs transition cursor-pointer flex items-center justify-center gap-1.5"
-                          title="Customer unreachable protocol"
-                        >
-                          <AlertCircle className="w-3.5 h-3.5 text-amber-700" />
-                          <span>Customer Unreachable?</span>
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                );
-              })
-            )}
-          </div>
+            <section className="space-y-2">
+              <div className="flex items-center justify-between">
+                <h2 className="font-black text-slate-900">{activeOrders.length > 1 ? 'Your orders' : 'Your order'}</h2>
+                {activeOrders.length > 0 && (
+                  <button onClick={() => setCurrentScreen('orders')} className="text-xs font-bold text-orange-600 cursor-pointer">View all</button>
+                )}
+              </div>
+              {activeOrders.length === 0 ? EmptyOrders : orderSummaryCard(activeOrders[0])}
+            </section>
+          </>
         )}
 
-        {/* SCREEN 2: EARNINGS & HISTORY */}
-        {currentScreen === 'earnings' && (
-          <div className="space-y-4">
-            <div className="p-4 bg-white rounded-2xl border border-slate-200 shadow-xs space-y-2">
-              <span className="text-xs font-bold text-slate-500">Completed Shift Deliveries</span>
-              <div className="divide-y divide-slate-100 text-xs">
+        {/* ========================= ORDERS ========================= */}
+        {currentScreen === 'orders' && (
+          <>
+            {screenTitle({ title: 'Orders', count: activeOrders.length })}
+            <div className="flex bg-white rounded-xl border border-slate-200 p-1">
+              {([['active', `Active (${activeOrders.length})`], ['completed', `Completed (${deliveredOrders.length})`]] as const).map(([key, label]) => (
+                <button
+                  key={key}
+                  onClick={() => setOrdersTab(key)}
+                  className={`flex-1 py-2 rounded-lg text-xs font-bold transition cursor-pointer ${ordersTab === key ? 'bg-orange-500 text-white' : 'text-slate-500 hover:text-slate-800'}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            {ordersTab === 'active' && (
+              activeOrders.length === 0 ? EmptyOrders : (
+                <div className="space-y-3">
+                  {activeOrders.length > 1 && (
+                    <div className="flex items-center gap-2 p-3 rounded-2xl bg-orange-50 border border-orange-200 text-xs">
+                      <Package className="w-5 h-5 text-orange-500 shrink-0" />
+                      <span className="text-slate-700"><strong className="text-orange-700">You have {activeOrders.length} orders.</strong> Finish each one in order.</span>
+                    </div>
+                  )}
+                  {activeOrders.map(ord => <React.Fragment key={ord.id}>{orderSummaryCard(ord)}</React.Fragment>)}
+                </div>
+              )
+            )}
+
+            {ordersTab === 'completed' && (
+              <div className={`${card} divide-y divide-slate-100`}>
                 {deliveredOrders.length === 0 ? (
-                  <p className="text-gray-500 py-4 text-center">No delivered orders completed in this shift yet.</p>
+                  <p className="text-xs text-slate-500 p-6 text-center">No completed deliveries yet.</p>
                 ) : (
                   deliveredOrders.map(ord => (
-                    <div key={ord.id} className="py-3 flex items-center justify-between">
-                      <div>
-                        <div className="font-mono font-bold text-slate-900">#{ord.orderNumber || ord.id}</div>
-                        <div className="text-[11px] text-gray-400">{ord.customerName} • {ord.deliveryAddress.slice(0, 30)}...</div>
+                    <div key={ord.id} className="p-3.5 flex items-center justify-between gap-3 text-xs">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0"><Check className="w-4 h-4" /></span>
+                        <div className="min-w-0">
+                          <span className="block font-bold text-slate-900 truncate">#{ord.orderNumber || ord.id} · {ord.customerName}</span>
+                          <span className="block text-[11px] text-slate-500 truncate">{ord.partnerName || 'Partner shop'} · {new Date(ord.deliveredAt || ord.createdAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
+                        </div>
                       </div>
-                      <div className="text-right">
-                        <span className="font-black text-emerald-600 block">+₹{RIDER_PAY_PER_DELIVERY}</span>
-                        <span className="text-[10px] text-gray-500">Delivered</span>
-                      </div>
+                      <span className="font-black text-emerald-600 shrink-0">+₹{RIDER_PAY_PER_DELIVERY}</span>
                     </div>
                   ))
                 )}
               </div>
+            )}
+          </>
+        )}
+
+        {/* ========================= CURRENT ORDER ========================= */}
+        {currentScreen === 'current' && (
+          <>
+            {screenTitle({ title: 'Current order', back: true })}
+            {activeOrders.length > 1 && (
+              <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
+                {activeOrders.map(o => (
+                  <button
+                    key={o.id}
+                    onClick={() => setFocusOrderId(o.id)}
+                    className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-bold border cursor-pointer ${currentOrder?.id === o.id ? 'bg-orange-500 text-white border-orange-500' : 'bg-white text-slate-700 border-slate-300'}`}
+                  >
+                    #{o.orderNumber || o.id}
+                  </button>
+                ))}
+              </div>
+            )}
+            {currentOrder ? currentOrderView(currentOrder) : EmptyOrders}
+          </>
+        )}
+
+        {/* ========================= EARNINGS ========================= */}
+        {currentScreen === 'earnings' && (
+          <>
+            {screenTitle({ title: 'Earnings' })}
+            <section className="rounded-2xl p-4 bg-orange-500 text-white shadow-sm">
+              <span className="text-xs font-bold text-orange-50">Earned today</span>
+              <span className="block text-3xl font-black mt-0.5">₹{earningsToday}</span>
+              <span className="block text-[11px] text-orange-50 mt-1">₹{RIDER_PAY_PER_DELIVERY} for every completed delivery</span>
+            </section>
+
+            <section className={`${card} p-4 grid grid-cols-2 gap-2`}>
+              {statTile({ icon: <CheckCircle2 className="w-4 h-4" />, value: perDay[6].count, label: 'Delivered today' })}
+              {statTile({ icon: <TrendingUp className="w-4 h-4" />, value: weekDeliveries, label: 'Delivered in 7 days' })}
+              {statTile({ icon: <Star className="w-4 h-4" />, value: user.rating ? `${user.rating}` : 'New', label: user.ratingCount ? `Rating · ${user.ratingCount} reviews` : 'Rating' })}
+              {statTile({ icon: <Banknote className="w-4 h-4" />, value: `₹${cashInHand}`, label: 'Cash in hand · deposit', tone: 'amber', onClick: () => setIsCashDepositModalOpen(true) })}
+            </section>
+
+            <section className={`${card} p-4 space-y-3`}>
+              <div className="flex items-center justify-between">
+                <h2 className="font-black text-slate-900 text-sm">Last 7 days</h2>
+                <span className="text-xs font-bold text-slate-500">₹{weekDeliveries * RIDER_PAY_PER_DELIVERY}</span>
+              </div>
+              <div className="flex items-end justify-between gap-2 h-36 pt-4">
+                {perDay.map((d, i) => (
+                  <div key={i} className="flex-1 flex flex-col items-center justify-end gap-1 h-full">
+                    <span className="text-[10px] font-bold text-slate-500">{d.count ? `₹${d.count * RIDER_PAY_PER_DELIVERY}` : ''}</span>
+                    <div
+                      className={`w-full max-w-7 rounded-t-md ${i === 6 ? 'bg-orange-500' : 'bg-orange-300'}`}
+                      style={{ height: `${Math.max(4, (d.count / busiestDay) * 100)}%`, opacity: d.count ? 1 : 0.35 }}
+                    />
+                    <span className="text-[10px] text-slate-500">{d.label}</span>
+                  </div>
+                ))}
+              </div>
+              <p className="text-[11px] text-slate-400">Worked out from your completed deliveries.</p>
+            </section>
+
+            <section className={`${card} divide-y divide-slate-100`}>
+              <h2 className="font-black text-slate-900 text-sm p-4 pb-3">Earnings breakdown</h2>
+              {deliveredOrders.length === 0 ? (
+                <p className="text-xs text-slate-500 p-6 pt-3 text-center">Complete deliveries to start earning.</p>
+              ) : (
+                deliveredOrders.slice(0, 20).map(ord => (
+                  <div key={ord.id} className="px-4 py-3 flex items-center justify-between gap-3 text-xs">
+                    <div className="min-w-0">
+                      <span className="block font-bold text-slate-900 truncate">#{ord.orderNumber || ord.id}</span>
+                      <span className="block text-[11px] text-slate-500 truncate">{new Date(ord.deliveredAt || ord.createdAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}{isCodOrder(ord) ? ` · Cash ₹${ord.total} collected` : ''}</span>
+                    </div>
+                    <span className="font-black text-emerald-600 shrink-0">+₹{RIDER_PAY_PER_DELIVERY}</span>
+                  </div>
+                ))
+              )}
+            </section>
+          </>
+        )}
+
+        {/* ========================= PROFILE ========================= */}
+        {currentScreen === 'profile' && (
+          <>
+            {screenTitle({ title: 'Profile' })}
+            <section className={`${card} p-4 flex items-center gap-3`}>
+              <span className="w-14 h-14 rounded-full bg-orange-500 text-white text-xl font-black flex items-center justify-center shrink-0">
+                {firstName.charAt(0).toUpperCase()}
+              </span>
+              <div className="min-w-0">
+                <span className="block font-black text-slate-900 truncate">{user.name}</span>
+                <span className="block text-xs text-slate-500 truncate">{user.email}</span>
+                <span className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold">
+                  <ShieldCheck className="w-3 h-3" />
+                  Approved rider{user.city ? ` · ${user.city}` : ''}
+                </span>
+              </div>
+            </section>
+
+            {[
+              {
+                title: 'Personal information',
+                icon: <UserRound className="w-4 h-4" />,
+                rows: [['Name', user.name], ['Phone', user.phone], ['Email', user.email], ['City', user.city]]
+              },
+              {
+                title: 'Vehicle',
+                icon: <Bike className="w-4 h-4" />,
+                rows: [['Type', user.vehicleType], ['Number', user.vehicleNumber], ['Driving licence', user.licenseNumber]]
+              },
+              {
+                title: 'Payment details',
+                icon: <CreditCard className="w-4 h-4" />,
+                rows: [['UPI ID', user.upiId]]
+              }
+            ].map(group => (
+              <section key={group.title} className={`${card} p-4 space-y-2`}>
+                <h2 className="flex items-center gap-2 font-black text-sm text-slate-900">
+                  <span className="text-orange-500">{group.icon}</span>
+                  {group.title}
+                </h2>
+                <dl className="text-xs divide-y divide-slate-100">
+                  {group.rows.map(([label, value]) => (
+                    <div key={label} className="flex justify-between gap-3 py-2">
+                      <dt className="text-slate-500">{label}</dt>
+                      <dd className="font-bold text-slate-900 text-right break-all">{value || 'Not added'}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+            ))}
+            <p className="text-[11px] text-slate-500 px-1">To change these details, contact BrisketBox support.</p>
+
+            <section className={`${card} p-4 space-y-3`}>
+              <h2 className="flex items-center gap-2 font-black text-sm text-slate-900">
+                <Settings className="w-4 h-4 text-orange-500" />
+                Settings
+              </h2>
+              <div className="flex items-center justify-between gap-3 text-xs">
+                <span className="font-bold text-slate-800">Online for orders</span>
+                {OnlineSwitch}
+              </div>
+              <div className="flex items-center justify-between gap-3 text-xs">
+                <span className="font-bold text-slate-800">New order sound</span>
+                <button
+                  onClick={() => { setSoundEnabled(!soundEnabled); if (!soundEnabled) playOrderChime(); }}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer ${soundEnabled ? 'bg-orange-50 text-orange-700 border-orange-200' : 'bg-white text-slate-500 border-slate-300'}`}
+                >
+                  {soundEnabled ? 'On' : 'Off'}
+                </button>
+              </div>
+              <div className="flex items-center justify-between gap-3 text-xs">
+                <span className="font-bold text-slate-800">Notifications</span>
+                <EnableNotificationsButton />
+              </div>
+              <div className="flex items-center justify-between gap-3 text-xs">
+                <span className="font-bold text-slate-800">Location</span>
+                <span className={`font-bold ${gpsError || gpsSignalLost ? 'text-rose-600' : lastGpsPing ? 'text-emerald-600' : 'text-slate-500'}`}>
+                  {!isOnline ? 'Off while offline' : gpsError ? 'Blocked' : gpsSignalLost ? 'No signal' : lastGpsPing ? `Updated ${lastGpsPing}` : 'Finding…'}
+                </span>
+              </div>
+            </section>
+
+            <section className={`${card} p-4 space-y-2`}>
+              <h2 className="flex items-center gap-2 font-black text-sm text-slate-900">
+                <HelpCircle className="w-4 h-4 text-orange-500" />
+                Help & support
+              </h2>
+              {SUPPORT_EMAIL ? (
+                <a href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('Rider help: ' + (user.name || ''))}`} className="flex items-center gap-2 text-xs font-bold text-orange-600">
+                  <Mail className="w-4 h-4" />
+                  {SUPPORT_EMAIL}
+                </a>
+              ) : (
+                <p className="text-xs text-slate-500">Contact your BrisketBox operations manager for help.</p>
+              )}
+            </section>
+
+            <div className="flex gap-2">
+              {onBackToStore && (
+                <button onClick={onBackToStore} className={`${outlineBtn} flex-1 py-2.5 text-xs flex items-center justify-center gap-1.5`}>
+                  <Store className="w-4 h-4" />
+                  <span>Back to store</span>
+                </button>
+              )}
+              <button onClick={logout} className="flex-1 py-2.5 bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 font-bold rounded-xl text-xs transition cursor-pointer flex items-center justify-center gap-1.5">
+                <LogOut className="w-4 h-4" />
+                <span>Sign out</span>
+              </button>
             </div>
-          </div>
+          </>
         )}
       </main>
+
+      {/* Bottom tab bar */}
+      <nav className="fixed bottom-0 inset-x-0 z-40 bg-white border-t border-slate-200 shadow-[0_-4px_16px_rgba(15,23,42,0.06)] pb-[env(safe-area-inset-bottom)]">
+        <div className="max-w-md mx-auto grid grid-cols-5 items-end px-2">
+          {NAV_ITEMS.map(item => {
+            const active = currentScreen === item.key;
+            if (item.key === 'current') {
+              return (
+                <button key={item.key} onClick={() => setCurrentScreen('current')} className="flex flex-col items-center gap-0.5 pb-2 -mt-5 cursor-pointer" aria-label="Current order">
+                  <span className={`relative w-14 h-14 rounded-full flex items-center justify-center text-white shadow-lg ring-4 ring-white ${active ? 'bg-orange-600' : 'bg-orange-500'}`}>
+                    {item.icon}
+                    {activeOrders.length > 0 && (
+                      <span className="absolute -top-0.5 -right-0.5 min-w-5 h-5 px-1 rounded-full bg-slate-900 text-white text-[10px] font-black flex items-center justify-center">{activeOrders.length}</span>
+                    )}
+                  </span>
+                  <span className={`text-[10px] font-bold ${active ? 'text-orange-600' : 'text-slate-500'}`}>{item.label}</span>
+                </button>
+              );
+            }
+            return (
+              <button
+                key={item.key}
+                onClick={() => setCurrentScreen(item.key)}
+                className={`flex flex-col items-center gap-0.5 py-2.5 cursor-pointer ${active ? 'text-orange-600' : 'text-slate-500 hover:text-slate-800'}`}
+                aria-current={active ? 'page' : undefined}
+              >
+                {item.icon}
+                <span className="text-[10px] font-bold">{item.label}</span>
+                <span className={`h-0.5 w-6 rounded-full ${active ? 'bg-orange-500' : 'bg-transparent'}`} />
+              </button>
+            );
+          })}
+        </div>
+      </nav>
 
       {/* ========================================================================= */}
       {/* DOORSTEP HANDOVER MODAL (Customer PIN & Cold Box Inspection)              */}
