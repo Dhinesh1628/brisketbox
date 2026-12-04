@@ -450,6 +450,27 @@ export const AdminDashboardPage: React.FC = () => {
     }
   };
 
+  // Email check: sends one test email and shows Gmail's exact answer.
+  const [emailTestBusy, setEmailTestBusy] = useState(false);
+  const handleSendTestEmail = async () => {
+    const to = window.prompt('Send a test email to which address?', '');
+    if (!to || !to.trim()) return;
+    setEmailTestBusy(true);
+    try {
+      const r = await api.sendTestEmail(to.trim());
+      const s = r.setup;
+      const setupText = s
+        ? ['', '', 'Settings in use:', `SMTP_USER: ${s.user}`, `App password length: ${s.passwordLength} (should be 16)`, `From: ${s.from}`, `Server: ${s.host}:${s.port}`].join('\n')
+        : '';
+      if (r.ok) alert(`✅ Test email sent to ${r.to}. Check its inbox (and Spam). Sign-up codes will work.${setupText}`);
+      else alert(['❌ Email could not be sent.', '', `Gmail said: ${r.error}`, '', `What to do: ${r.hint}`].join('\n') + setupText);
+    } catch (err: any) {
+      alert(err.message || 'Could not run the email test');
+    } finally {
+      setEmailTestBusy(false);
+    }
+  };
+
   const handleAddProduct = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
@@ -1369,6 +1390,13 @@ export const AdminDashboardPage: React.FC = () => {
               className="px-3 py-1.5 bg-[var(--ac-raised)] border border-[var(--ac-border)] text-[var(--ac-text-strong)] rounded-lg font-bold text-xs cursor-pointer disabled:opacity-50"
             >
               {starterBusy ? 'Working…' : 'Add starter catalogue / photos'}
+            </button>
+            <button
+              onClick={handleSendTestEmail}
+              disabled={emailTestBusy}
+              className="px-3 py-1.5 bg-[var(--ac-raised)] border border-[var(--ac-border)] text-[var(--ac-text-strong)] rounded-lg font-bold text-xs cursor-pointer disabled:opacity-50"
+            >
+              {emailTestBusy ? 'Sending…' : 'Send test email'}
             </button>
             <button
               onClick={() => setShowAddProductModal(true)}

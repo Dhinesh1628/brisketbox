@@ -44,7 +44,7 @@ import { computeWeightAdjustment, splitWeightRefund, buildWeightReport, parseGra
 import { getExpressAvailability } from './services/expressDelivery.js';
 import { customerOrderPolicy } from './services/orderPolicy.js';
 import { isOtpEnabled, sendOtp, verifyOtp, normalizeIndianMobile } from './services/otpService.js';
-import { isResetAvailable, isSmsResetEnabled, isEmailResetEnabled, isEmailVerificationRequired, requestPasswordReset, verifyPasswordResetCode, sendEmailVerificationCode, verifyEmailVerificationCode } from './services/passwordResetService.js';
+import { isResetAvailable, isSmsResetEnabled, isEmailResetEnabled, isEmailVerificationRequired, sendTestEmail, requestPasswordReset, verifyPasswordResetCode, sendEmailVerificationCode, verifyEmailVerificationCode } from './services/passwordResetService.js';
 import { checkEmailDeliverable } from './services/emailCheck.js';
 import whatsappWebhookRouter from './routes/whatsappWebhook.js';
 import paymentsRouter from './routes/payments.js';
@@ -774,6 +774,14 @@ app.post('/api/products', authenticate, requireAdmin, async (req, res) => {
 
   const created = await createProduct(newProduct);
   res.status(201).json(created);
+});
+
+// Admin: send one test email and show Gmail's exact answer (to fix sign-up code problems).
+app.post('/api/admin/email/test', authenticate, requireAdmin, authLimiter, async (req, res) => {
+  const to = String(req.body?.to || req.user.email || '').trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(to)) return res.status(400).json({ error: 'Enter a valid email address to send the test to.' });
+  const result = await sendTestEmail(to);
+  res.status(result.ok ? 200 : 502).json({ ...result, to });
 });
 
 // Admin: add the starter catalogue (chicken, mutton, fish, eggs). Existing ids are skipped,

@@ -247,6 +247,14 @@ export const api = {
     return res.json();
   },
 
+  async sendTestEmail(to: string): Promise<{ ok: boolean; to?: string; error?: string; hint?: string; setup?: { configured: boolean; user: string; host: string; port: number; from: string; passwordLength: number } }> {
+    const res = await fetch(`${API_BASE}/admin/email/test`, { method: 'POST', headers: getHeaders(), body: JSON.stringify({ to }) });
+    const data = await res.json().catch(() => null);
+    if (!data) throw new Error('Could not run the email test');
+    if (res.status === 400 || res.status === 401 || res.status === 403 || res.status === 429) throw new Error(data.error || 'Could not run the email test');
+    return data;
+  },
+
   async addStarterCatalog(): Promise<{ added: number; skipped: number; photosUpdated?: number; total: number; products: Product[]; updatedProducts?: Product[] }> {
     const res = await fetch(`${API_BASE}/admin/products/starter-catalog`, { method: 'POST', headers: getHeaders() });
     if (!res.ok) {
