@@ -433,12 +433,16 @@ export const AdminDashboardPage: React.FC = () => {
   // Starter catalogue: chicken, mutton, fish and eggs with draft prices (skips any already added).
   const [starterBusy, setStarterBusy] = useState(false);
   const handleAddStarterCatalog = async () => {
-    if (!window.confirm('Add the starter catalogue: 35 chicken, mutton, fish and egg products with draft prices and "photo coming soon" pictures? Products already added are skipped. You can edit or remove any of them afterwards.')) return;
+    if (!window.confirm('Add the starter catalogue: 35 chicken, mutton, fish and egg products with draft prices and "photo coming soon" pictures? Products already added are kept as they are, except that a "photo coming soon" picture is swapped for its new photo. You can edit or remove any of them afterwards.')) return;
     setStarterBusy(true);
     try {
       const result = await api.addStarterCatalog();
-      if (result.products?.length) setProducts(prev => [...result.products, ...prev]);
-      showNotification(result.added ? `Added ${result.added} products${result.skipped ? ` (${result.skipped} were already in the catalogue)` : ''}. Check prices and stock below.` : 'All starter products are already in the catalogue.');
+      const updated = new Map((result.updatedProducts || []).filter(Boolean).map(p => [p.id, p]));
+      setProducts(prev => [...(result.products || []), ...prev.map(p => updated.get(p.id) || p)]);
+      const parts = [];
+      if (result.added) parts.push(`Added ${result.added} products`);
+      if (result.photosUpdated) parts.push(`updated ${result.photosUpdated} photos`);
+      showNotification(parts.length ? `${parts.join(' and ')}. Check prices and stock below.` : 'All starter products and photos are already up to date.');
     } catch (err: any) {
       alert(err.message || 'Could not add the starter catalogue');
     } finally {
@@ -1364,7 +1368,7 @@ export const AdminDashboardPage: React.FC = () => {
               disabled={starterBusy}
               className="px-3 py-1.5 bg-[var(--ac-raised)] border border-[var(--ac-border)] text-[var(--ac-text-strong)] rounded-lg font-bold text-xs cursor-pointer disabled:opacity-50"
             >
-              {starterBusy ? 'Adding…' : 'Add starter catalogue (35)'}
+              {starterBusy ? 'Working…' : 'Add starter catalogue / photos'}
             </button>
             <button
               onClick={() => setShowAddProductModal(true)}

@@ -1,7 +1,8 @@
 // Tests for the six December 2026 features: honest-weight receipt, freshness passport, pack photo,
 // recipe to cart, festival / pre-booking days, and apartment group orders.
 import { describe, it, before, after } from 'node:test';
-import { STARTER_CATALOG } from '../data/starterCatalog.js';
+import { STARTER_CATALOG, STARTER_PHOTO_IDS } from '../data/starterCatalog.js';
+import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import jwt from 'jsonwebtoken';
 import { db } from '../db.js';
@@ -506,12 +507,27 @@ describe('December 2026 features', () => {
         const again = await request('/api/admin/products/starter-catalog', { method: 'POST', headers: auth(users.admin) });
         assert.equal(again.data.added, 0);
         assert.equal(again.data.skipped, 35);
+        assert.equal(again.data.photosUpdated, 0);
+
+        // A product added while it still had a "photo coming soon" picture gets its photo on the next press;
+        // a photo admin uploaded is never replaced.
+        db.update('products', 'sc_fish_rohu', { image: '/images/products/placeholder-fish.webp', imageUrl: '/images/products/placeholder-fish.webp' });
+        db.update('products', 'sc_fish_katla', { image: '/uploads/admin-own-photo.webp', imageUrl: '/uploads/admin-own-photo.webp' });
+        const refresh = await request('/api/admin/products/starter-catalog', { method: 'POST', headers: auth(users.admin) });
+        assert.equal(refresh.data.photosUpdated, 1);
+        assert.equal(db.findById('products', 'sc_fish_rohu').image, '/images/products/sc_fish_rohu.webp');
+        assert.equal(db.findById('products', 'sc_fish_katla').image, '/uploads/admin-own-photo.webp');
         const list = await request('/api/products');
         const all = Array.isArray(list.data) ? list.data : list.data.products;
         const eggs = all.filter(p => p.category === 'Eggs');
         assert.equal(eggs.length, 6);
         assert.equal(all.find(p => p.id === 'sc_fish_hilsa').stock, 0, 'hilsa is seasonal, starts out of stock');
-        assert.match(all.find(p => p.id === 'sc_chicken_wings').image, /placeholder-chicken/);
+        assert.equal(all.find(p => p.id === 'sc_chicken_wings').image, '/images/products/sc_chicken_wings.webp');
+        // The photo list matches the files: every listed photo exists and no photo file is left unused.
+        const dir = new URL('../../frontend/public/images/products/', import.meta.url);
+        const files = new Set(fs.readdirSync(dir).filter(n => /^sc_.*\.webp$/.test(n)).map(n => n.replace(/\.webp$/, '')));
+        assert.deepEqual([...STARTER_PHOTO_IDS].filter(id => !files.has(id)), [], 'listed photo is missing');
+        assert.deepEqual([...files].filter(id => !STARTER_PHOTO_IDS.has(id)), [], 'photo file not in STARTER_PHOTO_IDS');
         for (const p of STARTER_CATALOG) assert.ok(p.price > 0 && p.mrp >= p.price && p.unit && p.netWeight && p.grossWeight && p.description, p.id);
       } finally {
         cleanup();

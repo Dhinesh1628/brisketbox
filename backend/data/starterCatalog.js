@@ -23,6 +23,21 @@ export const placeholderImageFor = (category) => {
   return '/images/placeholder.webp';
 };
 
+/**
+ * Products that have their own photo at frontend/public/images/products/<id>.webp.
+ * Listed here (not looked up on disk) because the server on Vercel does not have the site's image
+ * files. Add an id when you add its photo; a test checks this list matches the files.
+ */
+export const STARTER_PHOTO_IDS = new Set([
+  'sc_chicken_curry_small', 'sc_chicken_curry_large', 'sc_chicken_curry_family', 'sc_chicken_curry_skin',
+  'sc_chicken_wings', 'sc_chicken_lollipop', 'sc_chicken_mince',
+  'sc_mutton_boneless', 'sc_mutton_mince', 'sc_mutton_chops',
+  'sc_fish_rohu', 'sc_fish_katla', 'sc_fish_rawas'
+]);
+
+/** True for the plain "photo coming soon" pictures. */
+export const isPlaceholderImage = (src) => !src || /\/images\/(products\/placeholder-[a-z]+|placeholder)\.webp$/.test(String(src));
+
 // [id, name, category, price, mrp, unit, netWeight, grossWeight, pieces, serves, cutStyle, description, stock?]
 const ROWS = [
   // Chicken (10)
@@ -66,24 +81,27 @@ const ROWS = [
   ['sc_eggs_duck_6', 'Duck Eggs - Pack of 6', 'Eggs', 129, 149, '6 pcs', '6 eggs', '6 eggs', '6 Eggs', 'Serves 2-3', 'Whole', 'Duck eggs (hansher dim) for dim-er dalna and curries.']
 ];
 
-export const STARTER_CATALOG = ROWS.map(([id, name, category, price, mrp, unit, netWeight, grossWeight, pieces, serves, cutStyle, description, stock = 20]) => ({
-  id,
-  name,
-  category,
-  description,
-  price,
-  mrp,
-  unit,
-  netWeight,
-  grossWeight,
-  pieces,
-  serves,
-  eta: 'Scheduled Delivery',
-  chillingMethod: 'Cold Chain',
-  catchDate: '',
-  origin: '',
-  cutStyle,
-  stock,
-  image: IMG[category],
-  imageUrl: IMG[category]
-}));
+export const STARTER_CATALOG = ROWS.map(([id, name, category, price, mrp, unit, netWeight, grossWeight, pieces, serves, cutStyle, description, stock = 20]) => {
+  const img = STARTER_PHOTO_IDS.has(id) ? `/images/products/${id}.webp` : IMG[category];
+  return {
+    id,
+    name,
+    category,
+    description,
+    price,
+    mrp,
+    unit,
+    netWeight,
+    grossWeight,
+    pieces,
+    serves,
+    eta: 'Scheduled Delivery',
+    chillingMethod: 'Cold Chain',
+    catchDate: '',
+    origin: '',
+    cutStyle,
+    stock,
+    image: img,
+    imageUrl: img
+  };
+});

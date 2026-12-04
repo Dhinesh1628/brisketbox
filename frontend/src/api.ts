@@ -247,7 +247,7 @@ export const api = {
     return res.json();
   },
 
-  async addStarterCatalog(): Promise<{ added: number; skipped: number; total: number; products: Product[] }> {
+  async addStarterCatalog(): Promise<{ added: number; skipped: number; photosUpdated?: number; total: number; products: Product[]; updatedProducts?: Product[] }> {
     const res = await fetch(`${API_BASE}/admin/products/starter-catalog`, { method: 'POST', headers: getHeaders() });
     if (!res.ok) {
       const err = await res.json().catch(() => null);
