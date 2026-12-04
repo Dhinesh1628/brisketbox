@@ -44,7 +44,7 @@ import { computeWeightAdjustment, splitWeightRefund, buildWeightReport, parseGra
 import { getExpressAvailability } from './services/expressDelivery.js';
 import { customerOrderPolicy } from './services/orderPolicy.js';
 import { isOtpEnabled, sendOtp, verifyOtp, normalizeIndianMobile } from './services/otpService.js';
-import { isResetAvailable, isSmsResetEnabled, isEmailResetEnabled, requestPasswordReset, verifyPasswordResetCode, sendEmailVerificationCode, verifyEmailVerificationCode } from './services/passwordResetService.js';
+import { isResetAvailable, isSmsResetEnabled, isEmailResetEnabled, isEmailVerificationRequired, requestPasswordReset, verifyPasswordResetCode, sendEmailVerificationCode, verifyEmailVerificationCode } from './services/passwordResetService.js';
 import { checkEmailDeliverable } from './services/emailCheck.js';
 import whatsappWebhookRouter from './routes/whatsappWebhook.js';
 import paymentsRouter from './routes/payments.js';
@@ -439,12 +439,16 @@ app.post('/api/auth/google', authLimiter, async (req, res, next) => {
 
 // ---------------------------------------------------------------------------
 // Registration email checks: the address must be real (format, not disposable, domain receives
-// mail) and, once email sending is configured, proven with a 6-digit code sent to it.
+// mail) and proven with a 6-digit code sent to it. On the live site the code is always required:
+// if email sending is not set up, sign-up is refused instead of letting an unverified address in.
 // ---------------------------------------------------------------------------
+const EMAIL_SIGNUP_PAUSED = 'Sign-up with email is paused for a few minutes while we switch on email verification. Please use "Continue with Google" or try again later.';
+
 async function registrationEmailError(cleanEmail, emailCode) {
   const problem = await checkEmailDeliverable(cleanEmail);
   if (problem) return { status: 400, error: problem };
-  if (isEmailResetEnabled()) {
+  if (isEmailVerificationRequired()) {
+    if (!isEmailResetEnabled()) return { status: 503, error: EMAIL_SIGNUP_PAUSED };
     if (!emailCode) return { status: 400, error: 'Verify your email: tap "Send code" and enter the 6-digit code we email you.', needsEmailCode: true };
     const check = await verifyEmailVerificationCode(cleanEmail, emailCode);
     if (!check.ok) return { status: check.status, error: check.error, needsEmailCode: true };
@@ -452,8 +456,11 @@ async function registrationEmailError(cleanEmail, emailCode) {
   return null;
 }
 
+/** True when a new account's email was proven by code (the code step is mandatory whenever email sending works). */
+const signupEmailVerified = () => isEmailVerificationRequired() && isEmailResetEnabled();
+
 app.get('/api/auth/email/config', (req, res) => {
-  res.json({ verificationRequired: isEmailResetEnabled() });
+  res.json({ verificationRequired: isEmailVerificationRequired(), emailSending: isEmailResetEnabled() });
 });
 
 app.post('/api/auth/email/send-code', authLimiter, async (req, res) => {
@@ -461,6 +468,7 @@ app.post('/api/auth/email/send-code', authLimiter, async (req, res) => {
   const problem = await checkEmailDeliverable(email);
   if (problem) return res.status(400).json({ error: problem });
   if (await findUser({ email })) return res.status(409).json({ error: 'An account with this email already exists. Try signing in instead.' });
+  if (!isEmailResetEnabled()) return res.status(503).json({ error: EMAIL_SIGNUP_PAUSED });
   const sent = await sendEmailVerificationCode(email);
   if (!sent.ok) return res.status(sent.status).json({ error: sent.error });
   res.json({ success: true, message: `We've emailed a 6-digit code to ${email}. It expires in 10 minutes.` });
@@ -488,6 +496,7 @@ app.post('/api/auth/register', authLimiter, async (req, res) => {
       id: `usr_${uuidv4().slice(0, 8)}`,
       name: String(name).trim(),
       email: cleanEmail,
+      emailVerified: signupEmailVerified(),
       password: bcrypt.hashSync(String(password), 10),
       role: 'customer',
       phone: typeof phone === 'string' && phone.trim() ? normalizePhone(phone) : '',
@@ -1277,6 +1286,7 @@ app.post('/api/rider/register', authLimiter, async (req, res) => {
       id: riderId,
       name: String(name).trim(),
       email: cleanEmail,
+      emailVerified: signupEmailVerified(),
       phone: normalizePhone(String(phone)),
       password: bcrypt.hashSync(String(password), 10),
       role: 'rider',
@@ -1873,6 +1883,7 @@ app.post('/api/partner/register', authLimiter, async (req, res) => {
       shopName: String(shopName).trim(),
       shopId,
       email: cleanEmail,
+      emailVerified: signupEmailVerified(),
       phone: typeof phone === 'string' && phone.trim() ? normalizePhone(phone) : '',
       password: bcrypt.hashSync(String(password), 10),
       role: 'partner',

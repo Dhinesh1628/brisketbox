@@ -47,14 +47,26 @@ let emailSender = async (to, code, kind = 'reset') => {
   });
 };
 let emailEnabledOverride = null;
+let verificationRequiredOverride = null;
 
 export const isEmailResetEnabled = () => (emailEnabledOverride !== null ? emailEnabledOverride : Boolean(SMTP.user && SMTP.pass));
 export const isSmsResetEnabled = () => isOtpEnabled();
 export const isResetAvailable = () => isEmailResetEnabled() || isSmsResetEnabled();
 
-export function __setResetTestHooks({ email, emailEnabled } = {}) {
+/**
+ * Must every email sign-up prove the address with an emailed code? Always on the live site
+ * (production), even when email sending is missing: then sign-up is refused rather than letting
+ * an unverified address in. Elsewhere it follows whether email sending is set up.
+ */
+export const isEmailVerificationRequired = () => {
+  if (verificationRequiredOverride !== null) return verificationRequiredOverride;
+  return isEmailResetEnabled() || process.env.NODE_ENV === 'production' || process.env.REQUIRE_EMAIL_VERIFICATION === 'true';
+};
+
+export function __setResetTestHooks({ email, emailEnabled, verificationRequired } = {}) {
   if (email) emailSender = email;
   emailEnabledOverride = emailEnabled === undefined ? null : emailEnabled;
+  verificationRequiredOverride = verificationRequired === undefined ? null : verificationRequired;
   mem.clear();
 }
 

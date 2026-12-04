@@ -22,7 +22,8 @@ export default function EmailCodeField({ email, code, onCodeChange, tone = 'ligh
   const [resendIn, setResendIn] = useState(0);
 
   useEffect(() => {
-    api.getEmailVerificationConfig().then(c => setRequired(Boolean(c.verificationRequired))).catch(() => setRequired(false));
+    // If the setting can't be read, show the step: the server decides, and the live site always requires it.
+    api.getEmailVerificationConfig().then(c => setRequired(c.verificationRequired !== false)).catch(() => setRequired(true));
   }, []);
 
   useEffect(() => {

@@ -1067,7 +1067,7 @@ export const api = {
   // --- REGISTRATION EMAIL VERIFICATION ---
   async getEmailVerificationConfig(): Promise<{ verificationRequired: boolean }> {
     const res = await fetch(`${API_BASE}/auth/email/config`);
-    if (!res.ok) return { verificationRequired: false };
+    if (!res.ok) return { verificationRequired: true };
     return res.json();
   },
 

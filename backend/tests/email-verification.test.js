@@ -90,6 +90,52 @@ describe('Registration email checks', () => {
     assert.equal(shop.status, 201, JSON.stringify(shop.data));
     const shopUser = (db.get('users') || []).find(u => u.email === shopEmail);
     if (shopUser) created.push(shopUser.id);
+
+    // Accounts proven by code are marked verified.
+    const byEmail = (e) => (db.get('users') || []).find(u => u.email === e);
+    assert.equal(byEmail(riderEmail)?.emailVerified, true);
+    assert.equal(byEmail(shopEmail)?.emailVerified, true);
+    assert.equal(byEmail(`cust.${run}@realmail.in`)?.emailVerified, true);
+  });
+
+  it('live-site strict mode: with no email sending, every email sign-up is refused (never let in unverified)', async () => {
+    reset.__setResetTestHooks({ emailEnabled: false, verificationRequired: true, email: async (to, code) => { mails.push({ to, code }); } });
+    try {
+      const cfg = await request('/api/auth/email/config');
+      assert.equal(cfg.data.verificationRequired, true);
+      assert.equal(cfg.data.emailSending, false);
+
+      const send = await request('/api/auth/email/send-code', { email: `strict.${run}@realmail.in` });
+      assert.equal(send.status, 503);
+
+      const before = (db.get('users') || []).length;
+      const cust = await request('/api/auth/register', { name: 'Strict', email: `strict.${run}@realmail.in`, password: 'secret12', emailCode: '123456' });
+      const rider = await request('/api/rider/register', { name: 'Strict', email: `strictr.${run}@realmail.in`, password: 'secret12', phone: '9876500011' });
+      const shop = await request('/api/partner/register', { shopName: 'Strict', ownerName: 'Strict', email: `stricts.${run}@realmail.in`, password: 'secret12', phone: '9876500012' });
+      for (const r of [cust, rider, shop]) assert.equal(r.status, 503, JSON.stringify(r.data));
+      assert.equal((db.get('users') || []).length, before, 'no account was created');
+
+      // Fake addresses are still rejected first with a clear 400.
+      const fake = await request('/api/auth/register', { name: 'Fake', email: `x.${run}@mailinator.com`, password: 'secret12' });
+      assert.equal(fake.status, 400);
+    } finally {
+      reset.__setResetTestHooks({ emailEnabled: true, email: async (to, code) => { mails.push({ to, code }); } });
+    }
+  });
+
+  it('strict mode with email sending works end to end and marks the account verified', async () => {
+    reset.__setResetTestHooks({ emailEnabled: true, verificationRequired: true, email: async (to, code) => { mails.push({ to, code }); } });
+    try {
+      const email = `strictok.${run}@realmail.in`;
+      const noCode = await request('/api/auth/register', { name: 'Meera', email, password: 'secret12' });
+      assert.equal(noCode.status, 400);
+      await request('/api/auth/email/send-code', { email });
+      const ok = await request('/api/auth/register', { name: 'Meera', email, password: 'secret12', emailCode: lastMail(email) });
+      assert.equal(ok.status, 201, JSON.stringify(ok.data));
+      assert.equal(ok.data.user.emailVerified, true);
+    } finally {
+      reset.__setResetTestHooks({ emailEnabled: true, email: async (to, code) => { mails.push({ to, code }); } });
+    }
   });
 
   it('without email sending configured, real addresses still register (no code step) but fake ones are blocked', async () => {
@@ -99,6 +145,7 @@ describe('Registration email checks', () => {
       assert.equal(cfg.data.verificationRequired, false);
       const ok = await request('/api/auth/register', { name: 'Kiran', email: `kiran.${run}@realmail.in`, password: 'secret12' });
       assert.equal(ok.status, 201, JSON.stringify(ok.data));
+      assert.equal(ok.data.user.emailVerified, false, 'not proven by code, so not marked verified');
       const bad = await request('/api/auth/register', { name: 'Fake', email: `fake.${run}@nomail.in`, password: 'secret12' });
       assert.equal(bad.status, 400);
     } finally {

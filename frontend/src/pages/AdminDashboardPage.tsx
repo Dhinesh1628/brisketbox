@@ -2138,6 +2138,7 @@ export const AdminDashboardPage: React.FC = () => {
                               )}
                             </div>
                             <div className="text-[var(--ac-muted)] text-[11px] font-mono">{r.email}</div>
+                            {r.emailVerified !== true && <div className="text-amber-600 text-[10px] font-bold" title="This email was never confirmed with a code. Check it before approving.">Email not verified</div>}
                           </td>
                           <td className="py-3 px-4">
                             <div className="font-semibold text-[var(--ac-text-strong)]">{r.phone || '—'}</div>
@@ -2292,6 +2293,7 @@ export const AdminDashboardPage: React.FC = () => {
                           <td className="py-3 px-4">
                             <div className="font-semibold text-[var(--ac-text-strong)]">{p.name}</div>
                             <div className="text-[var(--ac-muted)] text-[11px]">{p.phone || p.email}</div>
+                            {p.emailVerified !== true && <div className="text-amber-600 text-[10px] font-bold" title="This email was never confirmed with a code. Check it before approving.">Email not verified</div>}
                           </td>
                           <td className="py-3 px-4">
                             <div className="max-w-xs truncate font-medium text-[var(--ac-text-strong)]">{p.address || '—'}</div>
