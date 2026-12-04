@@ -43,7 +43,9 @@ import {
   Star,
   TrendingUp,
   Settings,
-  Building2
+  Building2,
+  Pencil,
+  Send
 } from 'lucide-react';
 import { api } from '../api';
 import { useAuth } from '../context/AuthContext';
@@ -83,7 +85,7 @@ const RIDER_STAGE_LABEL: Record<string, string> = {
 };
 
 export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToStore }) => {
-  const { user, setAuthSession, logout } = useAuth();
+  const { user, setAuthSession, logout, refreshUser } = useAuth();
   
   // Auth Form State (when not authenticated as rider)
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
@@ -138,7 +140,11 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
     try { sessionStorage.setItem('bb_rider_splash_seen', '1'); } catch {}
     setShowSplash(false);
   }, []);
-  const [profilePage, setProfilePage] = useState<null | 'personal' | 'documents' | 'vehicle' | 'bank' | 'settings' | 'help'>(null);
+  const [profilePage, setProfilePage] = useState<null | 'personal' | 'documents' | 'vehicle' | 'bank' | 'settings' | 'help' | 'edit'>(null);
+  // Profile change request form (sent to Operations for approval)
+  const [changeForm, setChangeForm] = useState<Record<string, string>>({});
+  const [changeBusy, setChangeBusy] = useState(false);
+  const [changeError, setChangeError] = useState<string | null>(null);
   const [earningsToday, setEarningsToday] = useState<number>(user?.earningsToday || 0);
   const [isOnline, setIsOnline] = useState(true);
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
@@ -1390,9 +1396,9 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
   const isCodOrder = (o: Order) => /cash|cod/i.test(String(o.paymentMethod || ''));
   const itemsSummary = (o: Order) => (o.items || []).map(i => `${i.quantity}× ${i.name}`).join(', ');
   const itemCount = (o: Order) => (o.items || []).reduce((s, i) => s + (Number(i.quantity) || 1), 0);
-  const timeOf = (iso?: string | null) => {
-    if (!iso) return '';
-    const t = new Date(iso);
+  const timeOf = (stamp?: string | null) => {
+    if (!stamp) return '';
+    const t = new Date(stamp);
     return Number.isNaN(t.getTime()) ? '' : t.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
   };
 
@@ -2007,7 +2013,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
           const approved = u.approvalStatus === 'approved';
           const pageTitle: Record<string, string> = {
             personal: 'Personal information', documents: 'Documents', vehicle: 'Vehicle information',
-            bank: 'Payment details', settings: 'Settings', help: 'Help & support'
+            bank: 'Payment details', settings: 'Settings', help: 'Help & support', edit: 'Request a change'
           };
           const detailRows = (rows: [string, string | undefined | null][]) => (
             <section className={`${card} divide-y divide-slate-100`}>
@@ -2019,7 +2025,102 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
               ))}
             </section>
           );
-          const changeNote = <p className="text-[11px] text-slate-500 px-1">To change these details, contact BrisketBox support. Changes are checked by our team first.</p>;
+          const pending = u.pendingProfileChange || null;
+          const last = u.lastProfileChange || null;
+          const FIELD_LABELS: Record<string, string> = {
+            phone: 'Mobile number', vehicleType: 'Vehicle type', vehicleNumber: 'Vehicle number',
+            licenseNumber: 'Driving licence number', upiId: 'UPI ID', licenseDoc: 'Driving licence photo', rcDoc: 'Vehicle RC photo'
+          };
+          const openChangeForm = () => {
+            setChangeForm({
+              phone: String(u.phone || '').replace(/^\+91/, ''),
+              vehicleType: u.vehicleType || 'Electric 2-Wheeler (EV)',
+              vehicleNumber: u.vehicleNumber || '',
+              licenseNumber: u.licenseNumber || '',
+              upiId: u.upiId || '',
+              licenseDocImage: '',
+              rcDocImage: ''
+            });
+            setChangeError(null);
+            setProfilePage('edit');
+          };
+          const submitChange = async () => {
+            const current: Record<string, string> = {
+              phone: String(u.phone || '').replace(/^\+91/, ''), vehicleType: u.vehicleType || '', vehicleNumber: u.vehicleNumber || '',
+              licenseNumber: u.licenseNumber || '', upiId: u.upiId || ''
+            };
+            const body: Record<string, string> = {};
+            for (const key of Object.keys(current)) {
+              const value = (changeForm[key] || '').trim();
+              if (value && value !== current[key]) body[key] = value;
+            }
+            if (changeForm.licenseDocImage) body.licenseDocImage = changeForm.licenseDocImage;
+            if (changeForm.rcDocImage) body.rcDocImage = changeForm.rcDocImage;
+            if (Object.keys(body).length === 0) { setChangeError('You have not changed anything yet.'); return; }
+            setChangeBusy(true); setChangeError(null);
+            try {
+              await api.requestRiderProfileChange(body);
+              await refreshUser();
+              setProfilePage(null);
+              showNotification('Change sent. Our team will check it soon.');
+            } catch (err: any) {
+              setChangeError(err.message);
+            } finally {
+              setChangeBusy(false);
+            }
+          };
+          const cancelChange = async () => {
+            setChangeBusy(true);
+            try { await api.cancelRiderProfileChange(); await refreshUser(); showNotification('Change request cancelled.'); }
+            catch (err: any) { showNotification(err.message); }
+            finally { setChangeBusy(false); }
+          };
+          const pickDoc = async (field: 'licenseDocImage' | 'rcDocImage', e: React.ChangeEvent<HTMLInputElement>) => {
+            const file = e.target.files?.[0];
+            if (!file) return;
+            try { const data = await compressImageTo500KB(file); setChangeForm(f => ({ ...f, [field]: data })); }
+            catch (err: any) { setChangeError(err.message || 'Could not read that photo.'); }
+          };
+
+          const changeStatus = pending ? (
+            <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-xs space-y-2">
+              <span className="flex items-center gap-1.5 font-bold text-amber-800"><Clock className="w-4 h-4" />Change waiting for approval</span>
+              <ul className="space-y-1 text-slate-700">
+                {Object.entries(pending.changes || {}).map(([k, v]) => (
+                  <li key={k}><span className="text-slate-500">{FIELD_LABELS[k] || k}:</span> <span className="line-through text-slate-400">{pending.previous?.[k] || 'none'}</span> → <strong>{v}</strong></li>
+                ))}
+                {Object.keys(pending.documents || {}).map(k => <li key={k}><span className="text-slate-500">New {FIELD_LABELS[k]}</span> uploaded</li>)}
+              </ul>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] text-slate-500">Sent {new Date(pending.requestedAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}. Your current details stay active until approved.</span>
+                <button onClick={cancelChange} disabled={changeBusy} className="shrink-0 px-2.5 py-1.5 rounded-lg border border-amber-300 bg-white text-amber-800 font-bold cursor-pointer disabled:opacity-50">Cancel</button>
+              </div>
+            </div>
+          ) : last && Date.now() - new Date(last.decidedAt).getTime() < 7 * 86400000 ? (
+            last.status === 'approved' ? (
+              <div className="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                <span><strong>Change approved.</strong> Your new {last.fields.map(f => FIELD_LABELS[f] || f).join(', ').toLowerCase()} {last.fields.length === 1 ? 'is' : 'are'} now active.</span>
+              </div>
+            ) : (
+              <div className="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-800 flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                <span><strong>Change not approved.</strong> {last.note}</span>
+              </div>
+            )
+          ) : null;
+
+          const changeNote = pending ? (
+            <p className="text-[11px] text-slate-500 px-1">You can send a new change after this one is checked, or cancel it above.</p>
+          ) : (
+            <div className="space-y-1.5">
+              <button onClick={openChangeForm} className={`${outlineBtn} w-full py-2.5 text-xs flex items-center justify-center gap-1.5`}>
+                <Pencil className="w-3.5 h-3.5" />
+                <span>Request a change</span>
+              </button>
+              <p className="text-[11px] text-slate-500 px-1 text-center">Our team checks every change before it goes live.</p>
+            </div>
+          );
 
           if (profilePage) {
             return (
@@ -2030,6 +2131,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                   </button>
                   <h1 className="text-xl font-black text-slate-900">{pageTitle[profilePage]}</h1>
                 </div>
+                {['personal', 'documents', 'vehicle', 'bank'].includes(profilePage) && changeStatus}
 
                 {profilePage === 'personal' && (
                   <>
@@ -2142,6 +2244,66 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                   </section>
                 )}
 
+                {profilePage === 'edit' && (
+                  <>
+                    <p className="text-xs text-slate-500 px-1">Change what you need and send it. Our team checks it, usually within a day. Your current details stay active until then.</p>
+                    <section className={`${card} p-4 space-y-3 text-xs`}>
+                      <label className="block">
+                        <span className="block font-bold text-slate-700 mb-1">Mobile number</span>
+                        <input type="tel" inputMode="numeric" value={changeForm.phone || ''} onChange={e => setChangeForm(f => ({ ...f, phone: e.target.value }))}
+                          className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-900 focus:outline-none focus:border-orange-500 focus:bg-white" />
+                      </label>
+                      <label className="block">
+                        <span className="block font-bold text-slate-700 mb-1">UPI ID (for your pay)</span>
+                        <input type="text" autoCapitalize="none" value={changeForm.upiId || ''} onChange={e => setChangeForm(f => ({ ...f, upiId: e.target.value }))} placeholder="name@okaxis"
+                          className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-900 focus:outline-none focus:border-orange-500 focus:bg-white" />
+                      </label>
+                      <label className="block">
+                        <span className="block font-bold text-slate-700 mb-1">Vehicle type</span>
+                        <select value={changeForm.vehicleType || ''} onChange={e => setChangeForm(f => ({ ...f, vehicleType: e.target.value }))}
+                          className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-900 focus:outline-none focus:border-orange-500 focus:bg-white">
+                          <option value="Electric 2-Wheeler (EV)">Electric 2-Wheeler (EV)</option>
+                          <option value="Motorcycle (Petrol)">Motorcycle (Petrol)</option>
+                          <option value="Scooter">Scooter</option>
+                        </select>
+                      </label>
+                      <label className="block">
+                        <span className="block font-bold text-slate-700 mb-1">Vehicle number</span>
+                        <input type="text" value={changeForm.vehicleNumber || ''} onChange={e => setChangeForm(f => ({ ...f, vehicleNumber: e.target.value.toUpperCase() }))} placeholder="KA-01-EV-4521"
+                          className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-900 focus:outline-none focus:border-orange-500 focus:bg-white" />
+                      </label>
+                      <label className="block">
+                        <span className="block font-bold text-slate-700 mb-1">Driving licence number</span>
+                        <input type="text" value={changeForm.licenseNumber || ''} onChange={e => setChangeForm(f => ({ ...f, licenseNumber: e.target.value.toUpperCase() }))}
+                          className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-900 focus:outline-none focus:border-orange-500 focus:bg-white" />
+                      </label>
+                      <div>
+                        <span className="block font-bold text-slate-700 mb-1">New document photos (if they changed)</span>
+                        <div className="grid grid-cols-2 gap-2">
+                          {([['licenseDocImage', 'Driving licence'], ['rcDocImage', 'Vehicle RC']] as const).map(([field, label]) => (
+                            <label key={field} className={`flex flex-col items-center justify-center gap-1 p-3 rounded-xl border border-dashed cursor-pointer text-center ${changeForm[field] ? 'border-emerald-400 bg-emerald-50 text-emerald-700' : 'border-slate-300 bg-slate-50 text-slate-600'}`}>
+                              {changeForm[field] ? <CheckCircle2 className="w-5 h-5" /> : <Camera className="w-5 h-5" />}
+                              <span className="font-bold">{changeForm[field] ? `${label} added` : label}</span>
+                              <input type="file" accept="image/*" className="hidden" onChange={e => pickDoc(field, e)} />
+                            </label>
+                          ))}
+                        </div>
+                      </div>
+                    </section>
+                    <p className="text-[11px] text-slate-500 px-1">To change your name, email or city, contact BrisketBox support.</p>
+                    {changeError && (
+                      <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center gap-2">
+                        <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                        <span>{changeError}</span>
+                      </div>
+                    )}
+                    <button onClick={submitChange} disabled={changeBusy} className={`${orangeBtn} w-full py-3 text-sm flex items-center justify-center gap-2 disabled:opacity-50`}>
+                      {changeBusy ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+                      <span>Send for approval</span>
+                    </button>
+                  </>
+                )}
+
                 {profilePage === 'help' && (
                   <>
                     <div className="p-4 rounded-2xl bg-orange-50 border border-orange-200">
@@ -2219,6 +2381,8 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                   </div>
                 </div>
               </section>
+
+              {changeStatus}
 
               <h2 className="text-xs font-bold text-slate-500 px-1 pt-1">Account</h2>
               <section className={`${card} divide-y divide-slate-100`}>

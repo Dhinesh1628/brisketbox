@@ -751,6 +751,19 @@ export const api = {
     return this.getRiderProfile();
   },
 
+  /** Ask Operations to change phone / vehicle / licence / UPI (optionally with new licence or RC photos). */
+  async requestRiderProfileChange(changes: Record<string, string>): Promise<any> {
+    const res = await fetch(`${API_BASE}/rider/profile-change`, { method: 'POST', headers: getHeaders(), body: JSON.stringify(changes) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Could not send your change. Please try again.');
+    return data;
+  },
+
+  async cancelRiderProfileChange(): Promise<void> {
+    const res = await fetch(`${API_BASE}/rider/profile-change`, { method: 'DELETE', headers: getHeaders() });
+    if (!res.ok && res.status !== 404) throw new Error('Could not cancel the request. Please try again.');
+  },
+
   async setRiderOnline(online: boolean): Promise<any> {
     const res = await fetch(`${API_BASE}/rider/status`, {
       method: 'PATCH',
@@ -1200,6 +1213,15 @@ export const api = {
     });
     if (!res.ok) throw new Error('Failed to update rider approval status');
     return res.json();
+  },
+
+  async decideRiderProfileChange(riderId: string, decision: 'approve' | 'reject', changeId: string, note = ''): Promise<any> {
+    const res = await fetch(`${API_BASE}/admin/riders/${riderId}/profile-change`, {
+      method: 'PATCH', headers: getHeaders(), body: JSON.stringify({ decision, changeId, note })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Could not save the decision');
+    return data;
   },
 
   async getAdminPartners(): Promise<any[]> {

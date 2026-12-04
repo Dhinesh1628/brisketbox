@@ -83,6 +83,9 @@ const userSchema = new mongoose.Schema({
   // Rider's last reported GPS fix (was previously dropped by strict mode)
   lastLocation: { type: mongoose.Schema.Types.Mixed, default: null },
   lastLocationAt: { type: Date, default: null },
+  // Rider's requested change to phone / vehicle / licence / UPI, waiting for admin approval
+  pendingProfileChange: { type: mongoose.Schema.Types.Mixed, default: null },
+  lastProfileChange: { type: mongoose.Schema.Types.Mixed, default: null },
   // Average of real customer ratings; null until the first rating arrives (no invented default)
   rating: { type: Number, default: null },
   ratingCount: { type: Number, default: 0 },

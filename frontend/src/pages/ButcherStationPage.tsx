@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { ButcherStationSvg, ButcherSplash, ButcherLoading } from '../components/ButcherArt';
 import { 
   Beef, 
   Scale, 
@@ -142,6 +143,20 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
   const [loading, setLoading] = useState(true);
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [actionNotice, setActionNotice] = useState<string | null>(null);
+  const [showSplash, setShowSplash] = useState(() => {
+    try { return !sessionStorage.getItem('bb_butcher_splash_seen'); } catch { return false; }
+  });
+  const finishSplash = useCallback(() => {
+    try { sessionStorage.setItem('bb_butcher_splash_seen', '1'); } catch {}
+    setShowSplash(false);
+  }, []);
+  const [packedCelebration, setPackedCelebration] = useState<{
+    orderNumber: string;
+    weight: string;
+    coldBoxId: string;
+    sealTag: string;
+    refundAmount?: number;
+  } | null>(null);
 
   // Search & Filters
   const [ordersSearch, setOrdersSearch] = useState('');
@@ -720,7 +735,15 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
 
       setOrders(prev => prev.map(o => o.id === updated.id ? updated : o));
       playButcherChime();
-      showNotification(`✓ Order #${selectedOrder.orderNumber || selectedOrder.id.slice(-6).toUpperCase()} Ready for Courier Pickup! (Seal Tag: ${updated.sealTag || 'Issued'})`);
+      const ordNum = selectedOrder.orderNumber || selectedOrder.id.slice(-6).toUpperCase();
+      showNotification(`✓ Order #${ordNum} Ready for Courier Pickup! (Seal Tag: ${updated.sealTag || 'Issued'})`);
+      setPackedCelebration({
+        orderNumber: ordNum,
+        weight: `${weighedGrams}g`,
+        coldBoxId,
+        sealTag: updated.sealTag || 'Issued',
+        refundAmount: updated.weightAdjustment?.amount
+      });
       setSelectedOrder(null);
     } catch (err: any) {
       alert(err.message || 'Failed to complete butcher preparation');
@@ -837,57 +860,65 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
 
+  const splashEl = showSplash ? <ButcherSplash onDone={finishSplash} /> : null;
+
   // =========================================================================
   // AUTHENTICATION & ONBOARDING GATE (When not authenticated as Partner/Admin)
   // =========================================================================
   if (!user || (user.role !== 'partner' && user.role !== 'admin')) {
     return (
-      <div className="min-h-screen bg-[#f7f7f9] text-[#0f172a] flex flex-col font-sans selection:bg-[#d11243]">
-        <header className="bg-white border-b border-gray-200 px-4 py-3 shadow-xs">
+      <div className="min-h-screen w-full overflow-x-hidden bg-[#f6f6f7] text-slate-900 flex flex-col font-sans selection:bg-rose-200">
+        {splashEl}
+        {isSubmittingAuth && authMode === 'login' && <ButcherLoading label="Signing you in…" />}
+
+        {/* Illustrated header */}
+        <div className="bg-gradient-to-b from-rose-100 via-rose-50 to-rose-50 pt-4 pb-14 px-4">
           <div className="max-w-md mx-auto flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-xl bg-[#d11243] flex items-center justify-center font-black text-white shadow-md">
-                <Scissors className="w-4 h-4" />
-              </div>
-              <span className="font-black text-sm tracking-tight text-[#0f172a]">BrisketBox Butcher Station</span>
-            </div>
+            <span className="font-black text-base tracking-tight text-slate-900">
+              Brisket<span className="text-[#d11243]">Box</span> <span className="text-[#d11243] font-bold text-sm">Partner</span>
+            </span>
             {onBackToStore && (
               <button
                 onClick={onBackToStore}
-                className="text-xs font-bold text-gray-400 hover:text-white flex items-center gap-1 cursor-pointer"
+                className="text-xs font-bold text-slate-600 hover:text-slate-900 flex items-center gap-1 cursor-pointer bg-white/70 px-2.5 py-1.5 rounded-full"
               >
-                <Store className="w-3.5 h-3.5 text-rose-400" />
+                <Store className="w-3.5 h-3.5 text-[#d11243]" />
                 <span>Store</span>
               </button>
             )}
           </div>
-        </header>
+          <ButcherStationSvg animate className="w-60 max-w-[70%] h-auto mx-auto mt-5" />
+        </div>
 
-        <main className="flex-1 max-w-md w-full mx-auto px-4 py-8 space-y-6">
-          <div className="text-center space-y-1.5">
-            <h1 className="text-xl font-black text-[#0f172a]">Butcher & Partner Shop Portal</h1>
-            <p className="text-xs text-gray-400">Fresh Cuts, Live KDS Terminal & Inventory</p>
-          </div>
+        <main className="relative flex-1 max-w-md w-full mx-auto px-4 -mt-10 pb-10 space-y-4">
+          <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-5 space-y-4">
+            <div>
+              <h1 className="text-2xl font-black text-slate-900">{authMode === 'login' ? 'Welcome back' : 'Become a BrisketBox partner'}</h1>
+              <p className="text-xs text-slate-500 mt-0.5">
+                {authMode === 'login'
+                  ? 'Sign in to manage cuts, scale tare & cold-box dispatch.'
+                  : 'Register your meat & seafood store on BrisketBox.'}
+              </p>
+            </div>
 
-          
-
-          <div className="flex border-b border-slate-200">
-            <button
-              onClick={() => { setAuthMode('login'); setLoginError(null); }}
-              className={`flex-1 py-3 text-xs font-bold cursor-pointer transition border-b-2 ${
-                authMode === 'login' ? 'border-[#d11243] text-[#d11243]' : 'border-transparent text-slate-500 hover:text-slate-800'
-              }`}
-            >
-              Sign In to Station
-            </button>
-            <button
-              onClick={() => { setAuthMode('register'); setLoginError(null); }}
-              className={`flex-1 py-3 text-xs font-bold cursor-pointer transition border-b-2 ${
-                authMode === 'register' ? 'border-[#d11243] text-[#d11243]' : 'border-transparent text-slate-500 hover:text-slate-800'
-              }`}
-            >
-              Register Butcher Shop
-            </button>
+            <div className="flex rounded-xl bg-slate-100 p-1 text-xs font-bold">
+              <button
+                onClick={() => { setAuthMode('login'); setLoginError(null); }}
+                className={`flex-1 py-2 rounded-lg transition cursor-pointer ${
+                  authMode === 'login' ? 'bg-[#d11243] text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Sign in
+              </button>
+              <button
+                onClick={() => { setAuthMode('register'); setLoginError(null); }}
+                className={`flex-1 py-2 rounded-lg transition cursor-pointer ${
+                  authMode === 'register' ? 'bg-[#d11243] text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Register
+              </button>
+            </div>
           </div>
 
           {loginError && (
@@ -941,7 +972,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                 className="w-full py-3 bg-[#d11243] hover:bg-[#b80f3b] text-white font-bold rounded-xl transition cursor-pointer disabled:opacity-50 shadow-md flex items-center justify-center gap-2"
               >
                 {isSubmittingAuth ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Scissors className="w-4 h-4" />}
-                <span>Open Terminal</span>
+                <span>Log in</span>
               </button>
               <OtpLoginForm role="partner" />
               <ForgotPasswordModal
@@ -1262,6 +1293,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
   // =========================================================================
   return (
     <div className="min-h-screen w-full overflow-x-hidden bg-[#f7f7f9] text-[#0f172a] flex flex-col font-sans selection:bg-[#d11243] selection:text-white pb-24 md:pb-16">
+      {splashEl}
       
       {/* Top Bar Header (Figma: Header & Live Order Acceptance Master Toggle) */}
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-gray-200 shadow-xs px-4 sm:px-6 py-2.5">
@@ -3582,6 +3614,49 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
               </button>
             </form>
 
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* COLD BOX PACKED COMPLETION MODAL (Matches Rider Delivery Completed UX)   */}
+      {/* ========================================================================= */}
+      {packedCelebration && (
+        <div className="fixed inset-0 z-[95] bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
+          <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-sm w-full p-6 text-center space-y-4">
+            <div className="w-16 h-16 rounded-full bg-emerald-50 border border-emerald-200 flex items-center justify-center mx-auto text-emerald-600">
+              <CheckCircle2 className="w-9 h-9" />
+            </div>
+            <div>
+              <h3 className="text-xl font-black text-slate-900">Cold Box Packed!</h3>
+              <p className="text-xs text-slate-500 mt-1">Order #{packedCelebration.orderNumber} is sealed and ready for rider pickup.</p>
+            </div>
+            <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 text-xs space-y-2 text-left">
+              <div className="flex justify-between">
+                <span className="text-slate-500">Weighed Net</span>
+                <span className="font-bold text-slate-900">{packedCelebration.weight}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">Cold Box ID</span>
+                <span className="font-mono font-bold text-slate-900">{packedCelebration.coldBoxId}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">Seal Tag</span>
+                <span className="font-mono font-bold text-emerald-700">{packedCelebration.sealTag}</span>
+              </div>
+              {packedCelebration.refundAmount ? (
+                <div className="flex justify-between text-amber-700 pt-1 border-t border-slate-200">
+                  <span>Short-weight refund</span>
+                  <span className="font-bold">₹{packedCelebration.refundAmount}</span>
+                </div>
+              ) : null}
+            </div>
+            <button
+              onClick={() => setPackedCelebration(null)}
+              className="w-full py-3 rounded-xl bg-[#d11243] hover:bg-[#b80f3b] text-white text-xs font-bold transition cursor-pointer shadow-sm"
+            >
+              Back to Orders Queue
+            </button>
           </div>
         </div>
       )}

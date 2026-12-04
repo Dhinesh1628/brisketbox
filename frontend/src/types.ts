@@ -10,6 +10,14 @@ export interface WalletTransaction {
   coolerId?: string;
 }
 
+export interface RiderProfileChange {
+  id: string;
+  changes: Partial<Record<'phone' | 'vehicleType' | 'vehicleNumber' | 'licenseNumber' | 'upiId', string>>;
+  previous: Record<string, string>;
+  documents: Partial<Record<'licenseDoc' | 'rcDoc', { id: string; url: string }>>;
+  requestedAt: string;
+}
+
 export interface User {
   id: string;
   name: string;
@@ -30,6 +38,9 @@ export interface User {
   acceptingOrders?: boolean;
   rating?: number | null;
   ratingCount?: number;
+  /** Rider's requested change to phone / vehicle / licence / UPI, waiting for Operations. */
+  pendingProfileChange?: RiderProfileChange | null;
+  lastProfileChange?: { id: string; status: 'approved' | 'rejected'; fields: string[]; note?: string; decidedAt: string } | null;
   earningsToday?: number;
   deliveriesToday?: number;
   fssaiNumber?: string;

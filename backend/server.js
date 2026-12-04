@@ -692,6 +692,10 @@ app.get('/api/auth/me', authenticate, async (req, res) => {
 
 app.patch('/api/auth/profile', authenticate, async (req, res) => {
   const { name, phone, address, city, upiId, savedAddresses } = req.body;
+  // Riders and shops change these through an approved request (payouts and sign-in depend on them).
+  if (['rider', 'partner'].includes(req.user.role) && (name || phone || city || upiId)) {
+    return res.status(403).json({ error: 'Name, phone, city and payment details are changed through a request to BrisketBox Operations.' });
+  }
   const updates = {};
   if (name) updates.name = name;
   if (phone) updates.phone = phone;
@@ -1408,6 +1412,104 @@ app.get('/api/rider/me', authenticate, requireRole('rider'), async (req, res) =>
     // Keep safeRider as is if query fails
   }
   res.json(safeRider);
+});
+
+// ---------------------------------------------------------------------------
+// Rider profile changes: the rider asks, Operations approves. Nothing on the account changes
+// until an admin approves, because payouts (UPI), sign-in (phone) and KYC (vehicle, licence)
+// depend on these details.
+// ---------------------------------------------------------------------------
+const RIDER_VEHICLE_TYPES = ['Electric 2-Wheeler (EV)', 'Motorcycle (Petrol)', 'Scooter'];
+const RIDER_CHANGE_DOCS = { licenseDocImage: ['licenseDoc', 'doc_dl_', 'licenseDocId', 'licenseDocUrl'], rcDocImage: ['rcDoc', 'doc_rc_', 'rcDocId', 'rcDocUrl'] };
+
+/** Checks the requested rider details. Returns { fields } with clean values, or { error }. */
+async function cleanRiderProfileChange(body, rider) {
+  const fields = {};
+  const text = v => (typeof v === 'string' ? v.trim() : '');
+
+  if (body.phone !== undefined) {
+    const phone = normalizeIndianMobile(body.phone);
+    if (!phone) return { error: 'Enter a valid 10-digit Indian mobile number.' };
+    if (normalizeIndianMobile(rider.phone) !== phone) {
+      const other = await findAccountByPhone(phone, 'rider');
+      if (other && other.id !== rider.id) return { error: 'Another rider account already uses this mobile number.' };
+      fields.phone = phone;
+    }
+  }
+  if (body.vehicleType !== undefined) {
+    if (!RIDER_VEHICLE_TYPES.includes(body.vehicleType)) return { error: `Vehicle type must be one of: ${RIDER_VEHICLE_TYPES.join(', ')}.` };
+    if (body.vehicleType !== rider.vehicleType) fields.vehicleType = body.vehicleType;
+  }
+  if (body.vehicleNumber !== undefined) {
+    const v = text(body.vehicleNumber).toUpperCase().replace(/\s+/g, ' ');
+    if (!/^[A-Z0-9][A-Z0-9 -]{5,14}$/.test(v)) return { error: 'Enter the vehicle number as on the RC, for example KA-01-EV-4521.' };
+    if (v !== rider.vehicleNumber) fields.vehicleNumber = v;
+  }
+  if (body.licenseNumber !== undefined) {
+    const v = text(body.licenseNumber).toUpperCase().replace(/\s+/g, '');
+    if (!/^[A-Z0-9-]{8,20}$/.test(v)) return { error: 'Enter the driving licence number as printed on the licence.' };
+    if (v !== rider.licenseNumber) fields.licenseNumber = v;
+  }
+  if (body.upiId !== undefined) {
+    const v = text(body.upiId).toLowerCase();
+    if (!/^[a-z0-9._-]{2,256}@[a-z]{2,64}$/.test(v)) return { error: 'Enter a valid UPI ID, for example name@okaxis.' };
+    if (v !== rider.upiId) fields.upiId = v;
+  }
+  for (const field of Object.keys(RIDER_CHANGE_DOCS)) {
+    const value = body[field];
+    if (value === undefined || value === null || value === '') continue;
+    if (!isValidDocumentDataUri(value)) return { error: 'Documents must be a photo (JPG/PNG/WebP) or PDF.' };
+    fields[field] = value;
+  }
+  return { fields };
+}
+
+app.post('/api/rider/profile-change', authenticate, requireRole('rider'), async (req, res) => {
+  try {
+    const rider = req.user;
+    if (rider.pendingProfileChange) {
+      return res.status(409).json({ error: 'You already have a change waiting for approval. Cancel it first to send a new one.' });
+    }
+    const { fields, error } = await cleanRiderProfileChange(req.body || {}, rider);
+    if (error) return res.status(400).json({ error });
+    if (Object.keys(fields).length === 0) return res.status(400).json({ error: 'Nothing changed.' });
+
+    // New document photos are stored as documents now and only linked to the account on approval.
+    const changes = {};
+    const newDocs = {};
+    for (const [key, value] of Object.entries(fields)) {
+      const doc = RIDER_CHANGE_DOCS[key];
+      if (!doc) { changes[key] = value; continue; }
+      const [docType, prefix] = doc;
+      const docId = `${prefix}${uuidv4().slice(0, 8)}`;
+      await createUserDocument({
+        id: docId, userId: rider.id, docType, data: value,
+        fileSize: Math.round(value.length * 0.75), createdAt: new Date().toISOString()
+      });
+      newDocs[docType] = { id: docId, url: `/api/admin/users/${rider.id}/documents/${docId}` };
+    }
+
+    const pendingProfileChange = {
+      id: `chg_${uuidv4().slice(0, 8)}`,
+      changes,
+      documents: newDocs,
+      // What the rider had before, so Operations can compare.
+      previous: Object.fromEntries(Object.keys(changes).map(k => [k, rider[k] ?? ''])),
+      requestedAt: new Date().toISOString()
+    };
+    const updated = await updateUser(rider.id, { pendingProfileChange });
+    if (!updated) return res.status(404).json({ error: 'Rider not found' });
+    res.status(201).json({ success: true, pendingProfileChange });
+  } catch (err) {
+    console.error('[Rider profile change]', err?.message || err);
+    res.status(500).json({ error: 'Could not send your change. Please try again.' });
+  }
+});
+
+app.delete('/api/rider/profile-change', authenticate, requireRole('rider'), async (req, res) => {
+  if (!req.user.pendingProfileChange) return res.status(404).json({ error: 'There is no change waiting for approval.' });
+  await updateUser(req.user.id, { pendingProfileChange: null });
+  res.json({ success: true });
 });
 
 app.patch('/api/rider/status', authenticate, requireRole('rider'), requireApproved, async (req, res) => {
@@ -2962,6 +3064,50 @@ app.patch('/api/admin/riders/:id/approval', authenticate, requireAdmin, async (r
 
   const updated = await updateUser(req.params.id, { approvalStatus });
   if (!updated) return res.status(404).json({ error: 'Rider not found' });
+  const { password: _, ...safeRider } = updated;
+  res.json(safeRider);
+});
+
+// Approve or reject a rider's requested profile change. Approving copies the new details (and any
+// new licence / RC photo) onto the account; either way the rider sees the outcome in the app.
+app.patch('/api/admin/riders/:id/profile-change', authenticate, requireAdmin, async (req, res) => {
+  const { decision, changeId } = req.body || {};
+  const note = typeof req.body?.note === 'string' ? req.body.note.trim().slice(0, 300) : '';
+  if (!['approve', 'reject'].includes(decision)) return res.status(400).json({ error: "decision must be 'approve' or 'reject'" });
+  if (decision === 'reject' && !note) return res.status(400).json({ error: 'Give a reason so the rider knows why the change was rejected.' });
+
+  const rider = await findUser({ id: req.params.id, role: 'rider' });
+  if (!rider) return res.status(404).json({ error: 'Rider not found' });
+  const pending = rider.pendingProfileChange;
+  if (!pending) return res.status(409).json({ error: 'This rider has no change waiting for approval.' });
+  if (changeId && pending.id !== changeId) return res.status(409).json({ error: 'The rider changed their request. Refresh and check it again.' });
+
+  const updates = { pendingProfileChange: null };
+  if (decision === 'approve') {
+    // Check again: the phone number may have been taken since the rider asked.
+    if (pending.changes?.phone) {
+      const other = await findAccountByPhone(pending.changes.phone, 'rider');
+      if (other && other.id !== rider.id) return res.status(409).json({ error: 'Another rider now uses this mobile number. Reject the change and ask the rider to contact support.' });
+    }
+    Object.assign(updates, pending.changes || {});
+    for (const [, [docType, , idField, urlField]] of Object.entries(RIDER_CHANGE_DOCS)) {
+      const doc = pending.documents?.[docType];
+      if (doc) { updates[idField] = doc.id; updates[urlField] = doc.url; }
+    }
+  }
+  updates.lastProfileChange = {
+    id: pending.id,
+    status: decision === 'approve' ? 'approved' : 'rejected',
+    fields: [...Object.keys(pending.changes || {}), ...Object.keys(pending.documents || {})],
+    note,
+    decidedAt: new Date().toISOString()
+  };
+
+  const updated = await updateUser(rider.id, updates);
+  pushToUsers([rider.id], decision === 'approve'
+    ? { title: 'Profile change approved', body: 'Your new details are now on your BrisketBox rider account.', url: '/rider', tag: `profile-${pending.id}` }
+    : { title: 'Profile change not approved', body: `Your profile change was rejected: ${note}`, url: '/rider', tag: `profile-${pending.id}` });
+
   const { password: _, ...safeRider } = updated;
   res.json(safeRider);
 });

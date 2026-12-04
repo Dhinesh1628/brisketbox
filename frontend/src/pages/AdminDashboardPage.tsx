@@ -277,6 +277,27 @@ export const AdminDashboardPage: React.FC = () => {
     }
   };
 
+  // A rider asked to change phone / vehicle / licence / UPI: nothing changes until approved here.
+  const [profileRejectNote, setProfileRejectNote] = useState<Record<string, string>>({});
+  const [profileDecisionBusy, setProfileDecisionBusy] = useState<string | null>(null);
+  const handleProfileChangeDecision = async (rider: User, decision: 'approve' | 'reject') => {
+    const pending = rider.pendingProfileChange;
+    if (!pending) return;
+    const note = (profileRejectNote[rider.id] || '').trim();
+    if (decision === 'reject' && !note) { showNotification('Write a reason first, so the rider knows what to fix.'); return; }
+    setProfileDecisionBusy(rider.id);
+    try {
+      const updated = await api.decideRiderProfileChange(rider.id, decision, pending.id, note);
+      setAdminRiders(prev => prev.map(r => r.id === rider.id ? { ...r, ...updated } : r));
+      setProfileRejectNote(prev => ({ ...prev, [rider.id]: '' }));
+      showNotification(decision === 'approve' ? `${rider.name}'s new details are now active.` : `Change rejected. ${rider.name} will see your reason.`);
+    } catch (err: any) {
+      showNotification(err.message || 'Could not save the decision');
+    } finally {
+      setProfileDecisionBusy(null);
+    }
+  };
+
   // A shop or rider only gets orders from its own city.
   const handleStaffCity = async (userId: string, city: string) => {
     try {
@@ -2100,6 +2121,14 @@ export const AdminDashboardPage: React.FC = () => {
                 <span className="font-bold text-[var(--ac-green-text)]">
                   {adminRiders.filter(r => r.approvalStatus === 'approved').length} Approved Riders
                 </span>
+                {adminRiders.some(r => r.pendingProfileChange) && (
+                  <>
+                    <span className="text-[var(--ac-border-strong)]">•</span>
+                    <span className="font-bold text-[var(--ac-amber-text)]">
+                      {adminRiders.filter(r => r.pendingProfileChange).length} Profile change{adminRiders.filter(r => r.pendingProfileChange).length === 1 ? '' : 's'} to check
+                    </span>
+                  </>
+                )}
               </div>
             </div>
 
@@ -2128,8 +2157,12 @@ export const AdminDashboardPage: React.FC = () => {
                       const isApproved = r.approvalStatus === 'approved';
                       const isSuspended = r.approvalStatus === 'suspended';
 
+                      const change = r.pendingProfileChange;
+                      const CHANGE_LABELS: Record<string, string> = { phone: 'Mobile', vehicleType: 'Vehicle type', vehicleNumber: 'Vehicle number', licenseNumber: 'Licence number', upiId: 'UPI ID', licenseDoc: 'Licence photo', rcDoc: 'RC photo' };
+
                       return (
-                        <tr key={r.id} className="hover:bg-[var(--ac-raised)]/60 transition">
+                        <React.Fragment key={r.id}>
+                        <tr className="hover:bg-[var(--ac-raised)]/60 transition">
                           <td className="py-3 px-4">
                             <div className="font-bold text-[var(--ac-text-strong)] flex items-center gap-1.5">
                               <span>{r.name}</span>
@@ -2220,6 +2253,58 @@ export const AdminDashboardPage: React.FC = () => {
                             </div>
                           </td>
                         </tr>
+                        {change && (
+                          <tr className="bg-amber-500/5">
+                            <td colSpan={6} className="py-3 px-4">
+                              <div className="flex flex-col lg:flex-row lg:items-center gap-3">
+                                <div className="flex-1 min-w-0 space-y-1">
+                                  <div className="font-bold text-[var(--ac-amber-text)]">
+                                    Profile change requested · {new Date(change.requestedAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                                  </div>
+                                  <div className="flex flex-wrap gap-x-4 gap-y-1 text-[var(--ac-text)]">
+                                    {Object.entries(change.changes || {}).map(([k, v]) => (
+                                      <span key={k}>
+                                        <span className="text-[var(--ac-muted)]">{CHANGE_LABELS[k] || k}:</span>{' '}
+                                        <span className="line-through text-[var(--ac-muted)] font-mono">{change.previous?.[k] || 'none'}</span>{' → '}
+                                        <strong className="font-mono text-[var(--ac-text-strong)]">{v}</strong>
+                                      </span>
+                                    ))}
+                                    {Object.keys(change.documents || {}).map(k => (
+                                      <button key={k} onClick={() => setDocsFor({ id: r.id, name: r.name })} className="underline font-bold text-[var(--ac-text-strong)] cursor-pointer">
+                                        New {CHANGE_LABELS[k] || k} (open Documents)
+                                      </button>
+                                    ))}
+                                  </div>
+                                  {change.changes?.upiId && <div className="text-[10px] text-[var(--ac-amber-text)] font-semibold">The UPI ID decides where this rider's pay goes. Confirm with the rider by phone before approving.</div>}
+                                </div>
+                                <div className="flex items-center gap-1.5 shrink-0">
+                                  <input
+                                    value={profileRejectNote[r.id] || ''}
+                                    onChange={e => setProfileRejectNote(prev => ({ ...prev, [r.id]: e.target.value }))}
+                                    placeholder="Reason (needed to reject)"
+                                    aria-label="Reason for rejecting the change"
+                                    className="w-48 px-2 py-1 rounded border border-[var(--ac-border-strong)] bg-[var(--ac-surface)] text-[var(--ac-text-strong)] text-xs"
+                                  />
+                                  <button
+                                    disabled={profileDecisionBusy === r.id}
+                                    onClick={() => handleProfileChangeDecision(r, 'reject')}
+                                    className="px-2.5 py-1 bg-transparent hover:bg-rose-500/10 text-[var(--ac-red-text)] border border-[var(--ac-red-border)] rounded font-bold text-xs cursor-pointer transition disabled:opacity-50"
+                                  >
+                                    Reject change
+                                  </button>
+                                  <button
+                                    disabled={profileDecisionBusy === r.id}
+                                    onClick={() => handleProfileChangeDecision(r, 'approve')}
+                                    className="px-2.5 py-1 bg-transparent hover:bg-emerald-500/10 text-[var(--ac-green-text)] border border-[var(--ac-green-border)] rounded font-bold text-xs cursor-pointer transition disabled:opacity-50"
+                                  >
+                                    Approve change
+                                  </button>
+                                </div>
+                              </div>
+                            </td>
+                          </tr>
+                        )}
+                        </React.Fragment>
                       );
                     })
                   )}
