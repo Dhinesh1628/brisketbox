@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { 
   Bike, 
   MapPin, 
@@ -51,6 +51,7 @@ import { REGION_CONFIG } from '../config/region';
 import { RiderDeliveryMap } from '../components/RiderDeliveryMap';
 import EnableNotificationsButton from '../components/EnableNotificationsButton';
 import OtpLoginForm from '../components/OtpLoginForm';
+import { RiderScooter, RiderSplash, RiderLoading } from '../components/RiderArt';
 import { useOrderEvents } from '../hooks/useOrderEvents';
 import { compressImageTo500KB } from '../utils/imageCompressor';
 import { SUPPORT_EMAIL, RIDER_PAY_PER_DELIVERY } from '../config/support';
@@ -130,6 +131,13 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
   const [currentScreen, setCurrentScreen] = useState<'home' | 'orders' | 'current' | 'earnings' | 'profile'>('home');
   const [ordersTab, setOrdersTab] = useState<'active' | 'completed'>('active');
   const [focusOrderId, setFocusOrderId] = useState<string | null>(null);
+  const [showSplash, setShowSplash] = useState(() => {
+    try { return !sessionStorage.getItem('bb_rider_splash_seen'); } catch { return false; }
+  });
+  const finishSplash = useCallback(() => {
+    try { sessionStorage.setItem('bb_rider_splash_seen', '1'); } catch {}
+    setShowSplash(false);
+  }, []);
   const [profilePage, setProfilePage] = useState<null | 'personal' | 'documents' | 'vehicle' | 'bank' | 'settings' | 'help'>(null);
   const [earningsToday, setEarningsToday] = useState<number>(user?.earningsToday || 0);
   const [isOnline, setIsOnline] = useState(true);
@@ -884,54 +892,64 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
   // =========================================================================
   // VIEW 1: AUTHENTICATION & ONBOARDING GATE (When not logged in as Rider/Admin)
   // =========================================================================
+  // Opening animation: once per app open (per browser tab session).
+  const splashEl = showSplash ? <RiderSplash onDone={finishSplash} /> : null;
+
   if (!user || (user.role !== 'rider' && user.role !== 'admin')) {
     return (
-      <div className="min-h-screen w-full overflow-x-hidden bg-[#f4f6f8] text-slate-900 flex flex-col font-sans selection:bg-orange-200">
-        <header className="bg-white border-b border-slate-200/90 text-slate-900 shadow-xs px-4 py-3">
+      <div className="min-h-screen w-full overflow-x-hidden bg-[#f6f6f7] text-slate-900 flex flex-col font-sans selection:bg-orange-200">
+        {splashEl}
+        {isSubmittingAuth && authMode === 'login' && <RiderLoading label="Signing you in…" />}
+
+        {/* Illustration header */}
+        <div className="bg-gradient-to-b from-orange-100 via-orange-50 to-orange-50 pt-4 pb-14 px-4">
           <div className="max-w-md mx-auto flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-orange-500 to-orange-600 flex items-center justify-center font-black text-white shadow-md">
-                <Bike className="w-4 h-4" />
-              </div>
-              <span className="font-black text-sm tracking-tight text-slate-900">BrisketBox Rider</span>
-            </div>
+            <span className="font-black text-base tracking-tight text-slate-900">
+              Brisket<span className="text-orange-500">Box</span> <span className="text-orange-600 font-bold text-sm">Rider</span>
+            </span>
             {onBackToStore && (
               <button
                 onClick={onBackToStore}
-                className="text-xs font-bold text-slate-500 hover:text-slate-900 flex items-center gap-1 cursor-pointer"
+                className="text-xs font-bold text-slate-600 hover:text-slate-900 flex items-center gap-1 cursor-pointer bg-white/70 px-2.5 py-1.5 rounded-full"
               >
                 <Store className="w-3.5 h-3.5 text-orange-500" />
                 <span>Store</span>
               </button>
             )}
           </div>
-        </header>
+          <RiderScooter className="w-60 max-w-[70%] h-auto mx-auto mt-5" />
+        </div>
 
-        <main className="flex-1 max-w-md w-full mx-auto px-4 py-8 space-y-6">
-          <div className="text-center space-y-1.5">
-            <h1 className="text-xl font-black text-slate-900">Delivery Partner Portal</h1>
-          </div>
+        <main className="relative flex-1 max-w-md w-full mx-auto px-4 -mt-10 pb-10 space-y-4">
+          <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-5 space-y-4">
+            <div>
+              <h1 className="text-2xl font-black text-slate-900">{authMode === 'login' ? 'Welcome back' : 'Become a BrisketBox rider'}</h1>
+              <p className="text-xs text-slate-500 mt-0.5">
+                {authMode === 'login'
+                  ? 'Sign in to start delivering today.'
+                  : `Earn ₹${RIDER_PAY_PER_DELIVERY} for every delivery in ${SERVICE_CITIES.join(', ')}.`}
+              </p>
+            </div>
 
-          
-
-          {/* Tab Switcher */}
-          <div className="flex rounded-xl bg-slate-200/80 p-1 border border-slate-300 text-xs font-bold">
-            <button
-              onClick={() => { setAuthMode('login'); setLoginError(null); }}
-              className={`flex-1 py-2 rounded-lg transition cursor-pointer ${
-                authMode === 'login' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Rider Sign In
-            </button>
-            <button
-              onClick={() => { setAuthMode('register'); setLoginError(null); }}
-              className={`flex-1 py-2 rounded-lg transition cursor-pointer ${
-                authMode === 'register' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Rider Registration
-            </button>
+            {/* Tab Switcher */}
+            <div className="flex rounded-xl bg-slate-100 p-1 text-xs font-bold">
+              <button
+                onClick={() => { setAuthMode('login'); setLoginError(null); }}
+                className={`flex-1 py-2 rounded-lg transition cursor-pointer ${
+                  authMode === 'login' ? 'bg-orange-500 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Sign in
+              </button>
+              <button
+                onClick={() => { setAuthMode('register'); setLoginError(null); }}
+                className={`flex-1 py-2 rounded-lg transition cursor-pointer ${
+                  authMode === 'register' ? 'bg-orange-500 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Register
+              </button>
+            </div>
           </div>
 
           {loginError && (
@@ -942,8 +960,8 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
           )}
 
           {regSuccess && (
-            <div className="p-3.5 rounded-xl bg-amber-950/70 border border-amber-800 text-amber-200 text-xs flex items-center gap-2">
-              <Clock className="w-4 h-4 text-amber-400 shrink-0" />
+            <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-center gap-2">
+              <Clock className="w-4 h-4 text-amber-600 shrink-0" />
               <span>{regSuccess}</span>
             </div>
           )}
@@ -985,7 +1003,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                 className="w-full py-3 bg-orange-500 hover:bg-orange-600 text-white font-bold rounded-xl transition cursor-pointer disabled:opacity-50 shadow-md flex items-center justify-center gap-2"
               >
                 {isSubmittingAuth ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Bike className="w-4 h-4" />}
-                <span>Access Rider Dashboard</span>
+                <span>Log in</span>
               </button>
               <OtpLoginForm role="rider" />
               <ForgotPasswordModal
@@ -1035,7 +1053,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                 </div>
               </div>
 
-              <EmailCodeField email={regForm.email} code={regEmailCode} onCodeChange={setRegEmailCode} />
+              <EmailCodeField tone="orange" email={regForm.email} code={regEmailCode} onCodeChange={setRegEmailCode} />
 
               <div>
                 <label className="block text-slate-700 font-bold mb-1">Set Password</label>
@@ -1203,6 +1221,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
   if (user?.role !== 'admin' && user?.approvalStatus === 'pending_approval') {
     return (
       <div className="min-h-screen w-full overflow-x-hidden bg-[#f4f6f8] text-slate-900 flex flex-col font-sans selection:bg-orange-200">
+        {splashEl}
         <header className="bg-white border-b border-slate-200/90 text-slate-900 shadow-xs px-4 py-3">
           <div className="max-w-md mx-auto flex items-center justify-between">
             <div className="flex items-center gap-2">
@@ -1704,6 +1723,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
 
   return (
     <div className="min-h-screen w-full overflow-x-hidden bg-[#f6f6f7] text-slate-900 flex flex-col font-sans selection:bg-orange-200">
+      {splashEl}
 
       {/* HOME: orange greeting header with the online switch */}
       {currentScreen === 'home' && (

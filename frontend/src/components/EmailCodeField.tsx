@@ -6,8 +6,8 @@ interface EmailCodeFieldProps {
   email: string;
   code: string;
   onCodeChange: (code: string) => void;
-  /** 'glass' for the dark customer sign-in pop-up, 'light' for the rider / butcher forms. */
-  tone?: 'light' | 'glass';
+  /** 'glass' for the dark customer sign-in pop-up, 'light' for the butcher form, 'orange' for the rider app. */
+  tone?: 'light' | 'glass' | 'orange';
 }
 
 /**
@@ -41,6 +41,7 @@ export default function EmailCodeField({ email, code, onCodeChange, tone = 'ligh
   if (!required) return null;
 
   const glass = tone === 'glass';
+  const orange = tone === 'orange';
   const send = async () => {
     const target = email.trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(target)) { setError('Enter your email address first.'); return; }
@@ -59,7 +60,7 @@ export default function EmailCodeField({ email, code, onCodeChange, tone = 'ligh
   const box = glass ? 'p-3 rounded-2xl bg-white/10 border border-white/25 text-white' : 'p-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-800';
   const inputCls = glass
     ? 'flex-1 min-w-0 px-4 py-2 rounded-full bg-white/10 border border-white/30 text-white placeholder-slate-300 text-xs tracking-[0.3em] font-mono outline-none focus:border-white'
-    : 'flex-1 min-w-0 px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 text-sm tracking-[0.3em] font-mono focus:outline-none focus:border-[#d11243]';
+    : `flex-1 min-w-0 px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 text-sm tracking-[0.3em] font-mono focus:outline-none ${orange ? 'focus:border-orange-500' : 'focus:border-[#d11243]'}`;
 
   return (
     <div className={`${box} space-y-2 text-xs`}>
@@ -76,7 +77,7 @@ export default function EmailCodeField({ email, code, onCodeChange, tone = 'ligh
             inputMode="numeric" autoComplete="one-time-code" placeholder="••••••" aria-label="Email verification code" />
         )}
         <button type="button" onClick={send} disabled={busy || resendIn > 0}
-          className={`${sentTo ? '' : 'w-full'} shrink-0 px-3 py-2 rounded-xl text-xs font-bold cursor-pointer disabled:opacity-60 ${glass ? 'bg-white text-slate-900' : 'bg-[#d11243] hover:bg-[#b80f3b] text-white'}`}>
+          className={`${sentTo ? '' : 'w-full'} shrink-0 px-3 py-2 rounded-xl text-xs font-bold cursor-pointer disabled:opacity-60 ${glass ? 'bg-white text-slate-900' : orange ? 'bg-orange-500 hover:bg-orange-600 text-white' : 'bg-[#d11243] hover:bg-[#b80f3b] text-white'}`}>
           {busy ? 'Sending…' : resendIn > 0 ? `Resend in ${resendIn}s` : sentTo ? 'Resend' : 'Send code'}
         </button>
       </div>
