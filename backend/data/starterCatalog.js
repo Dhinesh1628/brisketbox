@@ -30,9 +30,10 @@ export const placeholderImageFor = (category) => {
  */
 export const STARTER_PHOTO_IDS = new Set([
   'sc_chicken_curry_small', 'sc_chicken_curry_large', 'sc_chicken_curry_family', 'sc_chicken_curry_skin',
-  'sc_chicken_wings', 'sc_chicken_lollipop', 'sc_chicken_mince',
-  'sc_mutton_boneless', 'sc_mutton_mince', 'sc_mutton_chops',
-  'sc_fish_rohu', 'sc_fish_katla', 'sc_fish_rawas'
+  'sc_chicken_drumsticks', 'sc_chicken_wings', 'sc_chicken_lollipop', 'sc_chicken_mince', 'sc_chicken_liver',
+  'sc_mutton_boneless', 'sc_mutton_mince', 'sc_mutton_chops', 'sc_mutton_shoulder_curry', 'sc_mutton_paya', 'sc_mutton_liver',
+  'sc_fish_rohu', 'sc_fish_katla', 'sc_fish_bhetki', 'sc_fish_pabda', 'sc_fish_rawas', 'sc_fish_basa',
+  'sc_eggs_classic_6', 'sc_eggs_classic_12', 'sc_eggs_classic_30'
 ]);
 
 /** True for the plain "photo coming soon" pictures. */
