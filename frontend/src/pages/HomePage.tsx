@@ -22,7 +22,6 @@ export const HomePage: React.FC<HomePageProps> = ({
   onNavigateToProduct
 }) => {
   const [products, setProducts] = useState<Product[]>(DEFAULT_HONEST_PRODUCTS);
-  const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [cravingId, setCravingId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -36,16 +35,18 @@ export const HomePage: React.FC<HomePageProps> = ({
   }, []);
 
   const craving = CRAVINGS.find(c => c.id === cravingId);
-  const isBrowsing = !craving && selectedCategory === 'All';
-  const matches = craving
-    ? products.filter(craving.matches)
-    : products.filter(p => p.category?.toLowerCase() === selectedCategory.toLowerCase());
+  const matches = craving ? products.filter(craving.matches) : [];
 
-  // Mixed aisles use 'All', which opens the whole catalogue.
-  const seeAll = (category: string) => onNavigateToCatalog(category === 'All' || category === 'More' ? undefined : category);
+  // Shelf names to the catalogue's category names; 'All' and 'More' open the whole catalogue.
+  const openCategory = (category: string) => {
+    const names: Record<string, string> = { 'Fresh Chicken': 'Chicken', 'Tender Mutton': 'Mutton', 'Fish & Seafood': 'Seafood', 'Combo Box': 'Combos' };
+    onNavigateToCatalog(category === 'All' || category === 'More' ? undefined : names[category] || category);
+  };
 
   return (
-    <div className="space-y-6 sm:space-y-8 pb-12">
+    <div className="space-y-4 sm:space-y-6 pb-12">
+      <CategorySection onSelectCategory={openCategory} />
+
       <HeroSection
         products={products}
         onExploreCuts={() => onNavigateToCatalog()}
@@ -54,18 +55,12 @@ export const HomePage: React.FC<HomePageProps> = ({
       <CravingBar
         products={products}
         selected={cravingId}
-        onSelect={(id) => { setCravingId(id); setSelectedCategory('All'); }}
+        onSelect={setCravingId}
         onOpenProduct={onNavigateToProduct}
       />
 
-      <CategorySection
-        selectedCategory={selectedCategory}
-        onSelectCategory={(cat) => { setSelectedCategory(cat); setCravingId(null); }}
-        onViewAllSpecs={() => onNavigateToCatalog()}
-      />
-
       <section aria-label="Fresh Cuts Product Grid" data-testid="homepage-product-grid">
-        {isBrowsing ? (
+        {!craving ? (
           <div className="space-y-6">
             {groupIntoAisles(products).map(aisle => (
               <div key={aisle.category} className="space-y-2">
@@ -75,7 +70,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                   </h2>
                   <button
                     type="button"
-                    onClick={() => seeAll(aisle.category)}
+                    onClick={() => openCategory(aisle.category)}
                     className="shrink-0 text-xs font-bold text-neutral-700 dark:text-neutral-300 hover:text-neutral-950 dark:hover:text-white flex items-center gap-1 cursor-pointer min-h-[44px] min-w-[44px] px-2"
                   >
                     <span>See all {aisle.products.length}</span>
@@ -100,11 +95,11 @@ export const HomePage: React.FC<HomePageProps> = ({
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-lg font-black text-neutral-900 dark:text-white tracking-tight" aria-live="polite">
-                {craving ? `${craving.label}: ${matches.length} ${matches.length === 1 ? 'cut' : 'cuts'}` : selectedCategory}
+                {craving.label}: {matches.length} {matches.length === 1 ? 'cut' : 'cuts'}
               </h2>
               <button
                 type="button"
-                onClick={() => { setCravingId(null); setSelectedCategory('All'); }}
+                onClick={() => setCravingId(null)}
                 className="shrink-0 text-xs font-bold text-neutral-700 dark:text-neutral-300 underline cursor-pointer min-h-[44px] min-w-[44px] px-2"
               >
                 Show all aisles

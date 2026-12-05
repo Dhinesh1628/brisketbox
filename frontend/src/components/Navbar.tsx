@@ -454,7 +454,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             {/* Trust badge */}
             <div className="pt-2 border-t border-gray-100 dark:border-slate-800 flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
               <span className="flex items-center gap-1 font-semibold text-emerald-600 dark:text-emerald-400">
-                <Zap className="w-3.5 h-3.5" /> Express Chilled Delivery
+                <Zap className="w-3.5 h-3.5" /> Chilled Delivery
               </span>
               <span>Chilled fresh delivery</span>
             </div>
@@ -669,14 +669,13 @@ export const Navbar: React.FC<NavbarProps> = ({
   };
 
   return (
-    <header className="sticky top-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-gray-200 dark:border-slate-800 shadow-2xs transition-colors duration-300">
+    <header className="sticky -top-6 sm:top-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-gray-200 dark:border-slate-800 shadow-2xs transition-colors duration-300">
       
       {/* Top announcement */}
-      <div className="bg-[#fcf8f9] dark:bg-slate-950 border-b border-neutral-200 dark:border-slate-800/80 px-3 sm:px-4 py-1.5 text-xs text-gray-700 dark:text-gray-300 overflow-hidden">
-        <div className="max-w-7xl mx-auto flex items-center justify-between gap-2">
+      <div className="bg-[#fcf8f9] dark:bg-slate-950 border-b border-neutral-200 dark:border-slate-800/80 px-3 sm:px-4 h-6 sm:h-8 flex flex-col justify-center text-xs text-gray-700 dark:text-gray-300 overflow-hidden">
+        <div className="max-w-7xl w-full mx-auto flex items-center justify-center sm:justify-between gap-2">
           <div className="flex items-center gap-1.5 min-w-0 truncate">
-            <span className="font-bold text-neutral-900 dark:text-neutral-100 shrink-0 text-xs">Fresh delivery:</span>
-            <span className="truncate text-gray-800 dark:text-gray-200 font-medium">Daily fresh cuts delivered cold to your door</span>
+            <span className="truncate text-gray-800 dark:text-gray-200 font-medium">Cut to order, delivered chilled to your door</span>
           </div>
 
           {((import.meta.env.VITE_SUPPORT_PHONE || import.meta.env.SUPPORT_PHONE || '').trim()) && (
@@ -698,7 +697,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
       {/* Main Navbar */}
       <div className="max-w-7xl mx-auto px-3 sm:px-4 lg:px-6">
-        <div className="flex items-center justify-between h-14 sm:h-16 gap-1.5 sm:gap-2.5 lg:gap-3">
+        <div className="flex items-center justify-between h-13 sm:h-16 gap-1.5 sm:gap-2.5 lg:gap-3">
           
           {/* Brand Logo & Location */}
           <div className="flex items-center gap-1.5 sm:gap-2.5 lg:gap-3 shrink-0">
@@ -709,12 +708,12 @@ export const Navbar: React.FC<NavbarProps> = ({
               <img 
                 src="/images/logo.webp" 
                 alt="BrisketBox - Freshness, Sealed with Flavour" 
-                className="h-7.5 sm:h-9 lg:h-10 w-auto max-w-[130px] sm:max-w-[170px] lg:max-w-[200px] object-contain hover:opacity-95 transition dark:hidden" 
+                className="h-9 lg:h-10 w-auto max-w-[170px] sm:max-w-[170px] lg:max-w-[200px] object-contain hover:opacity-95 transition dark:hidden" 
               />
               <img 
                 src="/images/logo-dark.webp" 
                 alt="BrisketBox - Freshness, Sealed with Flavour" 
-                className="h-7.5 sm:h-9 lg:h-10 w-auto max-w-[130px] sm:max-w-[170px] lg:max-w-[200px] object-contain hover:opacity-95 transition hidden dark:block" 
+                className="h-9 lg:h-10 w-auto max-w-[170px] sm:max-w-[170px] lg:max-w-[200px] object-contain hover:opacity-95 transition hidden dark:block" 
               />
             </div>
 
@@ -729,18 +728,12 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <MapPin className="w-2.5 sm:w-3.5 h-2.5 sm:h-3.5" />
               </div>
               <div className="leading-tight overflow-hidden min-w-0 flex-1">
-                <div className="flex items-center gap-0.5 sm:gap-1 min-w-0">
-                  <span className="font-extrabold text-gray-900 dark:text-white group-hover:text-black dark:group-hover:text-white transition-colors truncate text-xs">Delivering to {getLocationHeading()}</span>
-                  <ChevronDown className="w-3 h-3 text-gray-400 group-hover:text-black dark:group-hover:text-white transition-transform group-hover:translate-y-0.5 shrink-0" />
-                </div>
-                <div className="hidden md:flex items-center gap-1 mt-0.5">
-                  <span className="text-gray-500 dark:text-gray-400 font-medium truncate max-w-[70px] md:max-w-[85px] lg:max-w-[110px] xl:max-w-[140px] text-xs">
-                    {getLocationSubtitle()}
-                  </span>
-                  <span className="w-1 h-1 rounded-full bg-emerald-500 shrink-0 hidden xl:inline-block" />
-                  <span className="text-xs text-emerald-700 dark:text-emerald-400 font-bold whitespace-nowrap shrink-0 hidden xl:inline-block">Express Dispatch</span>
-                </div>
+                <span className="block text-xs text-gray-600 dark:text-gray-300">Delivering to</span>
+                <span className="block text-xs font-extrabold text-gray-900 dark:text-white truncate">
+                  {currentAddress || selectedCity ? getLocationHeading() : 'Select location'}
+                </span>
               </div>
+              <ChevronDown className="w-3.5 h-3.5 text-gray-500 shrink-0" />
             </button>
           </div>
 
@@ -944,7 +937,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             {/* Dark / Light Theme Toggle: ALWAYS VISIBLE ON NAVBAR */}
             <button
               onClick={toggleTheme}
-              className="min-h-[44px] min-w-[44px] rounded-xl border border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-gray-700 dark:text-neutral-200 hover:border-neutral-400 dark:hover:border-neutral-500 transition-all duration-300 cursor-pointer flex items-center justify-center shrink-0 active:scale-95"
+              className="min-h-[44px] min-w-[44px] rounded-xl border border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-gray-700 dark:text-neutral-200 hover:border-neutral-400 dark:hover:border-neutral-500 transition-all duration-300 cursor-pointer hidden sm:flex items-center justify-center shrink-0 active:scale-95"
               title={theme === 'dark' ? 'Switch to Light Theme' : 'Switch to Dark Theme'}
               aria-label="Toggle theme"
             >
@@ -1165,34 +1158,30 @@ export const Navbar: React.FC<NavbarProps> = ({
       </div>
 
       {/* Mobile Dedicated Location Bar (screens < sm) */}
-      <div className="sm:hidden px-3 py-1.5 bg-gray-50/90 dark:bg-slate-900/90 border-b border-gray-100 dark:border-slate-800/80 flex items-center justify-between text-xs">
+      <div className="sm:hidden px-3 bg-gray-50/90 dark:bg-slate-900/90 border-b border-gray-100 dark:border-slate-800/80">
         <button
           onClick={onOpenLocationModal}
-          className="flex items-center gap-1.5 text-left min-w-0 flex-1 min-h-[44px] cursor-pointer py-0.5 active:opacity-75 transition-opacity"
+          className="w-full flex items-center gap-2 text-left min-h-[44px] cursor-pointer active:opacity-75 transition-opacity"
           type="button"
-          title="Click to detect or change delivery address"
         >
-          <div className="w-5 h-5 rounded-md bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 flex items-center justify-center shrink-0">
-            <MapPin className="w-3 h-3" />
-          </div>
-          <div className="flex items-center gap-1 min-w-0 overflow-hidden">
-            <span className="font-extrabold text-gray-900 dark:text-white text-xs truncate">
-              Delivering to {getLocationHeading()}
+          <MapPin className="w-4 h-4 text-neutral-700 dark:text-neutral-300 shrink-0" />
+          <span className="min-w-0 flex-1 leading-tight">
+            <span className="block text-xs text-gray-600 dark:text-gray-300">Delivering to</span>
+            <span className="block text-xs font-extrabold text-gray-900 dark:text-white truncate">
+              {currentAddress || selectedCity
+                ? Array.from(new Set([getLocationHeading(), getLocationSubtitle()])).join(' · ')
+                : 'Select your location'}
             </span>
-            <span className="text-gray-600 dark:text-gray-300 text-xs truncate max-w-[110px]">
-              {getLocationSubtitle()}
-            </span>
-            <ChevronDown className="w-3 h-3 text-gray-400 shrink-0" />
-          </div>
+          </span>
+          <span className="shrink-0 flex items-center gap-0.5 text-xs font-bold text-emerald-700 dark:text-emerald-400">
+            {currentAddress || selectedCity ? 'Change' : 'Select'}
+            <ChevronDown className="w-3.5 h-3.5" />
+          </span>
         </button>
-        <div className="flex items-center gap-1 shrink-0 pl-2 text-xs font-bold text-emerald-700 dark:text-emerald-400">
-          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-          <span>Express Chilled</span>
-        </div>
       </div>
 
       {/* Mobile Inline Search Bar (visible only on < sm screens) */}
-      <div ref={mobileSearchRef} className="sm:hidden px-3 pb-2 pt-0.5 relative w-full">
+      <div ref={mobileSearchRef} className="sm:hidden px-3 py-1.5 relative w-full">
         <div className="relative w-full">
           <Search className={`w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none transition-colors ${
             isSearchFocused ? 'text-neutral-900 dark:text-white' : 'text-gray-400'

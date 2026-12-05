@@ -178,12 +178,13 @@ test.describe('UX Polish & 3-Colour System Integrity', () => {
       await page.waitForTimeout(300);
     }
 
-    // Open cart drawer
-    const cartIcon = page.locator('button[aria-label="View Shopping Cart"]').first();
-    await cartIcon.click();
-    await page.waitForTimeout(400);
-
+    // Adding an item opens the cart drawer by itself; open it from the header otherwise
     const drawer = page.locator('div[role="dialog"][aria-label="Shopping Cart"]').first();
+    if (!(await drawer.isVisible())) {
+      await page.locator('button[aria-label="View Shopping Cart"]').first().click();
+      await page.waitForTimeout(400);
+    }
+
     await expect(drawer).toBeVisible();
 
     // Verify that no element inside the cart drawer extends past 390px viewport

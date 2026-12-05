@@ -129,10 +129,11 @@ export const WhatsAppButton: React.FC<WhatsAppButtonProps> = ({
           <button
             onClick={() => setIsMenuOpen(!isMenuOpen)}
             data-testid="chat-support-button"
-            className="group min-h-[44px] flex items-center gap-2 bg-white dark:bg-neutral-900 hover:bg-neutral-50 dark:hover:bg-neutral-800 text-neutral-800 dark:text-neutral-200 border border-neutral-300 dark:border-neutral-700 px-4 py-2.5 rounded-full shadow-md hover:shadow-lg transition-all cursor-pointer"
+            aria-label="Chat & Support"
+            className="group min-h-[48px] min-w-[48px] justify-center flex items-center gap-2 bg-white dark:bg-neutral-900 hover:bg-neutral-50 dark:hover:bg-neutral-800 text-neutral-800 dark:text-neutral-200 border border-neutral-300 dark:border-neutral-700 sm:px-4 sm:py-2.5 rounded-full shadow-md hover:shadow-lg transition-all cursor-pointer"
           >
             <MessageCircle className="w-4 h-4 text-neutral-700 dark:text-neutral-300" />
-            <span className="font-semibold text-xs tracking-wide">
+            <span className="hidden sm:inline font-semibold text-xs tracking-wide">
               Chat & Support
             </span>
           </button>

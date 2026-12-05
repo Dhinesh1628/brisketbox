@@ -1,16 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { 
-  ArrowRight, 
-  Check, 
-  ChevronLeft, 
-  ChevronRight, 
-  ShieldCheck, 
-  Flame, 
-  Snowflake, 
-  Clock,
-  Compass,
-  ThermometerSnowflake 
-} from 'lucide-react';
+import { ArrowRight, Check, ChevronLeft, ChevronRight, ShieldCheck, Clock, ThermometerSnowflake } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useSound } from '../context/SoundContext';
 import type { Product } from '../types';
@@ -23,13 +12,9 @@ interface HeroSectionProps {
 
 interface BannerSlide {
   id: string;
-  badge: string;
-  categoryName: string;
   shortCategory: string;
-  title: string;
   shortTitle: string;
-  subtitle: string;
-  description: string;
+  line: string;
   price: number;
   mrp: number;
   unit: string;
@@ -37,20 +22,15 @@ interface BannerSlide {
   cookedImage: string;
   cookedTitle: string;
   cutTag: string;
-  accentHex: string;
   productData: Product;
 }
 
 const HERO_SLIDES: BannerSlide[] = [
   {
     id: 'prod_1',
-    badge: 'Coastal Catch • Fresh Cut',
-    categoryName: 'Coastal Sea Fish',
+    line: 'Thick centre-cut steaks, cleaned and descaled.',
     shortCategory: 'Sea Fish',
-    title: 'Surmai (Seer Fish) Prime Steaks',
     shortTitle: 'Surmai Seer Steaks',
-    subtitle: 'Center-Cut Round Steaks • Cleaned & Descaled',
-    description: 'Firm, pearlescent flaky steaks trimmed with zero off-flavors, chilled for instant pan searing.',
     price: 649,
     mrp: 699,
     unit: '500g',
@@ -58,7 +38,6 @@ const HERO_SLIDES: BannerSlide[] = [
     cookedImage: '/images/products/cooked_surmai_tawa_fry.webp',
     cookedTitle: 'Crispy Coastal Tawa Fry',
     cutTag: 'Center Cut Steaks',
-    accentHex: '#0284c7',
     productData: {
       id: 'prod_1',
       name: 'Surmai (Seer Fish) Steaks',
@@ -75,13 +54,9 @@ const HERO_SLIDES: BannerSlide[] = [
   },
   {
     id: 'prod_4',
-    badge: 'Fresh Batch • Tender Cut',
-    categoryName: 'Mutton Cuts',
+    line: 'Bone-in rib and shoulder pieces for curry or biryani.',
     shortCategory: 'Prime Mutton',
-    title: 'Rich Mutton Biryani & Curry Cut',
     shortTitle: 'Mutton Curry Cut',
-    subtitle: 'Balanced Ribs & Tender Shoulder',
-    description: 'Freshly cut tender bone-in pieces, meticulously trimmed of excess tallow and slow-chilled. Crafted for aromatic dum biryanis and velvety rogan josh.',
     price: 549,
     mrp: 599,
     unit: '500g',
@@ -89,7 +64,6 @@ const HERO_SLIDES: BannerSlide[] = [
     cookedImage: '/images/products/cooked_mutton_rogan_josh.webp',
     cookedTitle: 'Velvety Rogan Josh',
     cutTag: 'Bone-in Curry Cut',
-    accentHex: '#d11243',
     productData: {
       id: 'prod_4',
       name: 'Mutton Rogan Josh',
@@ -106,13 +80,9 @@ const HERO_SLIDES: BannerSlide[] = [
   },
   {
     id: 'prod_6',
-    badge: 'Country Poultry • Tender Cut',
-    categoryName: 'Country Poultry',
+    line: 'Lean country chicken in curry pieces.',
     shortCategory: 'Country Poultry',
-    title: 'Nati Koli (Country Chicken) Cut',
     shortTitle: 'Nati Koli Chicken',
-    subtitle: 'Dense & Lean Muscle Texture',
-    description: 'Country chicken with natural flavor. Expertly portioned for slow-cooked traditional pepper gravies.',
     price: 389,
     mrp: 429,
     unit: '500g',
@@ -120,7 +90,6 @@ const HERO_SLIDES: BannerSlide[] = [
     cookedImage: '/images/products/cooked_nati_koli.webp',
     cookedTitle: 'Spiced Pepper Roast',
     cutTag: 'Traditional Curry Cut',
-    accentHex: '#d97706',
     productData: {
       id: 'prod_6',
       name: 'Country Chicken Curry Cut',
@@ -137,13 +106,9 @@ const HERO_SLIDES: BannerSlide[] = [
   },
   {
     id: 'prod_3',
-    badge: 'Ready to Cook • Tail-On Cleaned',
-    categoryName: 'Crustaceans',
+    line: 'Tail-on, deveined and ready to cook.',
     shortCategory: 'Sea Prawns',
-    title: 'Jumbo Sea Prawns (Tail-On)',
     shortTitle: 'Jumbo Sea Prawns',
-    subtitle: 'De-veined Cleaned Catch • Ready to Cook',
-    description: 'Plump prawns carefully deveined with the tail preserved for maximum caramelization. Pristine snap and sweet ocean finish for garlic butter sautés.',
     price: 599,
     mrp: 679,
     unit: '350g',
@@ -151,7 +116,6 @@ const HERO_SLIDES: BannerSlide[] = [
     cookedImage: '/images/products/cooked_tiger_prawns.webp',
     cookedTitle: 'Garlic Butter Prawns',
     cutTag: 'Tail-on Deveined',
-    accentHex: '#0d9488',
     productData: {
       id: 'prod_3',
       name: 'Jumbo Prawns',
@@ -180,7 +144,9 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
       if (!live) return [];
       const price = Number(live.price) || 0;
       const mrp = Number(live.mrp) > price ? Number(live.mrp) : price;
-      return [{ ...s, price, mrp, productData: live, inStock: (live.stock ?? 0) > 0 }];
+      // Pack size comes from the live product too: the fixed copy said 500g for 450g and 550g packs.
+      const unit = live.netWeight || live.unit || s.unit;
+      return [{ ...s, price, mrp, unit, productData: live, inStock: (live.stock ?? 0) > 0 }];
     });
     return merged;
   }, [products]);
@@ -281,328 +247,147 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
     setTimeout(() => setAddedCutId(null), 1800);
   };
 
-  const isTouchDevice = typeof window !== 'undefined' && ('ontouchstart' in window || navigator.maxTouchPoints > 0);
-
   // No banner products in the live catalogue (or still loading): show nothing rather than made-up prices.
   if (!currentSlide) return null;
 
+  const discount = currentSlide.mrp > currentSlide.price
+    ? Math.round(((currentSlide.mrp - currentSlide.price) / currentSlide.mrp) * 100)
+    : 0;
+  const added = addedCutId === currentSlide.id;
+
   return (
-    <div className="space-y-3.5">
-      {/* Unified Cinematic Showcase Console */}
+    <div className="space-y-3">
+      {/* Featured cut: the photo comes first, with nothing floating on top of it */}
       <section
         aria-label="Meat & Seafood Showcase"
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
-        className="relative w-full rounded-2xl md:rounded-3xl overflow-hidden bg-[#0c0d10] text-white border border-neutral-800 shadow-xl transition-all duration-300"
+        className="w-full rounded-2xl md:rounded-3xl overflow-hidden bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 shadow-2xs"
       >
-        {/* Dynamic Theatrical Ambient Glow */}
-        <div 
-          className="absolute -top-24 -left-24 w-80 h-80 rounded-full blur-[130px] pointer-events-none transition-all duration-1000 opacity-60"
-          style={{ backgroundColor: currentSlide.accentHex }}
-        />
-        <div 
-          className="absolute -bottom-20 -right-20 w-80 h-80 rounded-full blur-[140px] pointer-events-none transition-all duration-1000 opacity-40"
-          style={{ backgroundColor: currentSlide.accentHex }}
-        />
+        <div className="grid grid-cols-1 md:grid-cols-2 md:items-center">
+          <div className="relative aspect-16/10 md:aspect-4/3 overflow-hidden bg-neutral-100 dark:bg-neutral-800">
+            <img
+              key={`${currentSlide.id}-${viewCooked}`}
+              src={viewCooked ? currentSlide.cookedImage : currentSlide.rawImage}
+              alt={viewCooked ? currentSlide.cookedTitle : currentSlide.shortTitle}
+              width={640}
+              height={480}
+              className="w-full h-full object-cover"
+              fetchPriority="high"
+            />
+          </div>
 
-        {/* Subtle Slate Background Texture */}
-        <div className="absolute inset-0 z-0 bg-[radial-gradient(#ffffff0a_1px,transparent_1px)] [background-size:20px_20px] opacity-30 pointer-events-none" />
-
-        {/* Main Content Stage Grid */}
-        <div className="relative z-10 grid grid-cols-1 md:grid-cols-12 items-center gap-6 px-4 sm:px-14 lg:px-16 py-6 sm:py-8 lg:py-9">
-          
-          {/* Left Column: Freshness Telemetry, Headline & Action */}
-          <div className="md:col-span-7 space-y-3 sm:space-y-4">
-            
-            {/* Freshness Telemetry Chips (Rule 9: Neutral style) */}
-            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 text-neutral-200 border border-white/15 text-xs font-semibold">
-                <span>{currentSlide.badge}</span>
-              </div>
-
-              <div className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white/10 text-neutral-200 border border-white/15 text-xs font-semibold">
-                <ThermometerSnowflake className="w-3.5 h-3.5 text-neutral-300" />
-                <span>Cold Chain</span>
-              </div>
-
-              <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/10 text-neutral-200 border border-white/15 text-xs font-semibold">
-                <Clock className="w-3.5 h-3.5 text-neutral-300" />
-                <span>Daily Cut Dispatch</span>
-              </div>
-            </div>
-
-            {/* Headline and Taxonomy */}
-            <div className="space-y-1">
-              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-neutral-400">
-                <Compass className="w-3.5 h-3.5 text-neutral-400" />
-                <span className="text-white">{currentSlide.categoryName}</span>
-              </div>
-
-              <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black text-white tracking-tight leading-tight">
-                {currentSlide.title}
+          <div className="p-3 md:p-8 space-y-3">
+            <div>
+              <h1 className="text-xl md:text-3xl font-black text-neutral-900 dark:text-white tracking-tight leading-tight">
+                {currentSlide.shortTitle}
               </h1>
-
-              <p className="text-xs sm:text-sm font-semibold text-neutral-300 tracking-wide leading-snug">
-                {currentSlide.subtitle}
+              <p className="text-sm text-neutral-600 dark:text-neutral-300 mt-1 line-clamp-1 md:line-clamp-2">
+                {viewCooked ? `Serving idea: ${currentSlide.cookedTitle}` : currentSlide.line}
               </p>
             </div>
 
-            {/* Editorial Description */}
-            <p className="text-xs sm:text-sm text-neutral-300/80 max-w-xl leading-relaxed pt-0.5">
-              {currentSlide.description}
-            </p>
-
-            {/* Pricing Matrix & Call to Action */}
-            <div className="pt-1 flex flex-wrap items-center gap-4 sm:gap-6">
-              <div className="flex items-baseline gap-2">
-                <span className="text-2xl sm:text-3xl font-black text-white">
-                  ₹{currentSlide.price}
-                </span>
-                {currentSlide.mrp > currentSlide.price && (
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-baseline gap-x-1.5">
+                <span className="text-2xl font-black text-neutral-900 dark:text-white">₹{currentSlide.price}</span>
+                <span className="text-xs font-semibold text-neutral-600 dark:text-neutral-400">/ {currentSlide.unit}</span>
+                {discount > 0 && (
                   <>
-                    <span className="text-xs sm:text-sm text-neutral-400 line-through">
-                      ₹{currentSlide.mrp}
-                    </span>
-                    <span className="text-xs font-bold text-emerald-400 bg-emerald-950/60 px-2 py-0.5 rounded border border-emerald-800">
-                      {Math.round(((currentSlide.mrp - currentSlide.price) / currentSlide.mrp) * 100)}% OFF
-                    </span>
+                    <span className="text-xs text-neutral-600 dark:text-neutral-400 line-through">₹{currentSlide.mrp}</span>
+                    <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400">{discount}% OFF</span>
                   </>
                 )}
-                <span className="text-xs text-neutral-400 font-semibold">
-                  / {currentSlide.unit}
-                </span>
               </div>
 
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handleAddToCart}
-                  className={`btn-buy-primary min-h-[44px] min-w-[44px] px-5 py-2.5 rounded-xl font-bold text-sm tracking-wider flex items-center justify-center gap-2 shadow-md cursor-pointer transition-all duration-200 active:scale-95 ${
-                    addedCutId === currentSlide.id
-                      ? 'bg-emerald-700 hover:bg-emerald-800'
-                      : ''
-                  }`}
-                >
-                  {addedCutId === currentSlide.id ? (
-                    <>
-                      <Check className="w-4 h-4 stroke-[3]" />
-                      <span>Added to Cart</span>
-                    </>
-                  ) : (
-                    <>
-                      <span>Add to Cart</span>
-                      <ArrowRight className="w-4 h-4" />
-                    </>
-                  )}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={onExploreCuts}
-                  className="min-h-[44px] min-w-[44px] px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-semibold text-xs border border-white/15 cursor-pointer transition flex items-center justify-center"
-                >
-                  View All Cuts
-                </button>
-              </div>
-            </div>
-
-            {/* Preparation Notice */}
-            <div className="flex items-center gap-2 text-xs text-neutral-400 pt-0.5">
-              <div className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-              <span>Cut to order and sealed for fresh delivery.</span>
-            </div>
-          </div>
-
-          {/* Right Column: Floating Platter with Raw ↔ Cooked Interactive Switch */}
-          <div className="md:col-span-5 flex flex-col items-center justify-center relative mt-2 md:mt-0">
-            <div className="relative w-64 h-64 sm:w-72 sm:h-72 lg:w-80 lg:h-80 rounded-2xl overflow-hidden border border-white/15 shadow-2xl bg-neutral-900 group">
-              
-              {/* Product Visual */}
-              <img
-                src={viewCooked ? currentSlide.cookedImage : currentSlide.rawImage}
-                alt={viewCooked ? currentSlide.cookedTitle : currentSlide.title}
-                width={640}
-                height={640}
-                className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                fetchPriority="high"
-              />
-
-              <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/15 to-black/25 pointer-events-none" />
-
-              {/* Raw vs Cooked Toggle Pill */}
-              <div className="absolute top-2.5 left-2.5 right-2.5 sm:top-3 sm:left-3 sm:right-3 flex items-center justify-between z-20">
-                <div className="flex items-center bg-black/80 backdrop-blur-md rounded-full p-1 border border-white/20 shadow-md">
+              <div className="shrink-0 flex rounded-full bg-neutral-100 dark:bg-neutral-800 p-0.5" role="group" aria-label="Photo shown">
+                {[{ cooked: false, label: 'Raw' }, { cooked: true, label: 'Cooked' }].map(v => (
                   <button
+                    key={v.label}
                     type="button"
-                    onClick={() => setViewCooked(false)}
-                    className={`min-h-[44px] min-w-[44px] flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition-all duration-200 cursor-pointer ${
-                      !viewCooked
-                        ? 'bg-neutral-800 text-white border border-neutral-600'
-                        : 'text-neutral-300 hover:text-white'
+                    aria-pressed={viewCooked === v.cooked}
+                    onClick={() => setViewCooked(v.cooked)}
+                    className={`min-h-[44px] min-w-[44px] px-3 rounded-full text-xs font-bold cursor-pointer transition ${
+                      viewCooked === v.cooked
+                        ? 'bg-white dark:bg-neutral-950 text-neutral-900 dark:text-white shadow-xs'
+                        : 'text-neutral-600 dark:text-neutral-300'
                     }`}
                   >
-                    <Snowflake className="w-3.5 h-3.5" />
-                    <span>Raw Cut</span>
+                    {v.label}
                   </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setViewCooked(true)}
-                    className={`min-h-[44px] min-w-[44px] flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition-all duration-200 cursor-pointer ${
-                      viewCooked
-                        ? 'bg-neutral-800 text-white border border-neutral-600'
-                        : 'text-neutral-300 hover:text-white'
-                    }`}
-                  >
-                    <Flame className="w-3.5 h-3.5 text-neutral-300" />
-                    <span>{isTouchDevice ? 'Tap to see dish' : 'Cooked Dish'}</span>
-                  </button>
-                </div>
-
-                <div className="inline-flex items-center gap-1 bg-black/70 backdrop-blur-md px-2 py-0.5 rounded-full border border-white/15 text-xs font-semibold text-emerald-400">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                  <span>Chilled</span>
-                </div>
-              </div>
-
-              {/* Platter Bottom Label */}
-              <div className="absolute bottom-2 left-2 right-2 z-20 flex items-center justify-between bg-black/80 backdrop-blur-md px-3 py-1.5 rounded-xl border border-white/15 text-xs">
-                <div className="min-w-0 pr-2">
-                  <div className="text-xs text-neutral-400 font-medium">
-                    {viewCooked ? 'Culinary Inspiration' : 'Butcher Cut'}
-                  </div>
-                  <div className="font-bold text-white text-xs leading-tight truncate">
-                    {viewCooked ? currentSlide.cookedTitle : currentSlide.cutTag}
-                  </div>
-                </div>
-
-                <div className="text-right shrink-0">
-                  <div className="text-xs text-neutral-400 font-medium">Cold Chain</div>
-                  <div className="font-bold text-neutral-200 text-xs">
-                    Chilled
-                  </div>
-                </div>
+                ))}
               </div>
             </div>
 
-            <div className="flex mt-2 text-xs text-neutral-400 items-center gap-1">
-              <span>Switch between</span>
-              <span className="px-1.5 py-0.5 rounded bg-white/10 text-white text-xs font-semibold border border-white/10">Raw</span>
-              <span>and</span>
-              <span className="px-1.5 py-0.5 rounded bg-white/10 text-white text-xs font-semibold border border-white/10">Cooked</span>
-              <span>to preview dishes</span>
-            </div>
+            <button
+              type="button"
+              onClick={handleAddToCart}
+              disabled={!currentSlide.inStock}
+              className={`btn-buy-primary w-full min-h-[48px] rounded-xl font-bold text-sm flex items-center justify-center gap-2 shadow-xs cursor-pointer active:scale-95 disabled:opacity-60 ${added ? 'bg-emerald-700 hover:bg-emerald-800' : ''}`}
+            >
+              {!currentSlide.inStock ? 'Out of stock' : added ? (
+                <><Check className="w-4 h-4 stroke-[3]" /><span>Added to Cart</span></>
+              ) : (
+                <><span>Add to Cart</span><ArrowRight className="w-4 h-4" /></>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={onExploreCuts}
+              className="w-full min-h-[44px] text-xs font-bold text-neutral-700 dark:text-neutral-300 underline cursor-pointer"
+            >
+              View all cuts
+            </button>
           </div>
         </div>
 
-        {/* Bento Timeline Navigator */}
-        <div className="relative z-10 border-t border-white/10 bg-black/40 backdrop-blur-md px-4 sm:px-6 py-2.5">
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        {/* Other featured cuts */}
+        <div className="flex items-center gap-2 border-t border-neutral-200 dark:border-neutral-800 p-2">
+          <button type="button" onClick={handlePrev} aria-label="Previous culinary cut" className="hidden md:flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-neutral-200 dark:border-neutral-700 text-neutral-700 dark:text-neutral-300 cursor-pointer">
+            <ChevronLeft className="w-5 h-5" />
+          </button>
+          <div className="flex-1 grid grid-cols-4 gap-2">
             {slides.map((slide, idx) => {
-              const isActive = idx === currentIndex;
+              const isActive = slide.id === currentSlide.id;
               return (
                 <button
                   key={slide.id}
                   type="button"
-                  onClick={() => {
-                    setSlideProgress(0);
-                    setCurrentIndex(idx);
-                  }}
-                  className={`relative overflow-hidden text-left p-2 sm:p-2.5 rounded-xl border transition-all duration-200 cursor-pointer ${
-                    isActive
-                      ? 'bg-white/15 text-white border-white/30 shadow-md ring-1 ring-white/20'
-                      : 'bg-white/5 hover:bg-white/10 text-neutral-300 hover:text-white border-white/10'
-                  }`}
+                  aria-label={`Show ${slide.shortTitle}`}
+                  aria-pressed={isActive}
+                  onClick={() => { setSlideProgress(0); setCurrentIndex(idx); }}
+                  className={`flex flex-col md:flex-row items-center gap-1 md:gap-2 p-1 rounded-xl cursor-pointer transition ${isActive ? 'bg-neutral-100 dark:bg-neutral-800' : ''}`}
                 >
-                  {isActive && (
-                    <div className="absolute top-0 left-0 right-0 h-0.5 bg-white/20">
-                      <div
-                        className="h-full bg-white transition-all duration-75 ease-linear"
-                        style={{ width: `${slideProgress}%` }}
-                      />
-                    </div>
-                  )}
-
-                  <div className="flex items-center gap-2">
-                    <img
-                      src={slide.rawImage}
-                      alt={slide.title}
-                      className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg object-cover border border-white/15 shrink-0"
-                    />
-
-                    <div className="min-w-0 flex-1">
-                      <div className="text-xs font-bold uppercase tracking-wider text-neutral-300 truncate">
-                        {slide.shortCategory}
-                      </div>
-                      <div className="text-xs font-bold leading-tight text-white truncate">
-                        {slide.shortTitle}
-                      </div>
-                      <div className="text-xs text-neutral-400 font-semibold flex items-center gap-1.5">
-                        <span>₹{slide.price}</span>
-                        <span className={slide.inStock ? 'text-emerald-400' : 'text-neutral-400'}>{slide.inStock ? 'In stock' : 'Out of stock'}</span>
-                      </div>
-                    </div>
-                  </div>
+                  <img src={slide.rawImage} alt="" className={`w-11 h-11 rounded-lg object-cover border-2 ${isActive ? 'border-emerald-600' : 'border-transparent'}`} />
+                  <span className="text-xs font-bold text-neutral-700 dark:text-neutral-300 truncate max-w-full">{slide.shortCategory.split(' ').pop()}</span>
+                  <span className="block h-0.5 w-full md:hidden rounded-full overflow-hidden" aria-hidden="true">
+                    {isActive && <span className="block h-full bg-emerald-600" style={{ width: `${slideProgress}%` }} />}
+                  </span>
                 </button>
               );
             })}
           </div>
+          <button type="button" onClick={handleNext} aria-label="Next culinary cut" className="hidden md:flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-neutral-200 dark:border-neutral-700 text-neutral-700 dark:text-neutral-300 cursor-pointer">
+            <ChevronRight className="w-5 h-5" />
+          </button>
         </div>
-
-        {/* Carousel Arrow Controls */}
-        <button
-          type="button"
-          onClick={handlePrev}
-          aria-label="Previous culinary cut"
-          className="hidden md:flex absolute left-3.5 top-1/2 -translate-y-1/2 z-20 min-h-[44px] min-w-[44px] w-11 h-11 rounded-full bg-black/60 hover:bg-black/90 text-white/80 hover:text-white border border-white/20 backdrop-blur-md items-center justify-center cursor-pointer transition shadow-lg active:scale-95"
-        >
-          <ChevronLeft className="w-5 h-5" />
-        </button>
-
-        <button
-          type="button"
-          onClick={handleNext}
-          aria-label="Next culinary cut"
-          className="hidden md:flex absolute right-3.5 top-1/2 -translate-y-1/2 z-20 min-h-[44px] min-w-[44px] w-11 h-11 rounded-full bg-black/60 hover:bg-black/90 text-white/80 hover:text-white border border-white/20 backdrop-blur-md items-center justify-center cursor-pointer transition shadow-lg active:scale-95"
-        >
-          <ChevronRight className="w-5 h-5" />
-        </button>
       </section>
 
-      {/* 3-Point Brand Trust Ribbon with Reusable Box & Cold-Chain Packaging */}
-      <div className="grid grid-cols-2 md:grid-cols-3 gap-2.5 sm:gap-3">
-        <div className="bg-white dark:bg-slate-900 rounded-xl p-3 border border-gray-150 dark:border-slate-800 flex items-center gap-2.5 shadow-2xs">
-          <div className="w-8 h-8 rounded-lg bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 flex items-center justify-center shrink-0">
-            <Clock className="w-4 h-4" />
-          </div>
-          <div className="min-w-0">
-            <div className="text-xs font-bold text-gray-900 dark:text-white">Cold-Chain Delivery</div>
-            <div className="text-xs text-gray-500 dark:text-gray-400">Insulated chilled courier</div>
-          </div>
-        </div>
-
-        <div className="bg-white dark:bg-slate-900 rounded-xl p-3 border border-gray-150 dark:border-slate-800 flex items-center gap-2.5 shadow-2xs">
-          <div className="w-8 h-8 rounded-lg bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 flex items-center justify-center shrink-0">
-            <ThermometerSnowflake className="w-4 h-4" />
-          </div>
-          <div className="min-w-0">
-            <div className="text-xs font-bold text-gray-900 dark:text-white">Chilled Packaging</div>
-            <div className="text-xs text-gray-500 dark:text-gray-400">Chilled freshness</div>
-          </div>
-        </div>
-
-        <div className="bg-white dark:bg-slate-900 rounded-xl p-3 border border-gray-150 dark:border-slate-800 flex items-center gap-2.5 shadow-2xs">
-          <div className="w-8 h-8 rounded-lg bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 flex items-center justify-center shrink-0">
-            <ShieldCheck className="w-4 h-4" />
-          </div>
-          <div className="min-w-0">
-            <div className="text-xs font-bold text-gray-900 dark:text-white">Fresh Cut Standards</div>
-            <div className="text-xs text-gray-500 dark:text-gray-400">Sealed & cleaned</div>
-          </div>
-        </div>
-      </div>
+      {/* One consistent promise, in one row */}
+      <ul className="grid grid-cols-3 gap-2">
+        {[
+          { Icon: Clock, label: 'Cut to order' },
+          { Icon: ThermometerSnowflake, label: 'Delivered chilled' },
+          { Icon: ShieldCheck, label: 'Cleaned & sealed' }
+        ].map(({ Icon, label }) => (
+          <li key={label} className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl p-2 flex flex-col items-center text-center gap-1">
+            <Icon className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
+            <span className="text-xs font-bold text-neutral-800 dark:text-neutral-200 leading-tight">{label}</span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 };

@@ -1,5 +1,4 @@
 import React from 'react';
-import { ArrowRight } from 'lucide-react';
 
 export interface CategoryCircleItem {
   id: string;
@@ -23,7 +22,7 @@ export const CATEGORIES: CategoryCircleItem[] = [
   },
   {
     id: 'fish',
-    name: 'Fish & Seafood',
+    name: 'Fish',
     value: 'Fish & Seafood',
     image: '/images/products/prod_1.webp'
   },
@@ -35,13 +34,13 @@ export const CATEGORIES: CategoryCircleItem[] = [
   },
   {
     id: 'ready_to_cook',
-    name: 'Ready to Cook',
+    name: 'Ready',
     value: 'Ready to Cook',
     image: '/images/products/prod_7.webp'
   },
   {
     id: 'combos',
-    name: 'Combos & Feast',
+    name: 'Combos',
     value: 'Combo Box',
     image: '/images/products/prod_8.webp'
   },
@@ -54,94 +53,29 @@ export const CATEGORIES: CategoryCircleItem[] = [
 ];
 
 interface CategorySectionProps {
-  selectedCategory: string;
   onSelectCategory: (categoryValue: string) => void;
-  onViewAllSpecs?: () => void;
 }
 
-export const CategorySection: React.FC<CategorySectionProps> = ({
-  selectedCategory,
-  onSelectCategory,
-  onViewAllSpecs
-}) => {
-  return (
-    <section className="space-y-4 max-w-5xl mx-auto">
-      {/* Section Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-lg md:text-xl font-bold text-gray-900 dark:text-white tracking-tight">
-            Explore by Category
-          </h2>
-          <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-            Fresh chicken, mutton and seafood delivered chilled
-          </p>
-        </div>
-
-        <button
-          onClick={onViewAllSpecs}
-          className="min-h-[44px] px-2 text-xs font-bold text-neutral-800 dark:text-neutral-200 hover:text-black dark:hover:text-white flex items-center gap-1 cursor-pointer transition"
-        >
-          <span>View All</span>
-          <ArrowRight className="w-3.5 h-3.5" />
-        </button>
-      </div>
-
-      {/* Licious-Style Circular Platter Grid / Horizontal Scroll */}
-      <div className="bg-white dark:bg-slate-900/90 rounded-3xl p-5 sm:p-6 border border-gray-150 dark:border-slate-800 shadow-2xs">
-        <div className="flex items-start justify-between gap-4 sm:gap-6 overflow-x-auto py-1 scrollbar-none">
-          {CATEGORIES.map((cat) => {
-            const isSelected = selectedCategory === cat.value;
-
-            return (
-              <button
-                key={cat.id}
-                type="button"
-                onClick={() => onSelectCategory(cat.value)}
-                className="flex flex-col items-center flex-1 min-w-[85px] sm:min-w-[100px] cursor-pointer group text-center select-none transition-transform focus:outline-none"
-              >
-                {/* Circular Platter Plate Container */}
-                <div className="relative pt-1 pb-0.5">
-                  {/* Circular Plate */}
-                  <div
-                    className={`w-20 h-20 sm:w-24 sm:h-24 md:w-26 md:h-26 rounded-full overflow-hidden transition-all duration-300 relative bg-neutral-100 dark:bg-neutral-800 border-2 ${
-                      isSelected
-                        ? 'border-neutral-900 dark:border-white ring-2 ring-neutral-900/20 dark:ring-white/20 shadow-md scale-105'
-                        : 'border-slate-200/90 dark:border-slate-700 shadow-xs group-hover:shadow-lg group-hover:scale-105 group-hover:border-gray-300 dark:group-hover:border-slate-600'
-                    }`}
-                  >
-                    <img
-                      src={cat.image}
-                      alt={cat.name}
-                      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
-                      onError={(e) => {
-                        (e.target as HTMLImageElement).src = '/images/hero_banner_meat.webp';
-                      }}
-                    />
-                    {/* Subtle Circular Inner Rim Shadow to look like a ceramic plate */}
-                    <div className="absolute inset-0 rounded-full shadow-[inset_0_2px_4px_rgba(0,0,0,0.25)] pointer-events-none" />
-                  </div>
-                </div>
-
-                {/* Category Label */}
-                <div className="mt-2.5 space-y-0.5">
-                  <span
-                    className={`block text-xs sm:text-sm tracking-tight transition-colors line-clamp-1 ${
-                      isSelected
-                        ? 'font-black text-neutral-900 dark:text-white'
-                        : 'font-semibold text-gray-800 dark:text-gray-200 group-hover:text-black dark:group-hover:text-white'
-                    }`}
-                  >
-                    {cat.name}
-                  </span>
-                  {isSelected && (
-                    <div className="w-1.5 h-1.5 rounded-full bg-neutral-900 dark:bg-white mx-auto animate-pulse" />
-                  )}
-                </div>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-    </section>
-  );
-};
+/** Swipeable category shortcuts, right under the search bar. */
+export const CategorySection: React.FC<CategorySectionProps> = ({ onSelectCategory }) => (
+  <nav aria-label="Shop by category" className="flex md:justify-center gap-3 overflow-x-auto scrollbar-none py-1">
+    {CATEGORIES.map((cat) => (
+      <button
+        key={cat.id}
+        type="button"
+        onClick={() => onSelectCategory(cat.value)}
+        className="shrink-0 w-[68px] flex flex-col items-center gap-1 cursor-pointer group active:scale-95 transition"
+      >
+        <span className="block w-15 h-15 rounded-full overflow-hidden border-2 border-neutral-200 dark:border-neutral-700 group-hover:border-emerald-600 transition">
+          <img
+            src={cat.image}
+            alt=""
+            className="w-full h-full object-cover"
+            onError={(e) => { (e.target as HTMLImageElement).src = '/images/hero_banner_meat.webp'; }}
+          />
+        </span>
+        <span className="text-xs font-semibold text-neutral-800 dark:text-neutral-200 text-center leading-tight">{cat.name}</span>
+      </button>
+    ))}
+  </nav>
+);
