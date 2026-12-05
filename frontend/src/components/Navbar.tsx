@@ -52,6 +52,7 @@ interface NavbarProps {
   onOpenLocationModal?: () => void;
   selectedCategory?: string;
   onSelectCategory?: (category: string) => void;
+  hideAnnouncementOnPhone?: boolean;
   /** False when the chosen place is outside the delivery cities. */
   isServiceable?: boolean;
   onOpenSupport?: () => void;
@@ -187,7 +188,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenSupport,
   onOpenLocationModal,
   selectedCategory,
-  onSelectCategory
+  onSelectCategory,
+  hideAnnouncementOnPhone = false
 }) => {
   const { user, logout } = useAuth();
   const { totalItems, subtotal, setIsCartOpen, items, addItem, updateQuantity, applyCoupon, activeCoupons } = useCart();
@@ -227,10 +229,10 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   const searchPlaceholders = useMemo(() => [
     'Search chicken, mutton, or fish...',
-    'Search for surmai tawa fry...',
+    'Search for surmai steaks...',
     'Search for jumbo prawns...',
     'Search for mutton curry cut...',
-    'Search for boneless chicken fillets...',
+    'Search for chicken breast...',
     'Search for white pomfret...'
   ], []);
 
@@ -683,10 +685,10 @@ export const Navbar: React.FC<NavbarProps> = ({
   };
 
   return (
-    <header className="sticky -top-6 sm:top-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-gray-200 dark:border-slate-800 shadow-2xs transition-colors duration-300">
+    <header className={`sticky ${hideAnnouncementOnPhone ? 'top-0' : '-top-6'} sm:top-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-gray-200 dark:border-slate-800 shadow-2xs transition-colors duration-300`}>
       
-      {/* Top announcement */}
-      <div className="bg-[#fcf8f9] dark:bg-slate-950 border-b border-neutral-200 dark:border-slate-800/80 px-3 sm:px-4 h-6 sm:h-8 flex flex-col justify-center text-xs text-gray-700 dark:text-gray-300 overflow-hidden">
+      {/* Top announcement (the home banner carries the same line on phones) */}
+      <div className={`${hideAnnouncementOnPhone ? 'hidden sm:flex' : 'flex'} bg-[#fcf8f9] dark:bg-slate-950 border-b border-neutral-200 dark:border-slate-800/80 px-3 sm:px-4 h-6 sm:h-8 flex-col justify-center text-xs text-gray-700 dark:text-gray-300 overflow-hidden`}>
         <div className="max-w-7xl w-full mx-auto flex items-center justify-center sm:justify-between gap-2">
           <div className="flex items-center gap-1.5 min-w-0 truncate">
             <span className="truncate text-gray-800 dark:text-gray-200 font-medium">Cut to order, delivered in a cold box</span>

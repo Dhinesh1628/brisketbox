@@ -15,6 +15,7 @@ interface HomePageProps {
   onNavigateToCatalog: (category?: string) => void;
   onNavigateToProduct: (productId: string) => void;
   onContact?: () => void;
+  pincode?: string;
 }
 
 // Cards in the starter grid (phones show the first six); everything else is one tap away.
@@ -23,7 +24,8 @@ const PICKS = 8;
 export const HomePage: React.FC<HomePageProps> = ({
   onNavigateToCatalog,
   onNavigateToProduct,
-  onContact
+  onContact,
+  pincode
 }) => {
   const [products, setProducts] = useState<Product[]>(DEFAULT_HONEST_PRODUCTS);
   const [cravingId, setCravingId] = useState<string | null>(null);
@@ -52,7 +54,7 @@ export const HomePage: React.FC<HomePageProps> = ({
     <div className="space-y-6 sm:space-y-12">
       <div className="space-y-3 sm:space-y-5">
         <CategorySection onSelectCategory={openCategory} />
-        <HeroSection products={products} onExploreCategory={openCategory} />
+        <HeroSection products={products} onExploreCategory={openCategory} pincode={pincode} />
       </div>
 
       <CategoryCards products={products} onSelect={openCategory} />
