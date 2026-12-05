@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { CalendarClock, Trash2, Plus } from 'lucide-react';
 import { api, type SpecialDay } from '../api';
+import { SwipeConfirmModal } from './SwipeConfirmModal';
 
 const fmtDay = (date: string) =>
   new Date(`${date}T12:00:00+05:30`).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
@@ -11,6 +12,7 @@ const fmtDay = (date: string) =>
  */
 export default function AdminSpecialDaysPanel() {
   const [days, setDays] = useState<SpecialDay[]>([]);
+  const [removeTarget, setRemoveTarget] = useState<SpecialDay | null>(null);
   const [date, setDate] = useState('');
   const [name, setName] = useState('');
   const [cap, setCap] = useState('');
@@ -40,13 +42,14 @@ export default function AdminSpecialDaysPanel() {
     }
   };
 
-  const remove = async (d: SpecialDay) => {
-    if (!window.confirm(`Remove ${d.name} (${fmtDay(d.date)})? Orders already booked are not changed.`)) return;
+  const confirmRemove = async () => {
+    if (!removeTarget) return;
     try {
-      await api.deleteSpecialDay(d.id);
+      await api.deleteSpecialDay(removeTarget.id);
       await load();
     } catch (err: any) {
       setError(err.message || 'Could not remove the day.');
+      throw err;
     }
   };
 
@@ -88,13 +91,24 @@ export default function AdminSpecialDaysPanel() {
               <span className="text-[var(--ac-text-strong)]">
                 <strong>{d.name}</strong> · {fmtDay(d.date)}{d.maxOrdersPerSlot ? ` · ${d.maxOrdersPerSlot} orders per slot` : ''}
               </span>
-              <button onClick={() => remove(d)} aria-label={`Remove ${d.name}`} className="p-1.5 rounded hover:bg-[var(--ac-border)] cursor-pointer">
+              <button onClick={() => setRemoveTarget(d)} aria-label={`Remove ${d.name}`} className="p-1.5 rounded hover:bg-[var(--ac-border)] cursor-pointer">
                 <Trash2 className="w-3.5 h-3.5" />
               </button>
             </li>
           ))}
         </ul>
       )}
+
+      <SwipeConfirmModal
+        isOpen={Boolean(removeTarget)}
+        onClose={() => setRemoveTarget(null)}
+        onConfirm={confirmRemove}
+        badge="Remove Festival Day"
+        title={`Remove ${removeTarget?.name || ''}?`}
+        description={removeTarget ? `${fmtDay(removeTarget.date)} • Orders already booked are not changed.` : ''}
+        swipeLabel="Slide right to remove →"
+        cancelLabel="Keep Festival Day"
+      />
     </div>
   );
 }

@@ -26,11 +26,13 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
+import { useToast } from '../context/ToastContext';
 import { api } from '../api';
 import type { Order, Product, WalletTransaction } from '../types';
 import { generateAndPrintInvoice } from '../utils/invoiceGenerator';
 import { orderStatusLabel } from '../utils/orderStatusLabel';
 import RescheduleModal from '../components/RescheduleModal';
+import { SwipeConfirmModal } from '../components/SwipeConfirmModal';
 
 interface CustomerDashboardPageProps {
   onNavigateToTracking: (orderId?: string) => void;
@@ -48,6 +50,8 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
 }) => {
   const { user, refreshUser } = useAuth();
   const { addItem } = useCart();
+  const { showToast } = useToast();
+  const [cancelTargetOrder, setCancelTargetOrder] = useState<Order | null>(null);
 
   const [activeTab, setActiveTab] = useState<TabType>(() => {
     // Another part of the app (e.g. the wallet pill in the top bar) can ask for a specific tab.
@@ -197,16 +201,15 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
     }
   };
 
-  const handleCancelOrder = async (orderId: string) => {
-    if (!window.confirm('Are you sure you want to cancel this order? It will restore your items and initiate refund if paid online.')) {
-      return;
-    }
+  const confirmCancelOrder = async () => {
+    if (!cancelTargetOrder) return;
     try {
-      const res = await api.cancelOrder(orderId);
-      alert(res.message);
+      const res = await api.cancelOrder(cancelTargetOrder.id);
+      showToast(res.message || 'Order cancelled. Refund initiated if paid online.', 'success');
       await fetchOrders();
     } catch (err: any) {
-      alert(err.message || 'Failed to cancel order');
+      showToast(err.message || 'Failed to cancel order', 'error');
+      throw err;
     }
   };
 
@@ -517,7 +520,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                         {/* Cancel Button (if eligible) */}
                         {canCancel && (
                           <button
-                            onClick={() => handleCancelOrder(ord.id)}
+                            onClick={() => setCancelTargetOrder(ord)}
                             title={policy?.cancelUntil ? `Free cancellation until ${new Date(policy.cancelUntil).toLocaleString([], { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' })}` : undefined}
                             className="px-3 py-1.5 rounded-lg bg-red-50 dark:bg-red-950/40 text-red-600 hover:bg-red-100 text-[11px] font-bold transition cursor-pointer border border-red-200 dark:border-red-900"
                           >
@@ -1128,6 +1131,17 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
           onDone={async () => { setRescheduleFor(null); await fetchOrders(); }}
         />
       )}
+
+      <SwipeConfirmModal
+        isOpen={Boolean(cancelTargetOrder)}
+        onClose={() => setCancelTargetOrder(null)}
+        onConfirm={confirmCancelOrder}
+        badge="Confirm Cancellation"
+        title={`Cancel #${cancelTargetOrder?.orderNumber || cancelTargetOrder?.id || ''}?`}
+        description={`Order total ₹${cancelTargetOrder?.total ?? 0} • Your items will be restored and online payments auto-refund.`}
+        swipeLabel="Slide right to cancel →"
+        cancelLabel="No, Keep My Order"
+      />
 
     </div>
   );

@@ -49,6 +49,7 @@ import { RiderAnalyticsDashboard } from '../components/RiderAnalyticsDashboard';
 import AdminDocumentsModal from '../components/AdminDocumentsModal';
 import AdminPayoutsPanel from '../components/AdminPayoutsPanel';
 import AdminSpecialDaysPanel from '../components/AdminSpecialDaysPanel';
+import { SwipeConfirmModal } from '../components/SwipeConfirmModal';
 import { SERVICE_CITIES, serviceCityFromName, orderCityOf, staffCityOf } from '../utils/serviceArea';
 
 const DEG = '°C';
@@ -453,22 +454,42 @@ export const AdminDashboardPage: React.FC = () => {
   // Add Product to Catalog
   // Starter catalogue: chicken, mutton, fish and eggs with draft prices (skips any already added).
   const [starterBusy, setStarterBusy] = useState(false);
-  const handleAddStarterCatalog = async () => {
-    if (!window.confirm('Add the starter catalogue: 35 chicken, mutton, fish and egg products with draft prices and "photo coming soon" pictures? Products already added are kept as they are, except that a "photo coming soon" picture is swapped for its new photo. You can edit or remove any of them afterwards.')) return;
-    setStarterBusy(true);
-    try {
-      const result = await api.addStarterCatalog();
-      const updated = new Map((result.updatedProducts || []).filter(Boolean).map(p => [p.id, p]));
-      setProducts(prev => [...(result.products || []), ...prev.map(p => updated.get(p.id) || p)]);
-      const parts = [];
-      if (result.added) parts.push(`Added ${result.added} products`);
-      if (result.photosUpdated) parts.push(`updated ${result.photosUpdated} photos`);
-      showNotification(parts.length ? `${parts.join(' and ')}. Check prices and stock below.` : 'All starter products and photos are already up to date.');
-    } catch (err: any) {
-      alert(err.message || 'Could not add the starter catalogue');
-    } finally {
-      setStarterBusy(false);
-    }
+  const [confirmDialog, setConfirmDialog] = useState<{
+    badge: string;
+    title: string;
+    description: string;
+    swipeLabel: string;
+    cancelLabel?: string;
+    tone?: 'danger' | 'primary';
+    onConfirm: () => Promise<void>;
+  } | null>(null);
+
+  const handleAddStarterCatalog = () => {
+    setConfirmDialog({
+      badge: 'Starter Catalogue',
+      title: 'Add 35 starter products?',
+      description: 'Adds chicken, mutton, fish and egg products with draft prices. Existing products are kept and placeholder photos are updated.',
+      swipeLabel: 'Slide right to add →',
+      cancelLabel: 'Cancel',
+      tone: 'primary',
+      onConfirm: async () => {
+        setStarterBusy(true);
+        try {
+          const result = await api.addStarterCatalog();
+          const updated = new Map((result.updatedProducts || []).filter(Boolean).map(p => [p.id, p]));
+          setProducts(prev => [...(result.products || []), ...prev.map(p => updated.get(p.id) || p)]);
+          const parts = [];
+          if (result.added) parts.push(`Added ${result.added} products`);
+          if (result.photosUpdated) parts.push(`updated ${result.photosUpdated} photos`);
+          showNotification(parts.length ? `${parts.join(' and ')}. Check prices and stock below.` : 'All starter products and photos are already up to date.');
+        } catch (err: any) {
+          showNotification(err.message || 'Could not add the starter catalogue');
+          throw err;
+        } finally {
+          setStarterBusy(false);
+        }
+      },
+    });
   };
 
   const handleAddProduct = async (e: React.FormEvent) => {
@@ -540,34 +561,54 @@ export const AdminDashboardPage: React.FC = () => {
   };
 
   // Restock All Low StockSKUs to 30 units
-  const handleBulkRestockLow = async () => {
+  const handleBulkRestockLow = () => {
     const lowItems = products.filter(p => (p.stock || 0) < 10);
     if (lowItems.length === 0) {
-      alert('All products currently have 10+ units in stock!');
+      showNotification('All products currently have 10+ units in stock!');
       return;
     }
-    if (!confirm(`Bulk restock ${lowItems.length} low-stock SKUs to 30 units each?`)) return;
-    try {
-      for (const item of lowItems) {
-        await api.updateProduct(item.id, { stock: 30 });
-      }
-      showNotification(`Bulk restocked ${lowItems.length} SKUs to 30 units.`);
-      setProducts(prev => prev.map(p => (p.stock || 0) < 10 ? { ...p, stock: 30 } : p));
-    } catch (err: any) {
-      alert('Bulk restock failed: ' + err.message);
-    }
+    setConfirmDialog({
+      badge: 'Bulk Restock',
+      title: `Restock ${lowItems.length} low-stock SKUs?`,
+      description: 'Each low-stock item (under 10 units) will be updated to 30 units.',
+      swipeLabel: 'Slide right to restock →',
+      cancelLabel: 'Cancel',
+      tone: 'primary',
+      onConfirm: async () => {
+        try {
+          for (const item of lowItems) {
+            await api.updateProduct(item.id, { stock: 30 });
+          }
+          showNotification(`Bulk restocked ${lowItems.length} SKUs to 30 units.`);
+          setProducts(prev => prev.map(p => (p.stock || 0) < 10 ? { ...p, stock: 30 } : p));
+        } catch (err: any) {
+          showNotification('Bulk restock failed: ' + err.message);
+          throw err;
+        }
+      },
+    });
   };
 
   // Delete Product
-  const handleDeleteProduct = async (id: string, name: string) => {
-    if (!confirm(`Permanently remove "${name}" from BrisketBox inventory?`)) return;
-    try {
-      await api.deleteProduct(id);
-      showNotification(`Removed "${name}" from catalog.`);
-      setProducts(prev => prev.filter(p => p.id !== id));
-    } catch (err: any) {
-      alert(err.message || 'Failed to delete cut');
-    }
+  const handleDeleteProduct = (id: string, name: string) => {
+    setConfirmDialog({
+      badge: 'Delete Product',
+      title: `Remove "${name}"?`,
+      description: 'This permanently deletes the product from BrisketBox inventory.',
+      swipeLabel: 'Slide right to delete →',
+      cancelLabel: 'Keep Product',
+      tone: 'danger',
+      onConfirm: async () => {
+        try {
+          await api.deleteProduct(id);
+          showNotification(`Removed "${name}" from catalog.`);
+          setProducts(prev => prev.filter(p => p.id !== id));
+        } catch (err: any) {
+          showNotification(err.message || 'Failed to delete cut');
+          throw err;
+        }
+      },
+    });
   };
 
   // Print Tax Invoice & Packing Slip
@@ -3149,6 +3190,20 @@ export const AdminDashboardPage: React.FC = () => {
 
       {docsFor && (
         <AdminDocumentsModal userId={docsFor.id} userName={docsFor.name} onClose={() => setDocsFor(null)} />
+      )}
+
+      {confirmDialog && (
+        <SwipeConfirmModal
+          isOpen
+          onClose={() => setConfirmDialog(null)}
+          onConfirm={confirmDialog.onConfirm}
+          badge={confirmDialog.badge}
+          title={confirmDialog.title}
+          description={confirmDialog.description}
+          swipeLabel={confirmDialog.swipeLabel}
+          cancelLabel={confirmDialog.cancelLabel}
+          tone={confirmDialog.tone}
+        />
       )}
 
     </div>

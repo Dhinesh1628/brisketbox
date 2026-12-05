@@ -4,6 +4,7 @@ import { api, type DeliverySlotItem, type GroupView } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { setActiveGroup, clearActiveGroup, useActiveGroup } from '../utils/activeGroup';
+import { SwipeConfirmModal } from '../components/SwipeConfirmModal';
 
 const fmtClose = (when: string) => new Date(when).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
@@ -23,6 +24,7 @@ export const GroupOrderPage: React.FC<Props> = ({ code, onNavigate, onOpenAuth }
   const active = useActiveGroup();
 
   const [group, setGroup] = useState<GroupView | null>(null);
+  const [confirmCloseOpen, setConfirmCloseOpen] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [myGroups, setMyGroups] = useState<GroupView[]>([]);
   const [slots, setSlots] = useState<DeliverySlotItem[]>([]);
@@ -115,8 +117,8 @@ export const GroupOrderPage: React.FC<Props> = ({ code, onNavigate, onOpenAuth }
     }
   };
 
-  const handleClose = async () => {
-    if (!group || !window.confirm('Close this group? Orders already placed are not affected, but nobody else can join.')) return;
+  const confirmCloseGroup = async () => {
+    if (!group) return;
     try {
       const closed = await api.closeGroup(group.code);
       setGroup(closed);
@@ -124,6 +126,7 @@ export const GroupOrderPage: React.FC<Props> = ({ code, onNavigate, onOpenAuth }
       showToast('Group closed', 'info');
     } catch (err: any) {
       showToast(err.message || 'Could not close the group.', 'error');
+      throw err;
     }
   };
 
@@ -183,10 +186,21 @@ export const GroupOrderPage: React.FC<Props> = ({ code, onNavigate, onOpenAuth }
             <p className="text-xs text-neutral-600 dark:text-neutral-400">Or share the code <span className="font-mono font-bold text-neutral-900 dark:text-white">{group.code}</span></p>
             <button onClick={handleShare} className="w-full py-2.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-sm cursor-pointer flex items-center justify-center gap-2"><Share2 className="w-4 h-4" /> Share on WhatsApp</button>
             {myGroups.some(g => g.code === group.code && g.isOrganiser) && (
-              <button onClick={handleClose} className="w-full py-2 text-xs font-semibold text-neutral-600 dark:text-neutral-400 underline cursor-pointer">Close the group to new orders</button>
+              <button onClick={() => setConfirmCloseOpen(true)} className="w-full py-2 text-xs font-semibold text-neutral-600 dark:text-neutral-400 underline cursor-pointer">Close the group to new orders</button>
             )}
           </div>
         )}
+
+        <SwipeConfirmModal
+          isOpen={confirmCloseOpen}
+          onClose={() => setConfirmCloseOpen(false)}
+          onConfirm={confirmCloseGroup}
+          badge="Close Group"
+          title={`Close ${group.building}?`}
+          description="Orders already placed are not affected, but nobody else can join this group."
+          swipeLabel="Slide right to close →"
+          cancelLabel="Keep Group Open"
+        />
       </div>
     );
   }
