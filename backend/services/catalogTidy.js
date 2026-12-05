@@ -30,6 +30,7 @@ export const SIMPLE_NAMES = [
   ['sc_fish_pabda', 'Pabda - Whole Cleaned', 'Pabda'],
   ['sc_fish_hilsa', 'Hilsa (Ilish) - Whole Fish, Curry Cut', 'Hilsa'],
   ['sc_fish_rawas', 'Rawas (Indian Salmon) Steaks', 'Rawas Steaks'],
+  ['sc_fish_bangda', 'Bangda (Indian Mackerel) - Whole Cleaned', 'Bangda'],
   ['sc_fish_bombil', 'Bombil (Bombay Duck) - Cleaned', 'Bombil'],
   ['sc_fish_small_prawns', 'Small Prawns - Cleaned & Deveined', 'Small Prawns'],
   ['sc_fish_crab', 'Mud Crab - Cleaned', 'Mud Crab'],

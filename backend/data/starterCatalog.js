@@ -66,7 +66,7 @@ const ROWS = [
   ['sc_fish_bhetki', 'Bhetki', 'Fish & Seafood', 689, 755, '300g', '300g', '320g', '5-10 Pieces', 'Serves 2-3', 'Steaks', 'Bhetki in curry-cut pieces for paturi, fish fry and kalia.'],
   ['sc_fish_pabda', 'Pabda', 'Fish & Seafood', 366, 455, '350g', '350g', '370g', '4-8 Fish', 'Serves 3-4', 'Whole Cleaned', 'Small whole pabda, cleaned and gutted, for pabda jhal.'],
   ['sc_fish_hilsa', 'Hilsa', 'Fish & Seafood', 2899, 3219, '1 fish', '1 fish', '1 fish', 'Whole fish, cut', 'Serves 2-3', 'Steaks', 'Seasonal hilsa for shorshe ilish. Available only when in season.', 0],
-  ['sc_fish_bangda', 'Bangda (Indian Mackerel) - Whole Cleaned', 'Fish & Seafood', 459, 499, '500g', '450-500g', '520g', '3-5 Fish', 'Serves 2-3', 'Whole Cleaned', 'Whole mackerel, cleaned with tail, for rava fry and curry.'],
+  ['sc_fish_bangda', 'Bangda', 'Fish & Seafood', 459, 499, '500g', '450-500g', '520g', '3-5 Fish', 'Serves 2-3', 'Whole Cleaned', 'Whole mackerel, cleaned with tail, for rava fry and curry.'],
   ['sc_fish_rawas', 'Rawas Steaks', 'Fish & Seafood', 1168, 1425, '350g', '350g', '370g', '3-5 Steaks', 'Serves 1-2', 'Steaks', 'Rawas steaks for tawa fry and Koli-style curry.'],
   ['sc_fish_bombil', 'Bombil', 'Fish & Seafood', 209, 265, '300g', '300g', '320g', '6-10 Fish', 'Serves 2-3', 'Whole Cleaned', 'Cleaned bombil for crisp bombil fry. Very delicate: cook the same day.'],
   ['sc_fish_basa', 'Basa Fillet', 'Fish & Seafood', 393, 529, '450g', '450g', '470g', '1-3 Fillets', 'Serves 2-3', 'Boneless Fillet', 'Mild boneless fillets for fish fingers, fry and grilling.'],
