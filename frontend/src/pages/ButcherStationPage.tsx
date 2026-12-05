@@ -1256,18 +1256,26 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
           </div>
           )}
 
+          {actionNotice && (
+            <div role="status" className="w-full p-3 rounded-xl bg-slate-900 text-white text-xs font-semibold text-center">{actionNotice}</div>
+          )}
+
           <div className="flex gap-2 w-full pt-2">
             <button
               onClick={async () => {
-                try {
-                  const me = await api.partnerMe();
-                  if (me && me.approvalStatus === 'approved') {
-                    window.location.reload();
-                  } else {
-                    showNotification('Audit still in progress. Central operations will approve shortly.');
-                  }
-                } catch {
+                // Straight after sign-up there is no real session yet (pending accounts get no token),
+                // so check by signing in with the details just entered.
+                if (!regForm.password) {
                   window.location.reload();
+                  return;
+                }
+                try {
+                  const data = await api.partnerLogin({ email: regForm.email.trim(), password: regForm.password });
+                  setAuthSession(data.user, data.token);
+                } catch (err: any) {
+                  showNotification(err.approvalStatus === 'pending_approval'
+                    ? 'Audit still in progress. Central operations will approve shortly.'
+                    : err.message || 'Could not check your status. Please try again.');
                 }
               }}
               className="flex-1 py-2.5 bg-slate-900 hover:bg-black text-white rounded-xl text-xs font-bold cursor-pointer transition flex items-center justify-center gap-1.5"
