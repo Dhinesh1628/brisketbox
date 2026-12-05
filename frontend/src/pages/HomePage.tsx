@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { ArrowRight } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react';
 import type { Product } from '../types';
 import { api } from '../api';
 import { HeroSection } from '../components/HeroSection';
@@ -18,7 +18,7 @@ interface HomePageProps {
   pincode?: string;
 }
 
-// Cards in the starter grid (phones show the first six); everything else is one tap away.
+// Cards in the starter row; everything else is one tap away.
 const PICKS = 8;
 
 export const HomePage: React.FC<HomePageProps> = ({
@@ -39,6 +39,11 @@ export const HomePage: React.FC<HomePageProps> = ({
       })
       .catch(() => {});
   }, []);
+
+  const row = useRef<HTMLDivElement>(null);
+  const scrollRow = (direction: 1 | -1) => row.current?.scrollBy({ left: direction * row.current.clientWidth * 0.8, behavior: 'smooth' });
+  // A new pick starts from its first card.
+  useEffect(() => { row.current?.scrollTo({ left: 0 }); }, [cravingId]);
 
   const craving = CRAVINGS.find(c => c.id === cravingId);
   const matches = craving ? products.filter(craving.matches) : [];
@@ -80,19 +85,33 @@ export const HomePage: React.FC<HomePageProps> = ({
               Clear
             </button>
           )}
+          {/* Mouse users get arrows; phones swipe */}
+          <div className="hidden md:flex gap-2 ml-auto">
+            {([[-1, 'Scroll products left', ChevronLeft], [1, 'Scroll products right', ChevronRight]] as const).map(([direction, label, Icon]) => (
+              <button
+                key={label}
+                type="button"
+                aria-label={label}
+                onClick={() => scrollRow(direction)}
+                className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-800 dark:text-neutral-200 cursor-pointer"
+              >
+                <Icon className="w-5 h-5" />
+              </button>
+            ))}
+          </div>
         </div>
 
         {shown.length === 0 ? (
           <p className="py-10 text-center text-sm text-neutral-600 dark:text-neutral-400">Nothing here today. Try another pick.</p>
         ) : (
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
-            {shown.map((product, i) => (
+          <div ref={row} data-testid="product-row" className="flex gap-3 sm:gap-4 overflow-x-auto snap-x snap-mandatory scrollbar-none pb-1">
+            {shown.map((product) => (
               <ProductTile
                 key={product.id}
                 product={product}
                 testId={`product-card-${product.id}`}
                 onOpen={onNavigateToProduct}
-                className={!craving && i >= 6 ? 'max-md:hidden' : ''}
+                className="shrink-0 snap-start w-[42%] sm:w-52 lg:w-[23.5%]"
               />
             ))}
           </div>
