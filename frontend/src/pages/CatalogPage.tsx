@@ -1,10 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { Search, Filter, Plus, ArrowUpDown, ChevronRight, X, RotateCcw } from 'lucide-react';
+import { Search, Filter, ChevronRight, X, RotateCcw } from 'lucide-react';
 import type { Product } from '../types';
 import { api } from '../api';
-import { useCart } from '../context/CartContext';
-import { useSound } from '../context/SoundContext';
-import { QuantityStepper } from '../components/QuantityStepper';
+import { ProductTile } from '../components/ProductTile';
+import { CravingBar } from '../components/CravingBar';
+import { CRAVINGS, groupIntoAisles } from '../utils/cravings';
 import { ProductCardSkeleton } from '../components/ProductCardSkeleton';
 import { searchProductsWithTypoTolerance } from '../utils/searchUtils';
 import { DEFAULT_HONEST_PRODUCTS } from '../data/honestProducts';
@@ -18,6 +18,14 @@ interface CatalogPageProps {
 }
 
 const CATEGORIES = ['All', 'Chicken', 'Mutton', 'Seafood', 'Eggs', 'Combos'];
+const CATEGORY_PHOTOS: Record<string, string> = {
+  All: '/images/hero_banner_meat.webp',
+  Chicken: '/images/products/prod_6.webp',
+  Mutton: '/images/products/prod_4.webp',
+  Seafood: '/images/products/prod_1.webp',
+  Eggs: '/images/products/placeholder-eggs.webp',
+  Combos: '/images/products/prod_8.webp'
+};
 const CUT_STYLES = ['All', 'Curry Cut', 'Steaks', 'Boneless Fillet', 'Whole Cleaned', 'Assorted Cuts'];
 const PRICE_FILTERS = [
   { label: 'All Prices', value: 'all' },
@@ -43,8 +51,7 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
   const [isMobileFilterOpen, setIsMobileFilterOpen] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(false);
 
-  const { items, addItem, updateQuantity } = useCart();
-  const { playPopSound } = useSound();
+  const [cravingId, setCravingId] = useState<string | null>(null);
 
   const searchQuery = onSetSearchQuery ? propSearchQuery : localSearch;
   const setSearchQuery = onSetSearchQuery || setLocalSearch;
@@ -104,6 +111,10 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
     if (priceBudget === '300to600' && (p.price < 300 || p.price > 600)) return false;
     if (priceBudget === 'above600' && p.price <= 600) return false;
 
+    // "What are you cooking?" pick
+    const craving = CRAVINGS.find(c => c.id === cravingId);
+    if (craving && !craving.matches(p)) return false;
+
     // 5. In-stock filter
     if (inStockOnly && typeof p.stock === 'number' && p.stock <= 0) return false;
 
@@ -122,14 +133,17 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
     setSelectedCutStyle('All');
     setPriceBudget('all');
     setInStockOnly(false);
+    setCravingId(null);
     setSortBy('featured');
     setSearchQuery('');
   };
 
-  const hasActiveFilters = selectedCategory !== 'All' || selectedCutStyle !== 'All' || priceBudget !== 'all' || inStockOnly || Boolean(searchQuery.trim());
+  const hasActiveFilters = selectedCategory !== 'All' || selectedCutStyle !== 'All' || priceBudget !== 'all' || inStockOnly || Boolean(cravingId) || Boolean(searchQuery.trim());
+  // With nothing narrowed down, the catalogue reads as tidy aisles instead of one long mixed list.
+  const showAisles = selectedCategory === 'All' && !cravingId && !searchQuery.trim() && sortBy === 'featured';
 
   return (
-    <div className="space-y-6 pb-16" data-testid="catalog-page">
+    <div className="space-y-4 pb-16" data-testid="catalog-page">
       {/* Breadcrumb Navigation */}
       <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-neutral-600 dark:text-neutral-400">
         <button 
@@ -149,13 +163,13 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
       </nav>
 
       {/* Header & Search Bar */}
-      <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-4 sm:p-6 shadow-2xs space-y-4">
+      <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-3 sm:p-6 shadow-2xs space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h1 className="text-xl sm:text-2xl font-black text-neutral-900 dark:text-white tracking-tight">
               Fresh Cuts Catalog
             </h1>
-            <p className="text-xs text-neutral-600 dark:text-neutral-400 mt-1">
+            <p className="hidden sm:block text-xs text-neutral-600 dark:text-neutral-400 mt-1">
               Filter by category, cut style, and price with cold-chain delivery.
             </p>
           </div>
@@ -480,115 +494,62 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
         </div>
       )}
 
+      {/* Photo category picker: always one tap away */}
+      <div className="flex gap-3 overflow-x-auto pb-1 scrollbar-none" role="group" aria-label="Categories">
+        {CATEGORIES.map((cat) => {
+          const active = selectedCategory.toLowerCase() === cat.toLowerCase();
+          return (
+            <button
+              key={cat}
+              type="button"
+              aria-pressed={active}
+              onClick={() => setSelectedCategory(cat)}
+              className="shrink-0 w-16 flex flex-col items-center gap-1 cursor-pointer active:scale-95 transition"
+            >
+              <span className={`block w-14 h-14 rounded-full overflow-hidden border-2 transition ${active ? 'border-emerald-600 ring-2 ring-emerald-600/30 scale-105' : 'border-neutral-200 dark:border-neutral-700'}`}>
+                <img src={CATEGORY_PHOTOS[cat]} alt="" className="w-full h-full object-cover" />
+              </span>
+              <span className={`text-xs ${active ? 'font-black text-neutral-900 dark:text-white' : 'font-semibold text-neutral-700 dark:text-neutral-300'}`}>{cat}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      <CravingBar
+        products={products}
+        selected={cravingId}
+        onSelect={(id) => { setCravingId(id); setSelectedCategory('All'); }}
+        onOpenProduct={onNavigateToProduct}
+      />
+
       {/* Results Header */}
       <div className="flex items-center justify-between text-xs text-neutral-600 dark:text-neutral-400 px-1">
-        <span>Showing <strong>{sortedProducts.length}</strong> available {sortedProducts.length === 1 ? 'cut' : 'cuts'}</span>
+        <span aria-live="polite">Showing <strong>{sortedProducts.length}</strong> {sortedProducts.length === 1 ? 'cut' : 'cuts'}</span>
       </div>
 
       {/* Product Grid */}
       {isLoading ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4" data-testid="catalog-skeletons">
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4" data-testid="catalog-skeletons">
           <ProductCardSkeleton count={8} />
         </div>
       ) : sortedProducts.length > 0 ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-          {sortedProducts.map((product) => {
-            const inCartItem = items.find(i => i.product.id === product.id);
-            const inCartQty = inCartItem?.quantity || 0;
-            const imgSrc = product.image || product.imageUrl || `/images/products/${product.id}.webp`;
-            const savings = product.mrp && product.mrp > product.price ? product.mrp - product.price : 0;
-            const savingsPercent = product.mrp && product.mrp > product.price
-              ? Math.round(((product.mrp - product.price) / product.mrp) * 100)
-              : 0;
-
-            return (
-              <article
-                key={product.id}
-                data-testid={`catalog-card-${product.id}`}
-                onClick={() => onNavigateToProduct(product.id)}
-                className="group bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl overflow-hidden shadow-2xs hover:shadow-md transition-all duration-200 cursor-pointer flex flex-col justify-between"
-              >
-                {/* Platter Photo */}
-                <div className="relative aspect-4/3 overflow-hidden bg-neutral-100 dark:bg-neutral-800">
-                  <img
-                    src={imgSrc}
-                    alt={product.name}
-                    loading="lazy"
-                    className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
-                    onError={(e) => {
-                      (e.target as HTMLImageElement).src = `/images/products/${product.id}.webp`;
-                    }}
-                  />
-
-                  {/* Neutral Badges (Rule 9: No blue, purple, amber, teal, pink) */}
-                  <div className="absolute top-2.5 left-2.5 flex flex-wrap gap-1">
-                    <span className="badge-neutral text-xs px-2 py-0.5 rounded-full bg-neutral-900/80 backdrop-blur-md text-white border border-neutral-700 font-semibold">
-                      {product.category || 'Fresh Cut'}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Card Info */}
-                <div className="p-3.5 flex-1 flex flex-col justify-between space-y-3">
-                  <div className="space-y-1">
-                    <h2 className="text-sm font-bold text-neutral-900 dark:text-white leading-snug line-clamp-1 group-hover:underline">
-                      {product.name}
-                    </h2>
-                    <p className="text-xs text-neutral-600 dark:text-neutral-400">
-                      {product.netWeight ? `Net: ${product.netWeight}` : product.unit || '500g'} • {product.cutStyle || 'Fresh Cut'}
-                    </p>
-                  </div>
-
-                  {/* Pricing Matrix & Buy Button */}
-                  <div className="pt-2 border-t border-neutral-100 dark:border-neutral-800 flex items-center justify-between gap-2">
-                    <div>
-                      <div className="flex items-baseline gap-1.5">
-                        <span className="text-base sm:text-lg font-black text-neutral-900 dark:text-white">
-                          ₹{product.price}
-                        </span>
-                        {product.mrp && product.mrp > product.price && (
-                          <span className="text-xs text-neutral-600 dark:text-neutral-400 line-through">
-                            ₹{product.mrp}
-                          </span>
-                        )}
-                      </div>
-                      {savings > 0 && (
-                        <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400 block">
-                          {savingsPercent}% OFF
-                        </span>
-                      )}
-                    </div>
-
-                    {/* Buy Action Button */}
-                    <div>
-                      {inCartQty > 0 ? (
-                        <QuantityStepper
-                          quantity={inCartQty}
-                          onIncrement={() => updateQuantity(inCartItem!.id || product.id, inCartQty + 1)}
-                          onDecrement={() => updateQuantity(inCartItem!.id || product.id, inCartQty - 1)}
-                          itemName={product.name}
-                        />
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            playPopSound();
-                            addItem(product, 1, product.cutStyle, product.unit, product.price, product.mrp);
-                          }}
-                          className="btn-buy-primary min-h-[44px] min-w-[44px] px-4 py-2 rounded-xl text-sm font-bold flex items-center justify-center gap-1 shadow-xs cursor-pointer active:scale-95"
-                          aria-label={`Add ${product.name} to cart`}
-                        >
-                          <Plus className="w-4 h-4 stroke-[2.5]" />
-                          <span>Add</span>
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              </article>
-            );
-          })}
+        <div className="space-y-6">
+          {(showAisles ? groupIntoAisles(sortedProducts) : [{ category: 'results', title: '', emoji: '', products: sortedProducts }]).map(aisle => (
+            <div key={aisle.category} className="space-y-3">
+              {aisle.title && (
+                <h2 className="text-base sm:text-lg font-black text-neutral-900 dark:text-white tracking-tight flex items-center gap-2">
+                  <span aria-hidden="true">{aisle.emoji}</span>
+                  {aisle.title}
+                  <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-neutral-200 dark:bg-neutral-800 text-neutral-800 dark:text-neutral-200">{aisle.products.length}</span>
+                </h2>
+              )}
+              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+                {aisle.products.map(product => (
+                  <ProductTile key={product.id} product={product} testId={`catalog-card-${product.id}`} onOpen={onNavigateToProduct} heading={aisle.title ? 'h3' : 'h2'} />
+                ))}
+              </div>
+            </div>
+          ))}
         </div>
       ) : (
         <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-8 sm:p-12 text-center space-y-4">

@@ -16,6 +16,8 @@ const customerFiles = [
   'frontend/src/components/Navbar.tsx',
   'frontend/src/components/HeroSection.tsx',
   'frontend/src/components/CategorySection.tsx',
+  'frontend/src/components/ProductTile.tsx',
+  'frontend/src/components/CravingBar.tsx',
   'frontend/src/components/CartDrawer.tsx',
   'frontend/src/components/WhatsAppButton.tsx',
   'frontend/src/components/FloatingBottomCartBar.tsx'

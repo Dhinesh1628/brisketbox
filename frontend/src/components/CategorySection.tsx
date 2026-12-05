@@ -1,13 +1,11 @@
 import React from 'react';
-import { ArrowRight, Sparkles } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 
 export interface CategoryCircleItem {
   id: string;
   name: string;
   value: string;
   image: string;
-  badge?: string;
-  badgeColor?: string;
 }
 
 export const CATEGORIES: CategoryCircleItem[] = [
@@ -15,9 +13,7 @@ export const CATEGORIES: CategoryCircleItem[] = [
     id: 'chicken',
     name: 'Chicken',
     value: 'Fresh Chicken',
-    image: '/images/products/prod_6.webp',
-    badge: 'Fresh Cuts',
-    badgeColor: 'bg-neutral-800 dark:bg-neutral-200 text-white dark:text-neutral-900'
+    image: '/images/products/prod_6.webp'
   },
   {
     id: 'mutton',
@@ -29,9 +25,7 @@ export const CATEGORIES: CategoryCircleItem[] = [
     id: 'fish',
     name: 'Fish & Seafood',
     value: 'Fish & Seafood',
-    image: '/images/products/prod_1.webp',
-    badge: 'Daily Catch',
-    badgeColor: 'bg-neutral-800 dark:bg-neutral-200 text-white dark:text-neutral-900'
+    image: '/images/products/prod_1.webp'
   },
   {
     id: 'eggs',
@@ -43,17 +37,13 @@ export const CATEGORIES: CategoryCircleItem[] = [
     id: 'ready_to_cook',
     name: 'Ready to Cook',
     value: 'Ready to Cook',
-    image: '/images/products/prod_7.webp',
-    badge: 'NEW',
-    badgeColor: 'bg-neutral-800 dark:bg-neutral-200 text-white dark:text-neutral-900'
+    image: '/images/products/prod_7.webp'
   },
   {
     id: 'combos',
     name: 'Combos & Feast',
     value: 'Combo Box',
-    image: '/images/products/prod_8.webp',
-    badge: 'Save More',
-    badgeColor: 'bg-neutral-800 dark:bg-neutral-200 text-white dark:text-neutral-900'
+    image: '/images/products/prod_8.webp'
   },
   {
     id: 'all',
@@ -98,7 +88,7 @@ export const CategorySection: React.FC<CategorySectionProps> = ({
 
       {/* Licious-Style Circular Platter Grid / Horizontal Scroll */}
       <div className="bg-white dark:bg-slate-900/90 rounded-3xl p-5 sm:p-6 border border-gray-150 dark:border-slate-800 shadow-2xs">
-        <div className="flex items-start justify-between gap-4 sm:gap-6 overflow-x-auto pt-4 pb-2 scrollbar-none">
+        <div className="flex items-start justify-between gap-4 sm:gap-6 overflow-x-auto py-1 scrollbar-none">
           {CATEGORIES.map((cat) => {
             const isSelected = selectedCategory === cat.value;
 
@@ -110,14 +100,7 @@ export const CategorySection: React.FC<CategorySectionProps> = ({
                 className="flex flex-col items-center flex-1 min-w-[85px] sm:min-w-[100px] cursor-pointer group text-center select-none transition-transform focus:outline-none"
               >
                 {/* Circular Platter Plate Container */}
-                <div className="relative pt-4 pb-0.5">
-                  {/* Floating Badge - Neutral style (Rule 9) */}
-                  {cat.badge && (
-                    <span className={`absolute top-0 left-1/2 -translate-x-1/2 z-30 px-2 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider shadow-xs ring-1 ring-neutral-300 dark:ring-neutral-700 pointer-events-none whitespace-nowrap leading-tight ${cat.badgeColor || 'bg-neutral-800 dark:bg-neutral-200 text-white dark:text-neutral-900'}`}>
-                      {cat.badge}
-                    </span>
-                  )}
-
+                <div className="relative pt-1 pb-0.5">
                   {/* Circular Plate */}
                   <div
                     className={`w-20 h-20 sm:w-24 sm:h-24 md:w-26 md:h-26 rounded-full overflow-hidden transition-all duration-300 relative bg-neutral-100 dark:bg-neutral-800 border-2 ${
