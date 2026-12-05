@@ -59,7 +59,7 @@ const PageLoadingSpinner = () => (
 );
 
 interface RouteState {
-  page: 'home' | 'catalog' | 'tracking' | 'dashboard' | 'admin' | 'rider' | 'butcher' | 'product' | 'passport' | 'group';
+  page: 'home' | 'catalog' | 'tracking' | 'dashboard' | 'admin' | 'rider' | 'butcher' | 'product' | 'passport' | 'group' | 'notfound';
   category?: string;
   productId?: string;
   orderId?: string;
@@ -108,7 +108,8 @@ const parseCurrentRoute = (): RouteState => {
     return { page: 'catalog' };
   }
 
-  return { page: 'home' };
+  // Anything else is a mistyped or stale link, not the home page.
+  return { page: pathname === '/' || pathname === '/index.html' ? 'home' : 'notfound' };
 };
 
 const MainApp: React.FC = () => {
@@ -313,7 +314,9 @@ const MainApp: React.FC = () => {
       <SplashIntro onPickCategory={handleCategorySelect} />
       
       {/* Dynamic SEO Metadata & Schema */}
-      {route.page === 'product' ? (
+      {route.page === 'notfound' ? (
+        <SEOHead title="Page not found | BrisketBox" description="This page does not exist." path="/" />
+      ) : route.page === 'product' ? (
         <SEOHead 
           title={activeProductForSeo ? `${activeProductForSeo.name} | BrisketBox` : 'Fresh Cut Meat & Seafood | BrisketBox'}
           description={activeProductForSeo?.description || 'Fresh meat cut to order and delivered cold in reusable packaging.'}
@@ -377,6 +380,17 @@ const MainApp: React.FC = () => {
       <main className={`flex-1 w-full min-w-0 ${['rider', 'butcher', 'admin'].includes(currentTab) ? 'p-0 max-w-full' : 'max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-3 sm:pt-5'}`}>
         {deliveryArea === 'not_serviceable' && ['home', 'catalog', 'product'].includes(route.page) && (
           <NoDeliveryNotice place={chosenPlace} onChangeLocation={handleOpenLocationModal} />
+        )}
+
+        {route.page === 'notfound' && (
+          <div className="max-w-xl mx-auto py-12 sm:py-20 text-center space-y-4" data-testid="not-found-page">
+            <h1 className="text-2xl font-black tracking-tight text-neutral-900 dark:text-white">Page not found</h1>
+            <p className="text-sm text-neutral-600 dark:text-neutral-300">There is nothing at this web address. It may have been mistyped, or the page has moved.</p>
+            <div className="flex flex-wrap justify-center gap-3">
+              <button type="button" onClick={() => navigate('/')} className="btn-buy-primary min-h-[48px] px-6 rounded-xl text-sm font-bold cursor-pointer">Go to home</button>
+              <button type="button" onClick={() => navigate('/catalog')} className="min-h-[48px] px-6 rounded-xl border border-neutral-300 dark:border-neutral-700 text-sm font-bold text-neutral-900 dark:text-white cursor-pointer">See all products</button>
+            </div>
+          </div>
         )}
 
         {deliveryArea !== 'not_serviceable' && route.page === 'home' && (
