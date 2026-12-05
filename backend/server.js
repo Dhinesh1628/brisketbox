@@ -61,6 +61,7 @@ import { Order } from './models/Order.js';
 import { User, normalizePhone } from './models/User.js';
 import { Cooler } from './models/Cooler.js';
 import { Product } from './models/Product.js';
+import { tidyCatalogOnce } from './services/catalogTidy.js';
 import { Refund } from './models/Refund.js';
 import { CashDeposit } from './models/CashDeposit.js';
 import { getRefundQueue, processOrderRefund, checkRefundStatus } from './services/refundService.js';
@@ -334,6 +335,7 @@ if (process.env.VERCEL || (process.env.NODE_ENV === 'production' && process.env.
         // Handled downstream by ensureOnline or error handler
       }
     }
+    if (mongoose.connection.readyState === 1) await tidyCatalogOnce(Product);
     next();
   });
 }

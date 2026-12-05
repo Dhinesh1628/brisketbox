@@ -689,7 +689,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       <div className="bg-[#fcf8f9] dark:bg-slate-950 border-b border-neutral-200 dark:border-slate-800/80 px-3 sm:px-4 h-6 sm:h-8 flex flex-col justify-center text-xs text-gray-700 dark:text-gray-300 overflow-hidden">
         <div className="max-w-7xl w-full mx-auto flex items-center justify-center sm:justify-between gap-2">
           <div className="flex items-center gap-1.5 min-w-0 truncate">
-            <span className="truncate text-gray-800 dark:text-gray-200 font-medium">Cut to order, delivered chilled to your door</span>
+            <span className="truncate text-gray-800 dark:text-gray-200 font-medium">Cut to order, delivered in a cold box</span>
           </div>
 
           {((import.meta.env.VITE_SUPPORT_PHONE || import.meta.env.SUPPORT_PHONE || '').trim()) && (

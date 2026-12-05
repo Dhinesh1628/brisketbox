@@ -3,13 +3,13 @@ import type { Product } from '../types';
 export const DEFAULT_HONEST_PRODUCTS: Product[] = [
   {
     id: 'prod_1',
-    name: 'Surmai Steaks (Seer Fish)',
+    name: 'Surmai Steaks',
     category: 'Seafood',
     description: 'Center-cut neat steaks from fresh catch, cleaned and chilled.',
     price: 649,
     mrp: 749,
     unit: '500g',
-    netWeight: '450g',
+    netWeight: '500g',
     grossWeight: '500g',
     pieces: '4-6 Steaks',
     serves: 'Serves 3-4',
@@ -25,7 +25,7 @@ export const DEFAULT_HONEST_PRODUCTS: Product[] = [
   },
   {
     id: 'prod_2',
-    name: 'White Pomfret (Whole Cleaned)',
+    name: 'White Pomfret',
     category: 'Seafood',
     description: 'Whole cleaned silver-scaled pomfret, degilled and gutted, ready to cook.',
     price: 689,
@@ -47,7 +47,7 @@ export const DEFAULT_HONEST_PRODUCTS: Product[] = [
   },
   {
     id: 'prod_3',
-    name: 'Jumbo Prawns (Cleaned & Deveined)',
+    name: 'Jumbo Prawns',
     category: 'Seafood',
     description: 'Peeled and completely deveined prawns with tail-on, chilled for delivery.',
     price: 599,
@@ -69,13 +69,13 @@ export const DEFAULT_HONEST_PRODUCTS: Product[] = [
   },
   {
     id: 'prod_4',
-    name: 'Mutton Curry & Biryani Cut',
+    name: 'Mutton Curry Cut',
     category: 'Mutton',
     description: 'Bone-in mutton pieces, freshly prepared and chilled.',
     price: 549,
     mrp: 599,
     unit: '500g',
-    netWeight: '450g',
+    netWeight: '500g',
     grossWeight: '600g',
     pieces: '12-16 Pieces',
     serves: 'Serves 3-4',
@@ -91,7 +91,7 @@ export const DEFAULT_HONEST_PRODUCTS: Product[] = [
   },
   {
     id: 'prod_5',
-    name: 'Chicken Breast (Boneless Fillets)',
+    name: 'Chicken Breast',
     category: 'Chicken',
     description: 'Tender boneless chicken breast fillets trimmed of excess fat.',
     price: 289,
@@ -113,7 +113,7 @@ export const DEFAULT_HONEST_PRODUCTS: Product[] = [
   },
   {
     id: 'prod_6',
-    name: 'Country Chicken (Curry Cut)',
+    name: 'Country Chicken',
     category: 'Chicken',
     description: 'Desi country chicken with firm meat, cleaned bone-in curry pieces.',
     price: 389,
@@ -135,7 +135,7 @@ export const DEFAULT_HONEST_PRODUCTS: Product[] = [
   },
   {
     id: 'prod_7',
-    name: 'Fish Tikka (Ready to Cook)',
+    name: 'Fish Tikka',
     category: 'Seafood',
     description: 'Fresh boneless fish cubes in traditional spiced marinade.',
     price: 369,
@@ -157,7 +157,7 @@ export const DEFAULT_HONEST_PRODUCTS: Product[] = [
   },
   {
     id: 'prod_8',
-    name: 'Grand Coastal Feast Box',
+    name: 'Feast Box',
     category: 'Combo Box',
     description: 'Seer Fish Steaks (500g) + Sea Prawns (350g) + Mutton Biryani Cut (500g).',
     price: 1799,

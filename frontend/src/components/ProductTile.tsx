@@ -4,6 +4,7 @@ import type { Product } from '../types';
 import { useCart } from '../context/CartContext';
 import { useSound } from '../context/SoundContext';
 import { QuantityStepper } from './QuantityStepper';
+import { netLabel } from '../utils/weightUtils';
 
 interface ProductTileProps {
   product: Product;
@@ -65,7 +66,7 @@ export const ProductTile: React.FC<ProductTileProps> = ({ product, testId, onOpe
             <p className="text-xs text-neutral-600 dark:text-neutral-400 mt-1 line-clamp-2">{product.description}</p>
           )}
           <p className="text-xs font-semibold text-neutral-800 dark:text-neutral-200 mt-1 line-clamp-1">
-            {product.netWeight || product.unit || '500g'} net
+            {netLabel(product.netWeight || product.unit || '500g')}
           </p>
         </div>
 

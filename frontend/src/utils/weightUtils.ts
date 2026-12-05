@@ -90,3 +90,6 @@ export function getProductWeightOptions(product: Product): WeightOption[] {
     }
   ];
 }
+
+/** "500g net" for weights; counts such as "6 eggs" are shown as they are. */
+export const netLabel = (value: string) => (/^[\d.\s-]+(g|gm|kg)$/i.test(value.trim()) ? `${value} net` : value);

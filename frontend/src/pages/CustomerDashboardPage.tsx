@@ -932,7 +932,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                 </div>
                 <h5 className="font-bold text-xs text-gray-950 dark:text-white">Fresh Delivery</h5>
                 <p className="text-[11px] text-gray-500 dark:text-gray-400 leading-relaxed">
-                  Packed fresh with ice packs for direct delivery.
+                  Packed in a cold box for direct delivery.
                 </p>
               </div>
 

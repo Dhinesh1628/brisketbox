@@ -1,0 +1,65 @@
+/**
+ * One-off catalogue tidy requested by the business (December 2026): short product names, and 500g
+ * packs listed as 500g net. Each change applies only while the product still has the old value, so
+ * it runs harmlessly more than once and never overwrites something admin has edited since.
+ */
+export const SIMPLE_NAMES = [
+  ['prod_1', 'Mangalore Surmai Tawa Fry (Large Steaks)', 'Surmai Steaks'],
+  ['prod_2', 'Crispy Rechado White Pomfret (Whole Cleaned)', 'White Pomfret'],
+  ['prod_3', 'Butter Garlic Jumbo Prawns (Cleaned & Deveined)', 'Jumbo Prawns'],
+  ['prod_4', 'Kashmiri Mutton Rogan Josh (Curry & Biryani Cut)', 'Mutton Curry Cut'],
+  ['prod_5', 'Golden Herb Butter Chicken Breast (Boneless Fillets)', 'Chicken Breast'],
+  ['prod_6', 'Andhra Nati Koli Pepper Roast (Country Chicken Cut)', 'Country Chicken'],
+  ['prod_7', 'Crispy Amritsari Fish Tikka (Ready to Cook)', 'Fish Tikka'],
+  ['prod_8', 'Grand Coastal Feast Box (Surmai + Prawns + Mutton)', 'Feast Box'],
+  ['sc_chicken_curry_small', 'Chicken Curry Cut - Small Pieces', 'Chicken Curry Cut (Small)'],
+  ['sc_chicken_curry_large', 'Chicken Curry Cut - Large Pieces', 'Chicken Curry Cut (Large)'],
+  ['sc_chicken_curry_family', 'Chicken Curry Cut - Family Pack', 'Chicken Family Pack'],
+  ['sc_chicken_curry_skin', 'Chicken Curry Cut with Skin - Small Pieces', 'Chicken With Skin'],
+  ['sc_chicken_drumsticks', 'Chicken Drumsticks - Pack of 6', 'Chicken Drumsticks'],
+  ['sc_chicken_wings', 'Chicken Wings - Pack of 8', 'Chicken Wings'],
+  ['sc_chicken_lollipop', 'Chicken Lollipop - Pack of 10', 'Chicken Lollipop'],
+  ['sc_chicken_mince', 'Chicken Mince (Keema)', 'Chicken Keema'],
+  ['sc_mutton_mince', 'Goat Mince (Keema)', 'Goat Keema'],
+  ['sc_mutton_chops', 'Goat Chops (Ribs & Chops)', 'Goat Chops'],
+  ['sc_mutton_paya', 'Goat Paya (Trotters) - 6 Pieces', 'Goat Paya'],
+  ['sc_mutton_brain', 'Goat Brain (Bheja) - 2 Pieces', 'Goat Brain'],
+  ['sc_fish_rohu', 'Rohu - Bengali Cut', 'Rohu'],
+  ['sc_fish_katla', 'Katla - Bengali Cut', 'Katla'],
+  ['sc_fish_bhetki', 'Bhetki (Sea Bass) - Curry Cut', 'Bhetki'],
+  ['sc_fish_pabda', 'Pabda - Whole Cleaned', 'Pabda'],
+  ['sc_fish_hilsa', 'Hilsa (Ilish) - Whole Fish, Curry Cut', 'Hilsa'],
+  ['sc_fish_rawas', 'Rawas (Indian Salmon) Steaks', 'Rawas Steaks'],
+  ['sc_fish_bombil', 'Bombil (Bombay Duck) - Cleaned', 'Bombil'],
+  ['sc_fish_small_prawns', 'Small Prawns - Cleaned & Deveined', 'Small Prawns'],
+  ['sc_fish_crab', 'Mud Crab - Cleaned', 'Mud Crab'],
+  ['sc_eggs_classic_6', 'Classic Eggs - Pack of 6', 'Eggs (6)'],
+  ['sc_eggs_classic_12', 'Classic Eggs - Pack of 12', 'Eggs (12)'],
+  ['sc_eggs_classic_30', 'Classic Eggs - Tray of 30', 'Eggs (30)'],
+  ['sc_eggs_brown_6', 'Brown Eggs - Pack of 6', 'Brown Eggs (6)'],
+  ['sc_eggs_country_6', 'Country (Nati) Eggs - Pack of 6', 'Country Eggs (6)'],
+  ['sc_eggs_duck_6', 'Duck Eggs - Pack of 6', 'Duck Eggs (6)']
+];
+
+/** Packs sold as 500g that were listed as 450g net. */
+export const FULL_500G_IDS = ['prod_1', 'prod_4'];
+
+export function catalogTidyOperations() {
+  return [
+    ...SIMPLE_NAMES.map(([id, from, to]) => ({ updateOne: { filter: { id, name: from }, update: { $set: { name: to } } } })),
+    ...FULL_500G_IDS.map(id => ({ updateOne: { filter: { id, unit: '500g', netWeight: '450g' }, update: { $set: { netWeight: '500g' } } } }))
+  ];
+}
+
+let done = null;
+
+/** Runs once per server instance; a failure is logged and retried on a later request. */
+export function tidyCatalogOnce(Product) {
+  if (!done) {
+    done = Product.bulkWrite(catalogTidyOperations(), { ordered: false }).catch(err => {
+      console.error('[Catalog tidy] failed:', err?.message || err);
+      done = null;
+    });
+  }
+  return done;
+}

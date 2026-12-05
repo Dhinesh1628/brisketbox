@@ -232,7 +232,7 @@ export async function processCustomerMessage(userMessage, userPhone = '', cartSu
 
     if (targetProd) {
       return {
-        reply: `🛒 *Added to your BrisketBox Cart!* \n\n• *Item:* ${targetProd.name}\n• *Pack Size:* ${weight}\n• *Price:* ₹${calculateItemUnitPrice(targetProd, weight)}\n• *Packaging:* Fresh cuts packed chilled with ice packs.\n\nDoorstep delivery in insulated packaging!`,
+        reply: `🛒 *Added to your BrisketBox Cart!* \n\n• *Item:* ${targetProd.name}\n• *Pack Size:* ${weight}\n• *Price:* ₹${calculateItemUnitPrice(targetProd, weight)}\n• *Packaging:* Packed in a cold box.\n\nDoorstep delivery!`,
         action: {
           type: 'ADD_TO_CART',
           productId: targetProd.id,
@@ -425,7 +425,7 @@ export async function processCustomerMessage(userMessage, userPhone = '', cartSu
   // =========================================================================
   if (lower.includes('frozen') || lower.includes('fresh') || lower.includes('chilled') || lower.includes('temperature') || lower.includes('formalin') || lower.includes('ammonia') || lower.includes('antibiotic') || lower.includes('safe') || lower.includes('quality')) {
     return {
-      reply: `❄️ *Fresh meat and seafood:*\n\nWe deliver fresh meat and fish daily. Cuts are kept chilled with ice packs to stay cold on the road without freezing.`,
+      reply: `❄️ *Fresh meat and seafood:*\n\nWe deliver fresh meat and fish daily. Cuts travel in a cold box to stay chilled on the road.`,
       suggestedReplies: [
         "View fish cuts",
         "View mutton cuts",
@@ -438,7 +438,7 @@ export async function processCustomerMessage(userMessage, userPhone = '', cartSu
   // 6. PACKAGING & DELIVERY
   if (lower.includes('box') || lower.includes('cooler') || lower.includes('refund') || lower.includes('250') || lower.includes('return') || lower.includes('wapas') || lower.includes('deposit') || lower.includes('pack')) {
     return {
-      reply: `📦 *Packaging & Delivery:*\n\nEvery order is packed in an insulated bag with ice packs to keep meat chilled during delivery. You do not need to return any box, and there are no extra deposits or fees.`,
+      reply: `📦 *Packaging & Delivery:*\n\nEvery order is packed in a cold box to keep meat chilled during delivery. You do not need to return any box, and there are no extra deposits or fees.`,
       suggestedReplies: [
         "View fish cuts",
         "View mutton cuts",

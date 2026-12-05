@@ -3,7 +3,7 @@ import { ArrowRight, Check, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useSound } from '../context/SoundContext';
 import type { Product } from '../types';
-import { getProductWeightOptions } from '../utils/weightUtils';
+import { getProductWeightOptions, netLabel } from '../utils/weightUtils';
 
 interface HeroSectionProps {
   onExploreCategory: (category: string) => void;
@@ -41,7 +41,7 @@ const HERO_SLIDES: BannerSlide[] = [
     id: 'prod_1',
     line: 'Thick centre-cut steaks, cleaned and descaled for fry or curry.',
     shortCategory: 'Sea fish · Steaks',
-    shortTitle: 'Surmai Seer Steaks',
+    shortTitle: 'Surmai Steaks',
     price: 649,
     mrp: 699,
     unit: '500g',
@@ -57,7 +57,7 @@ const HERO_SLIDES: BannerSlide[] = [
       price: 649,
       mrp: 699,
       unit: '500g',
-      chillingMethod: 'Chilled with ice packs',
+      chillingMethod: 'Cold box',
       cutStyle: 'Center-cut steaks',
       stock: 35,
       image: '/images/products/prod_1.webp'
@@ -83,7 +83,7 @@ const HERO_SLIDES: BannerSlide[] = [
       price: 549,
       mrp: 599,
       unit: '500g',
-      chillingMethod: 'Chilled with ice packs',
+      chillingMethod: 'Cold box',
       cutStyle: 'Bone-in curry cut',
       stock: 22,
       image: '/images/products/prod_4.webp'
@@ -93,7 +93,7 @@ const HERO_SLIDES: BannerSlide[] = [
     id: 'prod_6',
     line: 'Lean country chicken in curry pieces.',
     shortCategory: 'Country chicken · Curry cut',
-    shortTitle: 'Nati Koli Chicken',
+    shortTitle: 'Country Chicken',
     price: 389,
     mrp: 429,
     unit: '500g',
@@ -109,7 +109,7 @@ const HERO_SLIDES: BannerSlide[] = [
       price: 389,
       mrp: 429,
       unit: '500g',
-      chillingMethod: 'Chilled with ice packs',
+      chillingMethod: 'Cold box',
       cutStyle: 'Curry cut',
       stock: 45,
       image: '/images/products/prod_6.webp'
@@ -119,7 +119,7 @@ const HERO_SLIDES: BannerSlide[] = [
     id: 'prod_3',
     line: 'Tail-on, deveined and ready to cook.',
     shortCategory: 'Prawns · Cleaned',
-    shortTitle: 'Jumbo Sea Prawns',
+    shortTitle: 'Jumbo Prawns',
     price: 599,
     mrp: 679,
     unit: '350g',
@@ -135,7 +135,7 @@ const HERO_SLIDES: BannerSlide[] = [
       price: 599,
       mrp: 679,
       unit: '350g',
-      chillingMethod: 'Chilled with ice packs',
+      chillingMethod: 'Cold box',
       cutStyle: 'Tail-on deveined',
       stock: 28,
       image: '/images/products/prod_3.webp'
@@ -318,7 +318,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                   <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400">{discount}% OFF</span>
                 </>
               )}
-              <span className="text-xs font-semibold text-neutral-600 dark:text-neutral-400">{option.netWeight} net</span>
+              <span className="text-xs font-semibold text-neutral-600 dark:text-neutral-400">{netLabel(option.netWeight)}</span>
             </div>
 
             {options.length > 1 && (

@@ -8,7 +8,7 @@ import { useCart } from '../context/CartContext';
 import { useSound } from '../context/SoundContext';
 import { QuantityStepper } from '../components/QuantityStepper';
 import { DEFAULT_HONEST_PRODUCTS } from '../data/honestProducts';
-import { getProductWeightOptions } from '../utils/weightUtils';
+import { getProductWeightOptions, netLabel } from '../utils/weightUtils';
 import { PRODUCT_VISUALS_MAP } from '../data/productVisuals';
 import { useDeliveryInfo } from '../hooks/useDeliveryInfo';
 
@@ -211,7 +211,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                   <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400">{savingsPercent}% OFF</span>
                 </>
               )}
-              <span className="text-sm font-semibold text-neutral-700 dark:text-neutral-300">{option.netWeight} net</span>
+              <span className="text-sm font-semibold text-neutral-700 dark:text-neutral-300">{netLabel(option.netWeight)}</span>
             </div>
             <p className="text-sm text-neutral-700 dark:text-neutral-300 leading-relaxed">{product.description}</p>
           </div>
@@ -229,7 +229,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                     className={`p-2.5 min-h-[44px] rounded-lg border text-left cursor-pointer ${option.weight === opt.weight ? 'border-neutral-900 dark:border-white ring-1 ring-neutral-900 dark:ring-white' : 'border-neutral-300 dark:border-neutral-700'}`}
                   >
                     <span className="block text-sm font-bold text-neutral-900 dark:text-white">{opt.weight}</span>
-                    <span className="block text-xs text-neutral-600 dark:text-neutral-400">₹{opt.price} · {opt.netWeight} net</span>
+                    <span className="block text-xs text-neutral-600 dark:text-neutral-400">₹{opt.price} · {netLabel(opt.netWeight)}</span>
                   </button>
                 ))}
               </div>

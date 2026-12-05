@@ -28,7 +28,7 @@ const SECTIONS: Record<'refund' | 'delivery' | 'about', Array<[string, string]>>
     ['When', 'Choose a delivery slot at checkout. Express delivery is offered only when a shop and a rider are available near you.'],
     ['Fees', 'Delivery is free on orders of ₹499 or more, and ₹40 below that. Express delivery has an extra fee, shown at checkout.'],
     ['At the door', 'Give the rider your delivery PIN. For cash orders, pay the exact amount shown.'],
-    ['Packaging', 'Insulated packaging with food-grade gel ice packs.']
+    ['Packaging', 'Orders are packed in a cold box.']
   ],
   about: [
     ['What we do', 'BrisketBox sells meat, seafood and eggs online. Orders are prepared by partner butcher shops and brought to you by delivery riders.'],
@@ -82,13 +82,13 @@ export const LegalModal: React.FC<LegalModalProps> = ({ type, onClose }) => {
         ) : type === 'tos' ? (
           <div className="mt-4 space-y-4 text-xs leading-relaxed text-slate-300">
             <p>
-              <strong>1. Fresh Delivery & Quality:</strong> Every order is cut fresh and packed in insulated thermal packaging with gel ice packs. If your order arrives damaged, contact customer support promptly for resolution or replacement.
+              <strong>1. Fresh Delivery & Quality:</strong> Every order is cut fresh and packed in a cold box. If your order arrives damaged, contact customer support promptly for resolution or replacement.
             </p>
             <p>
               <strong>2. Delivery Timing:</strong> Orders are prepared and scheduled for your selected delivery window. Times may vary based on route conditions and local weather.
             </p>
             <p>
-              <strong>3. Product Quality Support:</strong> Products are packaged with ice packs designed to keep meat and fish chilled during local delivery. If you have any packaging concerns upon arrival, reach out to our support team.
+              <strong>3. Product Quality Support:</strong> Orders are packed in a cold box to keep meat and fish chilled during local delivery. If you have any packaging concerns upon arrival, reach out to our support team.
             </p>
             <p>
               <strong>4. Order Cancellations & Delivery Slots:</strong> Scheduled orders can be cancelled or rescheduled (up to twice) until 2 hours before the slot, if not yet packed. Express orders can be cancelled within 5 minutes of ordering.

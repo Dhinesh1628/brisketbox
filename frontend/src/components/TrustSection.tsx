@@ -5,7 +5,7 @@ import { SERVICE_CITY_LIST } from '../utils/serviceArea';
 // Every statement here must describe something the business or the server actually does.
 const REASONS = [
   { icon: Scissors, title: 'Cut for your order', text: 'Prepared for the delivery window you pick.' },
-  { icon: PackageCheck, title: 'Packed cold', text: 'Insulated packaging with gel ice packs.' },
+  { icon: PackageCheck, title: 'Cold box', text: 'Your order is packed in a cold box.' },
   { icon: CalendarClock, title: 'You pick the time', text: 'Choose a delivery slot at checkout.' },
   { icon: KeyRound, title: 'Handed to you', text: 'You confirm delivery with your own PIN.' }
 ];
@@ -17,7 +17,7 @@ const QUESTIONS = [
   },
   {
     q: 'How is it packaged?',
-    a: 'In insulated packaging with food-grade gel ice packs, to keep it chilled during local delivery.'
+    a: 'In a cold box, to keep it chilled during local delivery.'
   },
   {
     q: 'How is it delivered?',
