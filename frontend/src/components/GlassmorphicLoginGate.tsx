@@ -5,6 +5,7 @@ import { GoogleSignInButton } from './GoogleSignInButton';
 import OtpLoginForm from './OtpLoginForm';
 import ForgotPasswordModal from './ForgotPasswordModal';
 import EmailCodeField from './EmailCodeField';
+import { CustomerLoading } from './CustomerArt';
 import { useFocusTrap } from '../hooks/useFocusTrap';
 
 interface GlassmorphicLoginGateProps {
@@ -458,6 +459,9 @@ export const GlassmorphicLoginGate: React.FC<GlassmorphicLoginGateProps> = ({
       </div>
 
     </div>
+    {loading && roleHint !== 'admin' && (
+      <CustomerLoading label={mode === 'login' ? 'Signing you in…' : 'Creating your account…'} />
+    )}
     <ForgotPasswordModal
       isOpen={forgotOpen}
       onClose={() => setForgotOpen(false)}

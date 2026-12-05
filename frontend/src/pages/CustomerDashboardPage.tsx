@@ -1,24 +1,24 @@
-import React, { useState, useEffect } from 'react';
-import { 
-  User, 
-  Package, 
-  CreditCard, 
+import React, { useState, useEffect, useCallback } from 'react';
+import {
+  User,
+  Package,
+  CreditCard,
   Heart,
   MapPin,
   FileText,
-  RefreshCw, 
-  CheckCircle2, 
-  Clock, 
-  AlertCircle, 
-  ChevronRight, 
-  ArrowRight, 
-  ShoppingBag, 
-  X, 
-  ShieldCheck, 
-  Plus, 
-  Trash2, 
-  Phone, 
-  Mail, 
+  RefreshCw,
+  CheckCircle2,
+  Clock,
+  AlertCircle,
+  ChevronRight,
+  ArrowRight,
+  ShoppingBag,
+  X,
+  ShieldCheck,
+  Plus,
+  Trash2,
+  Phone,
+  Mail,
   ExternalLink,
   Zap,
   Banknote,
@@ -31,6 +31,7 @@ import type { Order, Product, WalletTransaction } from '../types';
 import { generateAndPrintInvoice } from '../utils/invoiceGenerator';
 import { orderStatusLabel } from '../utils/orderStatusLabel';
 import RescheduleModal from '../components/RescheduleModal';
+import { CustomerSplash } from '../components/CustomerArt';
 
 interface CustomerDashboardPageProps {
   onNavigateToTracking: (orderId?: string) => void;
@@ -48,6 +49,19 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
 }) => {
   const { user, refreshUser } = useAuth();
   const { addItem } = useCart();
+
+  // Splash screen (one-time entry animation)
+  const [showSplash, setShowSplash] = useState(() => {
+    try {
+      return !sessionStorage.getItem('bb_customer_splash_seen');
+    } catch {
+      return false;
+    }
+  });
+  const finishSplash = useCallback(() => {
+    try { sessionStorage.setItem('bb_customer_splash_seen', '1'); } catch {}
+    setShowSplash(false);
+  }, []);
 
   const [activeTab, setActiveTab] = useState<TabType>(() => {
     // Another part of the app (e.g. the wallet pill in the top bar) can ask for a specific tab.
@@ -257,8 +271,12 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
   };
 
   return (
+    <>
+      {/* One-time splash animation */}
+      {showSplash && <CustomerSplash onDone={finishSplash} />}
+
     <div className="space-y-6 pb-20 max-w-6xl mx-auto">
-      
+
       {/* Top Profile Header Card */}
       <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-3xl p-5 sm:p-7 shadow-xs">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5">
@@ -1130,5 +1148,6 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
       )}
 
     </div>
+    </>
   );
 };
