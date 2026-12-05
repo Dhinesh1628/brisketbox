@@ -274,10 +274,15 @@ const authLimiter = rateLimit({
   message: { error: 'Too many login attempts. For security, please wait 15 minutes before trying again.' }
 });
 
+// Delivery PIN guessing guard. Only failed attempts count, and each signed-in rider has their own
+// allowance: riders sharing one shop Wi-Fi or mobile gateway must not lock each other out.
+// (Each order also locks after 3 wrong PINs, see handleOrderHandover.)
 const pinLimiter = rateLimit({
   windowMs: 5 * 60 * 1000,
   max: isTest ? 50000 : 5,
   skip: () => isTest,
+  skipSuccessfulRequests: true,
+  keyGenerator: (req) => (req.user?.id ? `user:${req.user.id}` : `ip:${req.ip}`),
   standardHeaders: true,
   legacyHeaders: false,
   validate: { xForwardedForHeader: false, default: false },

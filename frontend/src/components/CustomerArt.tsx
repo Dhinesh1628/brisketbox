@@ -1,8 +1,6 @@
-import { useEffect } from 'react';
-
 /**
  * Customer app artwork: a happy customer at their front door as a chilled
- * BrisketBox arrives, the opening splash and the "Signing you in…" loader.
+ * BrisketBox arrives, used by the store's opening intro and the "Signing you in…" loader.
  * Plain SVG + CSS, no images.
  *
  * CSS animations sit on wrapper <g>s without a `transform` attribute, because a
@@ -11,18 +9,18 @@ import { useEffect } from 'react';
 
 const KEYFRAMES = `
 @keyframes bbc-enter { from { opacity: 0; transform: translateY(14px) scale(.96); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes bbc-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @keyframes bbc-box-arrive { 0% { transform: translateX(90px); opacity: 0; } 70% { transform: translateX(-5px); opacity: 1; } 100% { transform: translateX(0); opacity: 1; } }
 @keyframes bbc-box-bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
 @keyframes bbc-steam { 0% { transform: translateY(4px); opacity: 0; } 30% { opacity: .9; } 100% { transform: translateY(-16px); opacity: 0; } }
 @keyframes bbc-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
 @keyframes bbc-wave { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(18deg); } }
 @keyframes bbc-fade-up { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
-@keyframes bbc-fade-out { to { opacity: 0; visibility: hidden; } }
 @keyframes bbc-road { from { background-position: 0 0; } to { background-position: -48px 0; } }
 @media (prefers-reduced-motion: reduce) { .bbc-anim { animation: none !important; opacity: 1 !important; } }
 `;
 
-const Styles = () => <style>{KEYFRAMES}</style>;
+export const CustomerArtStyles = () => <style>{KEYFRAMES}</style>;
 
 export function CustomerSceneSvg({ className = '', animate = false }: { className?: string; animate?: boolean }) {
   const anim = (animation: string) => (animate ? { className: 'bbc-anim', style: { animation } } : {});
@@ -89,43 +87,11 @@ export function CustomerSceneSvg({ className = '', animate = false }: { classNam
   );
 }
 
-/** Opening animation: plays once per app open (~2.8s, tap to skip). */
-export function CustomerSplash({ onDone }: { onDone: () => void }) {
-  useEffect(() => {
-    const reduce = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    const t = setTimeout(onDone, reduce ? 600 : 2800);
-    return () => clearTimeout(t);
-  }, [onDone]);
-
-  return (
-    <div
-      className="bbc-anim fixed inset-0 z-[100] bg-white flex flex-col items-center justify-center px-6"
-      style={{ animation: 'bbc-fade-out .35s ease-in 2.45s forwards' }}
-      onClick={onDone}
-      aria-label="BrisketBox Customer is starting"
-    >
-      <Styles />
-      <div className="w-full max-w-xs">
-        <div className="bbc-anim" style={{ animation: 'bbc-enter .8s cubic-bezier(.2,.8,.2,1) both' }}>
-          <CustomerSceneSvg animate className="w-full h-auto" />
-        </div>
-      </div>
-      <div className="bbc-anim text-center mt-6" style={{ animation: 'bbc-fade-up .5s ease-out 1s both' }}>
-        <span className="block text-3xl font-black tracking-tight text-slate-900">
-          Brisket<span className="text-[#d11243]">Box</span>
-        </span>
-        <span className="block text-sm font-bold text-emerald-700 mt-0.5">Customer</span>
-        <span className="block text-xs text-slate-500 mt-3">Fresh cuts delivered to your door</span>
-      </div>
-    </div>
-  );
-}
-
 /** Full-screen "please wait" overlay while signing in. */
 export function CustomerLoading({ label = 'Signing you in…' }: { label?: string }) {
   return (
     <div className="fixed inset-0 z-[90] bg-white/80 backdrop-blur-sm flex flex-col items-center justify-center" role="status" aria-live="polite">
-      <Styles />
+      <CustomerArtStyles />
       <div className="w-64">
         <div className="bbc-anim" style={{ animation: 'bbc-box-bounce 1.5s ease-in-out infinite' }}>
           <CustomerSceneSvg animate className="w-full h-auto" />

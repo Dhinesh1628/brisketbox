@@ -1,15 +1,28 @@
 import { test, expect } from '@playwright/test';
 
 test.describe('Opening Splash Intro & Reload Loading Animation', () => {
-  test('displays full cinematic intro on first visit and dismisses on click', async ({ page }) => {
+  test('front page: branding, then the doorstep scene, and a choice opens that category', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('[aria-label="BrisketBox opening intro"]')).toBeVisible();
+
+    const doorstep = page.getByRole('dialog', { name: 'What would you like to cook today?' });
+    await expect(doorstep).toBeVisible({ timeout: 4000 });
+
+    await doorstep.getByRole('button', { name: /Mutton/ }).click();
+    await expect(doorstep).not.toBeVisible({ timeout: 2000 });
+    await expect(page).toHaveURL(/\/category\/mutton$/);
+  });
+
+  test('front page: a tap skips the branding and Enter the store closes the intro', async ({ page }) => {
     await page.goto('/');
     const splash = page.locator('[aria-label="BrisketBox opening intro"]');
 
     // Should be visible initially
     await expect(splash).toBeVisible();
 
-    // Clicking anywhere dismisses it
+    // Tapping skips the branding, then the customer enters the store
     await splash.click();
+    await page.getByRole('button', { name: 'Enter the store' }).click();
 
     // Splash should fade out and detach/hide
     await expect(splash).not.toBeVisible({ timeout: 2000 });
