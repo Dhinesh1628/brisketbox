@@ -150,6 +150,8 @@ export interface DeliverySlotsResponse {
 
 export interface FreshStartCounts { orders: number; paidOrders: number; customers: number }
 
+const productRequests = new Map<string, Promise<Product[]>>();
+
 export const api = {
   /** Express availability, for the shops and riders of the pincode's city when one is given. */
   async getExpressAvailability(pincode?: string): Promise<{ available: boolean; fee: number; minutes: number; reason: string | null; promisedBy: string | null }> {
@@ -234,11 +236,20 @@ export const api = {
     if (params?.search) {
       url.searchParams.set('search', params.search);
     }
-    const res = await fetch(url.toString(), {
-      headers: getHeaders()
-    });
-    if (!res.ok) throw new Error('Failed to fetch cuts');
-    return res.json();
+    // Parts of a page often ask for the list at the same moment: they share one request.
+    const headers = getHeaders();
+    const key = `${url} ${'Authorization' in headers ? headers.Authorization : ''}`;
+    let request = productRequests.get(key);
+    if (!request) {
+      request = fetch(url.toString(), { headers })
+        .then(res => {
+          if (!res.ok) throw new Error('Failed to fetch cuts');
+          return res.json() as Promise<Product[]>;
+        })
+        .finally(() => productRequests.delete(key));
+      productRequests.set(key, request);
+    }
+    return request;
   },
 
   async getProduct(id: string): Promise<Product> {

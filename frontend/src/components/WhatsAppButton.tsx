@@ -23,8 +23,13 @@ export const WhatsAppButton: React.FC<WhatsAppButtonProps> = ({
   const { isCartOpen, totalItems } = useCart();
   const [internalChatbotOpen, setInternalChatbotOpen] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  // The chat window is built the first time someone opens it, not while the page is loading
+  const [chatUsed, setChatUsed] = useState(false);
   const supportPhone = import.meta.env.VITE_SUPPORT_PHONE || '';
   const phoneNumber = supportPhone ? supportPhone.replace(/[^0-9]/g, '') : '';
+
+  if (controlledIsOpen && !chatUsed) setChatUsed(true);
+  if (internalChatbotOpen && !chatUsed) setChatUsed(true);
 
   // Rule 11: Hidden while cart or checkout is open
   if (isCartOpen || isCheckoutOpen) return null;
@@ -141,12 +146,14 @@ export const WhatsAppButton: React.FC<WhatsAppButtonProps> = ({
       </div>
 
       {/* Interactive Master Butcher Concierge Modal */}
-      <WhatsAppChatbotModal
-        isOpen={isChatbotOpen}
-        onClose={closeChatbot}
-        whatsappNumber={phoneNumber}
-        onNavigateTab={onNavigateTab}
-      />
+      {(chatUsed || isChatbotOpen) && (
+        <WhatsAppChatbotModal
+          isOpen={isChatbotOpen}
+          onClose={closeChatbot}
+          whatsappNumber={phoneNumber}
+          onNavigateTab={onNavigateTab}
+        />
+      )}
     </>
   );
 };

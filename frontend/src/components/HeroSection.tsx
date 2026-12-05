@@ -147,6 +147,8 @@ const HERO_SLIDES: BannerSlide[] = [
   }
 ];
 
+const SLIDE_MS = 5500;
+
 export const HeroSection: React.FC<HeroSectionProps> = ({
   onExploreCategory,
   products = [],
@@ -171,7 +173,6 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
   const [pack, setPack] = useState<string | null>(null);
   const [addedCutId, setAddedCutId] = useState<string | null>(null);
   const [isHovered, setIsHovered] = useState(false);
-  const [slideProgress, setSlideProgress] = useState(0);
   const [touchStart, setTouchStart] = useState<{ x: number; y: number } | null>(null);
 
   const delivery = useDeliveryInfo(pincode);
@@ -186,36 +187,21 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
     setViewCooked(false);
     setPack(null);
     setQuantity(1);
-    setSlideProgress(0);
   }, [currentIndex]);
 
-  // Smooth slide progress counter and auto-advance every 5.5s
+  // Move to the next cut every 5.5s. One timer per slide: the progress line is drawn by CSS, so the
+  // banner isn't re-rendered while it waits.
   useEffect(() => {
-    if (isHovered || engaged) return;
-
-    const intervalTime = 55;
-    const totalTicks = 5500 / intervalTime;
-
-    const timer = setInterval(() => {
-      setSlideProgress((prev) => {
-        if (prev >= 100) {
-          setCurrentIndex((current) => (slides.length ? (current + 1) % slides.length : 0));
-          return 0;
-        }
-        return prev + (100 / totalTicks);
-      });
-    }, intervalTime);
-
-    return () => clearInterval(timer);
-  }, [isHovered, engaged, currentIndex]);
+    if (isHovered || engaged || slides.length < 2) return;
+    const timer = setTimeout(() => setCurrentIndex((current) => (current + 1) % slides.length), SLIDE_MS);
+    return () => clearTimeout(timer);
+  }, [isHovered, engaged, currentIndex, slides.length]);
 
   const handleNext = () => {
-    setSlideProgress(0);
     setCurrentIndex((prev) => (slides.length ? (prev + 1) % slides.length : 0));
   };
 
   const handlePrev = () => {
-    setSlideProgress(0);
     setCurrentIndex((prev) => slides.length ? (prev - 1 + slides.length) % slides.length : 0);
   };
 
@@ -339,13 +325,13 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                     type="button"
                     aria-label={`Show ${slide.shortTitle}`}
                     aria-pressed={isActive}
-                    onClick={() => { setSlideProgress(0); setCurrentIndex(idx); }}
+                    onClick={() => setCurrentIndex(idx)}
                     className={`relative min-w-0 min-h-[44px] flex items-center justify-center md:justify-start gap-1 md:gap-2 px-0.5 py-1 md:p-1 rounded-xl overflow-hidden cursor-pointer transition ${isActive ? 'bg-neutral-100 dark:bg-neutral-800' : ''}`}
                   >
                     <img src={thumbOf(slide.rawImage)} alt="" className={`shrink-0 w-6 h-6 md:w-11 md:h-11 rounded-lg object-cover border-2 ${isActive ? 'border-emerald-600' : 'border-transparent'}`} />
                     <span className="min-w-0 truncate text-xs font-bold text-neutral-700 dark:text-neutral-300">{SLIDE_THUMB[slide.id]}</span>
                     {isActive && !engaged && (
-                      <span className="absolute bottom-0 left-0 h-0.5 bg-emerald-600 md:hidden" aria-hidden="true" style={{ width: `${slideProgress}%` }} />
+                      <span key={`${currentIndex}-${isHovered}`} className="absolute bottom-0 left-0 h-0.5 w-full origin-left bg-emerald-600 md:hidden animate-slide-progress" aria-hidden="true" style={{ animationDuration: `${SLIDE_MS}ms`, animationPlayState: isHovered ? 'paused' : 'running' }} />
                     )}
                   </button>
                 );
