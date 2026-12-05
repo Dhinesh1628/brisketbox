@@ -79,6 +79,7 @@ export async function cancelOrder({ orderId, user, reason = 'Customer requested 
           },
           {
             $set: {
+              status: 'Cancelled',
               orderStatus: 'CANCELLED',
               lifecycleStatus: 'CANCELLED',
               cancellationReason: reason,
@@ -214,6 +215,7 @@ export async function cancelOrder({ orderId, user, reason = 'Customer requested 
   }
 
   // Atomically claim in memory
+  order.status = 'Cancelled';
   order.orderStatus = 'CANCELLED';
   order.lifecycleStatus = 'CANCELLED';
   order.cancellationReason = reason;

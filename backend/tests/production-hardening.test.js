@@ -329,6 +329,7 @@ describe('Enterprise Production Hardening & Security Test Suite', () => {
       assert.equal(cancelRes.status, 200);
       assert.equal(cancelRes.body.success, true);
       assert.equal(cancelRes.body.order.orderStatus, 'CANCELLED');
+      assert.match(cancelRes.body.order.status, /^Cancelled/, 'the old status label must not stay Confirmed');
 
       // Verify stock was restored
       const seerInMongo = await Product.findOne({ id: 'prod_test_seer' }).lean();

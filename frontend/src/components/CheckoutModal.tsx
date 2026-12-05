@@ -115,7 +115,8 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
     api.getExpressAvailability(expressPin || undefined)
       .then(info => {
         setExpressInfo(info);
-        setSlotMode(info.available && !getActiveGroup() ? 'express' : 'scheduled');
+        // Express costs extra, so it is only ever the customer's own choice.
+        if (!info.available || getActiveGroup()) setSlotMode('scheduled');
       })
       .catch(() => { setExpressInfo(null); setSlotMode('scheduled'); });
   }, [isOpen, expressPin]);
@@ -147,9 +148,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
     { id: 'nocall', icon: PhoneOff, label: 'Avoid calling' },
     { id: 'guard', icon: Shield, label: 'Leave with security guard' }
   ];
-  const [selectedInstructionPills, setSelectedInstructionPills] = useState<string[]>([
-    "Don't ring the bell"
-  ]);
+  const [selectedInstructionPills, setSelectedInstructionPills] = useState<string[]>([]);
   const [customNotes, setCustomNotes] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<'razorpay' | 'cod'>('razorpay');
 
@@ -845,10 +844,12 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                 {!activeGroup && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {/* Express Delivery Card */}
-                  <div
+                  <button
+                      type="button"
                     onClick={() => { if (expressAvailable) setSlotMode('express'); }}
-                    aria-disabled={!expressAvailable}
-                    className={`p-3.5 rounded-xl border transition relative ${
+                    disabled={!expressAvailable}
+                    aria-pressed={slotMode === 'express' && expressAvailable}
+                    className={`block w-full text-left p-3.5 rounded-xl border transition relative ${
                       !expressAvailable
                         ? 'border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-900 opacity-60 cursor-not-allowed'
                         : slotMode === 'express'
@@ -870,12 +871,14 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                         ? `Packed now and delivered within ${expressInfo?.minutes} minutes in chilled packaging.`
                         : (expressInfo?.reason || 'Express delivery is not available right now.')}
                     </p>
-                  </div>
+                  </button>
 
                   {/* Scheduled Delivery Card */}
-                  <div
+                  <button
+                      type="button"
                     onClick={() => setSlotMode('scheduled')}
-                    className={`p-3.5 rounded-xl border cursor-pointer transition relative ${
+                    aria-pressed={slotMode === 'scheduled'}
+                    className={`block w-full text-left p-3.5 rounded-xl border cursor-pointer transition relative ${
                       slotMode === 'scheduled'
                         ? 'border-[#d11243] bg-gray-50 dark:bg-slate-800 ring-1 ring-[#d11243]'
                         : 'border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-800/80 hover:border-gray-300 dark:hover:border-slate-700'
@@ -891,7 +894,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                     <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-1 leading-snug">
                       Pick a time today or pre-book up to a week ahead.
                     </p>
-                  </div>
+                  </button>
                 </div>
                 )}
 
@@ -1201,9 +1204,11 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     {/* Online Payment (UPI, Cards, NetBanking) */}
-                    <div
+                    <button
+                      type="button"
                       onClick={() => setPaymentMethod('razorpay')}
-                      className={`p-3.5 rounded-xl border cursor-pointer transition relative ${
+                      aria-pressed={paymentMethod === 'razorpay'}
+                      className={`block w-full text-left p-3.5 rounded-xl border cursor-pointer transition relative ${
                         paymentMethod === 'razorpay'
                           ? 'border-[#d11243] bg-gray-50 dark:bg-slate-800 ring-1 ring-[#d11243]'
                           : 'border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-800/80 hover:border-gray-300 dark:hover:border-slate-700'
@@ -1225,12 +1230,14 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                         <Lock className="w-3 h-3 text-emerald-600" />
                         <span>100% Safe Payment</span>
                       </div>
-                    </div>
+                    </button>
 
                     {/* Cash on Delivery */}
-                    <div
+                    <button
+                      type="button"
                       onClick={() => setPaymentMethod('cod')}
-                      className={`p-3.5 rounded-xl border cursor-pointer transition relative ${
+                      aria-pressed={paymentMethod === 'cod'}
+                      className={`block w-full text-left p-3.5 rounded-xl border cursor-pointer transition relative ${
                         paymentMethod === 'cod'
                           ? 'border-[#d11243] bg-gray-50 dark:bg-slate-800 ring-1 ring-[#d11243]'
                           : 'border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-800/80 hover:border-gray-300 dark:hover:border-slate-700'
@@ -1250,7 +1257,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                         <Info className="w-3 h-3 text-gray-600 dark:text-gray-400" />
                         <span>Exact cash or UPI recommended</span>
                       </div>
-                    </div>
+                    </button>
                   </div>
                 </div>
               ) : (

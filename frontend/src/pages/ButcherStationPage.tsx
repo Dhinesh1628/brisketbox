@@ -73,6 +73,10 @@ const isPackedStage = (o: Order) => ['PACKED', 'READY_FOR_PICKUP'].includes(stag
 /** Handed over to the rider (or further along). */
 const isLeftShopStage = (o: Order) => ['PICKED_UP', 'IN_TRANSIT', 'OUT_FOR_DELIVERY', 'ARRIVED', 'ARRIVED_AT_CUSTOMER', 'DELIVERED', 'COOLER_RETURNED'].includes(stageKey(o));
 
+/** Stages that count as a sale; cancelled, rejected and unpaid orders never do. */
+const SALE_STAGES = ['PLACED', 'CONFIRMED', 'PREPARING', 'PACKED', 'READY_FOR_PICKUP', 'PICKED_UP', 'IN_TRANSIT', 'OUT_FOR_DELIVERY', 'ARRIVED', 'ARRIVED_AT_CUSTOMER', 'DELIVERED', 'COOLER_RETURNED', 'COMPLETED'];
+const istDay = (when: string | number | Date) => new Date(when).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+
 /** Shop's share of each order's value (server: PARTNER_PAYOUT_SHARE in /api/partner/stats). */
 const PARTNER_PAYOUT_SHARE = 0.85;
 
@@ -850,8 +854,9 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
   });
 
   // Metrics
-  const todayTotalRevenue = orders
-    .filter(o => o.status !== 'Cancelled by Store')
+  const today = istDay(new Date());
+  const todaySales = orders.filter(o => SALE_STAGES.includes(stageKey(o)) && o.createdAt && istDay(o.createdAt) === today);
+  const todayTotalRevenue = todaySales
     .reduce((sum, o) => sum + (o.total || o.totalAmount || 0), 0);
 
   // Shop's share of sales (must match PARTNER_PAYOUT_SHARE on the server).
@@ -1549,7 +1554,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                   </span>
                   <div className="bg-white/20 backdrop-blur-xs px-2.5 py-0.5 rounded-full flex items-center gap-1 text-[11px] font-bold text-white">
                     <TrendingUp className="w-3 h-3" />
-                    <span>{partnerStats?.percentChange !== undefined ? `${partnerStats.percentChange >= 0 ? '+' : ''}${partnerStats.percentChange}% vs last period` : 'Live Metrics'}</span>
+                    <span>{partnerStats?.percentChange !== undefined ? `${partnerStats.percentChange >= 0 ? '+' : ''}${partnerStats.percentChange}% vs previous ${earningsPeriod === 'today' ? 'day' : earningsPeriod === 'month' ? 'month' : 'week'}` : 'Live Metrics'}</span>
                   </div>
                 </div>
 
@@ -1558,7 +1563,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                     ₹{todayTotalRevenue.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </span>
                   <span className="text-xs text-rose-100 font-medium">
-                    / {orders.length} customer order{orders.length === 1 ? '' : 's'}
+                    / {todaySales.length} customer order{todaySales.length === 1 ? '' : 's'}
                   </span>
                 </div>
 

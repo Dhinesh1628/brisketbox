@@ -426,6 +426,7 @@ const MainApp: React.FC = () => {
 
           {currentTab === 'tracking' && (
             <OrderTrackingPage
+              onSignIn={() => handleOpenAuth('customer')}
               onNavigateToCatalog={() => handleTabChange('catalog')}
             />
           )}

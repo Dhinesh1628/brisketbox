@@ -29,10 +29,11 @@ import OrderFreshnessCard from '../components/OrderFreshnessCard';
 
 interface OrderTrackingPageProps {
   onNavigateToCatalog: () => void;
+  onSignIn: () => void;
 }
 
-export const OrderTrackingPage: React.FC<OrderTrackingPageProps> = ({ onNavigateToCatalog }) => {
-  const { user } = useAuth();
+export const OrderTrackingPage: React.FC<OrderTrackingPageProps> = ({ onNavigateToCatalog, onSignIn }) => {
+  const { user, loading: authLoading } = useAuth();
   const [orders, setOrders] = useState<Order[]>([]);
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [loading, setLoading] = useState(true);
@@ -62,6 +63,13 @@ export const OrderTrackingPage: React.FC<OrderTrackingPageProps> = ({ onNavigate
   };
 
   useEffect(() => {
+    // Orders belong to an account: nothing to ask for until someone is signed in.
+    if (!user) {
+      setOrders([]);
+      setSelectedOrder(null);
+      setLoading(false);
+      return;
+    }
     fetchOrders();
     const interval = setInterval(async () => {
       if (document.hidden) return; // don't poll from a background tab
@@ -79,13 +87,30 @@ export const OrderTrackingPage: React.FC<OrderTrackingPageProps> = ({ onNavigate
       }
     }, 6000);
     return () => clearInterval(interval);
-  }, []);
+  }, [user?.id]);
 
-  if (loading) {
+  if (loading || authLoading) {
     return (
       <div className="min-h-[50vh] flex flex-col items-center justify-center space-y-3">
         <RefreshCw className="w-8 h-8 text-[#d11243] animate-spin" />
         <p className="text-sm font-bold text-gray-700 dark:text-gray-300">Loading your orders...</p>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div className="max-w-xl mx-auto pt-8 pb-20">
+        <div className="bg-white dark:bg-slate-900 p-8 sm:p-12 rounded-3xl border border-gray-200 dark:border-slate-800 text-center shadow-sm space-y-4">
+          <div className="w-16 h-16 rounded-2xl bg-rose-50 dark:bg-rose-950/60 text-[#d11243] flex items-center justify-center mx-auto">
+            <Lock className="w-8 h-8" />
+          </div>
+          <h2 className="text-lg font-black text-gray-900 dark:text-white">Sign in to track your orders</h2>
+          <p className="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">Your orders and their delivery status are shown once you sign in.</p>
+          <button type="button" onClick={onSignIn} className="px-5 min-h-[44px] rounded-xl bg-[#d11243] hover:bg-[#b80f3b] text-white font-bold text-xs cursor-pointer">
+            Sign in
+          </button>
+        </div>
       </div>
     );
   }
