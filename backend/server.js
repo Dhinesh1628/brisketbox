@@ -743,6 +743,12 @@ app.get('/api/products', async (req, res) => {
     products = products.filter(p => (p.category || '').toLowerCase() === category.toLowerCase());
   }
 
+  // Let Vercel's edge reuse the list for a few seconds. It never serves its cache to a request that
+  // carries a login (Authorization header), so signed-in staff always see live prices and stock.
+  if (!search && !req.headers.authorization && mongoose.connection.readyState === 1) {
+    res.set('Vercel-CDN-Cache-Control', 'max-age=30, stale-while-revalidate=30');
+  }
+
   res.json(products);
 });
 

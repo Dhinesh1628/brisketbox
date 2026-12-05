@@ -163,6 +163,8 @@ test.describe('UX Polish & 3-Colour System Integrity', () => {
 
     for (const route of routes) {
       await page.goto(route, { waitUntil: 'networkidle' });
+      // Measure the page itself, not the opening intro or reload loader while it fades away
+      await expect(page.locator('[role="status"][aria-label^="BrisketBox"]')).toHaveCount(0);
       const results = await new AxeBuilder({ page })
         .withRules(['color-contrast'])
         .analyze();

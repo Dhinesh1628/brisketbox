@@ -1,4 +1,5 @@
 import React from 'react';
+import { tileSrcSet } from '../utils/images';
 import { Plus } from 'lucide-react';
 import type { Product } from '../types';
 import { useCart } from '../context/CartContext';
@@ -39,11 +40,14 @@ export const ProductTile: React.FC<ProductTileProps> = ({ product, testId, onOpe
       <div className="relative aspect-square overflow-hidden bg-neutral-100 dark:bg-neutral-800">
         <img
           src={product.image || product.imageUrl || `/images/products/${product.id}.webp`}
+          srcSet={tileSrcSet(product.image || product.imageUrl || `/images/products/${product.id}.webp`)}
+          sizes="(min-width: 1024px) 280px, (min-width: 640px) 208px, 46vw"
           alt={product.name}
           loading="lazy"
           className={`w-full h-full object-cover transition-transform duration-500 group-hover:scale-110 ${soldOut ? 'grayscale opacity-70' : ''}`}
           onError={(e) => {
             const img = e.currentTarget;
+            img.removeAttribute('srcset');
             if (!img.src.endsWith('/images/hero_banner_meat.webp')) img.src = '/images/hero_banner_meat.webp';
           }}
         />

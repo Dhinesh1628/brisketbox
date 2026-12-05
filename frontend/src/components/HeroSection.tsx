@@ -1,3 +1,4 @@
+import { thumbOf } from '../utils/images';
 import React, { useState, useEffect, useMemo } from 'react';
 import { ArrowRight, Check, ChevronLeft, ChevronRight, Clock } from 'lucide-react';
 import { useCart } from '../context/CartContext';
@@ -317,7 +318,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                   onClick={() => setViewCooked(v.cooked)}
                   className={`flex items-center gap-2 min-h-[44px] p-1 pr-3 rounded-lg border text-xs font-bold text-neutral-800 dark:text-neutral-200 cursor-pointer ${viewCooked === v.cooked ? 'border-neutral-900 dark:border-white' : 'border-neutral-200 dark:border-neutral-700'}`}
                 >
-                  <img src={v.src} alt="" loading="lazy" className="w-12 h-9 rounded-md object-cover" />
+                  <img src={thumbOf(v.src)} alt="" loading="lazy" className="w-12 h-9 rounded-md object-cover" />
                   {v.label}
                 </button>
               ))}
@@ -341,7 +342,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                     onClick={() => { setSlideProgress(0); setCurrentIndex(idx); }}
                     className={`relative min-w-0 min-h-[44px] flex items-center justify-center md:justify-start gap-1 md:gap-2 px-0.5 py-1 md:p-1 rounded-xl overflow-hidden cursor-pointer transition ${isActive ? 'bg-neutral-100 dark:bg-neutral-800' : ''}`}
                   >
-                    <img src={slide.rawImage} alt="" className={`shrink-0 w-6 h-6 md:w-11 md:h-11 rounded-lg object-cover border-2 ${isActive ? 'border-emerald-600' : 'border-transparent'}`} />
+                    <img src={thumbOf(slide.rawImage)} alt="" className={`shrink-0 w-6 h-6 md:w-11 md:h-11 rounded-lg object-cover border-2 ${isActive ? 'border-emerald-600' : 'border-transparent'}`} />
                     <span className="min-w-0 truncate text-xs font-bold text-neutral-700 dark:text-neutral-300">{SLIDE_THUMB[slide.id]}</span>
                     {isActive && !engaged && (
                       <span className="absolute bottom-0 left-0 h-0.5 bg-emerald-600 md:hidden" aria-hidden="true" style={{ width: `${slideProgress}%` }} />

@@ -1,3 +1,4 @@
+import { thumbOf } from '../utils/images';
 import React from 'react';
 
 export interface CategoryCircleItem {
@@ -68,7 +69,7 @@ export const CategorySection: React.FC<CategorySectionProps> = ({ onSelectCatego
       >
         <span className="block w-11 h-11 md:w-15 md:h-15 rounded-full overflow-hidden border-2 border-neutral-200 dark:border-neutral-700 group-hover:border-emerald-600 transition">
           <img
-            src={cat.image}
+            src={thumbOf(cat.image)}
             alt=""
             className="w-full h-full object-cover"
             onError={(e) => { (e.target as HTMLImageElement).src = '/images/hero_banner_meat.webp'; }}

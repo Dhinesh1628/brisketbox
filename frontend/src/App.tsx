@@ -311,7 +311,7 @@ const MainApp: React.FC = () => {
   return (
     <div className="min-h-screen max-w-full overflow-x-hidden bg-[#f7f7f9] dark:bg-[#080c14] text-gray-800 dark:text-gray-100 flex flex-col font-sans selection:bg-[#d11243] selection:text-white transition-colors duration-300 relative">
       {/* Brand Splash Opening Animation */}
-      <SplashIntro onPickCategory={handleCategorySelect} />
+      <SplashIntro />
       
       {/* Dynamic SEO Metadata & Schema */}
       {route.page === 'notfound' ? (

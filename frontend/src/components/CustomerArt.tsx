@@ -9,7 +9,6 @@
 
 const KEYFRAMES = `
 @keyframes bbc-enter { from { opacity: 0; transform: translateY(14px) scale(.96); } to { opacity: 1; transform: translateY(0) scale(1); } }
-@keyframes bbc-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @keyframes bbc-box-arrive { 0% { transform: translateX(90px); opacity: 0; } 70% { transform: translateX(-5px); opacity: 1; } 100% { transform: translateX(0); opacity: 1; } }
 @keyframes bbc-box-bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
 @keyframes bbc-steam { 0% { transform: translateY(4px); opacity: 0; } 30% { opacity: .9; } 100% { transform: translateY(-16px); opacity: 0; } }
