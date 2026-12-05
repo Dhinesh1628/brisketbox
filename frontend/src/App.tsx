@@ -41,9 +41,20 @@ const GlassmorphicLoginGate = lazy(() => import('./components/GlassmorphicLoginG
 const LocationSelectorModal = lazy(() => import('./components/LocationSelectorModal').then(m => ({ default: m.LocationSelectorModal })));
 
 const PageLoadingSpinner = () => (
-  <div className="flex flex-col items-center justify-center py-24 min-h-[300px]">
-    <div className="w-8 h-8 border-3 border-[#d11243] border-t-transparent rounded-full animate-spin mb-3" />
-    <span className="text-xs font-semibold text-gray-500">Loading module...</span>
+  <div className="flex flex-col items-center justify-center py-20 min-h-[280px] text-center">
+    <div className="w-20 h-20 rounded-full overflow-hidden bg-[#fdf3ec] border border-[#d11243]/15 shadow-sm mb-3 flex items-center justify-center animate-pulse">
+      <img
+        src="/images/customer-waiting.webp"
+        alt="Customer checking watch while waiting"
+        width="80"
+        height="80"
+        className="w-full h-full object-contain scale-110 mix-blend-multiply"
+      />
+    </div>
+    <span className="text-sm font-extrabold tracking-tight text-gray-900 dark:text-white">
+      BRISKET <span className="text-[#d11243]">BOX</span>
+    </span>
+    <span className="text-xs font-semibold text-gray-500 dark:text-gray-400 mt-1">Loading...</span>
   </div>
 );
 
@@ -358,6 +369,7 @@ const MainApp: React.FC = () => {
           onSelectCategory={handleCategorySelect}
           isServiceable={deliveryArea !== 'not_serviceable'}
           onOpenSupport={handleOpenAiButcher}
+          hideAnnouncementOnPhone={route.page === 'home' && deliveryArea !== 'not_serviceable'}
         />
       )}
 
@@ -370,6 +382,7 @@ const MainApp: React.FC = () => {
         {deliveryArea !== 'not_serviceable' && route.page === 'home' && (
           <HomePage 
             onContact={handleOpenContact}
+            pincode={currentAddress?.pincode}
             onNavigateToCatalog={(cat) => {
               if (cat) setSelectedCategory(cat);
               navigate(cat && cat !== 'All' ? `/category/${cat.toLowerCase()}` : '/catalog');

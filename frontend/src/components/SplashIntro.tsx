@@ -182,7 +182,18 @@ export const SplashIntro: React.FC<SplashIntroProps> = ({ onPickCategory }) => {
         mode === 'reload' ? 'duration-250' : 'duration-400'
       } ${isFadingOut ? 'opacity-0 pointer-events-none' : 'opacity-100 pointer-events-auto'}`}
     >
-      <div className="relative p-2 flex flex-col items-center">
+      <div className="relative p-2 flex flex-col items-center text-center">
+        <div className="w-24 h-24 rounded-full overflow-hidden bg-[#fdf3ec] border border-[#d11243]/15 shadow-sm mb-3 flex items-center justify-center animate-pulse">
+          <img
+            src="/images/customer-waiting.webp"
+            alt="Customer checking watch while waiting"
+            width="96"
+            height="96"
+            fetchPriority="high"
+            className="w-full h-full object-contain scale-110 mix-blend-multiply"
+          />
+        </div>
+
         <img
           src="/images/logo.webp"
           alt="BrisketBox - Freshness, Sealed with Flavour"
@@ -190,7 +201,7 @@ export const SplashIntro: React.FC<SplashIntroProps> = ({ onPickCategory }) => {
           height="64"
           fetchPriority="high"
           className={`w-auto object-contain dark:hidden ${
-            mode === 'first-visit' ? 'h-16 sm:h-20 animate-splash-logo' : 'h-14 sm:h-16'
+            mode === 'first-visit' ? 'h-12 sm:h-14 animate-splash-logo' : 'h-11 sm:h-12'
           }`}
         />
         <img
@@ -200,13 +211,17 @@ export const SplashIntro: React.FC<SplashIntroProps> = ({ onPickCategory }) => {
           height="64"
           fetchPriority="high"
           className={`w-auto object-contain hidden dark:block ${
-            mode === 'first-visit' ? 'h-16 sm:h-20 animate-splash-logo' : 'h-14 sm:h-16'
+            mode === 'first-visit' ? 'h-12 sm:h-14 animate-splash-logo' : 'h-11 sm:h-12'
           }`}
         />
 
+        <p className="text-xs font-semibold tracking-wide text-gray-500 dark:text-gray-400 mt-2">
+          Brisket Box Loading...
+        </p>
+
         {/* Sleek Reload Progress Line (Only shown on page reload) */}
         {mode === 'reload' && (
-          <div className="w-36 h-1 bg-gray-100 dark:bg-slate-800 rounded-full overflow-hidden mt-3 relative">
+          <div className="w-36 h-1 bg-gray-100 dark:bg-slate-800 rounded-full overflow-hidden mt-2.5 relative">
             <div className="h-full bg-[#d11243] rounded-full animate-reload-progress" />
           </div>
         )}
