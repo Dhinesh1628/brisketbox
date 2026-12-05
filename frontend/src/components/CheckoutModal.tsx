@@ -30,7 +30,7 @@ import { useAuth } from '../context/AuthContext';
 import { api, type DeliverySlotsResponse, type DeliverySlotItem } from '../api';
 import type { Order, DeliveryAddress } from '../types';
 import { useActiveGroup, getActiveGroup, clearActiveGroup, groupShippingFee } from '../utils/activeGroup';
-import { isServicePincode, NOT_SERVICEABLE_MESSAGE } from '../utils/serviceArea';
+import { isServicePincode, NOT_SERVICEABLE_MESSAGE, cityForPincode, STATE_OF_CITY } from '../utils/serviceArea';
 
 /** Tab a slot belongs to: "Today", "Tomorrow" or a pre-order day such as "Sat, 6 Dec". */
 const dayKey = (s: DeliverySlotItem) => s.dayLabel || (s.isToday ? 'Today' : 'Tomorrow');
@@ -77,9 +77,13 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   const [street, setStreet] = useState(
     currentAddress ? [currentAddress.street, currentAddress.area].filter(Boolean).join(', ') : ''
   );
-  const [city, setCity] = useState(currentAddress?.city || selectedCity || '');
-  const [state, setState] = useState(currentAddress?.state || 'Karnataka');
+  const [typedCity, setCity] = useState(currentAddress?.city || selectedCity || '');
+  const [typedState, setState] = useState(currentAddress?.state || 'Karnataka');
   const [pincode, setPincode] = useState(currentAddress?.pincode || '');
+  // A delivery-area pincode fixes the city and state, so the written address can't contradict it.
+  const pinCity = cityForPincode(pincode);
+  const city = pinCity || typedCity;
+  const state = pinCity ? STATE_OF_CITY[pinCity] || typedState : typedState;
 
   // Sync with currentAddress when it changes
   useEffect(() => {
@@ -760,6 +764,9 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                       <input
                         type="text"
                         value={city}
+                        readOnly={Boolean(pinCity)}
+                        aria-label="City"
+                        title={pinCity ? 'Filled in from your pincode' : undefined}
                         onChange={(e) => setCity(e.target.value)}
                         className="w-full px-2.5 py-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-lg text-xs font-bold text-gray-800 dark:text-gray-200"
                       />
@@ -771,6 +778,9 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                       <input
                         type="text"
                         value={state}
+                        readOnly={Boolean(pinCity)}
+                        aria-label="State"
+                        title={pinCity ? 'Filled in from your pincode' : undefined}
                         onChange={(e) => setState(e.target.value)}
                         className="w-full px-2.5 py-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-lg text-xs font-bold text-gray-800 dark:text-gray-200"
                       />

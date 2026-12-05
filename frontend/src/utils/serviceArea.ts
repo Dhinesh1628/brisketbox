@@ -29,6 +29,9 @@ export const cityForPincode = (pin?: string | null): string | null => {
   return SERVICE_AREAS.find(a => a.prefixes.some(p => clean.startsWith(p)))?.city || null;
 };
 
+/** State of each delivery city, for filling in an address from its pincode. */
+export const STATE_OF_CITY: Record<string, string> = { Bengaluru: 'Karnataka', Kolkata: 'West Bengal', Mumbai: 'Maharashtra' };
+
 export const serviceCityFromName = (name?: string | null): string | null =>
   SERVICE_AREAS.find(a => a.names.test(String(name || '')))?.city || null;
 
