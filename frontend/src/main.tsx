@@ -1,12 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { GoogleOAuthProvider } from '@react-oauth/google'
 import './index.css'
 import App from './App'
-
-// Google OAuth Client ID loaded from Vite environment with production fallback
-const GOOGLE_CLIENT_ID_FALLBACK = '938924164898-ch4lvils61jkqp39cfl23pn2rkgrfggp.apps.googleusercontent.com';
-const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID || GOOGLE_CLIENT_ID_FALLBACK;
 
 // Notification taps: the service worker asks an already-open window to go to the alert's page
 // (e.g. /partner for a new order) when it cannot navigate the window itself (common on iOS).
@@ -27,8 +22,6 @@ if ('serviceWorker' in navigator) {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <GoogleOAuthProvider clientId={googleClientId}>
-      <App />
-    </GoogleOAuthProvider>
+    <App />
   </StrictMode>,
 )

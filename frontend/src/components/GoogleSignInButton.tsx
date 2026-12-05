@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { GoogleLogin, CredentialResponse } from '@react-oauth/google';
+import { GoogleLogin, GoogleOAuthProvider, CredentialResponse } from '@react-oauth/google';
 import { useAuth } from '../context/AuthContext';
 import { Loader2 } from 'lucide-react';
 
@@ -79,6 +79,8 @@ export const GoogleSignInButton: React.FC<GoogleSignInButtonProps> = ({
         </div>
       ) : (
         <div className="w-full flex justify-center [&>div]:w-full [&>div>div]:!w-full [&>div>div]:!justify-center overflow-hidden rounded-full shadow-md hover:shadow-lg transition">
+          {/* The provider lives here so Google's script downloads only when a sign-in button is shown. */}
+          <GoogleOAuthProvider clientId={clientId}>
           <GoogleLogin
             onSuccess={handleGoogleSuccess}
             onError={handleGoogleFailure}
@@ -89,6 +91,7 @@ export const GoogleSignInButton: React.FC<GoogleSignInButtonProps> = ({
             width="100%"
             useOneTap={false}
           />
+          </GoogleOAuthProvider>
         </div>
       )}
 
