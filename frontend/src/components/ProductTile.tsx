@@ -61,8 +61,11 @@ export const ProductTile: React.FC<ProductTileProps> = ({ product, testId, onOpe
           <Heading className="text-sm font-bold text-neutral-900 dark:text-white leading-snug line-clamp-2 min-h-[2.5em]">
             {product.name}
           </Heading>
-          <p className="text-xs text-neutral-600 dark:text-neutral-400 mt-1 line-clamp-1">
-            {product.netWeight || product.unit || '500g'} • {product.cutStyle || 'Fresh Cut'}
+          {product.description && (
+            <p className="text-xs text-neutral-600 dark:text-neutral-400 mt-1 line-clamp-2">{product.description}</p>
+          )}
+          <p className="text-xs font-semibold text-neutral-800 dark:text-neutral-200 mt-1 line-clamp-1">
+            {product.netWeight || product.unit || '500g'} net
           </p>
         </div>
 

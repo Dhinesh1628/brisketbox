@@ -36,3 +36,13 @@ export function groupIntoAisles(products: Product[]) {
     { category: 'More', title: 'More fresh picks', emoji: '🛒', includes: [], products: products.filter(p => !known.has(p.category || '')) }
   ].filter(a => a.products.length > 0);
 }
+
+/** A mixed shelf: one in-stock item from each aisle in turn. Not a sales ranking. */
+export function pickAcrossAisles(products: Product[], count: number): Product[] {
+  const queues = groupIntoAisles(products).map(a => a.products.filter(p => (p.stock ?? 1) > 0));
+  const picked: Product[] = [];
+  for (let round = 0; picked.length < count && queues.some(q => q[round]); round++) {
+    for (const q of queues) if (q[round] && picked.length < count) picked.push(q[round]);
+  }
+  return picked;
+}

@@ -11,9 +11,10 @@ export const FloatingBottomCartBar: React.FC<FloatingBottomCartBarProps> = ({
   onViewCart,
   isHidden = false
 }) => {
-  const { items, totalItems, subtotal } = useCart();
+  const { items, totalItems, subtotal, lastAdded } = useCart();
 
-  if (items.length === 0 || isHidden) {
+  // The confirmation card already offers "View cart" while it is up.
+  if (items.length === 0 || isHidden || lastAdded) {
     return null;
   }
 
@@ -34,13 +35,13 @@ export const FloatingBottomCartBar: React.FC<FloatingBottomCartBarProps> = ({
               {totalItems} {totalItems === 1 ? 'ITEM' : 'ITEMS'} &nbsp;|&nbsp; ₹{subtotal}
             </div>
             <div className="text-xs text-white/90 font-medium leading-none mt-0.5">
-              Delivered fresh in chilled packaging
+              Chilled delivery
             </div>
           </div>
         </div>
 
         {/* Right: View Cart Action */}
-        <div className="flex items-center gap-1.5 font-black text-xs uppercase tracking-wider bg-black/20 hover:bg-black/30 px-3.5 py-1.5 rounded-xl transition">
+        <div className="shrink-0 whitespace-nowrap flex items-center gap-1.5 font-black text-xs uppercase tracking-wider bg-black/20 hover:bg-black/30 px-3.5 py-1.5 rounded-xl transition">
           <span>View Cart</span>
           <ArrowRight className="w-3.5 h-3.5" />
         </div>

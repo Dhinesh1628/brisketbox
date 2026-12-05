@@ -93,13 +93,18 @@ test.describe('UX Polish & 3-Colour System Integrity', () => {
     expect(tinyTextElements).toEqual([]);
   });
 
-  test('5. Chat & Support button does not overlap buttons or cards on every page and is hidden when cart is open', async ({ page }) => {
+  test('5. Chat & Support button does not overlap buttons or cards on every page and is hidden when cart is open', async ({ page, isMobile }) => {
     const pagesToTest = ['/', '/catalog', '/product/prod_1'];
 
     for (const p of pagesToTest) {
       await page.goto(p, { waitUntil: 'networkidle' });
 
       const chatButton = page.locator('[data-testid="chat-support-button"]').first();
+      // Phones have no floating chat button; support sits in the menu so nothing covers products.
+      if (isMobile) {
+        await expect(chatButton).toBeHidden();
+        continue;
+      }
       await expect(chatButton).toBeVisible();
 
       const chatBox = await chatButton.boundingBox();
@@ -328,7 +333,10 @@ test.describe('UX Polish & 3-Colour System Integrity', () => {
     await addBtn.click();
     await page.waitForTimeout(500);
 
-    // 4. Cart Drawer opens automatically upon adding item
+    // 4. A small confirmation appears; the cart opens when asked
+    const confirmation = page.locator('[data-testid="cart-confirmation"]');
+    await expect(confirmation).toBeVisible();
+    await confirmation.locator('button:has-text("View cart")').click();
     const drawer = page.locator('div[role="dialog"][aria-label="Shopping Cart"]').first();
     await expect(drawer).toBeVisible();
 

@@ -41,6 +41,10 @@ try {
   assert.strictEqual(calculateItemUnitPrice(testProd, '1kg'), Math.round(500 * 1.85)); // 925
   assert.strictEqual(calculateItemUnitPrice(testEggProd, '12 Eggs'), Math.round(100 * 1.9)); // 190
   assert.strictEqual(calculateItemUnitPrice(testEggProd, '30 Eggs'), Math.round(100 * 4.4)); // 440
+  // A product's own listed pack is never marked up
+  assert.strictEqual(calculateItemUnitPrice({ id: 'a', price: 390, unit: '1kg', netWeight: '1kg' }, '1kg'), 390);
+  assert.strictEqual(calculateItemUnitPrice({ id: 'b', price: 180, unit: '12 pcs', netWeight: '12 eggs', category: 'Eggs' }, '12 pcs'), 180);
+  assert.strictEqual(calculateItemUnitPrice({ id: 'c', price: 438, unit: '30 pcs', netWeight: '30 eggs', category: 'Eggs' }, '30 eggs'), 438);
 
   // Quantity validation: reject invalid quantities
   await assert.rejects(async () => {

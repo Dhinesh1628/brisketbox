@@ -16,6 +16,11 @@ export function calculateItemUnitPrice(product, selectedWeight) {
   }
 
   const weight = String(selectedWeight || product.netWeight || product.unit || '500g').toLowerCase();
+
+  // The product's own listed pack always costs the listed price. Without this, a product sold
+  // as "1kg" or "12 pcs" matched the bigger-pack rules below and was charged almost double.
+  const label = (v) => String(v || '').toLowerCase().replace(/\s+/g, '');
+  if ([product.unit, product.netWeight].some(v => v && label(v) === label(weight))) return product.price;
   const isEgg = (product.unit || '').toLowerCase().includes('egg') || (product.category || '').toLowerCase() === 'eggs';
 
   if (isEgg) {

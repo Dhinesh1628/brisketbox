@@ -1,0 +1,58 @@
+import React from 'react';
+import type { LegalType } from './LegalModals';
+
+interface SiteFooterProps {
+  onOpenLegal: (type: LegalType) => void;
+  onOpenContact: () => void;
+  onGroupOrder: () => void;
+  onRider: () => void;
+  onPartner: () => void;
+  onOperations: () => void;
+}
+
+const linkClass = 'min-h-[44px] min-w-[44px] sm:min-h-[32px] flex items-center text-left text-xs text-neutral-700 dark:text-neutral-300 hover:text-neutral-950 dark:hover:text-white hover:underline underline-offset-4 cursor-pointer';
+
+export const SiteFooter: React.FC<SiteFooterProps> = ({ onOpenLegal, onOpenContact, onGroupOrder, onRider, onPartner, onOperations }) => {
+  const columns: Array<{ title: string; links: Array<[string, () => void]> }> = [
+    {
+      title: 'BrisketBox',
+      links: [['About us', () => onOpenLegal('about')], ['Contact', onOpenContact], ['Help and support', onOpenContact], ['Order with your building', onGroupOrder]]
+    },
+    {
+      title: 'Policies',
+      links: [['Delivery information', () => onOpenLegal('delivery')], ['Refunds and cancellation', () => onOpenLegal('refund')], ['Terms and conditions', () => onOpenLegal('tos')], ['Privacy policy', () => onOpenLegal('privacy')]]
+    }
+  ];
+
+  return (
+    <footer className="border-t border-neutral-200 dark:border-slate-800 bg-white dark:bg-slate-950 mt-8 sm:mt-16 pb-20 md:pb-0">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-x-4 gap-y-6">
+          <div className="col-span-2 space-y-2">
+            <img src="/images/logo.webp" alt="BrisketBox - Freshness, Sealed with Flavour" className="h-10 w-auto max-w-[190px] object-contain dark:hidden" />
+            <img src="/images/logo-dark.webp" alt="BrisketBox - Freshness, Sealed with Flavour" className="h-10 w-auto max-w-[190px] object-contain hidden dark:block" />
+            <p className="text-xs leading-relaxed text-neutral-600 dark:text-neutral-400 max-w-sm">Meat, seafood and eggs, packed cold and delivered to your door.</p>
+          </div>
+          {columns.map(col => (
+            <div key={col.title}>
+              <p className="text-sm font-bold text-neutral-900 dark:text-white mb-1">{col.title}</p>
+              <ul>
+                {col.links.map(([label, go]) => (
+                  <li key={label}><button type="button" onClick={go} className={linkClass}>{label}</button></li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+        <div className="border-t border-neutral-200 dark:border-slate-800 pt-3 flex flex-wrap items-center justify-between gap-x-4">
+          <p className="text-xs text-neutral-600 dark:text-neutral-400">© 2026 BrisketBox Technologies Private Limited.</p>
+          <div className="flex flex-wrap gap-x-4">
+            <button type="button" onClick={onRider} className={linkClass}>Ride with us</button>
+            <button type="button" onClick={onPartner} className={linkClass}>Butcher partners</button>
+            <button type="button" onClick={onOperations} className={linkClass}>Operations</button>
+          </div>
+        </div>
+      </div>
+    </footer>
+  );
+};

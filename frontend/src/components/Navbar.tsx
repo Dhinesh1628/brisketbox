@@ -32,6 +32,7 @@ import {
   LayoutGrid,
   ChevronRight
 } from 'lucide-react';
+import { useDeliveryInfo } from '../hooks/useDeliveryInfo';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { useTheme } from '../context/ThemeContext';
@@ -51,6 +52,9 @@ interface NavbarProps {
   onOpenLocationModal?: () => void;
   selectedCategory?: string;
   onSelectCategory?: (category: string) => void;
+  /** False when the chosen place is outside the delivery cities. */
+  isServiceable?: boolean;
+  onOpenSupport?: () => void;
 }
 
 export interface SubCategoryNav {
@@ -179,6 +183,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   searchQuery,
   setSearchQuery,
   currentAddress,
+  isServiceable = true,
+  onOpenSupport,
   onOpenLocationModal,
   selectedCategory,
   onSelectCategory
@@ -188,6 +194,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   const { theme, toggleTheme } = useTheme();
   const { isSoundEnabled, toggleSound } = useSound();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const delivery = useDeliveryInfo(currentAddress?.pincode);
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
 
   /** Every wallet button opens the account page directly on the wallet section, from any page
@@ -655,6 +662,13 @@ export const Navbar: React.FC<NavbarProps> = ({
     return currentAddress.street || currentAddress.area || currentAddress.city || 'Choose delivery address';
   };
 
+  const deliveryNote = !isServiceable
+    ? 'We do not deliver here yet'
+    : delivery.expressAvailable
+      ? 'Express delivery available'
+      : delivery.nextSlot ? `Next slot: ${delivery.nextSlot}` : '';
+  const place = currentAddress || selectedCity ? getLocationHeading() : null;
+
   const handleAdminTabClick = () => {
     if (!user) {
       onOpenAuth('admin');
@@ -708,30 +722,30 @@ export const Navbar: React.FC<NavbarProps> = ({
               <img 
                 src="/images/logo.webp" 
                 alt="BrisketBox - Freshness, Sealed with Flavour" 
-                className="h-9 lg:h-10 w-auto max-w-[170px] sm:max-w-[170px] lg:max-w-[200px] object-contain hover:opacity-95 transition dark:hidden" 
+                className="h-9 lg:h-10 w-auto max-w-[150px] min-[390px]:max-w-[170px] lg:max-w-[200px] object-contain hover:opacity-95 transition dark:hidden" 
               />
               <img 
                 src="/images/logo-dark.webp" 
                 alt="BrisketBox - Freshness, Sealed with Flavour" 
-                className="h-9 lg:h-10 w-auto max-w-[170px] sm:max-w-[170px] lg:max-w-[200px] object-contain hover:opacity-95 transition hidden dark:block" 
+                className="h-9 lg:h-10 w-auto max-w-[150px] min-[390px]:max-w-[170px] lg:max-w-[200px] object-contain hover:opacity-95 transition hidden dark:block" 
               />
             </div>
 
             {/* Location Selector Button (Visible on sm+ screens; on mobile it has a dedicated row below) */}
             <button
               onClick={onOpenLocationModal}
-              className="hidden sm:flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 h-9 sm:h-10 rounded-xl bg-white dark:bg-slate-800/90 border border-gray-200 dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-700 text-xs transition cursor-pointer text-left group shrink-0 max-w-[160px] sm:max-w-[180px] md:max-w-[200px] lg:max-w-[220px] xl:max-w-[260px] shadow-2xs overflow-hidden"
+              className="hidden sm:flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1 min-h-[44px] rounded-xl bg-white dark:bg-slate-800/90 border border-gray-200 dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-700 text-xs transition cursor-pointer text-left group shrink-0 max-w-[230px] xl:max-w-[300px] shadow-2xs"
               title="Click to enter custom delivery address or detect location"
               type="button"
             >
               <div className="w-5 h-5 sm:w-6 sm:h-6 lg:w-7 lg:h-7 rounded-lg bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 flex items-center justify-center group-hover:scale-105 transition-transform shrink-0">
                 <MapPin className="w-2.5 sm:w-3.5 h-2.5 sm:h-3.5" />
               </div>
-              <div className="leading-tight overflow-hidden min-w-0 flex-1">
-                <span className="block text-xs text-gray-600 dark:text-gray-300">Delivering to</span>
-                <span className="block text-xs font-extrabold text-gray-900 dark:text-white truncate">
-                  {currentAddress || selectedCity ? getLocationHeading() : 'Select location'}
+              <div className="leading-tight min-w-0 flex-1">
+                <span className="block text-xs font-extrabold text-gray-900 dark:text-white line-clamp-1">
+                  {place ? `Delivering to ${place}` : 'Select your location'}
                 </span>
+                {deliveryNote && <span className="block text-xs text-emerald-700 dark:text-emerald-400 line-clamp-1">{deliveryNote}</span>}
               </div>
               <ChevronDown className="w-3.5 h-3.5 text-gray-500 shrink-0" />
             </button>
@@ -1123,6 +1137,15 @@ export const Navbar: React.FC<NavbarProps> = ({
               </button>
             )}
 
+            <button
+              type="button"
+              onClick={() => (user ? openAccountTab('orders') : onOpenAuth('customer'))}
+              aria-label={user ? 'My account' : 'Sign in'}
+              className="sm:hidden min-h-[44px] min-w-[44px] h-10 w-10 flex items-center justify-center rounded-xl text-gray-700 dark:text-gray-200 cursor-pointer shrink-0"
+            >
+              <UserIcon className="w-5 h-5" />
+            </button>
+
             {/* Cart Button: ALWAYS ACCESSIBLE */}
             <button
               onClick={() => setIsCartOpen(true)}
@@ -1165,13 +1188,11 @@ export const Navbar: React.FC<NavbarProps> = ({
           type="button"
         >
           <MapPin className="w-4 h-4 text-neutral-700 dark:text-neutral-300 shrink-0" />
-          <span className="min-w-0 flex-1 leading-tight">
-            <span className="block text-xs text-gray-600 dark:text-gray-300">Delivering to</span>
-            <span className="block text-xs font-extrabold text-gray-900 dark:text-white truncate">
-              {currentAddress || selectedCity
-                ? Array.from(new Set([getLocationHeading(), getLocationSubtitle()])).join(' · ')
-                : 'Select your location'}
+          <span className="min-w-0 flex-1 leading-tight py-1">
+            <span className="block text-xs font-extrabold text-gray-900 dark:text-white break-words">
+              {place ? `Delivering to ${place}` : 'Select your location'}
             </span>
+            {deliveryNote && <span className="block text-xs text-gray-600 dark:text-gray-300">{deliveryNote}</span>}
           </span>
           <span className="shrink-0 flex items-center gap-0.5 text-xs font-bold text-emerald-700 dark:text-emerald-400">
             {currentAddress || selectedCity ? 'Change' : 'Select'}
@@ -1222,6 +1243,16 @@ export const Navbar: React.FC<NavbarProps> = ({
       {/* Mobile Drawer */}
       {mobileMenuOpen && (
         <div className="md:hidden px-4 pt-2 pb-4 bg-white dark:bg-slate-900 border-b border-gray-200 dark:border-slate-800 space-y-2 text-xs">
+          {onOpenSupport && (
+            <button
+              type="button"
+              data-testid="menu-chat-support"
+              onClick={() => { setMobileMenuOpen(false); onOpenSupport(); }}
+              className="w-full min-h-[44px] flex items-center gap-2 px-2.5 rounded-xl border border-neutral-200 dark:border-neutral-800 text-left font-bold text-gray-900 dark:text-white cursor-pointer"
+            >
+              <HelpCircle className="w-4 h-4" /> Chat & Support
+            </button>
+          )}
           <div className="pb-2 border-b border-gray-100 dark:border-slate-800">
             {/* Mobile Location Selector */}
             <button

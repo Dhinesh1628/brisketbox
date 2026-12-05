@@ -30,11 +30,11 @@ export const CATEGORIES: CategoryCircleItem[] = [
     id: 'eggs',
     name: 'Eggs',
     value: 'Eggs',
-    image: '/images/products/placeholder-eggs.webp'
+    image: '/images/products/sc_eggs_classic_6.webp'
   },
   {
     id: 'ready_to_cook',
-    name: 'Ready',
+    name: 'Ready to Cook',
     value: 'Ready to Cook',
     image: '/images/products/prod_7.webp'
   },

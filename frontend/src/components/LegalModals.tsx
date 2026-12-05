@@ -2,9 +2,43 @@ import React, { useRef } from 'react';
 import { X } from 'lucide-react';
 import { useFocusTrap } from '../hooks/useFocusTrap';
 import { SUPPORT_EMAIL } from '../config/support';
+import { SERVICE_CITY_LIST } from '../utils/serviceArea';
+
+export type LegalType = 'tos' | 'privacy' | 'refund' | 'delivery' | 'about';
+
+const TITLES: Record<LegalType, string> = {
+  tos: 'Terms and Conditions',
+  privacy: 'Privacy Policy',
+  refund: 'Refunds and Cancellation',
+  delivery: 'Delivery Information',
+  about: 'About BrisketBox'
+};
+
+// The refund and delivery text mirrors services/orderPolicy.js, pricingService.js and orderService.js.
+const SECTIONS: Record<'refund' | 'delivery' | 'about', Array<[string, string]>> = {
+  refund: [
+    ['Scheduled orders', 'Cancel free, or reschedule up to twice, until 2 hours before your slot starts, as long as the order is not yet packed.'],
+    ['Express orders', 'Cancel free within 5 minutes of ordering. Express orders cannot be rescheduled.'],
+    ['Just placed', 'Any order can be cancelled free within 5 minutes of placing it, if it has not been packed.'],
+    ['Refunds', 'When a prepaid order is cancelled, a refund is started to your original payment or your BrisketBox wallet. Cash on delivery orders have nothing to refund.'],
+    ['Weight and quality', 'A pack more than 2% under weight is refunded for the difference. For any other problem, contact support as soon as the order arrives, with your order number.']
+  ],
+  delivery: [
+    ['Where we deliver', `${SERVICE_CITY_LIST}.`],
+    ['When', 'Choose a delivery slot at checkout. Express delivery is offered only when a shop and a rider are available near you.'],
+    ['Fees', 'Delivery is free on orders of ₹499 or more, and ₹40 below that. Express delivery has an extra fee, shown at checkout.'],
+    ['At the door', 'Give the rider your delivery PIN. For cash orders, pay the exact amount shown.'],
+    ['Packaging', 'Insulated packaging with food-grade gel ice packs.']
+  ],
+  about: [
+    ['What we do', 'BrisketBox sells meat, seafood and eggs online. Orders are prepared by partner butcher shops and brought to you by delivery riders.'],
+    ['Where', `We deliver in ${SERVICE_CITY_LIST}.`],
+    ['Company', 'BrisketBox Technologies Private Limited.']
+  ]
+};
 
 interface LegalModalProps {
-  type: 'tos' | 'privacy' | null;
+  type: LegalType | null;
   onClose: () => void;
 }
 
@@ -28,7 +62,7 @@ export const LegalModal: React.FC<LegalModalProps> = ({ type, onClose }) => {
       >
         <div className="flex items-center justify-between pb-3 border-b border-slate-800">
           <h2 id="legal-modal-title" className="text-base font-semibold text-white">
-            {type === 'tos' ? 'Terms of Service - BrisketBox India' : 'Privacy Policy - BrisketBox India'}
+            {TITLES[type]}
           </h2>
           <button 
             onClick={onClose} 
@@ -39,7 +73,13 @@ export const LegalModal: React.FC<LegalModalProps> = ({ type, onClose }) => {
           </button>
         </div>
 
-        {type === 'tos' ? (
+        {type === 'refund' || type === 'delivery' || type === 'about' ? (
+          <div className="mt-4 space-y-4 text-xs leading-relaxed text-slate-300">
+            {SECTIONS[type].map(([heading, text]) => (
+              <p key={heading}><strong>{heading}:</strong> {text}</p>
+            ))}
+          </div>
+        ) : type === 'tos' ? (
           <div className="mt-4 space-y-4 text-xs leading-relaxed text-slate-300">
             <p>
               <strong>1. Fresh Delivery & Quality:</strong> Every order is cut fresh and packed in insulated thermal packaging with gel ice packs. If your order arrives damaged, contact customer support promptly for resolution or replacement.
@@ -51,7 +91,7 @@ export const LegalModal: React.FC<LegalModalProps> = ({ type, onClose }) => {
               <strong>3. Product Quality Support:</strong> Products are packaged with ice packs designed to keep meat and fish chilled during local delivery. If you have any packaging concerns upon arrival, reach out to our support team.
             </p>
             <p>
-              <strong>4. Order Cancellations & Delivery Slots:</strong> Morning orders (7:00 AM – 9:00 AM) can be rescheduled up to 10:00 PM the previous evening. Evening orders can be modified up to 2:00 PM on the delivery date.
+              <strong>4. Order Cancellations & Delivery Slots:</strong> Scheduled orders can be cancelled or rescheduled (up to twice) until 2 hours before the slot, if not yet packed. Express orders can be cancelled within 5 minutes of ordering.
             </p>
             <p>
               <strong>5. Governing Law:</strong> These terms are governed by the laws of India, under the jurisdiction of courts in Bengaluru, Karnataka.

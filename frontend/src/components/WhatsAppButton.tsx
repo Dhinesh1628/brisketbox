@@ -61,7 +61,7 @@ export const WhatsAppButton: React.FC<WhatsAppButtonProps> = ({
 
   return (
     <>
-      <div className={`fixed ${isElevated ? 'bottom-20 sm:bottom-5' : 'bottom-4 sm:bottom-5'} right-3 sm:right-6 z-40 flex flex-col items-end gap-2 transition-all duration-300 pointer-events-auto`}>
+      <div className={`fixed ${isElevated ? 'bottom-20 sm:bottom-5' : 'bottom-4 sm:bottom-5'} right-3 sm:right-6 z-40 hidden sm:flex flex-col items-end gap-2 transition-all duration-300 pointer-events-auto`}>
         
         {/* Quick WhatsApp Action Menu */}
         {isMenuOpen && (

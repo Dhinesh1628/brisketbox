@@ -17,13 +17,14 @@ interface CatalogPageProps {
   onNavigateHome: () => void;
 }
 
-const CATEGORIES = ['All', 'Chicken', 'Mutton', 'Seafood', 'Eggs', 'Combos'];
+const CATEGORIES = ['All', 'Chicken', 'Mutton', 'Seafood', 'Eggs', 'Ready to Cook', 'Combos'];
 const CATEGORY_PHOTOS: Record<string, string> = {
   All: '/images/hero_banner_meat.webp',
   Chicken: '/images/products/prod_6.webp',
   Mutton: '/images/products/prod_4.webp',
   Seafood: '/images/products/prod_1.webp',
-  Eggs: '/images/products/placeholder-eggs.webp',
+  Eggs: '/images/products/sc_eggs_classic_6.webp',
+  'Ready to Cook': '/images/products/prod_7.webp',
   Combos: '/images/products/prod_8.webp'
 };
 const CUT_STYLES = ['All', 'Curry Cut', 'Steaks', 'Boneless Fillet', 'Whole Cleaned', 'Assorted Cuts'];

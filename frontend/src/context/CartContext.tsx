@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import type { Product, CartItem } from '../types';
 import { useSound } from './SoundContext';
 import { useToast } from './ToastContext';
@@ -29,6 +29,9 @@ interface CartContextType {
   removeItem: (itemIdOrProductId: string) => void;
   updateQuantity: (itemIdOrProductId: string, quantity: number) => void;
   clearCart: () => void;
+  /** The line most recently added with addItem, for the small confirmation card. */
+  lastAdded: { itemId: string; at: number } | null;
+  dismissLastAdded: () => void;
   isCartOpen: boolean;
   setIsCartOpen: (open: boolean) => void;
   subtotal: number;
@@ -66,6 +69,8 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   });
 
   const [isCartOpen, setIsCartOpen] = useState<boolean>(false);
+  const [lastAdded, setLastAdded] = useState<CartContextType['lastAdded']>(null);
+  const dismissLastAdded = useCallback(() => setLastAdded(null), []);
   const [couponCode, setCouponCode] = useState<string | null>(null);
   const [activeCoupons, setActiveCoupons] = useState<ActiveCoupon[]>([]);
 
@@ -125,7 +130,8 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const weight = selectedWeight || product.netWeight || product.unit || '500g';
     const cut = selectedCutStyle || product.cutStyle || 'Default';
     const finalPrice = typeof unitPrice === 'number' && unitPrice > 0 ? unitPrice : product.price;
-    const finalMrp = typeof unitMrp === 'number' && unitMrp > 0 ? unitMrp : (product.mrp || Math.round(finalPrice * 1.25));
+    // No listed MRP means no discount: never invent one.
+    const finalMrp = typeof unitMrp === 'number' && unitMrp > 0 ? unitMrp : (product.mrp || finalPrice);
     const itemId = `${product.id}_${weight}_${cut}`.replace(/\s+/g, '_');
 
     setItems(prev => {
@@ -153,8 +159,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
       ];
     });
-    showToast(`Added ${product.name} (${weight}) to cart`, 'success');
-    setIsCartOpen(true);
+    setLastAdded({ itemId, at: Date.now() });
   };
 
   const addBundle: CartContextType['addBundle'] = (lines, label) => {
@@ -166,7 +171,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       for (const line of valid) {
         const cut = line.product.cutStyle || 'Default';
         const itemId = `${line.product.id}_${line.selectedWeight}_${cut}`.replace(/\s+/g, '_');
-        const finalMrp = line.product.mrp || Math.round(line.unitPrice * 1.25);
+        const finalMrp = line.product.mrp || line.unitPrice;
         const existing = next.find(i => i.id === itemId);
         next = existing
           ? next.map(i => (i.id === itemId ? { ...i, quantity: i.quantity + line.quantity, unitPrice: line.unitPrice } : i))
@@ -227,6 +232,8 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     <CartContext.Provider
       value={{
         items,
+        lastAdded,
+        dismissLastAdded,
         addItem,
         addBundle,
         removeItem,

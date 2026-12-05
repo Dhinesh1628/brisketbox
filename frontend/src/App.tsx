@@ -12,6 +12,9 @@ import { CatalogPage } from './pages/CatalogPage';
 import { ProductDetailPage } from './pages/ProductDetailPage';
 import { CartDrawer } from './components/CartDrawer';
 import { FloatingBottomCartBar } from './components/FloatingBottomCartBar';
+import { CartConfirmation } from './components/CartConfirmation';
+import { SiteFooter } from './components/SiteFooter';
+import type { LegalType } from './components/LegalModals';
 import { SEOHead } from './components/SEOHead';
 import { SplashIntro } from './components/SplashIntro';
 import { DEFAULT_HONEST_PRODUCTS } from './data/honestProducts';
@@ -81,7 +84,7 @@ const parseCurrentRoute = (): RouteState => {
   if (pathname.startsWith('/category/')) {
     const rawCat = pathname.replace('/category/', '');
     const decoded = decodeURIComponent(rawCat);
-    const matched = ['Chicken', 'Mutton', 'Seafood', 'Combos'].find(c => c.toLowerCase() === decoded.toLowerCase()) || decoded;
+    const matched = ['Chicken', 'Mutton', 'Seafood', 'Eggs', 'Ready to Cook', 'Combos'].find(c => c.toLowerCase() === decoded.toLowerCase()) || decoded;
     return { page: 'catalog', category: matched };
   }
 
@@ -108,7 +111,7 @@ const MainApp: React.FC = () => {
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
   const [confirmedOrder, setConfirmedOrder] = useState<Order | null>(null);
   const [isConfirmationOpen, setIsConfirmationOpen] = useState(false);
-  const [legalModalType, setLegalModalType] = useState<'tos' | 'privacy' | null>(null);
+  const [legalModalType, setLegalModalType] = useState<LegalType | null>(null);
   const [isContactOpen, setIsContactOpen] = useState(false);
   const [isAiButcherOpen, setIsAiButcherOpen] = useState(false);
   const [isLocationModalOpen, setIsLocationModalOpen] = useState(false);
@@ -268,7 +271,12 @@ const MainApp: React.FC = () => {
     setIsCheckoutOpen(false);
   };
 
-  const handleOpenLegalModal = (type: 'tos' | 'privacy') => {
+  const handleOpenContact = () => {
+    window.history.pushState({ type: 'modal', name: 'contact' }, '');
+    setIsContactOpen(true);
+  };
+
+  const handleOpenLegalModal = (type: LegalType) => {
     window.history.pushState({ type: 'modal', name: 'legal' }, '');
     setLegalModalType(type);
   };
@@ -348,6 +356,8 @@ const MainApp: React.FC = () => {
           onOpenLocationModal={handleOpenLocationModal}
           selectedCategory={selectedCategory}
           onSelectCategory={handleCategorySelect}
+          isServiceable={deliveryArea !== 'not_serviceable'}
+          onOpenSupport={handleOpenAiButcher}
         />
       )}
 
@@ -359,6 +369,7 @@ const MainApp: React.FC = () => {
 
         {deliveryArea !== 'not_serviceable' && route.page === 'home' && (
           <HomePage 
+            onContact={handleOpenContact}
             onNavigateToCatalog={(cat) => {
               if (cat) setSelectedCategory(cat);
               navigate(cat && cat !== 'All' ? `/category/${cat.toLowerCase()}` : '/catalog');
@@ -383,6 +394,7 @@ const MainApp: React.FC = () => {
             onNavigateHome={() => navigate('/')}
             onNavigateCatalog={() => navigate('/catalog')}
             onOpenCart={() => setIsCartOpen(true)}
+            pincode={currentAddress?.pincode}
           />
         )}
 
@@ -482,135 +494,27 @@ const MainApp: React.FC = () => {
 
       {/* Footer - Only shown for Consumer Storefront */}
       {!['rider', 'butcher', 'admin'].includes(currentTab) && (
-        <footer className="border-t border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-950 mt-16 text-xs text-gray-600 dark:text-gray-400 transition-colors">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
-            
-            <div className="space-y-3">
-              <div className="flex items-center">
-                <img 
-                  src="/images/logo.webp" 
-                  alt="BrisketBox - Freshness, Sealed with Flavour" 
-                  className="h-10 sm:h-12 w-auto max-w-[200px] object-contain dark:hidden" 
-                />
-                <img 
-                  src="/images/logo-dark.webp" 
-                  alt="BrisketBox - Freshness, Sealed with Flavour" 
-                  className="h-10 sm:h-12 w-auto max-w-[200px] object-contain hidden dark:block" 
-                />
-              </div>
-              <p className="text-xs text-neutral-600 dark:text-neutral-400 leading-relaxed">
-                Fresh meat and seafood cut daily and delivered cold to your door. Freshness, sealed with flavour.
-              </p>
-            </div>
-
-            <div>
-              <p className="text-neutral-900 dark:text-white font-bold mb-3">Fresh Categories</p>
-              <ul className="space-y-1.5 text-neutral-600 dark:text-neutral-400 text-xs">
-                <li>Daily Fish & Seafood (Surmai, Pomfret)</li>
-                <li>Fresh Chicken</li>
-                <li>Tender Mutton</li>
-                <li>Jumbo Prawns (Cleaned & Deveined)</li>
-                <li>Ready to Cook Marinades</li>
-              </ul>
-            </div>
-
-            <div>
-              <p className="text-neutral-900 dark:text-white font-bold mb-3">Quality & Service</p>
-              <ul className="space-y-1.5 text-neutral-600 dark:text-neutral-400 text-xs">
-                <li>Free Insulated Packaging</li>
-                <li>EPP Insulated Box with Ice Gel Packs</li>
-                <li>Chilled Temperature Packaging</li>
-                <li>Express Doorstep Delivery</li>
-              </ul>
-            </div>
-
-            <div>
-              <p className="text-gray-950 dark:text-white font-bold mb-3">Customer & Legal</p>
-              <ul className="space-y-1 text-xs">
-                <li>
-                  <button 
-                    onClick={() => handleOpenLegalModal('tos')} 
-                    className="min-h-[44px] sm:min-h-0 flex items-center py-2 sm:py-0.5 px-1 text-gray-700 dark:text-gray-300 hover:text-black dark:hover:text-white cursor-pointer focus-visible:ring-2 focus-visible:ring-neutral-400"
-                  >
-                    Terms of Service & Delivery Policy
-                  </button>
-                </li>
-                <li>
-                  <button 
-                    onClick={() => handleOpenLegalModal('privacy')} 
-                    className="min-h-[44px] sm:min-h-0 flex items-center py-2 sm:py-0.5 px-1 text-gray-700 dark:text-gray-300 hover:text-black dark:hover:text-white cursor-pointer focus-visible:ring-2 focus-visible:ring-neutral-400"
-                  >
-                    Privacy Policy (DPDP Compliance)
-                  </button>
-                </li>
-                <li>
-                  <button 
-                    onClick={() => {
-                      window.history.pushState({ type: 'modal', name: 'contact' }, '');
-                      setIsContactOpen(true);
-                    }} 
-                    className="min-h-[44px] sm:min-h-0 flex items-center py-2 sm:py-0.5 px-1 text-emerald-800 dark:text-emerald-300 font-bold hover:text-emerald-900 dark:hover:text-emerald-200 cursor-pointer gap-1.5 focus-visible:ring-2 focus-visible:ring-neutral-400"
-                  >
-                    <span>Contact Support & Concierge</span>
-                  </button>
-                </li>
-                <li>
-                  <button
-                    onClick={() => navigate('/group')}
-                    className="min-h-[44px] sm:min-h-0 flex items-center py-2 sm:py-0.5 px-1 text-gray-700 dark:text-gray-300 hover:text-black dark:hover:text-white cursor-pointer focus-visible:ring-2 focus-visible:ring-neutral-400"
-                  >
-                    Order with your building (group order)
-                  </button>
-                </li>
-                <li>
-                  <button
-                    onClick={() => handleTabChange('rider')}
-                    className="min-h-[44px] sm:min-h-0 flex items-center py-2 sm:py-0.5 px-1 text-gray-700 dark:text-gray-300 hover:text-black dark:hover:text-white cursor-pointer focus-visible:ring-2 focus-visible:ring-neutral-400"
-                  >
-                    Become a Delivery Rider (Sign up / Login)
-                  </button>
-                </li>
-                <li>
-                  <button 
-                    onClick={() => handleTabChange('butcher')} 
-                    className="min-h-[44px] sm:min-h-0 flex items-center py-2 sm:py-0.5 px-1 text-gray-700 dark:text-gray-300 hover:text-black dark:hover:text-white cursor-pointer focus-visible:ring-2 focus-visible:ring-neutral-400"
-                  >
-                    Register Your Butcher Shop (Partner Login)
-                  </button>
-                </li>
-                <li>
-                  <button 
-                    onClick={() => {
-                      if (user?.role === 'admin') handleTabChange('admin');
-                      else handleOpenAuth('admin');
-                    }} 
-                    className="min-h-[44px] sm:min-h-0 flex items-center py-2 sm:py-0.5 px-1 text-gray-700 dark:text-gray-300 hover:text-black dark:hover:text-white cursor-pointer focus-visible:ring-2 focus-visible:ring-neutral-400"
-                  >
-                    Hub Fulfillment Operations
-                  </button>
-                </li>
-              </ul>
-            </div>
-
-          </div>
-
-          <div className="border-t border-gray-100 dark:border-slate-800 pt-5 flex flex-col sm:flex-row items-center justify-between text-xs text-neutral-600 dark:text-neutral-400 gap-2">
-            <div>
-              © 2026 BrisketBox Technologies Private Limited. All rights reserved.
-            </div>
-            <div>
-              Fresh Cold-Chain Direct Delivery
-            </div>
-          </div>
-        </div>
-      </footer>
+        <SiteFooter
+          onOpenLegal={handleOpenLegalModal}
+          onOpenContact={handleOpenContact}
+          onGroupOrder={() => navigate('/group')}
+          onRider={() => handleTabChange('rider')}
+          onPartner={() => handleTabChange('butcher')}
+          onOperations={() => {
+            if (user?.role === 'admin') handleTabChange('admin');
+            else handleOpenAuth('admin');
+          }}
+        />
       )}
 
       {/* Swiggy Style Floating Bottom Cart Bar */}
+      <CartConfirmation
+        isHidden={['rider', 'butcher', 'admin'].includes(currentTab) || isCartOpen || isCheckoutOpen || isConfirmationOpen}
+      />
+
       <FloatingBottomCartBar
         onViewCart={() => setIsCartOpen(true)}
-        isHidden={['rider', 'butcher', 'admin'].includes(currentTab) || isCartOpen || isCheckoutOpen || isConfirmationOpen || isLocationModalOpen || isAiButcherOpen}
+        isHidden={route.page === 'product' || ['rider', 'butcher', 'admin'].includes(currentTab) || isCartOpen || isCheckoutOpen || isConfirmationOpen || isLocationModalOpen || isAiButcherOpen}
       />
 
       {/* Cart Drawer */}
