@@ -63,6 +63,7 @@ import { Cooler } from './models/Cooler.js';
 import { Product } from './models/Product.js';
 import { tidyCatalogOnce } from './services/catalogTidy.js';
 import { freshStartCounts, runFreshStart } from './services/freshStart.js';
+import { backupCollections, backupPage } from './services/databaseBackup.js';
 import { Refund } from './models/Refund.js';
 import { CashDeposit } from './models/CashDeposit.js';
 import { getRefundQueue, processOrderRefund, checkRefundStatus } from './services/refundService.js';
@@ -2971,6 +2972,19 @@ app.delete('/api/admin/special-days/:id', authenticate, requireAdmin, async (req
   const removed = await removeSpecialDay(String(req.params.id || ''));
   if (!removed) return res.status(404).json({ error: 'Festival day not found' });
   res.json({ success: true });
+});
+
+// Database backup: the admin page reads it page by page and saves one file on the admin's device.
+app.get(['/api/admin/backup', '/api/admin/backup/:collection'], authenticate, requireAdmin, async (req, res) => {
+  if (mongoose.connection.readyState !== 1) return res.status(503).json({ error: 'The database is not connected.' });
+  res.set('Cache-Control', 'no-store');
+  if (!req.params.collection) {
+    console.log(`[Backup] download started by ${req.user.id}`);
+    return res.json(await backupCollections());
+  }
+  const page = await backupPage(String(req.params.collection), Math.max(0, parseInt(req.query.skip, 10) || 0));
+  if (page === null) return res.status(404).json({ error: 'Nothing to back up by that name.' });
+  res.type('application/json').send(page);
 });
 
 // Fresh start: archive all orders and customer accounts so the shop begins from zero.

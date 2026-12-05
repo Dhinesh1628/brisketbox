@@ -384,6 +384,14 @@ export const api = {
     return safeFetchJson(`${API_BASE}/admin/users/${encodeURIComponent(userId)}/city`, { method: 'PATCH', headers: getHeaders(), body: JSON.stringify({ city }) }, 'Could not change the city.');
   },
 
+  async getBackupCollections(): Promise<{ name: string; count: number }[]> {
+    return safeFetchJson(`${API_BASE}/admin/backup`, { headers: getHeaders() }, 'Could not start the backup.');
+  },
+
+  async getBackupPage(collection: string, skip: number): Promise<{ docs: unknown[]; next: number | null }> {
+    return safeFetchJson(`${API_BASE}/admin/backup/${encodeURIComponent(collection)}?skip=${skip}`, { headers: getHeaders() }, 'The backup stopped partway. Please try again.');
+  },
+
   async getFreshStartCounts(): Promise<FreshStartCounts> {
     return safeFetchJson<FreshStartCounts>(`${API_BASE}/admin/fresh-start`, { headers: getHeaders() }, 'Could not count the orders.');
   },

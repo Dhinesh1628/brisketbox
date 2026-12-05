@@ -50,6 +50,7 @@ import AdminDocumentsModal from '../components/AdminDocumentsModal';
 import AdminPayoutsPanel from '../components/AdminPayoutsPanel';
 import AdminSpecialDaysPanel from '../components/AdminSpecialDaysPanel';
 import AdminFreshStartPanel from '../components/AdminFreshStartPanel';
+import AdminBackupPanel from '../components/AdminBackupPanel';
 import { SwipeConfirmModal } from '../components/SwipeConfirmModal';
 import { SERVICE_CITIES, serviceCityFromName, orderCityOf, staffCityOf } from '../utils/serviceArea';
 
@@ -2137,6 +2138,7 @@ export const AdminDashboardPage: React.FC = () => {
               </table>
             </div>
           </div>
+          <AdminBackupPanel />
           <AdminFreshStartPanel onDone={loadAllData} />
         </div>
       )}

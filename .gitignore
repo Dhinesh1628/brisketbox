@@ -83,3 +83,6 @@ frontend/image-originals-backup/
 /BrisketBox_*.html
 scripts/generate_*.mjs
 
+
+# Database backups downloaded from the admin page hold customer details
+brisketbox-backup-*.json
