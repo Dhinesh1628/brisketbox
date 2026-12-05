@@ -1,35 +1,20 @@
 import { test, expect } from '@playwright/test';
 
 test.describe('Opening Splash Intro & Reload Loading Animation', () => {
-  test('front page: branding, then the doorstep scene, and a choice opens that category', async ({ page }) => {
-    await page.goto('/');
-    await expect(page.locator('[aria-label="BrisketBox opening intro"]')).toBeVisible();
-
-    const doorstep = page.getByRole('dialog', { name: 'What would you like to cook today?' });
-    await expect(doorstep).toBeVisible({ timeout: 4000 });
-
-    await doorstep.getByRole('button', { name: /Mutton/ }).click();
-    await expect(doorstep).not.toBeVisible({ timeout: 2000 });
-    await expect(page).toHaveURL(/\/category\/mutton$/);
-  });
-
-  test('front page: a tap skips the branding and Enter the store closes the intro', async ({ page }) => {
+  test('front page: short branding that leaves by itself, with no second screen', async ({ page }) => {
     await page.goto('/');
     const splash = page.locator('[aria-label="BrisketBox opening intro"]');
-
-    // Should be visible initially
     await expect(splash).toBeVisible();
-
-    // Tapping skips the branding, then the customer enters the store
-    await splash.click();
-    await page.getByRole('button', { name: 'Enter the store' }).click();
-
-    // Splash should fade out and detach/hide
     await expect(splash).not.toBeVisible({ timeout: 2000 });
+    await expect(page.getByRole('dialog', { name: 'What would you like to cook today?' })).toHaveCount(0);
+    expect(await page.evaluate(() => sessionStorage.getItem('brisketbox_splash_seen'))).toBe('true');
+  });
 
-    // Session storage should record that splash was seen
-    const seen = await page.evaluate(() => sessionStorage.getItem('brisketbox_splash_seen'));
-    expect(seen).toBe('true');
+  test('front page: a tap closes the branding', async ({ page }) => {
+    await page.goto('/');
+    const splash = page.locator('[aria-label="BrisketBox opening intro"]');
+    await splash.click();
+    await expect(splash).not.toBeVisible({ timeout: 1000 });
   });
 
   test('does not reappear full opening splash on reload in the same session', async ({ page }) => {
