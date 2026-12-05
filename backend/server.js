@@ -62,6 +62,7 @@ import { User, normalizePhone } from './models/User.js';
 import { Cooler } from './models/Cooler.js';
 import { Product } from './models/Product.js';
 import { tidyCatalogOnce } from './services/catalogTidy.js';
+import { freshStartCounts, runFreshStart } from './services/freshStart.js';
 import { Refund } from './models/Refund.js';
 import { CashDeposit } from './models/CashDeposit.js';
 import { getRefundQueue, processOrderRefund, checkRefundStatus } from './services/refundService.js';
@@ -2964,6 +2965,20 @@ app.delete('/api/admin/special-days/:id', authenticate, requireAdmin, async (req
   const removed = await removeSpecialDay(String(req.params.id || ''));
   if (!removed) return res.status(404).json({ error: 'Festival day not found' });
   res.json({ success: true });
+});
+
+// Fresh start: archive all orders and customer accounts so the shop begins from zero.
+app.get('/api/admin/fresh-start', authenticate, requireAdmin, async (req, res) => {
+  if (mongoose.connection.readyState !== 1) return res.status(503).json({ error: 'The database is not connected.' });
+  res.json(await freshStartCounts());
+});
+
+app.post('/api/admin/fresh-start', authenticate, requireAdmin, async (req, res) => {
+  if (req.body?.confirm !== 'CLEAR') return res.status(400).json({ error: 'Type CLEAR to confirm.' });
+  if (mongoose.connection.readyState !== 1) return res.status(503).json({ error: 'The database is not connected.' });
+  const result = await runFreshStart();
+  console.log(`[Fresh start] by ${req.user.id}: ${result.removed.orders} orders, ${result.removed.customers} customers -> ${result.archive}`);
+  res.json(result);
 });
 
 // ==========================================

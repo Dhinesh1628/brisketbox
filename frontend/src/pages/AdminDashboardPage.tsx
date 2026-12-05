@@ -49,6 +49,7 @@ import { RiderAnalyticsDashboard } from '../components/RiderAnalyticsDashboard';
 import AdminDocumentsModal from '../components/AdminDocumentsModal';
 import AdminPayoutsPanel from '../components/AdminPayoutsPanel';
 import AdminSpecialDaysPanel from '../components/AdminSpecialDaysPanel';
+import AdminFreshStartPanel from '../components/AdminFreshStartPanel';
 import { SwipeConfirmModal } from '../components/SwipeConfirmModal';
 import { SERVICE_CITIES, serviceCityFromName, orderCityOf, staffCityOf } from '../utils/serviceArea';
 
@@ -245,7 +246,8 @@ export const AdminDashboardPage: React.FC = () => {
       setOrders(o || []);
       setCoolers(c || []);
       setProducts(p || []);
-      setCustomers(u || []);
+      // The directory is for customers; staff have their own tabs.
+      setCustomers((u || []).filter((x: User) => !['admin', 'rider', 'partner'].includes(x.role)));
       if (ca) setCoolerAnalytics(ca);
       if (Array.isArray(ridersList)) setAdminRiders(ridersList);
       if (Array.isArray(partnersList)) setAdminPartners(partnersList);
@@ -2135,6 +2137,7 @@ export const AdminDashboardPage: React.FC = () => {
               </table>
             </div>
           </div>
+          <AdminFreshStartPanel onDone={loadAllData} />
         </div>
       )}
 

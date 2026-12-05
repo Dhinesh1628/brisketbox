@@ -148,6 +148,8 @@ export interface DeliverySlotsResponse {
   slots: DeliverySlotItem[];
 }
 
+export interface FreshStartCounts { orders: number; paidOrders: number; customers: number }
+
 export const api = {
   /** Express availability, for the shops and riders of the pincode's city when one is given. */
   async getExpressAvailability(pincode?: string): Promise<{ available: boolean; fee: number; minutes: number; reason: string | null; promisedBy: string | null }> {
@@ -380,6 +382,14 @@ export const api = {
   /** Admin: set the city a shop or rider works in. */
   async setStaffCity(userId: string, city: string): Promise<{ id: string; city: string }> {
     return safeFetchJson(`${API_BASE}/admin/users/${encodeURIComponent(userId)}/city`, { method: 'PATCH', headers: getHeaders(), body: JSON.stringify({ city }) }, 'Could not change the city.');
+  },
+
+  async getFreshStartCounts(): Promise<FreshStartCounts> {
+    return safeFetchJson<FreshStartCounts>(`${API_BASE}/admin/fresh-start`, { headers: getHeaders() }, 'Could not count the orders.');
+  },
+
+  async runFreshStart(confirm: string): Promise<{ archive: string; removed: { orders: number; customers: number } }> {
+    return safeFetchJson(`${API_BASE}/admin/fresh-start`, { method: 'POST', headers: getHeaders(), body: JSON.stringify({ confirm }) }, 'Fresh start failed.');
   },
 
   async getSpecialDays(): Promise<SpecialDay[]> {
