@@ -17,7 +17,7 @@ const customerFiles = [
   'frontend/src/components/HeroSection.tsx',
   'frontend/src/components/CategorySection.tsx',
   'frontend/src/components/ProductTile.tsx',
-  'frontend/src/components/CategoryCards.tsx',
+  'frontend/src/components/ProductRow.tsx',
   'frontend/src/components/TrustSection.tsx',
   'frontend/src/components/SiteFooter.tsx',
   'frontend/src/components/CartConfirmation.tsx',

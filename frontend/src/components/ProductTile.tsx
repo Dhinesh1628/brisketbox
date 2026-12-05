@@ -13,10 +13,12 @@ interface ProductTileProps {
   className?: string;
   /** h2 when the card sits directly under the page title (flat search results). */
   heading?: 'h2' | 'h3';
+  /** Leaves out the description, for rows that are scanned quickly. */
+  compact?: boolean;
 }
 
 /** Compact product card used by the home aisles and the catalogue grid. */
-export const ProductTile: React.FC<ProductTileProps> = ({ product, testId, onOpen, className = '', heading: Heading = 'h3' }) => {
+export const ProductTile: React.FC<ProductTileProps> = ({ product, testId, onOpen, className = '', heading: Heading = 'h3', compact = false }) => {
   const { items, addItem, updateQuantity } = useCart();
   const { playPopSound } = useSound();
   const inCartItem = items.find(i => i.product.id === product.id);
@@ -62,7 +64,7 @@ export const ProductTile: React.FC<ProductTileProps> = ({ product, testId, onOpe
           <Heading className="text-sm font-bold text-neutral-900 dark:text-white leading-snug line-clamp-2 min-h-[2.5em]">
             {product.name}
           </Heading>
-          {product.description && (
+          {!compact && product.description && (
             <p className="text-xs text-neutral-600 dark:text-neutral-400 mt-1 line-clamp-2">{product.description}</p>
           )}
           <p className="text-xs font-semibold text-neutral-800 dark:text-neutral-200 mt-1 line-clamp-1">
