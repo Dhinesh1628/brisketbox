@@ -1,6 +1,6 @@
 /**
- * One-off catalogue tidy requested by the business (December 2026): short product names, and 500g
- * packs listed as 500g net. Each change applies only while the product still has the old value, so
+ * One-off catalogue tidy requested by the business (December 2026): short product names, and net
+ * weights equal to the pack size where the business confirmed it. Each change applies only while the product still has the old value, so
  * it runs harmlessly more than once and never overwrites something admin has edited since.
  */
 export const SIMPLE_NAMES = [
@@ -42,13 +42,19 @@ export const SIMPLE_NAMES = [
   ['sc_eggs_duck_6', 'Duck Eggs - Pack of 6', 'Duck Eggs (6)']
 ];
 
-/** Packs sold as 500g that were listed as 450g net. */
-export const FULL_500G_IDS = ['prod_1', 'prod_4'];
+/** Packs the business confirmed are filled to the full pack size: [id, pack size, old net weight]. */
+export const FULL_NET_PACKS = [
+  ['prod_1', '500g', '450g'],
+  ['prod_2', '400g', '380g'],
+  ['prod_3', '350g', '300g'],
+  ['prod_4', '500g', '450g'],
+  ['prod_6', '600g', '550g']
+];
 
 export function catalogTidyOperations() {
   return [
     ...SIMPLE_NAMES.map(([id, from, to]) => ({ updateOne: { filter: { id, name: from }, update: { $set: { name: to } } } })),
-    ...FULL_500G_IDS.map(id => ({ updateOne: { filter: { id, unit: '500g', netWeight: '450g' }, update: { $set: { netWeight: '500g' } } } }))
+    ...FULL_NET_PACKS.map(([id, unit, netWeight]) => ({ updateOne: { filter: { id, unit, netWeight }, update: { $set: { netWeight: unit } } } }))
   ];
 }
 
