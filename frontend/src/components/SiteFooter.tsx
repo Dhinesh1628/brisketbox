@@ -25,7 +25,7 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({ onOpenLegal, onOpenConta
   ];
 
   return (
-    <footer className="border-t border-neutral-200 dark:border-slate-800 bg-white dark:bg-slate-950 mt-8 sm:mt-16 pb-24 sm:pb-20">
+    <footer className="border-t border-neutral-200 dark:border-slate-800 bg-white dark:bg-slate-950 mt-8 sm:mt-16 pb-24">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
         <div className="grid grid-cols-2 md:grid-cols-4 gap-x-4 gap-y-6">
           <div className="col-span-2 space-y-2">
@@ -44,7 +44,7 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({ onOpenLegal, onOpenConta
             </div>
           ))}
         </div>
-        <div className="border-t border-neutral-200 dark:border-slate-800 pt-3 flex flex-wrap items-center justify-between gap-x-4 sm:pr-44">
+        <div className="border-t border-neutral-200 dark:border-slate-800 pt-3 flex flex-wrap items-center justify-between gap-x-4">
           <p className="text-xs text-neutral-600 dark:text-neutral-400">© 2026 BrisketBox Technologies Private Limited.</p>
           <div className="flex flex-wrap gap-x-4">
             <button type="button" onClick={onRider} className={linkClass}>Ride with us</button>
