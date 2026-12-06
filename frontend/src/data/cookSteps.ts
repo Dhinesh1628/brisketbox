@@ -113,14 +113,10 @@ const WORDS_BY_CATEGORY: Record<string, string[]> = {
   mutton: ['CLOVE', 'CARDAMOM', 'CINNAMON', 'ONION']
 };
 
-/**
- * Background for Cook Mode: the product's own finished-dish photo (shown blurred and dim) and
- * its recipe words. Chicken Breast's finished-dish photo shows a different cut, so it uses
- * its own product photo instead. No outside images are used.
- */
+/** Background for Cook Mode: the product's own finished-dish photo (shown blurred and dim) and its recipe words. */
 export function getCookBackdrop(product: Pick<Product, 'id' | 'category'> & { image?: string }): { image?: string; words: string[] } {
   const visual = PRODUCT_VISUALS_MAP[product.id];
-  const image = product.id === 'prod_5' ? visual?.rawImage : visual?.cookedImage ?? visual?.rawImage ?? product.image;
+  const image = visual?.cookedImage ?? visual?.rawImage ?? product.image;
   const words = WORDS[product.id] ?? WORDS_BY_CATEGORY[(product.category || '').toLowerCase()] ?? [];
   return { image, words };
 }

@@ -42,11 +42,11 @@ export const PRODUCT_VISUALS_MAP: Record<string, ProductVisualMeta> = {
   },
   prod_5: {
     rawImage: '/images/products/prod_5.webp',
-    cookedImage: '/images/products/cooked_chicken.webp',
-    cookedDishName: 'Golden Herb Butter Chicken Breast',
-    cookedDescription: 'Juicy golden-brown seared chicken breast fillets with fresh rosemary, cracked pepper & lemon butter.',
+    cookedImage: '/images/products/cooked_chicken_breast.webp',
+    cookedDishName: 'Herb-Crusted Chicken Breast',
+    cookedDescription: 'Juicy sliced chicken breast with cracked pepper, fresh rosemary and thyme.',
     cookingTime: '6 mins skillet sear',
-    flavorProfile: ['High Protein', 'Herb Butter', 'Juicy Center']
+    flavorProfile: ['High Protein', 'Herb Crusted', 'Juicy Center']
   },
   prod_6: {
     rawImage: '/images/products/prod_6.webp',
