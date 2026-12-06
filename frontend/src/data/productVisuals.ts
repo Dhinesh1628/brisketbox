@@ -88,13 +88,27 @@ export function getProductVisual(productId: string, fallbackRaw?: string): Produ
   };
 }
 
-/**
- * Products whose finished-dish photo really matches the product, so it can be shown as a second
- * photo in the product gallery. Left out on purpose: prod_7 (its main photo already shows the
- * cooked dish) and prod_8 (a mixed box whose dish photo shows only one of its three items).
- */
-const SERVING_PHOTO_IDS = new Set(['prod_1', 'prod_2', 'prod_3', 'prod_4', 'prod_5', 'prod_6']);
+export interface ServingPhoto {
+  src: string;
+  /** Short caption shown on the photo. */
+  label: string;
+}
 
-export function getServingPhoto(productId: string): string | undefined {
-  return SERVING_PHOTO_IDS.has(productId) ? PRODUCT_VISUALS_MAP[productId]?.cookedImage : undefined;
+/** The Feast Box holds these three products, so it shows each one's finished dish. */
+const FEAST_BOX_DISHES = ['prod_1', 'prod_3', 'prod_4'];
+
+/**
+ * Finished-dish photos for the product gallery, one per dish. Every product has at least one
+ * that really shows it. The Feast Box shows the dish of each item inside it.
+ * Products without an entry (none today) get no serving photo rather than a wrong one.
+ */
+export function getServingPhotos(productId: string): ServingPhoto[] {
+  if (productId === 'prod_8') {
+    return FEAST_BOX_DISHES.flatMap(id => {
+      const v = PRODUCT_VISUALS_MAP[id];
+      return v ? [{ src: v.cookedImage, label: v.cookedDishName }] : [];
+    });
+  }
+  const v = PRODUCT_VISUALS_MAP[productId];
+  return v ? [{ src: v.cookedImage, label: v.cookedDishName }] : [];
 }
