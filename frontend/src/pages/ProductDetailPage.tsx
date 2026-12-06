@@ -9,11 +9,9 @@ import { useSound } from '../context/SoundContext';
 import { QuantityStepper } from '../components/QuantityStepper';
 import { DEFAULT_HONEST_PRODUCTS } from '../data/honestProducts';
 import { getProductWeightOptions, netLabel } from '../utils/weightUtils';
-import { PRODUCT_VISUALS_MAP } from '../data/productVisuals';
 import { useDeliveryInfo } from '../hooks/useDeliveryInfo';
 
 import CookingGuideCard from '../components/CookingGuideCard';
-import ProcessStory from '../components/ProcessStory';
 
 const RecipePlanner = lazy(() => import('../components/RecipePlanner'));
 
@@ -93,8 +91,6 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
   const weightOptions = getProductWeightOptions(product);
   const option = weightOptions.find(o => o.weight === selectedWeight) || weightOptions[0];
 
-  // Serving-idea photo only where this product really has its own.
-  const cookedImg = PRODUCT_VISUALS_MAP[product.id]?.cookedImage;
   const rawImg = product.image || product.imageUrl || `/images/products/${product.id}.webp`;
 
   const inCartItem = items.find(i => i.product.id === product.id && i.selectedWeight === option.weight);
@@ -170,30 +166,18 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 lg:gap-10 items-start">
         <div className="space-y-2 lg:sticky lg:top-24">
-          {cookedImg ? (
-            <ProcessStory
-              key={product.id}
-              productId={product.id}
-              productName={product.name}
-              rawSrc={rawImg}
-              cookedSrc={cookedImg}
-              dishName={PRODUCT_VISUALS_MAP[product.id]?.cookedDishName}
-              cookingTime={PRODUCT_VISUALS_MAP[product.id]?.cookingTime}
+          <div className="aspect-4/3 rounded-2xl overflow-hidden bg-neutral-100 dark:bg-neutral-800">
+            <img
+              src={rawImg}
+              alt={product.name}
+              className="w-full h-full object-cover"
+              fetchPriority="high"
+              onError={(e) => {
+                const img = e.currentTarget;
+                if (!img.src.endsWith('/images/placeholder.webp')) img.src = '/images/placeholder.webp';
+              }}
             />
-          ) : (
-            <div className="aspect-4/3 rounded-2xl overflow-hidden bg-neutral-100 dark:bg-neutral-800">
-              <img
-                src={rawImg}
-                alt={product.name}
-                className="w-full h-full object-cover"
-                fetchPriority="high"
-                onError={(e) => {
-                  const img = e.currentTarget;
-                  if (!img.src.endsWith('/images/placeholder.webp')) img.src = '/images/placeholder.webp';
-                }}
-              />
-            </div>
-          )}
+          </div>
         </div>
 
         <div className="space-y-5">
