@@ -220,6 +220,7 @@ describe('Live Security Hotfix & Access Control Suite', () => {
       'POST /api/whatsapp/chatbot/chat',
       'POST /api/chatbot/chat',
       'POST /api/contact',
+      'POST /api/client-errors',
       'POST /api/iot/coldchain-ping',
       'GET /api/coupons/active',
       'GET /api/delivery/slots',
