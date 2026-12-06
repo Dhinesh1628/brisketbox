@@ -9,7 +9,7 @@ export interface CookingGuide {
   doneCheck: string;
 }
 
-const SAFE_POULTRY = 'Cook until no pink remains and juices run clear. Chicken is safe at 74°C inside.';
+const SAFE_POULTRY = 'Cook until no pink remains and juices run clear. Cut the thickest piece open to check.';
 const SAFE_FISH = 'Cook until the flesh turns opaque and flakes easily with a fork.';
 const SAFE_MEAT = 'Cook until no pink remains inside and the meat is tender.';
 

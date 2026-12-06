@@ -9,9 +9,9 @@ test.describe('Cooking guide on product page', () => {
     await expect(card).toContainText('Is it done?');
   });
 
-  test('chicken guide states the safe temperature', async ({ page }) => {
+  test('chicken guide says to check the thickest piece', async ({ page }) => {
     await page.goto('/product/prod_5', { waitUntil: 'networkidle' });
-    await expect(page.getByTestId('cooking-guide')).toContainText('74°C');
+    await expect(page.getByTestId('cooking-guide')).toContainText('Cut the thickest piece open');
   });
 
   test('mixed Feast Box shows no cooking card', async ({ page }) => {
