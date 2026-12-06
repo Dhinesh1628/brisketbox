@@ -62,6 +62,7 @@ import EmailCodeField from '../components/EmailCodeField';
 import type { Order, Product } from '../types';
 import { SERVICE_CITIES } from '../utils/serviceArea';
 import { isUpcomingPreorder, UpcomingPreordersPanel, PackPhotoButton, SealLabelButton } from '../components/ShopPackTools';
+import { PortalRoleLogo } from '../components/PortalRoleLogo';
 
 interface ButcherStationPageProps {
   onBackToStore?: () => void;
@@ -1314,7 +1315,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
           {/* Shop Branding */}
           <div className="flex items-center gap-3 min-w-0 flex-1">
             <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#d11243] flex items-center justify-center font-black text-white shadow-xs shrink-0">
-              <Scissors className="w-4 h-4 sm:w-5 sm:h-5 text-white" />
+              <PortalRoleLogo role={user.role} portal="butcher" className="w-4 h-4 sm:w-5 sm:h-5 text-white" />
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">

@@ -61,6 +61,7 @@ import ForgotPasswordModal from '../components/ForgotPasswordModal';
 import EmailCodeField from '../components/EmailCodeField';
 import type { Order } from '../types';
 import { SERVICE_CITIES } from '../utils/serviceArea';
+import { PortalRoleLogo } from '../components/PortalRoleLogo';
 
 interface RiderDeliveryPageProps {
   onBackToStore?: () => void;
@@ -1231,7 +1232,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
         <header className="bg-white border-b border-slate-200/90 text-slate-900 shadow-xs px-4 py-3">
           <div className="max-w-md mx-auto flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Bike className="w-5 h-5 text-[#d11243]" />
+              <PortalRoleLogo role={user?.role} portal="rider" className="w-5 h-5 text-[#d11243]" />
               <span className="font-black text-sm text-slate-900">BrisketBox Fleet Partner</span>
             </div>
             <button
@@ -1744,7 +1745,12 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
         <header className="bg-[#d11243] text-white px-4 pt-4 pb-6 rounded-b-3xl shadow-sm">
           <div className="max-w-md mx-auto space-y-4">
             <div className="flex items-center justify-between gap-2">
-              <span className="font-black text-sm tracking-tight">BrisketBox Rider</span>
+              <div className="flex items-center gap-2.5">
+                <span className="w-8 h-8 rounded-xl bg-white/15 border border-white/25 flex items-center justify-center shrink-0">
+                  <PortalRoleLogo role={user?.role} portal="rider" className="w-4 h-4 text-white" />
+                </span>
+                <span className="font-black text-sm tracking-tight">BrisketBox Rider</span>
+              </div>
               <div className="flex items-center gap-1.5">
                 {isOffline && (
                   <span className="px-2 py-1 rounded-full text-[10px] font-bold bg-white/20 flex items-center gap-1">

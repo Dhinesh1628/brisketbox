@@ -52,6 +52,7 @@ import AdminSpecialDaysPanel from '../components/AdminSpecialDaysPanel';
 import AdminFreshStartPanel from '../components/AdminFreshStartPanel';
 import AdminBackupPanel from '../components/AdminBackupPanel';
 import { SwipeConfirmModal } from '../components/SwipeConfirmModal';
+import { PortalRoleLogo } from '../components/PortalRoleLogo';
 import { SERVICE_CITIES, serviceCityFromName, orderCityOf, staffCityOf } from '../utils/serviceArea';
 
 const DEG = '°C';
@@ -846,8 +847,8 @@ export const AdminDashboardPage: React.FC = () => {
       <aside className="w-full lg:w-60 bg-[var(--ac-chrome)] border-b lg:border-b-0 lg:border-r border-[var(--ac-border)] flex flex-col shrink-0 sticky top-0 z-30 lg:static lg:min-h-screen">
         <div className="px-4 py-3 lg:p-4 border-b border-[var(--ac-border)] flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-7 h-7 bg-[#d11243] rounded flex items-center justify-center text-white font-bold text-xs">
-              BB
+            <div className="w-8 h-8 bg-[#d11243] rounded-lg flex items-center justify-center text-white shadow-xs shrink-0">
+              <PortalRoleLogo role="admin" portal="admin" className="w-4 h-4 text-white" />
             </div>
             <div>
               <div className="font-bold text-sm text-[var(--ac-text-strong)] tracking-tight">BrisketBox</div>
