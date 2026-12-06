@@ -13,7 +13,7 @@ import { PRODUCT_VISUALS_MAP } from '../data/productVisuals';
 import { useDeliveryInfo } from '../hooks/useDeliveryInfo';
 
 import CookingGuideCard from '../components/CookingGuideCard';
-import CutToPlate from '../components/CutToPlate';
+import ProcessStory from '../components/ProcessStory';
 
 const RecipePlanner = lazy(() => import('../components/RecipePlanner'));
 
@@ -171,7 +171,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 lg:gap-10 items-start">
         <div className="space-y-2 lg:sticky lg:top-24">
           {cookedImg ? (
-            <CutToPlate
+            <ProcessStory
               key={product.id}
               productId={product.id}
               productName={product.name}
