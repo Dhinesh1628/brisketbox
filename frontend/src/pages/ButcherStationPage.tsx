@@ -47,7 +47,11 @@ import {
   ArrowUpRight,
   Calendar,
   Layers,
-  ShoppingBag
+  ShoppingBag,
+  Home as HomeIcon,
+  User as UserIcon,
+  LifeBuoy,
+  PackageX
 } from 'lucide-react';
 import { api } from '../api';
 import { useAuth } from '../context/AuthContext';
@@ -137,7 +141,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
   };
 
   // Active Partner Dashboard Tabs (Figma: Dashboard, Orders, Inventory, Earnings, Station)
-  const [partnerTab, setPartnerTab] = useState<'dashboard' | 'orders' | 'inventory' | 'earnings' | 'station'>('dashboard');
+  const [partnerTab, setPartnerTab] = useState<'dashboard' | 'orders' | 'inventory' | 'earnings' | 'station' | 'profile'>('dashboard');
   
   // Orders Sub-tabs (Figma: Orders, Preparing, Ready, Picked up)
   const [orderSegmentTab, setOrderSegmentTab] = useState<'all' | 'new' | 'preparing' | 'ready' | 'pickedup'>('all');
@@ -1304,120 +1308,103 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
   // =========================================================================
   // APPROVED BUTCHER PARTNER DASHBOARD (Complete Figma System)
   // =========================================================================
+  const toggleStoreOnline = async () => {
+    const next = !isStoreOnline;
+    setIsStoreOnline(next);
+    try {
+      await api.setPartnerStoreStatus(next);
+      showNotification(next ? 'Store is now LIVE for customer orders!' : 'Store paused: no new orders will be sent to you.');
+    } catch (err: any) {
+      setIsStoreOnline(!next);
+      showNotification(`Could not update store status: ${err.message || 'network error'}`);
+    }
+  };
+  const lowStockCount = products.filter(p => (p.stock || 0) < 10).length;
+  const firstName = user.name ? user.name.split(' ')[0] : 'there';
+  const TAB_TITLES: Record<string, string> = { orders: 'Orders', inventory: 'Cut inventory', earnings: 'Earnings & payouts', station: 'Station tare & scale', profile: 'Profile' };
+  const brandBtn = 'bg-[#d11243] hover:bg-[#b80f3b] text-white font-bold rounded-xl transition cursor-pointer';
+  const storeSwitch = (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={isStoreOnline}
+      aria-label={isStoreOnline ? 'Pause new orders' : 'Start taking orders'}
+      onClick={toggleStoreOnline}
+      className={`relative w-14 h-8 rounded-full shrink-0 transition cursor-pointer ${isStoreOnline ? 'bg-emerald-500' : 'bg-slate-300'}`}
+    >
+      <span className={`absolute top-1 w-6 h-6 rounded-full bg-white shadow transition-all ${isStoreOnline ? 'left-7' : 'left-1'}`} />
+    </button>
+  );
+
   return (
-    <div className="min-h-screen w-full overflow-x-hidden bg-[#f7f7f9] text-[#0f172a] flex flex-col font-sans selection:bg-[#d11243] selection:text-white pb-24 md:pb-16">
+    <div className="min-h-screen w-full overflow-x-hidden bg-[#f6f6f7] text-[#0f172a] flex flex-col font-sans selection:bg-[#d11243] selection:text-white pb-28">
       {splashEl}
       
-      {/* Top Bar Header (Figma: Header & Live Order Acceptance Master Toggle) */}
-      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-gray-200 shadow-xs px-4 sm:px-6 py-2.5">
-        <div className="max-w-7xl w-full mx-auto flex items-center justify-between gap-3 min-w-0">
-          
-          {/* Shop Branding */}
-          <div className="flex items-center gap-3 min-w-0 flex-1">
-            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#d11243] flex items-center justify-center font-black text-white shadow-xs shrink-0">
-              <PortalRoleLogo role={user.role} portal="butcher" className="w-4 h-4 sm:w-5 sm:h-5 text-white" />
+      {/* Crimson header: greeting and the live-orders switch on Home, a slim title bar on other tabs */}
+      <header className="bg-[#d11243] text-white px-4 pt-4 pb-5 rounded-b-3xl shadow-sm">
+        <div className="max-w-2xl mx-auto space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="w-8 h-8 rounded-xl bg-white/15 border border-white/25 flex items-center justify-center shrink-0">
+                <PortalRoleLogo role={user.role} portal="butcher" className="w-4 h-4 text-white" />
+              </span>
+              <span className="font-black text-sm tracking-tight truncate">{user.shopName || 'BrisketBox Butcher'}</span>
             </div>
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2">
-                <span className="font-extrabold text-xs sm:text-sm tracking-tight text-[#0f172a] truncate">
-                  {user.shopName || user.name || 'BrisketBox Master Station'}
-                </span>
-                <span className="hidden lg:inline-block px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-black uppercase tracking-wider shrink-0">
-                  Verified Station
-                </span>
-              </div>
-              <p className="text-[10px] sm:text-[11px] text-gray-500 truncate max-w-[220px] sm:max-w-md">
-                {user.address || 'Partner Butcher Station'} • Dispatch
-              </p>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <EnableNotificationsButton compactOnMobile />
+              <button
+                onClick={() => setSoundEnabled(!soundEnabled)}
+                aria-label={soundEnabled ? 'Turn order sound off' : 'Turn order sound on'}
+                className="p-2 rounded-full bg-white/15 hover:bg-white/25 cursor-pointer"
+              >
+                {soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+              </button>
+              {onBackToStore && (
+                <button
+                  onClick={onBackToStore}
+                  aria-label="Back to customer store"
+                  className="p-2 rounded-full bg-white/15 hover:bg-white/25 cursor-pointer"
+                >
+                  <Store className="w-4 h-4" />
+                </button>
+              )}
             </div>
           </div>
 
-          {/* Quick Header Controls */}
-          <div className="flex items-center gap-2 shrink-0">
-            <EnableNotificationsButton compactOnMobile />
-            
-            {/* Live Order Acceptance Master Toggle (Figma Node: 1165:763) */}
-            <div 
-              onClick={async () => {
-                const next = !isStoreOnline;
-                setIsStoreOnline(next);
-                try {
-                  await api.setPartnerStoreStatus(next);
-                  showNotification(next ? 'Store is now LIVE for customer orders!' : 'Store paused: no new orders will be sent to you.');
-                } catch (err: any) {
-                  setIsStoreOnline(!next);
-                  showNotification(`Could not update store status: ${err.message || 'network error'}`);
-                }
-              }}
-              className="bg-gray-50 hover:bg-gray-100 border border-gray-200 px-3 py-1.5 rounded-xl flex items-center gap-2 cursor-pointer transition select-none shadow-2xs"
-            >
-              <div className={`w-2.5 h-2.5 rounded-full ${isStoreOnline ? 'bg-emerald-500 animate-pulse' : 'bg-gray-400'}`} />
-              <div className="hidden sm:flex flex-col text-left">
-                <div className="flex items-center gap-1.5 leading-none">
-                  <span className="text-xs font-bold text-[#0f172a]">Live Orders</span>
-                  <span className={`text-[9px] font-black px-1 rounded ${isStoreOnline ? 'bg-emerald-100 text-emerald-800' : 'bg-gray-200 text-gray-600'}`}>
-                    {isStoreOnline ? 'LIVE' : 'OFF'}
+          {partnerTab === 'dashboard' ? (
+            <>
+              <div>
+                <h1 className="text-2xl font-black leading-tight">{greeting}, {firstName}!</h1>
+                <p className="text-sm text-rose-50 truncate">{user.address || 'Ready to cut fresh orders today?'}</p>
+              </div>
+              <div className="flex items-center gap-3 p-3.5 rounded-2xl bg-white text-slate-900 shadow-sm">
+                <span className={`w-3 h-3 rounded-full shrink-0 ${isStoreOnline ? 'bg-emerald-500' : 'bg-slate-400'}`} />
+                <div className="flex-1 min-w-0">
+                  <span className="block font-black text-sm">{isStoreOnline ? 'Shop is taking orders' : 'Orders are paused'}</span>
+                  <span className="block text-[11px] text-slate-500">
+                    {isStoreOnline ? `${newIncomingOrders.length} new · ${preparingOrders.length} being cut` : 'Switch on to receive new orders'}
                   </span>
                 </div>
-                <span className="text-[10px] text-gray-500">{isStoreOnline ? 'Shop Online' : 'Paused'}</span>
+                {storeSwitch}
               </div>
-              
-              {/* Figma Switch Component */}
-              <div className={`w-10 h-5 flex items-center rounded-full p-0.5 transition duration-300 ${isStoreOnline ? 'bg-emerald-600 justify-end' : 'bg-gray-300 justify-start'}`}>
-                <div className="bg-white w-4 h-4 rounded-full shadow-md" />
-              </div>
-            </div>
-
-            {/* Industrial Digital Scale Quick Button */}
-            <button
-              onClick={() => setShowScaleModal(true)}
-              title="Industrial Weighing Scale & Station Tare Setup"
-              className={`px-2.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition cursor-pointer border ${
-                scaleConnectionStatus === 'hardware'
-                  ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
-                  : 'bg-white border-gray-200 text-gray-700 hover:text-black hover:border-gray-300'
-              }`}
-            >
-              <Scale className={`w-3.5 h-3.5 ${scaleConnectionStatus === 'hardware' ? 'text-emerald-600' : 'text-[#b80f3b]'}`} />
-              <span className="hidden md:inline">
-                {scaleConnectionStatus === 'hardware' ? 'Scale: COM3' : isSimulatingStream ? 'Scale: Live Load' : 'Bench Tare'}
-              </span>
-            </button>
-
-            {/* Sound Dispatch Chime Toggle */}
-            <button
-              onClick={() => setSoundEnabled(!soundEnabled)}
-              title={soundEnabled ? 'Chime sound is active' : 'Chime sound is muted'}
-              className="p-2 rounded-xl bg-white hover:bg-gray-100 border border-gray-200 text-gray-700 transition cursor-pointer"
-            >
-              {soundEnabled ? <Volume2 className="w-3.5 h-3.5 text-emerald-600" /> : <VolumeX className="w-3.5 h-3.5 text-gray-400" />}
-            </button>
-
-            {/* Back to Store (if opened as modal) */}
-            {onBackToStore && (
+            </>
+          ) : (
+            <div className="flex items-center justify-between gap-3">
+              <h1 className="text-xl font-black leading-tight">{TAB_TITLES[partnerTab]}</h1>
               <button
-                onClick={onBackToStore}
-                title="Return to Customer Store"
-                className="hidden sm:flex items-center gap-1 px-3 py-1.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold transition cursor-pointer"
+                onClick={toggleStoreOnline}
+                className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-xs font-bold cursor-pointer"
               >
-                <Store className="w-3.5 h-3.5 text-[#d11243]" />
-                <span>Store</span>
+                <span className={`w-2.5 h-2.5 rounded-full ${isStoreOnline ? 'bg-emerald-400' : 'bg-slate-300'}`} />
+                {isStoreOnline ? 'Taking orders' : 'Paused'}
               </button>
-            )}
-
-            <button
-              onClick={logout}
-              title="Sign Out of Station"
-              className="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-[#d11243] border border-rose-200 transition cursor-pointer"
-            >
-              <LogOut className="w-4 h-4" />
-            </button>
-          </div>
+            </div>
+          )}
         </div>
       </header>
 
-      {/* Main Container */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 pt-4 space-y-4 min-w-0">
+            {/* Main Container */}
+      <main className="flex-1 max-w-2xl w-full mx-auto px-4 pt-4 space-y-4 min-w-0">
         
         {/* Action Notice Toast */}
         {actionNotice && (
@@ -1432,115 +1419,12 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
           </div>
         )}
 
-        {/* Desktop Tab Navigation Bar (Figma Segmented Navigation with Safe Horizontal Scroll) */}
-        <div className="hidden md:flex items-center justify-between border-b border-gray-200 pb-3 gap-3 min-w-0 w-full">
-          <div className="flex items-center gap-2 overflow-x-auto scrollbar-none py-1 min-w-0 flex-1">
-            
-            <button
-              onClick={() => setPartnerTab('dashboard')}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-2 ${
-                partnerTab === 'dashboard'
-                  ? 'bg-[#d11243] text-white shadow-sm'
-                  : 'bg-white hover:bg-gray-100 text-gray-700 border border-gray-200'
-              }`}
-            >
-              <TrendingUp className="w-4 h-4" />
-              <span>Dashboard Overview</span>
-            </button>
-
-            <button
-              onClick={() => { setPartnerTab('orders'); setOrderSegmentTab('all'); }}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-2 ${
-                partnerTab === 'orders'
-                  ? 'bg-[#d11243] text-white shadow-sm'
-                  : 'bg-white hover:bg-gray-100 text-gray-700 border border-gray-200'
-              }`}
-            >
-              <ShoppingBag className="w-4 h-4" />
-              <span>Orders Queue</span>
-              {newIncomingOrders.length > 0 && (
-                <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${
-                  partnerTab === 'orders' ? 'bg-white text-[#d11243]' : 'bg-[#d11243] text-white'
-                }`}>
-                  {newIncomingOrders.length}
-                </span>
-              )}
-            </button>
-
-            <button
-              onClick={() => setPartnerTab('inventory')}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-2 ${
-                partnerTab === 'inventory'
-                  ? 'bg-[#d11243] text-white shadow-sm'
-                  : 'bg-white hover:bg-gray-100 text-gray-700 border border-gray-200'
-              }`}
-            >
-              <Package className="w-4 h-4" />
-              <span>Cut Inventory</span>
-              <span className="px-1.5 py-0.2 rounded-full bg-gray-200 text-gray-700 text-[10px] font-bold">
-                {products.length}
-              </span>
-            </button>
-
-            <button
-              onClick={() => setPartnerTab('earnings')}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-2 ${
-                partnerTab === 'earnings'
-                  ? 'bg-[#d11243] text-white shadow-sm'
-                  : 'bg-white hover:bg-gray-100 text-gray-700 border border-gray-200'
-              }`}
-            >
-              <IndianRupee className="w-4 h-4" />
-              <span>Earnings & Payouts</span>
-            </button>
-
-            <button
-              onClick={() => setPartnerTab('station')}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-2 ${
-                partnerTab === 'station'
-                  ? 'bg-[#d11243] text-white shadow-sm'
-                  : 'bg-white hover:bg-gray-100 text-gray-700 border border-gray-200'
-              }`}
-            >
-              <Wrench className="w-4 h-4" />
-              <span>Station Tare & Scale</span>
-            </button>
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              onClick={() => setShowAddProductModal(true)}
-              className="px-3 py-2 rounded-xl bg-[#d11243] hover:bg-[#b80f3b] text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer shadow-xs"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Add New Cut</span>
-            </button>
-          </div>
-        </div>
-
         {/* ========================================================================= */}
         {/* SCREEN 1: PARTNER DASHBOARD (Figma Frame: nodeId=1132:1967)               */}
         {/* ========================================================================= */}
         {partnerTab === 'dashboard' && (
           <div className="space-y-4 animate-in fade-in">
             
-            {/* Header Greeting Banner */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div>
-                <h1 className="text-xl font-bold text-[#0f172a] flex items-center gap-2 pl-0.5">
-                  <span className="truncate">{greeting}, {user.name ? user.name.split(' ')[0] : 'there'}!</span>
-                </h1>
-                <p className="text-xs text-gray-500">
-                  {user.address || 'Partner Butcher Station'}
-                </p>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <span className="text-[11px] font-bold text-gray-500">KDS Dispatch Queue Active</span>
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
-              </div>
-            </div>
-
             {/* Hero Revenue Bento Card (Figma Node: 1165:778) */}
             <div className="relative overflow-hidden bg-[#d11243] text-white rounded-2xl p-5 shadow-md">
               {/* Decorative cleaver watermark pattern */}
@@ -1584,7 +1468,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
               {/* Pending Action Required */}
               <div 
                 onClick={() => { setPartnerTab('orders'); setOrderSegmentTab('new'); }}
-                className="bg-white rounded-xl p-3 border border-gray-200 relative overflow-hidden shadow-2xs hover:border-[#d11243] cursor-pointer transition"
+                className="bg-white rounded-2xl p-3 border border-slate-200 relative overflow-hidden shadow-sm hover:border-[#d11243] cursor-pointer transition"
               >
                 <div className="absolute top-0 left-0 right-0 h-1 bg-[#d11243]" />
                 <div className="flex items-center justify-between">
@@ -1602,7 +1486,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
               {/* In Butcher Queue / Preparing */}
               <div 
                 onClick={() => { setPartnerTab('orders'); setOrderSegmentTab('preparing'); }}
-                className="bg-white rounded-xl p-3 border border-gray-200 relative overflow-hidden shadow-2xs hover:border-[#d11243] cursor-pointer transition"
+                className="bg-white rounded-2xl p-3 border border-slate-200 relative overflow-hidden shadow-sm hover:border-[#d11243] cursor-pointer transition"
               >
                 <div className="absolute top-0 left-0 right-0 h-1 bg-[#d11243]" />
                 <div className="flex items-center justify-between">
@@ -1620,7 +1504,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
               {/* Ready / Dispatched */}
               <div 
                 onClick={() => { setPartnerTab('orders'); setOrderSegmentTab('ready'); }}
-                className="bg-white rounded-xl p-3 border border-gray-200 relative overflow-hidden shadow-2xs hover:border-emerald-500 cursor-pointer transition"
+                className="bg-white rounded-2xl p-3 border border-slate-200 relative overflow-hidden shadow-sm hover:border-emerald-500 cursor-pointer transition"
               >
                 <div className="absolute top-0 left-0 right-0 h-1 bg-emerald-600" />
                 <div className="flex items-center justify-between">
@@ -1642,7 +1526,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
               {/* Manage Orders Tile */}
               <div 
                 onClick={() => { setPartnerTab('orders'); setOrderSegmentTab('all'); }}
-                className="bg-white p-3.5 rounded-xl border border-gray-200 shadow-2xs hover:border-gray-300 transition cursor-pointer flex flex-col justify-between"
+                className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm hover:border-gray-300 transition cursor-pointer flex flex-col justify-between"
               >
                 <div className="flex items-center justify-between">
                   <div className="w-9 h-9 rounded-lg bg-[#d11243] flex items-center justify-center text-white">
@@ -1662,10 +1546,45 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                 </div>
               </div>
 
+              {/* Add New Cut Tile */}
+              <div
+                onClick={() => setShowAddProductModal(true)}
+                className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm hover:border-[#d11243] transition cursor-pointer flex flex-col justify-between"
+              >
+                <div className="w-9 h-9 rounded-xl bg-rose-50 flex items-center justify-center text-[#d11243]">
+                  <Plus className="w-5 h-5" />
+                </div>
+                <div className="mt-2">
+                  <div className="font-bold text-xs text-[#0f172a]">Add new cut</div>
+                  <div className="text-[11px] text-gray-500">List a product with photo and price</div>
+                </div>
+              </div>
+
+              {/* Low Stock Tile */}
+              <div
+                onClick={() => { setPartnerTab('inventory'); setInventorySort('low_stock'); }}
+                className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm hover:border-[#d11243] transition cursor-pointer flex flex-col justify-between"
+              >
+                <div className="flex items-center justify-between">
+                  <div className="w-9 h-9 rounded-xl bg-rose-50 flex items-center justify-center text-[#d11243]">
+                    <PackageX className="w-5 h-5" />
+                  </div>
+                  {lowStockCount > 0 && (
+                    <span className="px-2 py-0.5 rounded-full bg-[#d11243] text-white text-[10px] font-black">{lowStockCount}</span>
+                  )}
+                </div>
+                <div className="mt-2">
+                  <div className="font-bold text-xs text-[#0f172a]">Low stock</div>
+                  <div className={`text-[11px] ${lowStockCount > 0 ? 'text-[#d11243] font-semibold' : 'text-gray-500'}`}>
+                    {lowStockCount > 0 ? `${lowStockCount} cut${lowStockCount === 1 ? '' : 's'} to refill` : 'Everything is stocked'}
+                  </div>
+                </div>
+              </div>
+
               {/* Order History Tile */}
               <div 
                 onClick={() => { setPartnerTab('orders'); setOrderSegmentTab('pickedup'); }}
-                className="bg-white p-3.5 rounded-xl border border-gray-200 shadow-2xs hover:border-gray-300 transition cursor-pointer flex flex-col justify-between"
+                className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm hover:border-gray-300 transition cursor-pointer flex flex-col justify-between"
               >
                 <div className="flex items-center justify-between">
                   <div className="w-9 h-9 rounded-lg bg-gray-100 flex items-center justify-center text-gray-700">
@@ -1686,7 +1605,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
               {/* Payout Details Tile */}
               <div 
                 onClick={() => setPartnerTab('earnings')}
-                className="bg-white p-3.5 rounded-xl border border-gray-200 shadow-2xs hover:border-gray-300 transition cursor-pointer flex flex-col justify-between"
+                className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm hover:border-gray-300 transition cursor-pointer flex flex-col justify-between"
               >
                 <div className="flex items-center justify-between">
                   <div className="w-9 h-9 rounded-lg bg-rose-100 flex items-center justify-center text-[#8f0a2c]">
@@ -1703,7 +1622,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
               {/* Scale Tare & Bench Support Tile */}
               <div 
                 onClick={() => setShowScaleModal(true)}
-                className="bg-white p-3.5 rounded-xl border border-gray-200 shadow-2xs hover:border-gray-300 transition cursor-pointer flex flex-col justify-between"
+                className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm hover:border-gray-300 transition cursor-pointer flex flex-col justify-between"
               >
                 <div className="flex items-center justify-between">
                   <div className="w-9 h-9 rounded-lg bg-gray-100 flex items-center justify-center text-gray-700">
@@ -1741,7 +1660,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
               </div>
 
               {newIncomingOrders.length === 0 ? (
-                <div className="bg-white rounded-xl p-6 border border-gray-200 text-center space-y-2 text-gray-500">
+                <div className="bg-white rounded-2xl p-6 border border-slate-200 text-center space-y-2 text-gray-500">
                   <CheckCircle2 className="w-8 h-8 text-emerald-500 mx-auto" />
                   <p className="text-xs font-bold text-[#0f172a]">All orders prepped & up to date!</p>
                   <p className="text-[11px]">New customer orders will chime instantly here.</p>
@@ -1751,7 +1670,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                   {newIncomingOrders.slice(0, 3).map((order) => {
                     const prepMins = getOrderPrepTime(order.id);
                     return (
-                      <div key={order.id} className="bg-white rounded-xl p-4 border border-gray-200 shadow-2xs space-y-3">
+                      <div key={order.id} className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
                         
                         {/* Order Header */}
                         <div className="flex items-start justify-between">
@@ -1808,7 +1727,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                           <div className="bg-gray-100 rounded-lg px-3 py-1 flex items-center justify-between">
                             <button
                               onClick={() => adjustOrderPrepTime(order.id, -5)}
-                              className="w-7 h-7 bg-white rounded shadow-2xs font-bold text-gray-700 flex items-center justify-center hover:bg-gray-50 cursor-pointer"
+                              className="w-7 h-7 bg-white rounded shadow-sm font-bold text-gray-700 flex items-center justify-center hover:bg-gray-50 cursor-pointer"
                             >
                               -
                             </button>
@@ -1817,7 +1736,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                             </span>
                             <button
                               onClick={() => adjustOrderPrepTime(order.id, 5)}
-                              className="w-7 h-7 bg-white rounded shadow-2xs font-bold text-gray-700 flex items-center justify-center hover:bg-gray-50 cursor-pointer"
+                              className="w-7 h-7 bg-white rounded shadow-sm font-bold text-gray-700 flex items-center justify-center hover:bg-gray-50 cursor-pointer"
                             >
                               +
                             </button>
@@ -1828,7 +1747,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                         <div className="flex items-center gap-2 pt-1">
                           <button
                             onClick={() => handleAcceptOrder(order)}
-                            className="flex-1 py-2.5 bg-[#d11243] hover:bg-[#b80f3b] text-white rounded-xl text-xs font-bold transition cursor-pointer shadow-xs flex items-center justify-center gap-1.5"
+                            className="flex-1 py-3 bg-[#d11243] hover:bg-[#b80f3b] text-white rounded-xl text-sm font-bold transition cursor-pointer shadow-xs flex items-center justify-center gap-1.5"
                           >
                             <Scissors className="w-3.5 h-3.5" />
                             <span>Accept & Start Prep</span>
@@ -1849,7 +1768,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
             </div>
 
             {/* Revenue Bento Card with dynamic range and real SVG Bar Chart */}
-            <div className="bg-white rounded-xl p-4 border border-gray-200 shadow-2xs space-y-3">
+            <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
               <div className="flex items-start justify-between">
                 <div>
                   <span className="text-[10px] font-bold text-gray-400 tracking-wider uppercase block">
@@ -1916,7 +1835,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
             </div>
 
             {/* Recent Dispatches Live Feed (Figma Node: 1165:965) */}
-            <div className="bg-white rounded-xl p-4 border border-gray-200 shadow-2xs space-y-3">
+            <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
               <div className="flex items-center justify-between">
                 <h2 className="text-sm font-bold text-[#0f172a]">Recent Orders</h2>
               </div>
@@ -2010,8 +1929,8 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                   onClick={() => setOrderSegmentTab(tab.key as any)}
                   className={`px-3.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-1.5 shrink-0 ${
                     orderSegmentTab === tab.key
-                      ? 'bg-[#d11243] text-white shadow-2xs'
-                      : 'bg-white hover:bg-gray-100 text-gray-700 border border-gray-200'
+                      ? 'bg-[#d11243] text-white shadow-sm'
+                      : 'bg-white hover:bg-gray-100 text-gray-700 border border-slate-200'
                   }`}
                 >
                   <span>{tab.label}</span>
@@ -2026,7 +1945,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
 
             {/* Search & Filter Bar (Figma Node: 1165:1222) */}
             <div className="flex items-center gap-2">
-              <div className="flex-1 bg-white rounded-full border border-gray-200 px-3.5 py-2 flex items-center gap-2 shadow-2xs">
+              <div className="flex-1 bg-white rounded-full border border-slate-200 px-3.5 py-2 flex items-center gap-2 shadow-sm">
                 <Search className="w-4 h-4 text-gray-400" />
                 <input
                   type="text"
@@ -2073,7 +1992,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
 
             {/* Orders Feed */}
             {filteredOrders.length === 0 ? (
-              <div className="bg-white rounded-xl p-8 border border-gray-200 text-center space-y-2 text-gray-500">
+              <div className="bg-white rounded-2xl p-8 border border-slate-200 text-center space-y-2 text-gray-500">
                 <Package className="w-10 h-10 text-gray-400 mx-auto" />
                 <p className="text-xs font-bold text-[#0f172a]">No orders found for selected status filter.</p>
                 <p className="text-[11px]">Select another tab or clear search filters.</p>
@@ -2090,8 +2009,8 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                   return (
                     <div 
                       key={order.id} 
-                      className={`bg-white rounded-xl border relative overflow-hidden shadow-2xs transition space-y-3 ${
-                        isNew ? 'border-rose-200 p-4' : isPreparing ? 'border-rose-200 p-4' : 'border-gray-200 p-4'
+                      className={`bg-white rounded-2xl border relative overflow-hidden shadow-sm transition space-y-3 ${
+                        isNew ? 'border-rose-200 p-4' : isPreparing ? 'border-rose-200 p-4' : 'border-slate-200 p-4'
                       }`}
                     >
                       {/* Top Urgency Accent Bar (Figma Node: 1165:1536) */}
@@ -2221,7 +2140,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                               <div className="bg-gray-100 rounded-lg px-2 py-1 flex items-center gap-2">
                                 <button
                                   onClick={() => adjustOrderPrepTime(order.id, -5)}
-                                  className="w-5 h-5 bg-white rounded shadow-2xs font-bold text-gray-700 flex items-center justify-center hover:bg-gray-50 cursor-pointer"
+                                  className="w-5 h-5 bg-white rounded shadow-sm font-bold text-gray-700 flex items-center justify-center hover:bg-gray-50 cursor-pointer"
                                 >
                                   -
                                 </button>
@@ -2230,7 +2149,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                                 </span>
                                 <button
                                   onClick={() => adjustOrderPrepTime(order.id, 5)}
-                                  className="w-5 h-5 bg-white rounded shadow-2xs font-bold text-gray-700 flex items-center justify-center hover:bg-gray-50 cursor-pointer"
+                                  className="w-5 h-5 bg-white rounded shadow-sm font-bold text-gray-700 flex items-center justify-center hover:bg-gray-50 cursor-pointer"
                                 >
                                   +
                                 </button>
@@ -2247,7 +2166,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
 
                               <button
                                 onClick={() => handleAcceptOrder(order)}
-                                className="flex-1 sm:flex-none px-4 py-2 bg-[#d11243] hover:bg-[#b80f3b] text-white rounded-xl text-xs font-bold transition cursor-pointer shadow-xs flex items-center justify-center gap-1.5"
+                                className="flex-1 sm:flex-none px-4 py-3 bg-[#d11243] hover:bg-[#b80f3b] text-white rounded-xl text-sm font-bold transition cursor-pointer shadow-xs flex items-center justify-center gap-1.5"
                               >
                                 <Scissors className="w-3.5 h-3.5" />
                                 <span>Accept & Start Prep</span>
@@ -2343,7 +2262,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
             
             {/* Search & Filter Header */}
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2">
-              <div className="flex-1 bg-white rounded-full border border-gray-200 px-3.5 py-2 flex items-center gap-2 shadow-2xs">
+              <div className="flex-1 bg-white rounded-full border border-slate-200 px-3.5 py-2 flex items-center gap-2 shadow-sm">
                 <Search className="w-4 h-4 text-gray-400" />
                 <input
                   type="text"
@@ -2385,8 +2304,8 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                   onClick={() => setInventoryCategory(cat.name)}
                   className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition cursor-pointer flex items-center gap-1.5 shrink-0 ${
                     inventoryCategory === cat.name
-                      ? 'bg-[#d11243] text-white shadow-2xs'
-                      : 'bg-white hover:bg-gray-100 text-gray-700 border border-gray-200'
+                      ? 'bg-[#d11243] text-white shadow-sm'
+                      : 'bg-white hover:bg-gray-100 text-gray-700 border border-slate-200'
                   }`}
                 >
                   <span>{cat.name}</span>
@@ -2404,7 +2323,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => setInventorySort(prev => prev === 'low_stock' ? 'price' : 'low_stock')}
-                  className="bg-white px-3 py-1.5 rounded-lg border border-gray-200 font-bold flex items-center gap-1 hover:border-gray-300 cursor-pointer"
+                  className="bg-white px-3 py-1.5 rounded-lg border border-slate-200 font-bold flex items-center gap-1 hover:border-gray-300 cursor-pointer"
                 >
                   <span>Sort: {inventorySort === 'low_stock' ? 'Stock: Low to High' : 'Price: High to Low'}</span>
                   <ChevronDown className="w-3.5 h-3.5" />
@@ -2412,7 +2331,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
 
                 <button
                   onClick={() => setInventoryStockFilter(prev => prev === 'all' ? 'out_of_stock' : prev === 'out_of_stock' ? 'in_stock' : 'all')}
-                  className="bg-white px-3 py-1.5 rounded-lg border border-gray-200 font-bold flex items-center gap-1 hover:border-gray-300 cursor-pointer"
+                  className="bg-white px-3 py-1.5 rounded-lg border border-slate-200 font-bold flex items-center gap-1 hover:border-gray-300 cursor-pointer"
                 >
                   <span>Status: {inventoryStockFilter === 'all' ? 'All Statuses' : inventoryStockFilter === 'out_of_stock' ? 'Out of Stock' : 'In Stock'}</span>
                   <ChevronDown className="w-3.5 h-3.5" />
@@ -2434,7 +2353,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                 return (
                   <div 
                     key={prod.id} 
-                    className="bg-white rounded-xl p-4 border border-gray-200 shadow-2xs relative overflow-hidden space-y-3"
+                    className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm relative overflow-hidden space-y-3"
                   >
                     {/* Visual Status Indicator Bar on Edge (Figma Node: 1165:1923, 1165:1979) */}
                     <div className={`absolute top-0 bottom-0 left-0 w-1.5 ${
@@ -2532,7 +2451,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                         <button
                           disabled={adjustingStockId === prod.id || (prod.stock || 0) <= 0}
                           onClick={() => handleQuickAdjustStock(prod, -0.5)}
-                          className="w-8 h-8 bg-white hover:bg-gray-50 rounded-lg shadow-2xs font-bold text-gray-800 flex items-center justify-center transition cursor-pointer disabled:opacity-40"
+                          className="w-8 h-8 bg-white hover:bg-gray-50 rounded-lg shadow-sm font-bold text-gray-800 flex items-center justify-center transition cursor-pointer disabled:opacity-40"
                           title="Decrease stock by 0.5kg"
                         >
                           -
@@ -2545,7 +2464,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                         <button
                           disabled={adjustingStockId === prod.id}
                           onClick={() => handleQuickAdjustStock(prod, 0.5)}
-                          className="w-8 h-8 bg-white hover:bg-gray-50 rounded-lg shadow-2xs font-bold text-gray-800 flex items-center justify-center transition cursor-pointer disabled:opacity-40"
+                          className="w-8 h-8 bg-white hover:bg-gray-50 rounded-lg shadow-sm font-bold text-gray-800 flex items-center justify-center transition cursor-pointer disabled:opacity-40"
                           title="Increase stock by 0.5kg"
                         >
                           +
@@ -2580,8 +2499,8 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                   onClick={() => setEarningsPeriod(t.key as any)}
                   className={`px-4 py-2 rounded-full text-xs font-bold transition cursor-pointer shrink-0 ${
                     earningsPeriod === t.key
-                      ? 'bg-[#d11243] text-white shadow-2xs'
-                      : 'bg-white hover:bg-gray-100 text-gray-700 border border-gray-200'
+                      ? 'bg-[#d11243] text-white shadow-sm'
+                      : 'bg-white hover:bg-gray-100 text-gray-700 border border-slate-200'
                   }`}
                 >
                   {t.label}
@@ -2590,7 +2509,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
             </div>
 
             {/* Next Settlement Alert Banner */}
-            <div className="bg-emerald-50 border border-emerald-200 p-3.5 rounded-xl shadow-2xs flex items-center gap-3">
+            <div className="bg-emerald-50 border border-emerald-200 p-3.5 rounded-xl shadow-sm flex items-center gap-3">
               <div className="w-8 h-8 rounded-full bg-emerald-600 text-white flex items-center justify-center shrink-0">
                 <CheckCircle2 className="w-4 h-4" />
               </div>
@@ -2612,7 +2531,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
             </div>
 
             {/* Hero Financial Card */}
-            <div className="bg-white rounded-2xl p-5 border border-gray-200 shadow-sm space-y-4">
+            <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-4">
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-semibold text-gray-500">Available Balance</span>
@@ -2656,7 +2575,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                     }
                   }}
                   disabled={isSubmittingPayout || (partnerStats ? partnerStats.netPayout <= 0 : netPayout <= 0)}
-                  className="w-full py-3 bg-[#d11243] hover:bg-[#b80f3b] text-white rounded-xl text-xs font-bold transition cursor-pointer shadow-sm flex items-center justify-center gap-2 disabled:opacity-50"
+                  className="w-full py-3 bg-[#d11243] hover:bg-[#b80f3b] text-white rounded-xl text-sm font-bold transition cursor-pointer shadow-sm flex items-center justify-center gap-2 disabled:opacity-50"
                 >
                   <IndianRupee className="w-4 h-4" />
                   <span>{isSubmittingPayout ? 'Submitting…' : 'Request Payout'}</span>
@@ -2731,7 +2650,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
             </div>
 
             {/* Daily Payout Breakdown from Partner Stats */}
-            <div className="bg-white rounded-xl p-4 border border-gray-200 shadow-2xs space-y-3">
+            <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
               <h3 className="text-xs font-bold text-[#0f172a] uppercase tracking-wider">
                 Daily Payout Breakdown
               </h3>
@@ -2762,12 +2681,93 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
         )}
 
         {/* ========================================================================= */}
+        {/* SCREEN 6: PROFILE (shop details, live-orders switch, tools, support, sign out) */}
+        {/* ========================================================================= */}
+        {partnerTab === 'profile' && (
+          <div className="space-y-4 animate-in fade-in">
+            <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex items-center gap-3">
+              <span className="w-14 h-14 rounded-2xl bg-[#d11243] text-white flex items-center justify-center shrink-0">
+                <PortalRoleLogo role={user.role} portal="butcher" className="w-7 h-7 text-white" />
+              </span>
+              <div className="min-w-0">
+                <div className="font-black text-base text-[#0f172a] truncate">{user.shopName || user.name || 'Your shop'}</div>
+                <div className="text-xs text-gray-500 truncate">{user.address || 'Partner butcher shop'}</div>
+                {user.email && <div className="text-[11px] text-gray-400 truncate">{user.email}</div>}
+              </div>
+            </div>
+
+            <div className="bg-white rounded-2xl border border-slate-200 shadow-sm divide-y divide-slate-100">
+              <div className="flex items-center gap-3 p-4">
+                <span className={`w-3 h-3 rounded-full shrink-0 ${isStoreOnline ? 'bg-emerald-500' : 'bg-slate-400'}`} />
+                <div className="flex-1 min-w-0">
+                  <div className="font-bold text-sm text-[#0f172a]">Take new orders</div>
+                  <div className="text-[11px] text-gray-500">{isStoreOnline ? 'Customers can order from your shop' : 'Paused: no new orders are sent'}</div>
+                </div>
+                {storeSwitch}
+              </div>
+              <div className="flex items-center gap-3 p-4">
+                {soundEnabled ? <Volume2 className="w-5 h-5 text-[#d11243]" /> : <VolumeX className="w-5 h-5 text-gray-400" />}
+                <div className="flex-1 min-w-0">
+                  <div className="font-bold text-sm text-[#0f172a]">New order sound</div>
+                  <div className="text-[11px] text-gray-500">{soundEnabled ? 'A chime plays for every new order' : 'Muted'}</div>
+                </div>
+                <button
+                  onClick={() => setSoundEnabled(!soundEnabled)}
+                  className="px-3 py-1.5 rounded-full border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                >
+                  {soundEnabled ? 'Mute' : 'Unmute'}
+                </button>
+              </div>
+            </div>
+
+            <div className="bg-white rounded-2xl border border-slate-200 shadow-sm divide-y divide-slate-100">
+              {[
+                { icon: <Plus className="w-5 h-5" />, label: 'Add new cut', hint: 'List a product with photo and price', onClick: () => setShowAddProductModal(true) },
+                { icon: <Scale className="w-5 h-5" />, label: 'Weighing scale', hint: scaleConnectionStatus === 'hardware' ? 'USB scale connected' : 'Enter weights by hand', onClick: () => setShowScaleModal(true) },
+                { icon: <Wrench className="w-5 h-5" />, label: 'Station tare & scale', hint: 'Calibration, cold box and seal tools', onClick: () => setPartnerTab('station') },
+                { icon: <IndianRupee className="w-5 h-5" />, label: 'Earnings & payouts', hint: 'Request a payout anytime', onClick: () => setPartnerTab('earnings') },
+              ].map(row => (
+                <button key={row.label} onClick={row.onClick} className="w-full flex items-center gap-3 p-4 text-left hover:bg-slate-50 cursor-pointer">
+                  <span className="w-9 h-9 rounded-xl bg-rose-50 text-[#d11243] flex items-center justify-center shrink-0">{row.icon}</span>
+                  <span className="flex-1 min-w-0">
+                    <span className="block font-bold text-sm text-[#0f172a]">{row.label}</span>
+                    <span className="block text-[11px] text-gray-500">{row.hint}</span>
+                  </span>
+                  <ChevronRight className="w-4 h-4 text-gray-400" />
+                </button>
+              ))}
+              {SUPPORT_EMAIL && (
+                <a href={`mailto:${SUPPORT_EMAIL}`} className="w-full flex items-center gap-3 p-4 text-left hover:bg-slate-50 cursor-pointer">
+                  <span className="w-9 h-9 rounded-xl bg-rose-50 text-[#d11243] flex items-center justify-center shrink-0"><LifeBuoy className="w-5 h-5" /></span>
+                  <span className="flex-1 min-w-0">
+                    <span className="block font-bold text-sm text-[#0f172a]">Contact support</span>
+                    <span className="block text-[11px] text-gray-500 truncate">{SUPPORT_EMAIL}</span>
+                  </span>
+                  <ChevronRight className="w-4 h-4 text-gray-400" />
+                </a>
+              )}
+            </div>
+
+            {onBackToStore && (
+              <button onClick={onBackToStore} className="w-full py-3 rounded-xl border border-slate-200 bg-white text-slate-700 text-sm font-bold hover:bg-slate-50 cursor-pointer flex items-center justify-center gap-2">
+                <Store className="w-4 h-4 text-[#d11243]" />
+                Back to customer store
+              </button>
+            )}
+            <button onClick={logout} className="w-full py-3 rounded-xl border border-[#d11243] text-[#d11243] text-sm font-bold hover:bg-rose-50 cursor-pointer flex items-center justify-center gap-2">
+              <LogOut className="w-4 h-4" />
+              Sign out
+            </button>
+          </div>
+        )}
+
+        {/* ========================================================================= */}
         {/* SCREEN 5: STATION TARE & CALIBRATION CENTER                                */}
         {/* ========================================================================= */}
         {partnerTab === 'station' && (
           <div className="space-y-4 animate-in fade-in">
             
-            <div className="bg-white rounded-xl p-5 border border-gray-200 shadow-2xs space-y-4">
+            <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-4">
               <div className="flex items-center justify-between">
                 <div>
                   <h2 className="text-base font-bold text-[#0f172a]">Station Calibration Center</h2>
@@ -2781,7 +2781,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <button
                   onClick={() => setShowScaleModal(true)}
-                  className="p-4 rounded-xl bg-gray-50 hover:bg-gray-100 border border-gray-200 text-left transition cursor-pointer space-y-1"
+                  className="p-4 rounded-xl bg-gray-50 hover:bg-gray-100 border border-slate-200 text-left transition cursor-pointer space-y-1"
                 >
                   <div className="flex items-center gap-2 text-xs font-bold text-[#0f172a]">
                     <Scale className="w-4 h-4 text-emerald-600" />
@@ -2794,7 +2794,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
 
                 <button
                   onClick={() => setShowYieldCalculator(true)}
-                  className="p-4 rounded-xl bg-gray-50 hover:bg-gray-100 border border-gray-200 text-left transition cursor-pointer space-y-1"
+                  className="p-4 rounded-xl bg-gray-50 hover:bg-gray-100 border border-slate-200 text-left transition cursor-pointer space-y-1"
                 >
                   <div className="flex items-center gap-2 text-xs font-bold text-[#0f172a]">
                     <Percent className="w-4 h-4 text-[#b80f3b]" />
@@ -2824,65 +2824,44 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
 
       </main>
 
-      {/* ========================================================================= */}
-      {/* RESPONSIVE BOTTOM NAVIGATION DOCK (Figma Node: 1167:857)                   */}
-      {/* ========================================================================= */}
-      <nav className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-gray-200 shadow-lg px-2 py-2 flex items-center justify-around md:hidden">
-        
-        <button
-          onClick={() => setPartnerTab('dashboard')}
-          className={`flex flex-col items-center gap-1 cursor-pointer transition ${
-            partnerTab === 'dashboard' ? 'text-[#d11243]' : 'text-gray-500 hover:text-black'
-          }`}
-        >
-          <TrendingUp className="w-5 h-5" />
-          <span className="text-[10px] font-bold">Home</span>
-        </button>
-
-        <button
-          onClick={() => { setPartnerTab('orders'); setOrderSegmentTab('all'); }}
-          className={`flex flex-col items-center gap-1 cursor-pointer relative transition ${
-            partnerTab === 'orders' ? 'text-[#d11243]' : 'text-gray-500 hover:text-black'
-          }`}
-        >
-          <ShoppingBag className="w-5 h-5" />
-          <span className="text-[10px] font-bold">Orders</span>
-          {newIncomingOrders.length > 0 && (
-            <span className="absolute -top-1 -right-2 bg-[#d11243] text-white text-[9px] font-black w-4 h-4 rounded-full flex items-center justify-center">
-              {newIncomingOrders.length}
-            </span>
-          )}
-        </button>
-
-        <button
-          onClick={() => setPartnerTab('inventory')}
-          className={`flex flex-col items-center gap-1 cursor-pointer transition ${
-            partnerTab === 'inventory' ? 'text-[#d11243]' : 'text-gray-500 hover:text-black'
-          }`}
-        >
-          <Package className="w-5 h-5" />
-          <span className="text-[10px] font-bold">Inventory</span>
-        </button>
-
-        <button
-          onClick={() => setPartnerTab('earnings')}
-          className={`flex flex-col items-center gap-1 cursor-pointer transition ${
-            partnerTab === 'earnings' ? 'text-[#d11243]' : 'text-gray-500 hover:text-black'
-          }`}
-        >
-          <IndianRupee className="w-5 h-5" />
-          <span className="text-[10px] font-bold">Earnings</span>
-        </button>
-
-        <button
-          onClick={() => setPartnerTab('station')}
-          className={`flex flex-col items-center gap-1 cursor-pointer transition ${
-            partnerTab === 'station' ? 'text-[#d11243]' : 'text-gray-500 hover:text-black'
-          }`}
-        >
-          <Wrench className="w-5 h-5" />
-          <span className="text-[10px] font-bold">Station</span>
-        </button>
+      {/* Bottom bar: Home, Inventory, raised Orders button in the middle, Earnings, Profile */}
+      <nav className="fixed bottom-0 inset-x-0 z-40 bg-white border-t border-slate-200 shadow-[0_-4px_16px_rgba(15,23,42,0.06)] pb-[env(safe-area-inset-bottom)]">
+        <div className="max-w-md mx-auto grid grid-cols-5 items-end px-2">
+          {([
+            { key: 'dashboard', label: 'Home', icon: <HomeIcon className="w-5 h-5" /> },
+            { key: 'inventory', label: 'Inventory', icon: <Package className="w-5 h-5" /> },
+            { key: 'orders', label: 'Orders', icon: <ShoppingBag className="w-6 h-6" /> },
+            { key: 'earnings', label: 'Earnings', icon: <IndianRupee className="w-5 h-5" /> },
+            { key: 'profile', label: 'Profile', icon: <UserIcon className="w-5 h-5" /> },
+          ] as const).map(item => {
+            const active = partnerTab === item.key || (item.key === 'profile' && partnerTab === 'station');
+            if (item.key === 'orders') {
+              return (
+                <button key={item.key} onClick={() => { setPartnerTab('orders'); setOrderSegmentTab('all'); }} className="flex flex-col items-center gap-0.5 pb-2 -mt-5 cursor-pointer" aria-label="Orders">
+                  <span className={`relative w-14 h-14 rounded-full flex items-center justify-center text-white shadow-lg ring-4 ring-white ${active ? 'bg-[#b80f3b]' : 'bg-[#d11243]'}`}>
+                    {item.icon}
+                    {newIncomingOrders.length > 0 && (
+                      <span className="absolute -top-0.5 -right-0.5 min-w-5 h-5 px-1 rounded-full bg-slate-900 text-white text-[10px] font-black flex items-center justify-center">{newIncomingOrders.length}</span>
+                    )}
+                  </span>
+                  <span className={`text-[10px] font-bold ${active ? 'text-[#b80f3b]' : 'text-slate-500'}`}>{item.label}</span>
+                </button>
+              );
+            }
+            return (
+              <button
+                key={item.key}
+                onClick={() => setPartnerTab(item.key)}
+                className={`flex flex-col items-center gap-0.5 py-2.5 cursor-pointer ${active ? 'text-[#b80f3b]' : 'text-slate-500 hover:text-slate-800'}`}
+                aria-current={active ? 'page' : undefined}
+              >
+                {item.icon}
+                <span className="text-[10px] font-bold">{item.label}</span>
+                <span className={`h-0.5 w-6 rounded-full ${active ? 'bg-[#d11243]' : 'bg-transparent'}`} />
+              </button>
+            );
+          })}
+        </div>
       </nav>
 
       {/* ========================================================================= */}
@@ -2930,7 +2909,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                 className={`p-3 rounded-xl border flex items-start gap-3 cursor-pointer transition ${
                   declineReason === 'out_of_stock'
                     ? 'bg-rose-50 border-[#d11243]'
-                    : 'bg-gray-50 border-gray-200 hover:bg-gray-100'
+                    : 'bg-gray-50 border-slate-200 hover:bg-gray-100'
                 }`}
               >
                 <input 
@@ -2954,7 +2933,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                 className={`p-3 rounded-xl border flex items-start gap-3 cursor-pointer transition ${
                   declineReason === 'scale_offline'
                     ? 'bg-rose-50 border-[#d11243]'
-                    : 'bg-gray-50 border-gray-200 hover:bg-gray-100'
+                    : 'bg-gray-50 border-slate-200 hover:bg-gray-100'
                 }`}
               >
                 <input 
@@ -2978,7 +2957,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                 className={`p-3 rounded-xl border flex items-start gap-3 cursor-pointer transition ${
                   declineReason === 'rush_hour'
                     ? 'bg-rose-50 border-[#d11243]'
-                    : 'bg-gray-50 border-gray-200 hover:bg-gray-100'
+                    : 'bg-gray-50 border-slate-200 hover:bg-gray-100'
                 }`}
               >
                 <input 
@@ -3005,7 +2984,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                 className={`p-3 rounded-xl border flex items-start gap-3 cursor-pointer transition ${
                   declineReason === 'other'
                     ? 'bg-rose-50 border-[#d11243]'
-                    : 'bg-gray-50 border-gray-200 hover:bg-gray-100'
+                    : 'bg-gray-50 border-slate-200 hover:bg-gray-100'
                 }`}
               >
                 <input 
@@ -3050,7 +3029,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
 
               <button
                 onClick={handleConfirmDecline}
-                className="flex-1 py-2.5 bg-[#d11243] hover:bg-[#b80f3b] text-white font-bold rounded-xl text-xs transition cursor-pointer shadow-xs"
+                className="flex-1 py-3 bg-[#d11243] hover:bg-[#b80f3b] text-white font-bold rounded-xl text-sm transition cursor-pointer shadow-xs"
               >
                 Confirm Decline
               </button>
@@ -3090,7 +3069,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
             </div>
 
             {/* Courier Verification Card (Figma Node: 1132:4308) */}
-            <div className="bg-gray-50 rounded-2xl p-4 border border-gray-200 space-y-3">
+            <div className="bg-gray-50 rounded-2xl p-4 border border-slate-200 space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-[#0f172a]">Assigned Courier Partner</span>
                 <span className="text-xs font-semibold text-emerald-700">
@@ -3124,7 +3103,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                 {(handoverTarget.assignedRider?.maskedPhone || handoverTarget.assignedRider?.phone) ? (
                   <a 
                     href={`tel:${handoverTarget.assignedRider.maskedPhone || handoverTarget.assignedRider.phone}`}
-                    className="w-9 h-9 rounded-full bg-white border border-gray-200 flex items-center justify-center text-gray-700 hover:text-black shadow-2xs"
+                    className="w-9 h-9 rounded-full bg-white border border-slate-200 flex items-center justify-center text-gray-700 hover:text-black shadow-sm"
                     title="Call Courier Partner"
                   >
                     <Phone className="w-4 h-4" />
@@ -3133,7 +3112,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
               </div>
 
               {/* Hardware & Cold Bag Check Info */}
-              <div className="bg-white rounded-xl p-2.5 border border-gray-200 text-xs space-y-1">
+              <div className="bg-white rounded-2xl p-2.5 border border-slate-200 text-xs space-y-1">
                 <div className="flex items-center gap-2 text-emerald-700 font-bold">
                   <ShieldCheck className="w-4 h-4" />
                   <span>Approved for Safe Cold Delivery</span>
@@ -3162,7 +3141,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
             <button
               disabled={isSubmittingHandover}
               onClick={handleConfirmHandover}
-              className="w-full py-3 bg-[#d11243] hover:bg-[#b80f3b] text-white font-bold rounded-xl text-xs transition cursor-pointer shadow-md flex items-center justify-center gap-2 disabled:opacity-50"
+              className="w-full py-3 bg-[#d11243] hover:bg-[#b80f3b] text-white font-bold rounded-xl text-sm transition cursor-pointer shadow-md flex items-center justify-center gap-2 disabled:opacity-50"
             >
               {isSubmittingHandover ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Bike className="w-4 h-4" />}
               <span>Verify & Complete Handover</span>
@@ -3177,7 +3156,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
       {/* ========================================================================= */}
       {selectedOrder && (
         <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
-          <div className="bg-white text-[#0f172a] w-full max-w-2xl rounded-2xl p-6 shadow-2xl border border-gray-200 max-h-[90vh] overflow-y-auto space-y-5">
+          <div className="bg-white text-[#0f172a] w-full max-w-2xl rounded-2xl p-6 shadow-2xl border border-slate-200 max-h-[90vh] overflow-y-auto space-y-5">
             
             <div className="flex items-center justify-between border-b border-slate-200 pb-3">
               <div className="flex items-center gap-2.5">
@@ -3342,7 +3321,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
       {/* ========================================================================= */}
       {showScaleModal && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
-          <div className="bg-white text-[#0f172a] w-full max-w-md rounded-2xl p-5 shadow-2xl border border-gray-200 space-y-4">
+          <div className="bg-white text-[#0f172a] w-full max-w-md rounded-2xl p-5 shadow-2xl border border-slate-200 space-y-4">
             
             <div className="flex items-center justify-between border-b border-gray-100 pb-2">
               <div className="flex items-center gap-2">
@@ -3365,7 +3344,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                 </p>
               </div>
 
-              <div className="p-3 rounded-xl bg-gray-50 border border-gray-200 space-y-2">
+              <div className="p-3 rounded-xl bg-gray-50 border border-slate-200 space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="font-bold text-[#0f172a]">Physical Hardware Scale (COM Port)</span>
                   <span className="text-[10px] text-gray-500">9600 Baud</span>
@@ -3417,7 +3396,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
       {/* ========================================================================= */}
       {showYieldCalculator && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
-          <div className="bg-white text-[#0f172a] w-full max-w-md rounded-2xl p-5 shadow-2xl border border-gray-200 space-y-4">
+          <div className="bg-white text-[#0f172a] w-full max-w-md rounded-2xl p-5 shadow-2xl border border-slate-200 space-y-4">
             
             <div className="flex items-center justify-between border-b border-gray-100 pb-2">
               <div className="flex items-center gap-2">
@@ -3451,7 +3430,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                 </div>
               </div>
 
-              <div className="bg-gray-50 rounded-xl p-3 border border-gray-200 grid grid-cols-2 gap-2 text-center">
+              <div className="bg-gray-50 rounded-xl p-3 border border-slate-200 grid grid-cols-2 gap-2 text-center">
                 <div>
                   <span className="text-[10px] text-gray-500 uppercase font-bold block">Usable Yield</span>
                   <span className="text-lg font-black text-emerald-700">{yieldPercent}%</span>
@@ -3464,7 +3443,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
 
               <button
                 onClick={handleSaveYieldLog}
-                className="w-full py-2.5 bg-[#d11243] hover:bg-[#b80f3b] text-white rounded-xl text-xs font-bold transition cursor-pointer"
+                className="w-full py-3 bg-[#d11243] hover:bg-[#b80f3b] text-white rounded-xl text-sm font-bold transition cursor-pointer"
               >
                 Log Operational Waste
               </button>
@@ -3479,7 +3458,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
       {/* ========================================================================= */}
       {showThermalLabelModal && selectedOrder && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
-          <div className="bg-white text-black w-full max-w-xs rounded-2xl p-5 shadow-2xl border border-gray-200 space-y-3 font-mono text-xs">
+          <div className="bg-white text-black w-full max-w-xs rounded-2xl p-5 shadow-2xl border border-slate-200 space-y-3 font-mono text-xs">
             
             <div className="text-center border-b pb-2">
               <h4 className="font-black text-sm uppercase">BRISKETBOX CUTS</h4>
@@ -3534,7 +3513,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
       {/* ========================================================================= */}
       {showAddProductModal && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
-          <div className="bg-white text-[#0f172a] w-full max-w-md rounded-2xl p-5 shadow-2xl border border-gray-200 space-y-4 max-h-[90vh] overflow-y-auto">
+          <div className="bg-white text-[#0f172a] w-full max-w-md rounded-2xl p-5 shadow-2xl border border-slate-200 space-y-4 max-h-[90vh] overflow-y-auto">
             
             <div className="flex items-center justify-between border-b border-gray-100 pb-2">
               <div className="flex items-center gap-2">
@@ -3621,7 +3600,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
 
               <button
                 type="submit"
-                className="w-full py-2.5 bg-[#d11243] hover:bg-[#b80f3b] text-white rounded-xl text-xs font-bold transition cursor-pointer shadow-xs"
+                className="w-full py-3 bg-[#d11243] hover:bg-[#b80f3b] text-white rounded-xl text-sm font-bold transition cursor-pointer shadow-xs"
               >
                 Add Cut to Inventory
               </button>
@@ -3666,7 +3645,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
             </div>
             <button
               onClick={() => setPackedCelebration(null)}
-              className="w-full py-3 rounded-xl bg-[#d11243] hover:bg-[#b80f3b] text-white text-xs font-bold transition cursor-pointer shadow-sm"
+              className="w-full py-3 rounded-xl bg-[#d11243] hover:bg-[#b80f3b] text-white text-sm font-bold transition cursor-pointer shadow-sm"
             >
               Back to Orders Queue
             </button>
