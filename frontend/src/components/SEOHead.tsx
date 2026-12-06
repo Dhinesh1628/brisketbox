@@ -15,7 +15,7 @@ export const SEOHead: React.FC<SEOHeadProps> = ({
   title = 'BrisketBox | Freshness, Sealed with Flavour',
   description = 'Fresh chicken, mutton and coastal seafood cut daily and delivered cold in reusable cold boxes.',
   path = '/',
-  image = '/images/hero_banner_meat.webp',
+  image = '/og-image.png',
   product
 }) => {
   const canonicalUrl = `${SITE_URL}${path.startsWith('/') ? path : `/${path}`}`;
