@@ -62,6 +62,7 @@ import EmailCodeField from '../components/EmailCodeField';
 import type { Order } from '../types';
 import { SERVICE_CITIES } from '../utils/serviceArea';
 import { PortalRoleLogo } from '../components/PortalRoleLogo';
+import { PortalSkeleton } from '../components/PortalSkeleton';
 
 interface RiderDeliveryPageProps {
   onBackToStore?: () => void;
@@ -131,6 +132,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
   const ordersRef = useRef<Order[]>([]);
   ordersRef.current = orders;
   const [loading, setLoading] = useState(true);
+  const loadedOnce = useRef(false);
   const [currentScreen, setCurrentScreen] = useState<'home' | 'orders' | 'current' | 'earnings' | 'profile'>('home');
   const [ordersTab, setOrdersTab] = useState<'active' | 'completed'>('active');
   const [focusOrderId, setFocusOrderId] = useState<string | null>(null);
@@ -441,6 +443,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
     } catch (err) {
       console.error('Failed to load rider orders:', err);
     } finally {
+      loadedOnce.current = true;
       setLoading(false);
     }
   };
@@ -1737,7 +1740,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
   ];
 
   return (
-    <div className="min-h-screen w-full overflow-x-hidden bg-[#f6f6f7] text-slate-900 flex flex-col font-sans selection:bg-rose-200">
+    <div className="portal-app min-h-screen w-full overflow-x-hidden bg-[#f6f6f7] text-slate-900 flex flex-col font-sans selection:bg-rose-200">
       {splashEl}
 
       {/* HOME: crimson greeting header with the online switch */}
@@ -1824,7 +1827,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
 
         {/* Action notice */}
         {actionNotice && (
-          <div className="p-3 bg-slate-900 text-white rounded-2xl text-xs font-bold flex items-center gap-2 animate-in fade-in">
+          <div className="p-3 bg-slate-900 text-white rounded-2xl text-xs font-bold flex items-center gap-2 tab-enter">
             <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
             <span>{actionNotice}</span>
           </div>
@@ -1857,8 +1860,11 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
           );
         })()}
 
+        <div key={currentScreen} className="tab-enter space-y-4">
+        {loading && !loadedOnce.current && currentScreen !== 'profile' && <PortalSkeleton />}
+
         {/* ========================= HOME ========================= */}
-        {currentScreen === 'home' && (
+        {!(loading && !loadedOnce.current) && currentScreen === 'home' && (
           <>
             <section className={`${card} p-4 space-y-3`}>
               <div className="flex items-center justify-between">
@@ -1886,7 +1892,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
         )}
 
         {/* ========================= ORDERS ========================= */}
-        {currentScreen === 'orders' && (
+        {!(loading && !loadedOnce.current) && currentScreen === 'orders' && (
           <>
             {screenTitle({ title: 'Orders', count: activeOrders.length })}
             <div className="flex bg-white rounded-xl border border-slate-200 p-1">
@@ -1945,7 +1951,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
         )}
 
         {/* ========================= CURRENT ORDER ========================= */}
-        {currentScreen === 'current' && (
+        {!(loading && !loadedOnce.current) && currentScreen === 'current' && (
           <>
             {screenTitle({ title: 'Current order', back: true })}
             {activeOrders.length > 1 && (
@@ -1966,7 +1972,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
         )}
 
         {/* ========================= EARNINGS ========================= */}
-        {currentScreen === 'earnings' && (
+        {!(loading && !loadedOnce.current) && currentScreen === 'earnings' && (
           <>
             {screenTitle({ title: 'Earnings' })}
             <section className="rounded-2xl p-4 bg-[#d11243] text-white shadow-sm">
@@ -2431,6 +2437,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
             </>
           );
         })()}
+        </div>
       </main>
 
       {/* Bottom tab bar */}
@@ -2813,7 +2820,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
       {/* NEW ORDER OFFER FULL-SCREEN MODAL (SWIGGY / ZOMATO STYLE)                 */}
       {/* ========================================================================= */}
       {activeOffer && (
-        <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4 bg-black/90 backdrop-blur-md animate-in fade-in">
+        <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4 bg-black/90 backdrop-blur-md tab-enter">
           <div className="relative w-full max-w-md bg-white border border-slate-200 rounded-3xl p-6 text-slate-900 z-10 space-y-5 text-xs shadow-2xl">
             {/* Header with audio pulse */}
             <div className="flex justify-between items-center pb-3 border-b border-slate-100">
@@ -2893,7 +2900,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
       {/* CUSTOMER UNREACHABLE PROTOCOL MODAL                                       */}
       {/* ========================================================================= */}
       {unreachableModalOpen && selectedOrder && (
-        <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in">
+        <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm tab-enter">
           <div className="relative w-full max-w-md bg-white border border-slate-200 rounded-3xl p-6 text-slate-900 z-10 space-y-4 text-xs shadow-2xl">
             <div className="flex justify-between items-center pb-2 border-b border-slate-100">
               <div className="flex items-center gap-2">

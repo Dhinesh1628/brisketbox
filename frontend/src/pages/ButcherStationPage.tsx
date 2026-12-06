@@ -67,6 +67,7 @@ import type { Order, Product } from '../types';
 import { SERVICE_CITIES } from '../utils/serviceArea';
 import { isUpcomingPreorder, UpcomingPreordersPanel, PackPhotoButton, SealLabelButton } from '../components/ShopPackTools';
 import { PortalRoleLogo } from '../components/PortalRoleLogo';
+import { PortalSkeleton } from '../components/PortalSkeleton';
 
 interface ButcherStationPageProps {
   onBackToStore?: () => void;
@@ -1337,7 +1338,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
   );
 
   return (
-    <div className="min-h-screen w-full overflow-x-hidden bg-[#f6f6f7] text-[#0f172a] flex flex-col font-sans selection:bg-[#d11243] selection:text-white pb-28">
+    <div className="min-h-screen w-full portal-app overflow-x-hidden bg-[#f6f6f7] text-[#0f172a] flex flex-col font-sans selection:bg-[#d11243] selection:text-white pb-28">
       {splashEl}
       
       {/* Crimson header: greeting and the live-orders switch on Home, a slim title bar on other tabs */}
@@ -1406,9 +1407,11 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
             {/* Main Container */}
       <main className="flex-1 max-w-2xl w-full mx-auto px-4 pt-4 space-y-4 min-w-0">
         
+        {loading && partnerTab !== 'profile' && <PortalSkeleton />}
+
         {/* Action Notice Toast */}
         {actionNotice && (
-          <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-2xl text-xs font-bold flex items-center justify-between gap-2 shadow-sm animate-in fade-in">
+          <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-2xl text-xs font-bold flex items-center justify-between gap-2 shadow-sm tab-enter">
             <div className="flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
               <span>{actionNotice}</span>
@@ -1422,8 +1425,8 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
         {/* ========================================================================= */}
         {/* SCREEN 1: PARTNER DASHBOARD (Figma Frame: nodeId=1132:1967)               */}
         {/* ========================================================================= */}
-        {partnerTab === 'dashboard' && (
-          <div className="space-y-4 animate-in fade-in">
+        {!loading && partnerTab === 'dashboard' && (
+          <div className="space-y-4 tab-enter">
             
             {/* Hero Revenue Bento Card (Figma Node: 1165:778) */}
             <div className="relative overflow-hidden bg-[#d11243] text-white rounded-2xl p-5 shadow-md">
@@ -1885,8 +1888,8 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
         {/* ========================================================================= */}
         {/* SCREEN 2: ORDERS MANAGEMENT QUEUE (Figma Nodes: 1132:2370 & 1148:488)     */}
         {/* ========================================================================= */}
-        {partnerTab === 'orders' && (
-          <div className="space-y-4 animate-in fade-in">
+        {!loading && partnerTab === 'orders' && (
+          <div className="space-y-4 tab-enter">
             <UpcomingPreordersPanel orders={orders} />
             
             {/* Order Pulse & Audio Alert Banner (Figma Node: 1165:1184) */}
@@ -2257,8 +2260,8 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
         {/* ========================================================================= */}
         {/* SCREEN 3: PRODUCT INVENTORY LIST (Figma Frame: nodeId=1132:5413)          */}
         {/* ========================================================================= */}
-        {partnerTab === 'inventory' && (
-          <div className="space-y-4 animate-in fade-in">
+        {!loading && partnerTab === 'inventory' && (
+          <div className="space-y-4 tab-enter">
             
             {/* Search & Filter Header */}
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2">
@@ -2483,8 +2486,8 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
         {/* ========================================================================= */}
         {/* SCREEN 4: EARNINGS DASHBOARD (Figma Frame: nodeId=1132:7842)              */}
         {/* ========================================================================= */}
-        {partnerTab === 'earnings' && (
-          <div className="space-y-4 animate-in fade-in">
+        {!loading && partnerTab === 'earnings' && (
+          <div className="space-y-4 tab-enter">
             
             {/* Time Period Tabs (Figma Node: 1165:2543) */}
             <div className="flex items-center gap-2 overflow-x-auto pb-1">
@@ -2684,7 +2687,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
         {/* SCREEN 6: PROFILE (shop details, live-orders switch, tools, support, sign out) */}
         {/* ========================================================================= */}
         {partnerTab === 'profile' && (
-          <div className="space-y-4 animate-in fade-in">
+          <div className="space-y-4 tab-enter">
             <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex items-center gap-3">
               <span className="w-14 h-14 rounded-2xl bg-[#d11243] text-white flex items-center justify-center shrink-0">
                 <PortalRoleLogo role={user.role} portal="butcher" className="w-7 h-7 text-white" />
@@ -2764,8 +2767,8 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
         {/* ========================================================================= */}
         {/* SCREEN 5: STATION TARE & CALIBRATION CENTER                                */}
         {/* ========================================================================= */}
-        {partnerTab === 'station' && (
-          <div className="space-y-4 animate-in fade-in">
+        {!loading && partnerTab === 'station' && (
+          <div className="space-y-4 tab-enter">
             
             <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-4">
               <div className="flex items-center justify-between">
@@ -2868,7 +2871,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
       {/* MODAL 1: DECLINE ORDER CONFIRMATION (Figma Frame: nodeId=1132:2937)       */}
       {/* ========================================================================= */}
       {declineOrderTarget && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 tab-enter">
           <div className="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl space-y-4 border border-gray-100 max-h-[90vh] overflow-y-auto">
             
             {/* Top Tactile Drag Pill (Figma Node: 1132:2938) */}
@@ -3043,7 +3046,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
       {/* MODAL 2: HANDOVER TO DELIVERY PARTNER (Figma Frame: nodeId=1132:4282)     */}
       {/* ========================================================================= */}
       {handoverTarget && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 tab-enter">
           <div className="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl space-y-4 border border-gray-100 max-h-[90vh] overflow-y-auto">
             
             <div className="flex items-center justify-between pb-1">
@@ -3155,7 +3158,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
       {/* MODAL 3: KDS ACTIVE BUTCHER PREP & SCALE TARE TERMINAL                    */}
       {/* ========================================================================= */}
       {selectedOrder && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
+        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4 tab-enter">
           <div className="bg-white text-[#0f172a] w-full max-w-2xl rounded-2xl p-6 shadow-2xl border border-slate-200 max-h-[90vh] overflow-y-auto space-y-5">
             
             <div className="flex items-center justify-between border-b border-slate-200 pb-3">
@@ -3320,7 +3323,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
       {/* MODAL 4: SCALE SETUP MODAL (Industrial COM Port + Calibrated Bench Mode)  */}
       {/* ========================================================================= */}
       {showScaleModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 tab-enter">
           <div className="bg-white text-[#0f172a] w-full max-w-md rounded-2xl p-5 shadow-2xl border border-slate-200 space-y-4">
             
             <div className="flex items-center justify-between border-b border-gray-100 pb-2">
@@ -3395,7 +3398,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
       {/* MODAL 5: CARCASS YIELD & DRESSING LOSS CALCULATOR                          */}
       {/* ========================================================================= */}
       {showYieldCalculator && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 tab-enter">
           <div className="bg-white text-[#0f172a] w-full max-w-md rounded-2xl p-5 shadow-2xl border border-slate-200 space-y-4">
             
             <div className="flex items-center justify-between border-b border-gray-100 pb-2">
@@ -3457,7 +3460,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
       {/* MODAL 6: THERMAL LABEL GENERATOR                                          */}
       {/* ========================================================================= */}
       {showThermalLabelModal && selectedOrder && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 tab-enter">
           <div className="bg-white text-black w-full max-w-xs rounded-2xl p-5 shadow-2xl border border-slate-200 space-y-3 font-mono text-xs">
             
             <div className="text-center border-b pb-2">
@@ -3512,7 +3515,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
       {/* MODAL 7: ADD NEW PRODUCT MODAL                                            */}
       {/* ========================================================================= */}
       {showAddProductModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 tab-enter">
           <div className="bg-white text-[#0f172a] w-full max-w-md rounded-2xl p-5 shadow-2xl border border-slate-200 space-y-4 max-h-[90vh] overflow-y-auto">
             
             <div className="flex items-center justify-between border-b border-gray-100 pb-2">
@@ -3614,7 +3617,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
       {/* COLD BOX PACKED COMPLETION MODAL (Matches Rider Delivery Completed UX)   */}
       {/* ========================================================================= */}
       {packedCelebration && (
-        <div className="fixed inset-0 z-[95] bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
+        <div className="fixed inset-0 z-[95] bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-4 tab-enter">
           <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-sm w-full p-6 text-center space-y-4">
             <div className="w-16 h-16 rounded-full bg-emerald-50 border border-emerald-200 flex items-center justify-center mx-auto text-emerald-600">
               <CheckCircle2 className="w-9 h-9" />
