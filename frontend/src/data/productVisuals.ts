@@ -87,3 +87,14 @@ export function getProductVisual(productId: string, fallbackRaw?: string): Produ
     flavorProfile: ['Fresh', 'Tender']
   };
 }
+
+/**
+ * Products whose finished-dish photo really matches the product, so it can be shown as a second
+ * photo in the product gallery. Left out on purpose: prod_7 (its main photo already shows the
+ * cooked dish) and prod_8 (a mixed box whose dish photo shows only one of its three items).
+ */
+const SERVING_PHOTO_IDS = new Set(['prod_1', 'prod_2', 'prod_3', 'prod_4', 'prod_5', 'prod_6']);
+
+export function getServingPhoto(productId: string): string | undefined {
+  return SERVING_PHOTO_IDS.has(productId) ? PRODUCT_VISUALS_MAP[productId]?.cookedImage : undefined;
+}

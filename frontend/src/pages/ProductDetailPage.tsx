@@ -12,6 +12,8 @@ import { getProductWeightOptions, netLabel } from '../utils/weightUtils';
 import { useDeliveryInfo } from '../hooks/useDeliveryInfo';
 
 import CookingGuideCard from '../components/CookingGuideCard';
+import ProductGallery from '../components/ProductGallery';
+import { getServingPhoto } from '../data/productVisuals';
 
 const RecipePlanner = lazy(() => import('../components/RecipePlanner'));
 
@@ -166,18 +168,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 lg:gap-10 items-start">
         <div className="space-y-2 lg:sticky lg:top-24">
-          <div className="aspect-4/3 rounded-2xl overflow-hidden bg-neutral-100 dark:bg-neutral-800">
-            <img
-              src={rawImg}
-              alt={product.name}
-              className="w-full h-full object-cover"
-              fetchPriority="high"
-              onError={(e) => {
-                const img = e.currentTarget;
-                if (!img.src.endsWith('/images/placeholder.webp')) img.src = '/images/placeholder.webp';
-              }}
-            />
-          </div>
+          <ProductGallery key={product.id} name={product.name} rawSrc={rawImg} servingSrc={getServingPhoto(product.id)} />
         </div>
 
         <div className="space-y-5">
