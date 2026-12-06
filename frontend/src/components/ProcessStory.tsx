@@ -13,14 +13,9 @@ interface ProcessStoryProps {
 
 const STEP_MS = 3200;
 
-// Slow camera drifts. Each step uses the next one, so the photo never moves the same way twice in a row.
-const DRIFTS = ['ps-drift-a', 'ps-drift-b', 'ps-drift-c', 'ps-drift-d'];
-
 const CSS = `
-@keyframes ps-drift-a { from { transform: scale(1.04) translate(0, 0); } to { transform: scale(1.14) translate(-2.5%, -1.5%); } }
-@keyframes ps-drift-b { from { transform: scale(1.14) translate(2%, 0); } to { transform: scale(1.04) translate(0, 1.5%); } }
-@keyframes ps-drift-c { from { transform: scale(1.05) translate(-2%, 1.5%); } to { transform: scale(1.13) translate(2%, -1%); } }
-@keyframes ps-drift-d { from { transform: scale(1.12) translate(0, -1.5%); } to { transform: scale(1.03) translate(1.5%, 1%); } }
+@keyframes ps-drift-raw { from { transform: scale(1.04) translate(0, 0); } to { transform: scale(1.16) translate(-2.5%, -1.5%); } }
+@keyframes ps-drift-cooked { from { transform: scale(1.14) translate(2%, 0); } to { transform: scale(1.03) translate(0, 1.5%); } }
 @keyframes ps-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @keyframes ps-sheen { from { transform: translateX(-120%) skewX(-18deg); } to { transform: translateX(260%) skewX(-18deg); } }
 @keyframes ps-glow { 0%, 100% { opacity: 0.35; transform: scale(1); } 50% { opacity: 0.7; transform: scale(1.08); } }
@@ -88,6 +83,8 @@ export default function ProcessStory({ productId, productName, rawSrc, cookedSrc
   const [step, setStep] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [held, setHeld] = useState(false);
+  const [run, setRun] = useState(0);
+  const [everCooked, setEverCooked] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);
   const downAt = useRef(0);
   const reduce = typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -104,30 +101,43 @@ export default function ProcessStory({ productId, productName, rawSrc, cookedSrc
     return () => io.disconnect();
   }, [reduce]);
 
+  // Moves to a step. The cooked photo is mounted the first time a cooking step is reached,
+  // so its drift starts then and does not restart.
+  function goTo(i: number) {
+    const n = Math.min(steps.length - 1, Math.max(0, i));
+    setStep(n);
+    const k = steps[n]?.kind;
+    if (k === 'serve') setEverCooked(true);
+  }
+
   // One pass through the steps, then it rests on the finished dish.
   useEffect(() => {
     if (!playing || held || steps.length === 0) return;
     const t = window.setTimeout(() => {
-      if (step < last) setStep(step + 1); else setPlaying(false);
+      if (step < last) goTo(step + 1); else setPlaying(false);
     }, STEP_MS);
     return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playing, held, step, last, steps.length]);
 
   if (steps.length === 0) return null;
 
   const current = steps[step];
-  const cooked = current.kind === 'cook' || current.kind === 'serve';
+  // The finished dish appears only at the last step. Cooking steps stay on the raw cut,
+  // because the dish is not finished yet and we only have two real photos per product.
+  const cooked = current.kind === 'serve';
   const paused = !playing || held;
   const title = current.kind === 'serve' && dishName ? dishName : current.title;
-  const drift = DRIFTS[step % DRIFTS.length];
+  const total = steps.length * STEP_MS + 1200;
 
-  const go = (i: number) => setStep(Math.min(last, Math.max(0, i)));
+  const go = goTo;
+  const replay = () => { setRun(r => r + 1); setEverCooked(false); setStep(0); setPlaying(true); };
   const onTap = (clientX: number) => {
     const r = boxRef.current?.getBoundingClientRect();
     if (!r) return;
     const left = clientX - r.left < r.width * 0.35;
     if (left) go(step - 1);
-    else if (step === last && !playing) { go(0); setPlaying(true); } else go(step + 1);
+    else if (step === last && !playing) replay(); else go(step + 1);
   };
 
   return (
@@ -151,12 +161,12 @@ export default function ProcessStory({ productId, productName, rawSrc, cookedSrc
         {/* Raw photo underneath; the cooked photo melts in over it at the cooking step */}
         <div className="absolute inset-0 overflow-hidden">
           <img
-            key={`raw-${step}`}
+            key={`raw-${run}`}
             src={rawSrc}
             alt={productName}
             fetchPriority="high"
             className="ps-anim absolute inset-0 w-full h-full object-cover"
-            style={{ animation: `${drift} ${STEP_MS + 800}ms ease-in-out both` }}
+            style={{ animation: `ps-drift-raw ${total}ms linear both` }}
             onError={(e) => {
               const img = e.currentTarget;
               if (!img.src.endsWith('/images/placeholder.webp')) img.src = '/images/placeholder.webp';
@@ -170,14 +180,16 @@ export default function ProcessStory({ productId, productName, rawSrc, cookedSrc
               transition: 'opacity 1100ms ease, filter 1100ms ease'
             }}
           >
-            <img
-              key={`cooked-${step}`}
-              src={cookedSrc}
-              alt={dishName ? `Cooked: ${dishName}` : `Cooked ${productName}`}
-              decoding="async"
-              className="ps-anim absolute inset-0 w-full h-full object-cover"
-              style={{ animation: `${drift} ${STEP_MS + 800}ms ease-in-out both` }}
-            />
+            {(everCooked || cooked) && (
+              <img
+                key={`cooked-${run}`}
+                src={cookedSrc}
+                alt={dishName ? `Cooked: ${dishName}` : `Cooked ${productName}`}
+                decoding="async"
+                className="ps-anim absolute inset-0 w-full h-full object-cover"
+                style={{ animation: `ps-drift-cooked ${total}ms linear both` }}
+              />
+            )}
           </div>
         </div>
         {/* Soft top and bottom shading so the type is always readable */}
@@ -228,7 +240,7 @@ export default function ProcessStory({ productId, productName, rawSrc, cookedSrc
           onPointerUp={e => e.stopPropagation()}
           onClick={() => {
             if (playing) setPlaying(false);
-            else { if (step === last) go(0); setPlaying(true); }
+            else if (step === last) replay(); else setPlaying(true);
           }}
           className="absolute right-4 bottom-4 w-11 h-11 rounded-full bg-white/15 backdrop-blur-md border border-white/30 text-white flex items-center justify-center cursor-pointer active:scale-95"
         >
