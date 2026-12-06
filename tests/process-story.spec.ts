@@ -35,12 +35,12 @@ test.describe('Cut to plate story on product page', () => {
     await expect(story).toContainText('Sear on medium heat');
   });
 
-  test('every product has its own steps and the Feast Box has three', async ({ page }) => {
+  test('every product has its own steps and the Feast Box has four', async ({ page }) => {
     for (const id of ['prod_1', 'prod_3', 'prod_6', 'prod_7']) {
       await page.goto(`/product/${id}`, { waitUntil: 'networkidle' });
       await expect(page.getByTestId('process-story')).toContainText('OF 4');
     }
     await page.goto('/product/prod_8', { waitUntil: 'networkidle' });
-    await expect(page.getByTestId('process-story')).toContainText('OF 3');
+    await expect(page.getByTestId('process-story')).toContainText('OF 4');
   });
 });

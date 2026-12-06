@@ -14,8 +14,7 @@ interface ProcessStoryProps {
 const STEP_MS = 3200;
 
 const CSS = `
-@keyframes ps-drift-raw { from { transform: scale(1.04) translate(0, 0); } to { transform: scale(1.16) translate(-2.5%, -1.5%); } }
-@keyframes ps-drift-cooked { from { transform: scale(1.14) translate(2%, 0); } to { transform: scale(1.03) translate(0, 1.5%); } }
+@keyframes ps-shot { from { transform: scale(var(--z0)); } to { transform: scale(var(--z1)); } }
 @keyframes ps-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @keyframes ps-sheen { from { transform: translateX(-120%) skewX(-18deg); } to { transform: translateX(260%) skewX(-18deg); } }
 @keyframes ps-glow { 0%, 100% { opacity: 0.35; transform: scale(1); } 50% { opacity: 0.7; transform: scale(1.08); } }
@@ -84,7 +83,7 @@ export default function ProcessStory({ productId, productName, rawSrc, cookedSrc
   const [playing, setPlaying] = useState(false);
   const [held, setHeld] = useState(false);
   const [run, setRun] = useState(0);
-  const [everCooked, setEverCooked] = useState(false);
+  const [maxStep, setMaxStep] = useState(0);
   const boxRef = useRef<HTMLDivElement>(null);
   const downAt = useRef(0);
   const reduce = typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -101,13 +100,12 @@ export default function ProcessStory({ productId, productName, rawSrc, cookedSrc
     return () => io.disconnect();
   }, [reduce]);
 
-  // Moves to a step. The cooked photo is mounted the first time a cooking step is reached,
-  // so its drift starts then and does not restart.
+  // Moves to a step. Each step's shot is mounted the first time it is reached, so its
+  // slow push-in starts as it fades in and never restarts.
   function goTo(i: number) {
     const n = Math.min(steps.length - 1, Math.max(0, i));
     setStep(n);
-    const k = steps[n]?.kind;
-    if (k === 'serve') setEverCooked(true);
+    setMaxStep(m => Math.max(m, n));
   }
 
   // One pass through the steps, then it rests on the finished dish.
@@ -123,15 +121,12 @@ export default function ProcessStory({ productId, productName, rawSrc, cookedSrc
   if (steps.length === 0) return null;
 
   const current = steps[step];
-  // The finished dish appears only at the last step. Cooking steps stay on the raw cut,
-  // because the dish is not finished yet and we only have two real photos per product.
-  const cooked = current.kind === 'serve';
   const paused = !playing || held;
-  const title = current.kind === 'serve' && dishName ? dishName : current.title;
-  const total = steps.length * STEP_MS + 1200;
+  const title = current.kind === 'serve' && current.title === 'Serve' && dishName ? dishName : current.title;
+  const shotMs = STEP_MS + 1400;
 
   const go = goTo;
-  const replay = () => { setRun(r => r + 1); setEverCooked(false); setStep(0); setPlaying(true); };
+  const replay = () => { setRun(r => r + 1); setMaxStep(0); setStep(0); setPlaying(true); };
   const onTap = (clientX: number) => {
     const r = boxRef.current?.getBoundingClientRect();
     if (!r) return;
@@ -158,39 +153,41 @@ export default function ProcessStory({ productId, productName, rawSrc, cookedSrc
           if (e.key === 'ArrowLeft') { e.preventDefault(); setPlaying(false); go(step - 1); }
         }}
       >
-        {/* Raw photo underneath; the cooked photo melts in over it at the cooking step */}
-        <div className="absolute inset-0 overflow-hidden">
-          <img
-            key={`raw-${run}`}
-            src={rawSrc}
-            alt={productName}
-            fetchPriority="high"
-            className="ps-anim absolute inset-0 w-full h-full object-cover"
-            style={{ animation: `ps-drift-raw ${total}ms linear both` }}
-            onError={(e) => {
-              const img = e.currentTarget;
-              if (!img.src.endsWith('/images/placeholder.webp')) img.src = '/images/placeholder.webp';
-            }}
-          />
-          <div
-            className="absolute inset-0"
-            style={{
-              opacity: cooked ? 1 : 0,
-              filter: cooked ? 'blur(0)' : 'blur(16px)',
-              transition: 'opacity 1100ms ease, filter 1100ms ease'
-            }}
-          >
-            {(everCooked || cooked) && (
-              <img
-                key={`cooked-${run}`}
-                src={cookedSrc}
-                alt={dishName ? `Cooked: ${dishName}` : `Cooked ${productName}`}
-                decoding="async"
-                className="ps-anim absolute inset-0 w-full h-full object-cover"
-                style={{ animation: `ps-drift-cooked ${total}ms linear both` }}
-              />
-            )}
-          </div>
+        {/* One layer per step: each is its own framing of the photo, and fades in as that step starts */}
+        <div className="absolute inset-0 overflow-hidden bg-neutral-900">
+          {steps.map((st, i) => {
+            if (i > maxStep) return null;
+            const p = st.shot.photo;
+            const src = p === 'raw' ? rawSrc : p === 'cooked' ? cookedSrc : p ?? (st.kind === 'serve' ? cookedSrc : rawSrc);
+            const isCooked = src !== rawSrc;
+            return (
+              <div
+                key={`shot-${run}-${i}`}
+                className="absolute inset-0"
+                style={{ opacity: i === step ? 1 : 0, transition: 'opacity 1000ms ease' }}
+              >
+                <img
+                  src={src}
+                  alt={i === step ? (isCooked ? (dishName ? `Cooked: ${dishName}` : `Cooked ${productName}`) : productName) : ''}
+                  aria-hidden={i === step ? undefined : true}
+                  fetchPriority={i === 0 ? 'high' : undefined}
+                  decoding="async"
+                  className="ps-anim absolute inset-0 w-full h-full object-cover"
+                  style={{
+                    objectPosition: `${st.shot.fx}% ${st.shot.fy}%`,
+                    transformOrigin: `${st.shot.fx}% ${st.shot.fy}%`,
+                    ['--z0' as string]: st.shot.zoom,
+                    ['--z1' as string]: st.shot.zoom + 0.14,
+                    animation: `ps-shot ${shotMs}ms linear both`
+                  }}
+                  onError={(e) => {
+                    const img = e.currentTarget;
+                    if (!img.src.endsWith('/images/placeholder.webp')) img.src = '/images/placeholder.webp';
+                  }}
+                />
+              </div>
+            );
+          })}
         </div>
         {/* Soft top and bottom shading so the type is always readable */}
         <div className="absolute inset-0 bg-linear-to-t from-black/80 via-black/10 to-black/35" />
