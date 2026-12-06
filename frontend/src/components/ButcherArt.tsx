@@ -75,8 +75,8 @@ export function ButcherStationSvg({ className = '', animate = false }: { classNa
 
       {/* counter top, chopping board, steak and chopped bits */}
       <rect x="18" y="116" width="204" height="7" rx="3" fill="#cbd5e1" />
-      <rect x="84" y="109" width="56" height="7" rx="3" fill="#b45309" />
-      <rect x="84" y="109" width="56" height="2" rx="1" fill="#d97706" />
+      <rect x="84" y="109" width="56" height="7" rx="3" fill="#9f1239" />
+      <rect x="84" y="109" width="56" height="2" rx="1" fill="#be123c" />
       <ellipse cx="102" cy="107.5" rx="11" ry="4" fill="#e11d48" />
       <path d="M94 107 Q102 104.5 110 107" fill="none" stroke="#fecdd3" strokeWidth="1.2" />
       <circle cx="101" cy="105" r="4.5" fill={SKIN} />
@@ -92,7 +92,7 @@ export function ButcherStationSvg({ className = '', animate = false }: { classNa
         <path d="M125 91 L150 91 L150 104 L123 107 Z" fill="#e2e8f0" stroke="#94a3b8" strokeWidth="1.2" strokeLinejoin="round" />
         <path d="M124 105.5 L150 102.5" stroke="#f8fafc" strokeWidth="1.2" />
         <circle cx="131" cy="95" r="2" fill="#94a3b8" />
-        <rect x="149" y="93" width="15" height="5.5" rx="2.5" fill="#78350f" />
+        <rect x="149" y="93" width="15" height="5.5" rx="2.5" fill="#4c0519" />
         <circle cx="151" cy="96" r="4.5" fill={SKIN} />
       </g>
 
@@ -130,16 +130,16 @@ export function ButcherStationSvg({ className = '', animate = false }: { classNa
       <path d="M69 149 Q77 145 85 149" fill="none" stroke="#fecdd3" strokeWidth="1.4" />
       {/* drumsticks */}
       <g transform="rotate(-20 108 149)">
-        <ellipse cx="104" cy="149" rx="8" ry="5.5" fill="#d97706" />
-        <rect x="110" y="147.6" width="9" height="2.8" rx="1.4" fill="#fff7ed" />
-        <circle cx="120" cy="147.6" r="1.8" fill="#fff7ed" />
-        <circle cx="120" cy="150.4" r="1.8" fill="#fff7ed" />
+        <ellipse cx="104" cy="149" rx="8" ry="5.5" fill="#be123c" />
+        <rect x="110" y="147.6" width="9" height="2.8" rx="1.4" fill="#fff1f2" />
+        <circle cx="120" cy="147.6" r="1.8" fill="#fff1f2" />
+        <circle cx="120" cy="150.4" r="1.8" fill="#fff1f2" />
       </g>
       <g transform="rotate(15 128 151)">
-        <ellipse cx="124" cy="151" rx="7" ry="5" fill="#ea580c" />
-        <rect x="129" y="149.7" width="8" height="2.6" rx="1.3" fill="#fff7ed" />
-        <circle cx="138" cy="149.6" r="1.7" fill="#fff7ed" />
-        <circle cx="138" cy="152.3" r="1.7" fill="#fff7ed" />
+        <ellipse cx="124" cy="151" rx="7" ry="5" fill="#b80f3b" />
+        <rect x="129" y="149.7" width="8" height="2.6" rx="1.3" fill="#fff1f2" />
+        <circle cx="138" cy="149.6" r="1.7" fill="#fff1f2" />
+        <circle cx="138" cy="152.3" r="1.7" fill="#fff1f2" />
       </g>
       {/* fish */}
       <path d="M148 150 Q160 140 172 150 Q160 158 148 150 Z" fill="#94a3b8" />
@@ -147,8 +147,8 @@ export function ButcherStationSvg({ className = '', animate = false }: { classNa
       <circle cx="154" cy="149" r="1.3" fill="#0f172a" />
       <path d="M158 146 Q161 150 158 154" fill="none" stroke="#cbd5e1" strokeWidth="1" />
       {/* prawns */}
-      <path d="M190 144 Q200 141 202 150 Q200 156 193 155" fill="none" stroke="#fb923c" strokeWidth="4.5" strokeLinecap="round" />
-      <path d="M196 151 Q205 149 206 156" fill="none" stroke="#f97316" strokeWidth="3.5" strokeLinecap="round" />
+      <path d="M190 144 Q200 141 202 150 Q200 156 193 155" fill="none" stroke="#fb7185" strokeWidth="4.5" strokeLinecap="round" />
+      <path d="M196 151 Q205 149 206 156" fill="none" stroke="#d11243" strokeWidth="3.5" strokeLinecap="round" />
       {/* herb garnish */}
       <ellipse cx="63" cy="157" rx="3" ry="1.5" fill="#22c55e" transform="rotate(-25 63 157)" />
       <ellipse cx="141" cy="157" rx="3" ry="1.5" fill="#16a34a" transform="rotate(20 141 157)" />

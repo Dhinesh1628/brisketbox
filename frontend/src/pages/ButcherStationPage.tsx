@@ -1085,7 +1085,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                     {regForm.fssaiNumber.length === 14 && /^\d+$/.test(regForm.fssaiNumber) ? (
                       <span className="text-[10px] text-emerald-600 font-bold">✓ 14-Digit</span>
                     ) : regForm.fssaiNumber.length > 0 ? (
-                      <span className="text-[10px] text-amber-600 font-semibold">{regForm.fssaiNumber.length}/14</span>
+                      <span className="text-[10px] text-[#b80f3b] font-semibold">{regForm.fssaiNumber.length}/14</span>
                     ) : null}
                   </div>
                   <input
@@ -1154,7 +1154,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
         <header className="bg-white border-b border-gray-200 px-4 py-3 shadow-xs">
           <div className="max-w-md mx-auto flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Store className="w-5 h-5 text-amber-500" />
+              <Store className="w-5 h-5 text-[#d11243]" />
               <span className="font-black text-sm text-[#0f172a]">BrisketBox Butcher Station</span>
             </div>
             <button
@@ -1168,14 +1168,14 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
         </header>
 
         <main className="flex-1 max-w-md w-full mx-auto px-4 py-8 flex flex-col items-center justify-center text-center space-y-4">
-          <div className="w-16 h-16 rounded-3xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-600 shadow-xs">
+          <div className="w-16 h-16 rounded-3xl bg-rose-50 border border-rose-200 flex items-center justify-center text-[#b80f3b] shadow-xs">
             <Clock className="w-8 h-8 animate-pulse" />
           </div>
 
           <div className="space-y-1.5">
             <h2 className="text-lg font-black text-slate-900">Partner Verification in Progress</h2>
             <p className="text-xs text-slate-500 max-w-xs leading-relaxed">
-              Hello <strong className="text-slate-900">{user.name}</strong>, your partner application for <strong className="text-amber-700">{user.shopName || 'your butcher station'}</strong> is undergoing legal and food safety audit.
+              Hello <strong className="text-slate-900">{user.name}</strong>, your partner application for <strong className="text-[#8f0a2c]">{user.shopName || 'your butcher station'}</strong> is undergoing legal and food safety audit.
             </p>
           </div>
 
@@ -1187,7 +1187,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
             </div>
             <div className="flex justify-between items-center">
               <span className="text-slate-500">Application Status:</span>
-              <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold text-[10px] border border-amber-200">
+              <span className="px-2 py-0.5 rounded-full bg-rose-100 text-[#7a0a27] font-bold text-[10px] border border-rose-200">
                 PENDING OPERATIONS AUDIT
               </span>
             </div>
@@ -1209,37 +1209,37 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
             
             <div className="flex items-center justify-between py-1 border-b border-gray-100">
               <span className="flex items-center gap-1.5 text-slate-600">
-                {Boolean(user.fssaiNumber) ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> : <Clock className="w-3.5 h-3.5 text-amber-500" />}
+                {Boolean(user.fssaiNumber) ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> : <Clock className="w-3.5 h-3.5 text-[#d11243]" />}
                 <span>FSSAI licence number</span>
               </span>
-              <span className={`font-semibold text-[11px] px-2 py-0.5 rounded-md ${Boolean(user.fssaiNumber) ? 'text-emerald-700 bg-emerald-50' : 'text-amber-800 bg-amber-50'}`}>
+              <span className={`font-semibold text-[11px] px-2 py-0.5 rounded-md ${Boolean(user.fssaiNumber) ? 'text-emerald-700 bg-emerald-50' : 'text-[#7a0a27] bg-rose-50'}`}>
                 {Boolean(user.fssaiNumber) ? user.fssaiNumber : 'Not provided'}
               </span>
             </div>
             <div className="flex items-center justify-between py-1 border-b border-gray-100">
               <span className="flex items-center gap-1.5 text-slate-600">
-                {Boolean((user as any).fssaiDocId || (user as any).fssaiDocUrl) ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> : <Clock className="w-3.5 h-3.5 text-amber-500" />}
+                {Boolean((user as any).fssaiDocId || (user as any).fssaiDocUrl) ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> : <Clock className="w-3.5 h-3.5 text-[#d11243]" />}
                 <span>FSSAI certificate photo</span>
               </span>
-              <span className={`font-semibold text-[11px] px-2 py-0.5 rounded-md ${Boolean((user as any).fssaiDocId || (user as any).fssaiDocUrl) ? 'text-emerald-700 bg-emerald-50' : 'text-amber-800 bg-amber-50'}`}>
+              <span className={`font-semibold text-[11px] px-2 py-0.5 rounded-md ${Boolean((user as any).fssaiDocId || (user as any).fssaiDocUrl) ? 'text-emerald-700 bg-emerald-50' : 'text-[#7a0a27] bg-rose-50'}`}>
                 {Boolean((user as any).fssaiDocId || (user as any).fssaiDocUrl) ? 'Uploaded' : 'Not uploaded'}
               </span>
             </div>
             <div className="flex items-center justify-between py-1 border-b border-gray-100">
               <span className="flex items-center gap-1.5 text-slate-600">
-                {Boolean(user.upiId || user.bankAccountNumber) ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> : <Clock className="w-3.5 h-3.5 text-amber-500" />}
+                {Boolean(user.upiId || user.bankAccountNumber) ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> : <Clock className="w-3.5 h-3.5 text-[#d11243]" />}
                 <span>Payout details (UPI / bank)</span>
               </span>
-              <span className={`font-semibold text-[11px] px-2 py-0.5 rounded-md ${Boolean(user.upiId || user.bankAccountNumber) ? 'text-emerald-700 bg-emerald-50' : 'text-amber-800 bg-amber-50'}`}>
+              <span className={`font-semibold text-[11px] px-2 py-0.5 rounded-md ${Boolean(user.upiId || user.bankAccountNumber) ? 'text-emerald-700 bg-emerald-50' : 'text-[#7a0a27] bg-rose-50'}`}>
                 {Boolean(user.upiId || user.bankAccountNumber) ? 'Added' : 'Not added'}
               </span>
             </div>
             <div className="flex items-center justify-between py-1">
               <span className="flex items-center gap-1.5 text-slate-600">
-                {false ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> : <Clock className="w-3.5 h-3.5 text-amber-500" />}
+                {false ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> : <Clock className="w-3.5 h-3.5 text-[#d11243]" />}
                 <span>Operations review</span>
               </span>
-              <span className={`font-semibold text-[11px] px-2 py-0.5 rounded-md ${false ? 'text-emerald-700 bg-emerald-50' : 'text-amber-800 bg-amber-50'}`}>
+              <span className={`font-semibold text-[11px] px-2 py-0.5 rounded-md ${false ? 'text-emerald-700 bg-emerald-50' : 'text-[#7a0a27] bg-rose-50'}`}>
                 {false ? '' : 'In progress'}
               </span>
             </div>
@@ -1247,14 +1247,14 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
 
           {/* Support contact (shown only when VITE_SUPPORT_EMAIL is configured) */}
           {SUPPORT_EMAIL && (
-          <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-left text-[11px] text-amber-900 w-full flex items-center justify-between gap-2">
+          <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-left text-[11px] text-[#5c071d] w-full flex items-center justify-between gap-2">
             <div className="min-w-0">
               <div className="font-bold">Questions about your application?</div>
-              <div className="text-amber-700 break-all">{SUPPORT_EMAIL}</div>
+              <div className="text-[#8f0a2c] break-all">{SUPPORT_EMAIL}</div>
             </div>
             <a
               href={`mailto:${SUPPORT_EMAIL}`}
-              className="shrink-0 px-2.5 py-1 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-lg text-xs"
+              className="shrink-0 px-2.5 py-1 bg-[#b80f3b] hover:bg-[#8f0a2c] text-white font-bold rounded-lg text-xs"
             >
               Email us
             </a>
@@ -1377,7 +1377,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                   : 'bg-white border-gray-200 text-gray-700 hover:text-black hover:border-gray-300'
               }`}
             >
-              <Scale className={`w-3.5 h-3.5 ${scaleConnectionStatus === 'hardware' ? 'text-emerald-600' : 'text-amber-600'}`} />
+              <Scale className={`w-3.5 h-3.5 ${scaleConnectionStatus === 'hardware' ? 'text-emerald-600' : 'text-[#b80f3b]'}`} />
               <span className="hidden md:inline">
                 {scaleConnectionStatus === 'hardware' ? 'Scale: COM3' : isSimulatingStream ? 'Scale: Live Load' : 'Bench Tare'}
               </span>
@@ -1601,12 +1601,12 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
               {/* In Butcher Queue / Preparing */}
               <div 
                 onClick={() => { setPartnerTab('orders'); setOrderSegmentTab('preparing'); }}
-                className="bg-white rounded-xl p-3 border border-gray-200 relative overflow-hidden shadow-2xs hover:border-amber-500 cursor-pointer transition"
+                className="bg-white rounded-xl p-3 border border-gray-200 relative overflow-hidden shadow-2xs hover:border-[#d11243] cursor-pointer transition"
               >
-                <div className="absolute top-0 left-0 right-0 h-1 bg-amber-500" />
+                <div className="absolute top-0 left-0 right-0 h-1 bg-[#d11243]" />
                 <div className="flex items-center justify-between">
                   <span className="text-[10px] font-bold text-gray-500 uppercase">Preparing</span>
-                  <div className="w-2 h-2 rounded-full bg-amber-500" />
+                  <div className="w-2 h-2 rounded-full bg-[#d11243]" />
                 </div>
                 <div className="mt-1 text-lg font-black text-[#0f172a]">
                   {preparingOrders.length} Active
@@ -1688,7 +1688,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                 className="bg-white p-3.5 rounded-xl border border-gray-200 shadow-2xs hover:border-gray-300 transition cursor-pointer flex flex-col justify-between"
               >
                 <div className="flex items-center justify-between">
-                  <div className="w-9 h-9 rounded-lg bg-blue-100 flex items-center justify-center text-blue-700">
+                  <div className="w-9 h-9 rounded-lg bg-rose-100 flex items-center justify-center text-[#8f0a2c]">
                     <IndianRupee className="w-5 h-5" />
                   </div>
                   <ArrowUpRight className="w-4 h-4 text-gray-400" />
@@ -1763,8 +1763,8 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                                 <span className="w-1.5 h-1.5 rounded-full bg-[#d11243] animate-ping" />
                                 <span>Incoming Alert</span>
                               </span>
-                              <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-900 border border-amber-200 text-[10px] font-mono font-bold flex items-center gap-1">
-                                <Clock className="w-3 h-3 text-amber-700" />
+                              <span className="px-2 py-0.5 rounded-full bg-rose-50 text-[#5c071d] border border-rose-200 text-[10px] font-mono font-bold flex items-center gap-1">
+                                <Clock className="w-3 h-3 text-[#8f0a2c]" />
                                 <span>
                                   {Math.floor((orderTimeouts[order.id] !== undefined ? orderTimeouts[order.id] : 180) / 60)}:
                                   {((orderTimeouts[order.id] !== undefined ? orderTimeouts[order.id] : 180) % 60).toString().padStart(2, '0')}
@@ -1948,8 +1948,8 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                           st === 'DELIVERED' || st === 'COOLER_RETURNED' ? ['Delivered', 'bg-gray-100 text-gray-600']
                           : st === 'CANCELLED' ? ['Cancelled', 'bg-rose-50 text-rose-700']
                           : ['OUT_FOR_DELIVERY', 'ARRIVED', 'PICKED_UP'].includes(st) ? ['On the way', 'bg-emerald-50 text-emerald-700']
-                          : st === 'PACKED' || st === 'READY_FOR_PICKUP' ? ['Packed, awaiting rider', 'bg-amber-50 text-amber-800']
-                          : st === 'PREPARING' || st === 'QUALITY_CHECK' ? ['Cutting', 'bg-amber-50 text-amber-800']
+                          : st === 'PACKED' || st === 'READY_FOR_PICKUP' ? ['Packed, awaiting rider', 'bg-rose-50 text-[#7a0a27]']
+                          : st === 'PREPARING' || st === 'QUALITY_CHECK' ? ['Cutting', 'bg-rose-50 text-[#7a0a27]']
                           : ['New order', 'bg-rose-50 text-[#d11243]'];
                         return <span className={`text-[10px] font-black px-2 py-0.5 rounded-full ${tone}`}>{label}</span>;
                       })()}
@@ -2090,12 +2090,12 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                     <div 
                       key={order.id} 
                       className={`bg-white rounded-xl border relative overflow-hidden shadow-2xs transition space-y-3 ${
-                        isNew ? 'border-rose-200 p-4' : isPreparing ? 'border-amber-200 p-4' : 'border-gray-200 p-4'
+                        isNew ? 'border-rose-200 p-4' : isPreparing ? 'border-rose-200 p-4' : 'border-gray-200 p-4'
                       }`}
                     >
                       {/* Top Urgency Accent Bar (Figma Node: 1165:1536) */}
                       <div className={`absolute top-0 left-0 right-0 h-1 ${
-                        isNew ? 'bg-[#d11243]' : isPreparing ? 'bg-amber-500' : isReady ? 'bg-emerald-500' : 'bg-gray-300'
+                        isNew ? 'bg-[#d11243]' : isPreparing ? 'bg-[#d11243]' : isReady ? 'bg-emerald-500' : 'bg-gray-300'
                       }`} />
 
                       {/* Order Context Header */}
@@ -2106,7 +2106,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                               Order #{order.orderNumber || order.id.slice(-6).toUpperCase()}
                             </span>
                             <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
-                              isNew ? 'bg-rose-100 text-rose-800' : isPreparing ? 'bg-amber-100 text-amber-800' : isReady ? 'bg-emerald-100 text-emerald-800' : 'bg-gray-100 text-gray-700'
+                              isNew ? 'bg-rose-100 text-rose-800' : isPreparing ? 'bg-rose-100 text-[#7a0a27]' : isReady ? 'bg-emerald-100 text-emerald-800' : 'bg-gray-100 text-gray-700'
                             }`}>
                               {order.lifecycleStatus || order.status}
                             </span>
@@ -2136,7 +2136,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                           {(() => {
                             const isCod = /cod|cash/i.test(String(order.paymentMethod || ''));
                             const paid = order.paymentStatus === 'PAID';
-                            const [label, tone] = isCod ? ['Cash on delivery', 'text-amber-800 bg-amber-50']
+                            const [label, tone] = isCod ? ['Cash on delivery', 'text-[#7a0a27] bg-rose-50']
                               : paid ? ['Paid online', 'text-emerald-700 bg-emerald-50'] : ['Payment pending', 'text-gray-600 bg-gray-100'];
                             return <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${tone}`}>{label}</span>;
                           })()}
@@ -2167,13 +2167,13 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
 
                       {/* Customer Delivery Notes / Special Instructions */}
                       {(order.deliveryNotes || (order as any).notes || order.addressDetails?.instructions) && (
-                        <div className="bg-blue-50/70 border border-blue-200/60 rounded-lg p-2.5 flex items-start gap-2 text-xs">
-                          <Scissors className="w-4 h-4 text-blue-700 shrink-0 mt-0.5" />
+                        <div className="bg-rose-50/70 border border-rose-200/60 rounded-lg p-2.5 flex items-start gap-2 text-xs">
+                          <Scissors className="w-4 h-4 text-[#8f0a2c] shrink-0 mt-0.5" />
                           <div>
-                            <span className="text-[10px] font-bold text-blue-900 tracking-wider uppercase block">
+                            <span className="text-[10px] font-bold text-[#5c071d] tracking-wider uppercase block">
                               CUSTOMER SPECIAL INSTRUCTIONS
                             </span>
-                            <span className="font-medium text-blue-950">
+                            <span className="font-medium text-rose-950">
                               "{order.deliveryNotes || (order as any).notes || order.addressDetails?.instructions}"
                             </span>
                           </div>
@@ -2262,7 +2262,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                               onClick={() => handleStartButchering(order)}
                               className="px-3 py-2 bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 rounded-lg text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 shadow-xs"
                             >
-                              <Scale className="w-3.5 h-3.5 text-amber-400" />
+                              <Scale className="w-3.5 h-3.5 text-rose-400" />
                               <span>Open Prep & Scale Tare Terminal</span>
                             </button>
 
@@ -2497,7 +2497,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                             <span>Sold out at physical station</span>
                           </span>
                         ) : isLowStock ? (
-                          <span className="text-[10px] font-bold text-amber-700 flex items-center gap-1">
+                          <span className="text-[10px] font-bold text-[#8f0a2c] flex items-center gap-1">
                             <AlertCircle className="w-3 h-3" />
                             <span>Low Stock • Min 5.0 kg</span>
                           </span>
@@ -2603,7 +2603,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                   ) : partnerProfile?.upiId || user?.upiId ? (
                     <>UPI <span className="font-mono">{partnerProfile?.upiId || user.upiId}</span></>
                   ) : (
-                    <span className="text-amber-800">No payout account linked • Add payout account</span>
+                    <span className="text-[#7a0a27]">No payout account linked • Add payout account</span>
                   )}
                 </p>
                 <p className="text-[11px] text-emerald-900/80 mt-0.5">Request a payout below; BrisketBox pays it and marks it paid.</p>
@@ -2688,7 +2688,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                             {p.status === 'REJECTED' && p.adminNotes ? ` · ${p.adminNotes}` : ''}
                           </div>
                         </div>
-                        <span className={`text-[10px] font-black px-2 py-0.5 rounded-full ${p.status === 'PROCESSED' ? 'bg-emerald-100 text-emerald-800' : p.status === 'REJECTED' ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800'}`}>
+                        <span className={`text-[10px] font-black px-2 py-0.5 rounded-full ${p.status === 'PROCESSED' ? 'bg-emerald-100 text-emerald-800' : p.status === 'REJECTED' ? 'bg-rose-100 text-rose-800' : 'bg-rose-100 text-[#7a0a27]'}`}>
                           {p.status === 'PROCESSED' ? 'PAID' : p.status}
                         </span>
                       </div>
@@ -2772,7 +2772,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                   <h2 className="text-base font-bold text-[#0f172a]">Station Calibration Center</h2>
                   <p className="text-xs text-gray-500">Digital Weighing Scale & Carcass Yield</p>
                 </div>
-                <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center font-bold">
+                <div className="w-10 h-10 rounded-xl bg-rose-50 text-[#8f0a2c] flex items-center justify-center font-bold">
                   <Scale className="w-5 h-5" />
                 </div>
               </div>
@@ -2796,7 +2796,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                   className="p-4 rounded-xl bg-gray-50 hover:bg-gray-100 border border-gray-200 text-left transition cursor-pointer space-y-1"
                 >
                   <div className="flex items-center gap-2 text-xs font-bold text-[#0f172a]">
-                    <Percent className="w-4 h-4 text-amber-600" />
+                    <Percent className="w-4 h-4 text-[#b80f3b]" />
                     <span>Carcass Yield & Dressing Loss</span>
                   </div>
                   <p className="text-[11px] text-gray-500">
@@ -2813,7 +2813,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                 </div>
                 <div className="flex justify-between py-1">
                   <span className="text-gray-500">FSSAI Number:</span>
-                  <span className={`font-mono font-bold ${user.fssaiNumber ? 'text-[#0f172a]' : 'text-amber-700'}`}>{user.fssaiNumber || 'Not provided'}</span>
+                  <span className={`font-mono font-bold ${user.fssaiNumber ? 'text-[#0f172a]' : 'text-[#8f0a2c]'}`}>{user.fssaiNumber || 'Not provided'}</span>
                 </div>
               </div>
             </div>
@@ -2989,7 +2989,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                 />
                 <div>
                   <div className="font-bold text-[#0f172a] flex items-center gap-1.5">
-                    <Clock className="w-3.5 h-3.5 text-amber-500" />
+                    <Clock className="w-3.5 h-3.5 text-[#d11243]" />
                     <span>Peak Load Queue Backlog</span>
                   </div>
                   <p className="text-[11px] text-gray-500 mt-0.5">
@@ -3237,10 +3237,10 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                 {(import.meta.env.DEV || import.meta.env.VITE_DEMO_MODE === 'true') && (
                   <button
                     onClick={toggleScaleSimulation}
-                    className="px-3 py-2 bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-800 rounded-lg text-xs font-semibold transition cursor-pointer flex items-center gap-1 shadow-xs"
+                    className="px-3 py-2 bg-rose-50 hover:bg-rose-100 border border-rose-300 text-[#7a0a27] rounded-lg text-xs font-semibold transition cursor-pointer flex items-center gap-1 shadow-xs"
                   >
                     <span>{isSimulatingStream ? 'Pause Simulation' : 'Simulate Load'}</span>
-                    <span className="text-[9px] bg-amber-200 text-amber-900 px-1 rounded uppercase font-bold">Demo</span>
+                    <span className="text-[9px] bg-rose-200 text-[#5c071d] px-1 rounded uppercase font-bold">Demo</span>
                   </button>
                 )}
               </div>
@@ -3284,7 +3284,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                             className="w-20 px-2 py-0.5 rounded bg-white border border-slate-300 text-slate-900 font-mono text-xs focus:outline-none focus:border-slate-400"
                           />g
                           {it.weighedGrams < it.targetGrams * 0.98 && (
-                            <span className="text-amber-700 font-semibold text-xs">Underweight: customer refunded the difference</span>
+                            <span className="text-[#8f0a2c] font-semibold text-xs">Underweight: customer refunded the difference</span>
                           )}
                         </span>
                       </div>
@@ -3345,7 +3345,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
             
             <div className="flex items-center justify-between border-b border-gray-100 pb-2">
               <div className="flex items-center gap-2">
-                <Scale className="w-5 h-5 text-amber-600" />
+                <Scale className="w-5 h-5 text-[#b80f3b]" />
                 <h3 className="font-extrabold text-sm text-[#0f172a]">Digital Scale Station Setup</h3>
               </div>
               <button onClick={() => setShowScaleModal(false)} className="text-gray-400 hover:text-black cursor-pointer">
@@ -3381,18 +3381,18 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
               </div>
 
               {(import.meta.env.DEV || import.meta.env.VITE_DEMO_MODE === 'true') && (
-                <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-between">
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 flex items-center justify-between">
                   <div>
                     <div className="flex items-center gap-1.5">
                       <span className="font-bold text-[#0f172a] block">Digital Scale Test Feed</span>
-                      <span className="text-[9px] font-bold bg-amber-200 text-amber-900 px-1 rounded uppercase">Simulation</span>
+                      <span className="text-[9px] font-bold bg-rose-200 text-[#5c071d] px-1 rounded uppercase">Simulation</span>
                     </div>
                     <span className="text-[11px] text-gray-500">Simulated jitter stream (dev / testing only)</span>
                   </div>
                   <button
                     onClick={toggleScaleSimulation}
                     className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition ${
-                      isSimulatingStream ? 'bg-amber-600 text-white' : 'bg-gray-200 text-gray-700'
+                      isSimulatingStream ? 'bg-[#b80f3b] text-white' : 'bg-gray-200 text-gray-700'
                     }`}
                   >
                     {isSimulatingStream ? 'Stop Feed' : 'Start Feed'}
@@ -3420,7 +3420,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
             
             <div className="flex items-center justify-between border-b border-gray-100 pb-2">
               <div className="flex items-center gap-2">
-                <Percent className="w-5 h-5 text-amber-600" />
+                <Percent className="w-5 h-5 text-[#b80f3b]" />
                 <h3 className="font-extrabold text-sm text-[#0f172a]">Carcass Yield & Waste Calculator</h3>
               </div>
               <button onClick={() => setShowYieldCalculator(false)} className="text-gray-400 hover:text-black cursor-pointer">
@@ -3657,7 +3657,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                 <span className="font-mono font-bold text-emerald-700">{packedCelebration.sealTag}</span>
               </div>
               {packedCelebration.refundAmount ? (
-                <div className="flex justify-between text-amber-700 pt-1 border-t border-slate-200">
+                <div className="flex justify-between text-[#8f0a2c] pt-1 border-t border-slate-200">
                   <span>Short-weight refund</span>
                   <span className="font-bold">₹{packedCelebration.refundAmount}</span>
                 </div>

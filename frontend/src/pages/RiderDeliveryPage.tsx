@@ -903,22 +903,22 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
 
   if (!user || (user.role !== 'rider' && user.role !== 'admin')) {
     return (
-      <div className="min-h-screen w-full overflow-x-hidden bg-[#f6f6f7] text-slate-900 flex flex-col font-sans selection:bg-orange-200">
+      <div className="min-h-screen w-full overflow-x-hidden bg-[#f6f6f7] text-slate-900 flex flex-col font-sans selection:bg-rose-200">
         {splashEl}
         {isSubmittingAuth && authMode === 'login' && <RiderLoading label="Signing you in…" />}
 
         {/* Illustration header */}
-        <div className="bg-gradient-to-b from-orange-100 via-orange-50 to-orange-50 pt-4 pb-14 px-4">
+        <div className="bg-gradient-to-b from-rose-100 via-rose-50 to-rose-50 pt-4 pb-14 px-4">
           <div className="max-w-md mx-auto flex items-center justify-between">
             <span className="font-black text-base tracking-tight text-slate-900">
-              Brisket<span className="text-orange-500">Box</span> <span className="text-orange-600 font-bold text-sm">Rider</span>
+              Brisket<span className="text-[#d11243]">Box</span> <span className="text-[#b80f3b] font-bold text-sm">Rider</span>
             </span>
             {onBackToStore && (
               <button
                 onClick={onBackToStore}
                 className="text-xs font-bold text-slate-600 hover:text-slate-900 flex items-center gap-1 cursor-pointer bg-white/70 px-2.5 py-1.5 rounded-full"
               >
-                <Store className="w-3.5 h-3.5 text-orange-500" />
+                <Store className="w-3.5 h-3.5 text-[#d11243]" />
                 <span>Store</span>
               </button>
             )}
@@ -942,7 +942,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
               <button
                 onClick={() => { setAuthMode('login'); setLoginError(null); }}
                 className={`flex-1 py-2 rounded-lg transition cursor-pointer ${
-                  authMode === 'login' ? 'bg-orange-500 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                  authMode === 'login' ? 'bg-[#d11243] text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
                 Sign in
@@ -950,7 +950,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
               <button
                 onClick={() => { setAuthMode('register'); setLoginError(null); }}
                 className={`flex-1 py-2 rounded-lg transition cursor-pointer ${
-                  authMode === 'register' ? 'bg-orange-500 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                  authMode === 'register' ? 'bg-[#d11243] text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
                 Register
@@ -966,8 +966,8 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
           )}
 
           {regSuccess && (
-            <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-center gap-2">
-              <Clock className="w-4 h-4 text-amber-600 shrink-0" />
+            <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-[#5c071d] text-xs flex items-center gap-2">
+              <Clock className="w-4 h-4 text-[#b80f3b] shrink-0" />
               <span>{regSuccess}</span>
             </div>
           )}
@@ -982,7 +982,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                   value={loginEmail}
                   onChange={(e) => setLoginEmail(e.target.value)}
                   placeholder="rider@brisketbox.in"
-                  className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 focus:outline-none focus:border-orange-500 focus:bg-white"
+                  className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 focus:outline-none focus:border-[#d11243] focus:bg-white"
                 />
               </div>
 
@@ -994,10 +994,10 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                   value={loginPassword}
                   onChange={(e) => setLoginPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 focus:outline-none focus:border-orange-500 focus:bg-white"
+                  className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 focus:outline-none focus:border-[#d11243] focus:bg-white"
                 />
                 <div className="flex justify-end mt-1.5">
-                  <button type="button" onClick={() => setForgotOpen(true)} className="text-[11px] font-bold text-orange-600 hover:underline cursor-pointer">
+                  <button type="button" onClick={() => setForgotOpen(true)} className="text-[11px] font-bold text-[#b80f3b] hover:underline cursor-pointer">
                     Forgot password?
                   </button>
                 </div>
@@ -1006,7 +1006,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
               <button
                 type="submit"
                 disabled={isSubmittingAuth}
-                className="w-full py-3 bg-orange-500 hover:bg-orange-600 text-white font-bold rounded-xl transition cursor-pointer disabled:opacity-50 shadow-md flex items-center justify-center gap-2"
+                className="w-full py-3 bg-[#d11243] hover:bg-[#b80f3b] text-white font-bold rounded-xl transition cursor-pointer disabled:opacity-50 shadow-md flex items-center justify-center gap-2"
               >
                 {isSubmittingAuth ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Bike className="w-4 h-4" />}
                 <span>Log in</span>
@@ -1030,7 +1030,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                   value={regForm.name}
                   onChange={(e) => setRegForm({ ...regForm, name: e.target.value })}
                   placeholder="Full Name"
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 focus:outline-none focus:border-orange-500 focus:bg-white"
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 focus:outline-none focus:border-[#d11243] focus:bg-white"
                 />
               </div>
 
@@ -1043,7 +1043,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                     value={regForm.email}
                     onChange={(e) => setRegForm({ ...regForm, email: e.target.value })}
                     placeholder="ramesh@gmail.com"
-                    className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 focus:outline-none focus:border-orange-500 focus:bg-white"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 focus:outline-none focus:border-[#d11243] focus:bg-white"
                   />
                 </div>
                 <div>
@@ -1054,12 +1054,12 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                     value={regForm.phone}
                     onChange={(e) => setRegForm({ ...regForm, phone: e.target.value })}
                     placeholder="+91 98801 00000"
-                    className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 focus:outline-none focus:border-orange-500 focus:bg-white"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 focus:outline-none focus:border-[#d11243] focus:bg-white"
                   />
                 </div>
               </div>
 
-              <EmailCodeField tone="orange" email={regForm.email} code={regEmailCode} onCodeChange={setRegEmailCode} />
+              <EmailCodeField email={regForm.email} code={regEmailCode} onCodeChange={setRegEmailCode} />
 
               <div>
                 <label className="block text-slate-700 font-bold mb-1">Set Password</label>
@@ -1069,7 +1069,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                   value={regForm.password}
                   onChange={(e) => setRegForm({ ...regForm, password: e.target.value })}
                   placeholder="••••••••"
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 focus:outline-none focus:border-orange-500 focus:bg-white"
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 focus:outline-none focus:border-[#d11243] focus:bg-white"
                 />
               </div>
 
@@ -1079,7 +1079,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                   id="rider-city"
                   value={regForm.city}
                   onChange={(e) => setRegForm({ ...regForm, city: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 focus:outline-none focus:border-orange-500 focus:bg-white"
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 focus:outline-none focus:border-[#d11243] focus:bg-white"
                 >
                   {SERVICE_CITIES.map(c => <option key={c} value={c}>{c}</option>)}
                 </select>
@@ -1092,7 +1092,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                   <select
                     value={regForm.vehicleType}
                     onChange={(e) => setRegForm({ ...regForm, vehicleType: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 focus:outline-none focus:border-orange-500 focus:bg-white"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 focus:outline-none focus:border-[#d11243] focus:bg-white"
                   >
                     <option value="Electric 2-Wheeler (EV)">Electric 2-Wheeler (EV)</option>
                     <option value="Motorcycle (Petrol)">Motorcycle (Petrol)</option>
@@ -1107,7 +1107,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                     value={regForm.vehicleNumber}
                     onChange={(e) => setRegForm({ ...regForm, vehicleNumber: e.target.value })}
                     placeholder="KA-04-EV-9999"
-                    className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 font-mono focus:outline-none focus:border-orange-500 focus:bg-white"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 font-mono focus:outline-none focus:border-[#d11243] focus:bg-white"
                   />
                 </div>
               </div>
@@ -1120,7 +1120,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                   value={regForm.licenseNumber}
                   onChange={(e) => setRegForm({ ...regForm, licenseNumber: e.target.value })}
                   placeholder="DL-0420240091823"
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 font-mono focus:outline-none focus:border-orange-500 focus:bg-white"
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 font-mono focus:outline-none focus:border-[#d11243] focus:bg-white"
                 />
               </div>
 
@@ -1132,7 +1132,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                   value={regForm.upiId}
                   onChange={(e) => setRegForm({ ...regForm, upiId: e.target.value })}
                   placeholder="rider@oksbi or phone@paytm"
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 font-mono focus:outline-none focus:border-orange-500 focus:bg-white"
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 font-mono focus:outline-none focus:border-[#d11243] focus:bg-white"
                 />
               </div>
 
@@ -1209,7 +1209,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
               <button
                 type="submit"
                 disabled={isSubmittingAuth}
-                className="w-full py-3 bg-orange-500 hover:bg-orange-600 text-white font-bold rounded-xl transition cursor-pointer disabled:opacity-50 shadow-md flex items-center justify-center gap-2 mt-2"
+                className="w-full py-3 bg-[#d11243] hover:bg-[#b80f3b] text-white font-bold rounded-xl transition cursor-pointer disabled:opacity-50 shadow-md flex items-center justify-center gap-2 mt-2"
               >
                 {isSubmittingAuth ? <RefreshCw className="w-4 h-4 animate-spin" /> : <FileText className="w-4 h-4" />}
                 <span>Submit Rider Application</span>
@@ -1226,12 +1226,12 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
   // =========================================================================
   if (user?.role !== 'admin' && user?.approvalStatus === 'pending_approval') {
     return (
-      <div className="min-h-screen w-full overflow-x-hidden bg-[#f4f6f8] text-slate-900 flex flex-col font-sans selection:bg-orange-200">
+      <div className="min-h-screen w-full overflow-x-hidden bg-[#f4f6f8] text-slate-900 flex flex-col font-sans selection:bg-rose-200">
         {splashEl}
         <header className="bg-white border-b border-slate-200/90 text-slate-900 shadow-xs px-4 py-3">
           <div className="max-w-md mx-auto flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Bike className="w-5 h-5 text-amber-500" />
+              <Bike className="w-5 h-5 text-[#d11243]" />
               <span className="font-black text-sm text-slate-900">BrisketBox Fleet Partner</span>
             </div>
             <button
@@ -1245,7 +1245,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
         </header>
 
         <main className="flex-1 max-w-md w-full mx-auto px-4 py-8 flex flex-col items-center justify-center text-center space-y-4">
-          <div className="w-16 h-16 rounded-3xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-600 shadow-xs">
+          <div className="w-16 h-16 rounded-3xl bg-rose-50 border border-rose-200 flex items-center justify-center text-[#b80f3b] shadow-xs">
             <Clock className="w-8 h-8 animate-pulse" />
           </div>
 
@@ -1264,7 +1264,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
             </div>
             <div className="flex justify-between items-center">
               <span className="text-slate-500">Review Status:</span>
-              <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold text-[10px] border border-amber-200">
+              <span className="px-2 py-0.5 rounded-full bg-rose-100 text-[#7a0a27] font-bold text-[10px] border border-rose-200">
                 PENDING OPERATIONS AUDIT
               </span>
             </div>
@@ -1284,28 +1284,28 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
             
             <div className="flex items-center justify-between py-1 border-b border-slate-100">
               <span className="flex items-center gap-1.5 text-slate-600">
-                {Boolean((user as any).licenseDocId || (user as any).licenseDocUrl) ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> : <Clock className="w-3.5 h-3.5 text-amber-500" />}
+                {Boolean((user as any).licenseDocId || (user as any).licenseDocUrl) ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> : <Clock className="w-3.5 h-3.5 text-[#d11243]" />}
                 <span>Driving licence photo</span>
               </span>
-              <span className={`font-semibold text-[11px] px-2 py-0.5 rounded-md ${Boolean((user as any).licenseDocId || (user as any).licenseDocUrl) ? 'text-emerald-700 bg-emerald-50' : 'text-amber-800 bg-amber-50'}`}>
+              <span className={`font-semibold text-[11px] px-2 py-0.5 rounded-md ${Boolean((user as any).licenseDocId || (user as any).licenseDocUrl) ? 'text-emerald-700 bg-emerald-50' : 'text-[#7a0a27] bg-rose-50'}`}>
                 {Boolean((user as any).licenseDocId || (user as any).licenseDocUrl) ? 'Uploaded' : 'Not uploaded'}
               </span>
             </div>
             <div className="flex items-center justify-between py-1 border-b border-slate-100">
               <span className="flex items-center gap-1.5 text-slate-600">
-                {Boolean((user as any).rcDocId || (user as any).rcDocUrl) ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> : <Clock className="w-3.5 h-3.5 text-amber-500" />}
+                {Boolean((user as any).rcDocId || (user as any).rcDocUrl) ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> : <Clock className="w-3.5 h-3.5 text-[#d11243]" />}
                 <span>Vehicle RC photo</span>
               </span>
-              <span className={`font-semibold text-[11px] px-2 py-0.5 rounded-md ${Boolean((user as any).rcDocId || (user as any).rcDocUrl) ? 'text-emerald-700 bg-emerald-50' : 'text-amber-800 bg-amber-50'}`}>
+              <span className={`font-semibold text-[11px] px-2 py-0.5 rounded-md ${Boolean((user as any).rcDocId || (user as any).rcDocUrl) ? 'text-emerald-700 bg-emerald-50' : 'text-[#7a0a27] bg-rose-50'}`}>
                 {Boolean((user as any).rcDocId || (user as any).rcDocUrl) ? 'Uploaded' : 'Not uploaded'}
               </span>
             </div>
             <div className="flex items-center justify-between py-1">
               <span className="flex items-center gap-1.5 text-slate-600">
-                {Boolean((user as any).selfieDocId || (user as any).selfieDocUrl) ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> : <Clock className="w-3.5 h-3.5 text-amber-500" />}
+                {Boolean((user as any).selfieDocId || (user as any).selfieDocUrl) ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> : <Clock className="w-3.5 h-3.5 text-[#d11243]" />}
                 <span>Selfie / ID photo</span>
               </span>
-              <span className={`font-semibold text-[11px] px-2 py-0.5 rounded-md ${Boolean((user as any).selfieDocId || (user as any).selfieDocUrl) ? 'text-emerald-700 bg-emerald-50' : 'text-amber-800 bg-amber-50'}`}>
+              <span className={`font-semibold text-[11px] px-2 py-0.5 rounded-md ${Boolean((user as any).selfieDocId || (user as any).selfieDocUrl) ? 'text-emerald-700 bg-emerald-50' : 'text-[#7a0a27] bg-rose-50'}`}>
                 {Boolean((user as any).selfieDocId || (user as any).selfieDocUrl) ? 'Uploaded' : 'Not uploaded'}
               </span>
             </div>
@@ -1319,8 +1319,8 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                 <span className="w-4 h-4 rounded-full bg-emerald-200 text-emerald-800 text-[10px] flex items-center justify-center font-bold">1</span>
                 <span>Profile & Documents Submitted</span>
               </div>
-              <div className="flex items-center gap-2 text-amber-700 font-medium">
-                <span className="w-4 h-4 rounded-full bg-amber-200 text-amber-800 text-[10px] flex items-center justify-center font-bold">2</span>
+              <div className="flex items-center gap-2 text-[#8f0a2c] font-medium">
+                <span className="w-4 h-4 rounded-full bg-rose-200 text-[#7a0a27] text-[10px] flex items-center justify-center font-bold">2</span>
                 <span>Operations Audit & Background Check (In Progress)</span>
               </div>
               <div className="flex items-center gap-2 text-slate-400">
@@ -1332,14 +1332,14 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
 
           {/* Support contact (shown only when VITE_SUPPORT_EMAIL is configured) */}
           {SUPPORT_EMAIL && (
-          <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-left text-[11px] text-blue-900 w-full flex items-center justify-between gap-2">
+          <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-left text-[11px] text-[#5c071d] w-full flex items-center justify-between gap-2">
             <div className="min-w-0">
               <div className="font-bold">Need help with your application?</div>
-              <div className="text-blue-700 break-all">{SUPPORT_EMAIL}</div>
+              <div className="text-[#8f0a2c] break-all">{SUPPORT_EMAIL}</div>
             </div>
             <a
               href={`mailto:${SUPPORT_EMAIL}`}
-              className="shrink-0 px-2.5 py-1 bg-orange-500 hover:bg-orange-600 text-white font-bold rounded-lg text-xs"
+              className="shrink-0 px-2.5 py-1 bg-[#d11243] hover:bg-[#b80f3b] text-white font-bold rounded-lg text-xs"
             >
               Email us
             </a>
@@ -1368,7 +1368,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                     : err.message || 'Could not check your status. Please try again.');
                 }
               }}
-              className="flex-1 py-2.5 bg-orange-500 hover:bg-orange-600 text-white rounded-xl text-xs font-bold cursor-pointer transition flex items-center justify-center gap-1.5"
+              className="flex-1 py-2.5 bg-[#d11243] hover:bg-[#b80f3b] text-white rounded-xl text-xs font-bold cursor-pointer transition flex items-center justify-center gap-1.5"
             >
               <RefreshCw className="w-3.5 h-3.5" />
               <span>Check Approval Status</span>
@@ -1394,7 +1394,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
   const deliveredOrders = orders.filter((o) => o.orderStatus === 'DELIVERED');
 
   // ---------------------------------------------------------------------------
-  // Rider app look: orange theme with bottom tabs (Home, Orders, Current, Earnings, Profile).
+  // Rider app look: crimson-and-white theme with bottom tabs (Home, Orders, Current, Earnings, Profile).
   // Every action still calls the same handlers as before (offer, PIN handover, cash, cold box,
   // customer unreachable), so only the screens changed.
   // ---------------------------------------------------------------------------
@@ -1432,8 +1432,8 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
   const openCurrent = (ord: Order) => { setFocusOrderId(ord.id); setCurrentScreen('current'); };
 
   const card = 'bg-white rounded-2xl border border-slate-200/90 shadow-xs';
-  const orangeBtn = 'bg-orange-500 hover:bg-orange-600 text-white font-bold rounded-xl transition cursor-pointer';
-  const outlineBtn = 'bg-white hover:bg-orange-50 text-orange-600 border border-orange-500 font-bold rounded-xl transition cursor-pointer';
+  const brandBtn = 'bg-[#d11243] hover:bg-[#b80f3b] text-white font-bold rounded-xl transition cursor-pointer';
+  const outlineBtn = 'bg-white hover:bg-rose-50 text-[#b80f3b] border border-[#d11243] font-bold rounded-xl transition cursor-pointer';
 
   const OnlineSwitch = (
     <button
@@ -1457,17 +1457,17 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
       )}
       <h1 className="text-xl font-black text-slate-900">{title}</h1>
       {count !== undefined && count > 0 && (
-        <span className="min-w-5 h-5 px-1.5 rounded-full bg-orange-500 text-white text-[11px] font-black flex items-center justify-center">{count}</span>
+        <span className="min-w-5 h-5 px-1.5 rounded-full bg-[#d11243] text-white text-[11px] font-black flex items-center justify-center">{count}</span>
       )}
     </div>
   );
 
-  const statTile = ({ icon, value, label, onClick, tone = 'orange' }: { icon: React.ReactNode; value: React.ReactNode; label: string; onClick?: () => void; tone?: 'orange' | 'amber' }) => (
+  const statTile = ({ icon, value, label, onClick, tone = 'brand' }: { icon: React.ReactNode; value: React.ReactNode; label: string; onClick?: () => void; tone?: 'brand' | 'cash' }) => (
     <div
       onClick={onClick}
-      className={`flex items-center gap-2.5 p-3 rounded-xl ${tone === 'amber' ? 'bg-amber-50 border border-amber-200' : 'bg-orange-50/70'} ${onClick ? 'cursor-pointer hover:brightness-95' : ''}`}
+      className={`flex items-center gap-2.5 p-3 rounded-xl ${tone === 'cash' ? 'bg-rose-50 border border-rose-200' : 'bg-rose-50/70'} ${onClick ? 'cursor-pointer hover:brightness-95' : ''}`}
     >
-      <span className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${tone === 'amber' ? 'bg-amber-100 text-amber-700' : 'bg-white text-orange-500'}`}>{icon}</span>
+      <span className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${tone === 'cash' ? 'bg-rose-100 text-[#8f0a2c]' : 'bg-white text-[#d11243]'}`}>{icon}</span>
       <div className="min-w-0">
         <span className="block text-base font-black text-slate-900 leading-tight truncate">{value}</span>
         <span className="block text-[11px] text-slate-500 font-medium">{label}</span>
@@ -1477,8 +1477,8 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
 
   const EmptyOrders = (
     <div className={`${card} p-8 text-center space-y-3`}>
-      <div className="w-16 h-16 mx-auto rounded-2xl bg-orange-50 flex items-center justify-center">
-        <Package className="w-8 h-8 text-orange-500" />
+      <div className="w-16 h-16 mx-auto rounded-2xl bg-rose-50 flex items-center justify-center">
+        <Package className="w-8 h-8 text-[#d11243]" />
       </div>
       <h3 className="font-black text-slate-900">{isOnline ? 'Waiting for orders' : 'You are offline'}</h3>
       <p className="text-xs text-slate-500 max-w-xs mx-auto">
@@ -1490,7 +1490,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
           <span>Refresh</span>
         </button>
       ) : (
-        <button onClick={handleToggleOnline} className={`${orangeBtn} px-5 py-2.5 text-xs`}>Go online</button>
+        <button onClick={handleToggleOnline} className={`${brandBtn} px-5 py-2.5 text-xs`}>Go online</button>
       )}
     </div>
   );
@@ -1502,7 +1502,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
       <div className={`${card} p-4 space-y-3`}>
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-start gap-3 min-w-0">
-            <span className="w-10 h-10 rounded-xl bg-orange-500 text-white flex items-center justify-center shrink-0">
+            <span className="w-10 h-10 rounded-xl bg-[#d11243] text-white flex items-center justify-center shrink-0">
               <Package className="w-5 h-5" />
             </span>
             <div className="min-w-0">
@@ -1515,14 +1515,14 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
           </div>
           <div className="text-right shrink-0">
             <span className="block font-black text-sm text-slate-900">₹{ord.total}</span>
-            <span className="inline-block mt-0.5 px-2 py-0.5 rounded-full bg-orange-50 text-orange-700 text-[10px] font-bold">
+            <span className="inline-block mt-0.5 px-2 py-0.5 rounded-full bg-rose-50 text-[#8f0a2c] text-[10px] font-bold">
               {RIDER_STAGE_LABEL[stage] || stage.replace(/_/g, ' ')}
             </span>
           </div>
         </div>
 
         <div className="flex items-start gap-2 text-xs">
-          <MapPin className="w-4 h-4 text-orange-500 shrink-0 mt-0.5" />
+          <MapPin className="w-4 h-4 text-[#d11243] shrink-0 mt-0.5" />
           <div className="min-w-0">
             <span className="block font-bold text-slate-900 truncate">{ord.customerName}</span>
             <span className="block text-[11px] text-slate-500 line-clamp-2">{ord.deliveryAddress}</span>
@@ -1531,19 +1531,19 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
 
         <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200/80 text-xs">
           <span className="flex items-center gap-1.5 text-slate-700 min-w-0">
-            <Bike className="w-4 h-4 text-orange-500 shrink-0" />
+            <Bike className="w-4 h-4 text-[#d11243] shrink-0" />
             <span className="truncate">{itemCount(ord)} item{itemCount(ord) === 1 ? '' : 's'} · {itemsSummary(ord) || 'Pack'}</span>
           </span>
-          {isCodOrder(ord) && <span className="shrink-0 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-black">CASH</span>}
+          {isCodOrder(ord) && <span className="shrink-0 px-1.5 py-0.5 rounded bg-rose-100 text-[#7a0a27] text-[10px] font-black">CASH</span>}
         </div>
 
         {stage === 'AWAITING_ACCEPT' ? (
           <div className="flex gap-2">
             <button onClick={() => handleRejectOffer(ord.id)} className={`${outlineBtn} flex-1 py-2.5 text-xs`}>Decline</button>
-            <button onClick={() => handleAcceptOffer(ord.id)} className={`${orangeBtn} flex-1 py-2.5 text-xs`}>Accept order</button>
+            <button onClick={() => handleAcceptOffer(ord.id)} className={`${brandBtn} flex-1 py-2.5 text-xs`}>Accept order</button>
           </div>
         ) : (
-          <button onClick={() => openCurrent(ord)} className={`${orangeBtn} w-full py-2.5 text-xs flex items-center justify-center gap-1.5`}>
+          <button onClick={() => openCurrent(ord)} className={`${brandBtn} w-full py-2.5 text-xs flex items-center justify-center gap-1.5`}>
             <span>Open order</span>
             <ChevronRight className="w-4 h-4" />
           </button>
@@ -1564,12 +1564,12 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
     };
     return (
       <div className="space-y-3">
-        <div className="flex items-center gap-3 p-3.5 rounded-2xl bg-orange-50 border border-orange-200">
-          <span className="w-10 h-10 rounded-full bg-white text-orange-500 flex items-center justify-center shrink-0">
+        <div className="flex items-center gap-3 p-3.5 rounded-2xl bg-rose-50 border border-rose-200">
+          <span className="w-10 h-10 rounded-full bg-white text-[#d11243] flex items-center justify-center shrink-0">
             <Clock className="w-5 h-5" />
           </span>
           <div className="min-w-0">
-            <span className="block font-black text-sm text-orange-700">{headline[stage] || 'Current order'}</span>
+            <span className="block font-black text-sm text-[#8f0a2c]">{headline[stage] || 'Current order'}</span>
             <span className="block text-[11px] text-slate-600">Order #{ord.orderNumber || ord.id} · ₹{ord.total} · {ord.paymentMethod || 'Payment not recorded'}</span>
           </div>
         </div>
@@ -1587,11 +1587,11 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
         <div className={`${card} p-4 space-y-3`}>
           <div className="flex gap-3">
             <div className="flex flex-col items-center">
-              <span className="w-8 h-8 rounded-full bg-orange-50 text-orange-500 flex items-center justify-center"><Store className="w-4 h-4" /></span>
+              <span className="w-8 h-8 rounded-full bg-rose-50 text-[#d11243] flex items-center justify-center"><Store className="w-4 h-4" /></span>
               <span className="w-px flex-1 bg-slate-200 my-1" />
             </div>
             <div className="pb-2 min-w-0 flex-1">
-              <span className="flex justify-between gap-2 text-[11px] font-bold text-orange-600">
+              <span className="flex justify-between gap-2 text-[11px] font-bold text-[#b80f3b]">
                 <span>Pickup</span>
                 {timeOf(ord.outForDeliveryAt) ? <span className="text-emerald-600">Picked up {timeOf(ord.outForDeliveryAt)}</span>
                   : timeOf(ord.riderAcceptedAt) ? <span className="text-slate-500">Accepted {timeOf(ord.riderAcceptedAt)}</span> : null}
@@ -1603,19 +1603,19 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
           {(stage === 'OUT_FOR_DELIVERY' || stage === 'ARRIVED_AT_CUSTOMER') && (
             <div className="flex gap-3">
               <div className="flex flex-col items-center">
-                <span className="w-8 h-8 rounded-full bg-orange-500 text-white flex items-center justify-center"><Bike className="w-4 h-4" /></span>
+                <span className="w-8 h-8 rounded-full bg-[#d11243] text-white flex items-center justify-center"><Bike className="w-4 h-4" /></span>
                 <span className="w-px flex-1 bg-slate-200 my-1" />
               </div>
               <div className="pb-2 min-w-0">
-                <span className="block text-[11px] font-bold text-orange-600">{stage === 'ARRIVED_AT_CUSTOMER' ? 'Arrived' : 'On the way'}</span>
+                <span className="block text-[11px] font-bold text-[#b80f3b]">{stage === 'ARRIVED_AT_CUSTOMER' ? 'Arrived' : 'On the way'}</span>
                 <span className="block text-xs text-slate-600">{stage === 'ARRIVED_AT_CUSTOMER' ? 'You are at the customer’s address' : 'Heading to the customer'}</span>
               </div>
             </div>
           )}
           <div className="flex gap-3">
-            <span className="w-8 h-8 rounded-full bg-orange-50 text-orange-500 flex items-center justify-center shrink-0"><MapPin className="w-4 h-4" /></span>
+            <span className="w-8 h-8 rounded-full bg-rose-50 text-[#d11243] flex items-center justify-center shrink-0"><MapPin className="w-4 h-4" /></span>
             <div className="min-w-0 flex-1">
-              <span className="block text-[11px] font-bold text-orange-600">Drop-off</span>
+              <span className="block text-[11px] font-bold text-[#b80f3b]">Drop-off</span>
               <span className="block text-sm font-bold text-slate-900">{ord.customerName}</span>
               <span className="block text-xs text-slate-600 leading-snug">{ord.deliveryAddress}</span>
               <span className="block text-[11px] font-mono text-slate-400 mt-0.5">
@@ -1624,14 +1624,14 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
             </div>
           </div>
           {ord.deliveryNotes && (
-            <p className="text-xs text-amber-900 bg-amber-50 p-2.5 rounded-lg border border-amber-200 font-medium">Note: "{ord.deliveryNotes}"</p>
+            <p className="text-xs text-[#5c071d] bg-rose-50 p-2.5 rounded-lg border border-rose-200 font-medium">Note: "{ord.deliveryNotes}"</p>
           )}
           <div className="flex gap-2 pt-1">
             <a
               href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(ord.deliveryAddress + `, ${REGION_CONFIG.city}`)}&travelmode=two_wheeler`}
               target="_blank"
               rel="noopener noreferrer"
-              className={`${orangeBtn} flex-1 py-2.5 text-xs flex items-center justify-center gap-1.5`}
+              className={`${brandBtn} flex-1 py-2.5 text-xs flex items-center justify-center gap-1.5`}
             >
               <Navigation className="w-3.5 h-3.5" />
               <span>Navigate</span>
@@ -1666,10 +1666,10 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
         />
 
         {(stage === 'SHOP_PREPARING' || stage === 'READY_AT_SHOP') && (
-          <div className={`rounded-2xl p-4 text-xs border ${stage === 'READY_AT_SHOP' ? 'bg-emerald-50 border-emerald-200' : 'bg-amber-50 border-amber-200'}`}>
+          <div className={`rounded-2xl p-4 text-xs border ${stage === 'READY_AT_SHOP' ? 'bg-emerald-50 border-emerald-200' : 'bg-rose-50 border-rose-200'}`}>
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
-                <span className={`text-[11px] font-black block ${stage === 'READY_AT_SHOP' ? 'text-emerald-800' : 'text-amber-800'}`}>
+                <span className={`text-[11px] font-black block ${stage === 'READY_AT_SHOP' ? 'text-emerald-800' : 'text-[#7a0a27]'}`}>
                   {stage === 'READY_AT_SHOP' ? 'Packed: show this pickup code' : 'Shop is preparing this order'}
                 </span>
                 <span className="text-[11px] text-slate-700 font-medium block mt-0.5">
@@ -1689,11 +1689,11 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
           {stage === 'AWAITING_ACCEPT' && (
             <div className="flex gap-2">
               <button onClick={() => handleRejectOffer(ord.id)} className={`${outlineBtn} flex-1 py-3 text-sm`}>Decline</button>
-              <button onClick={() => handleAcceptOffer(ord.id)} className={`${orangeBtn} flex-1 py-3 text-sm`}>Accept order</button>
+              <button onClick={() => handleAcceptOffer(ord.id)} className={`${brandBtn} flex-1 py-3 text-sm`}>Accept order</button>
             </div>
           )}
           {stage === 'OUT_FOR_DELIVERY' && (
-            <button onClick={() => handleAdvanceLifecycle(ord, 'ARRIVED_AT_CUSTOMER')} className={`${orangeBtn} w-full py-3 text-sm flex items-center justify-center gap-1.5`}>
+            <button onClick={() => handleAdvanceLifecycle(ord, 'ARRIVED_AT_CUSTOMER')} className={`${brandBtn} w-full py-3 text-sm flex items-center justify-center gap-1.5`}>
               <MapPin className="w-4 h-4" />
               <span>I've arrived at the customer</span>
             </button>
@@ -1736,12 +1736,12 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
   ];
 
   return (
-    <div className="min-h-screen w-full overflow-x-hidden bg-[#f6f6f7] text-slate-900 flex flex-col font-sans selection:bg-orange-200">
+    <div className="min-h-screen w-full overflow-x-hidden bg-[#f6f6f7] text-slate-900 flex flex-col font-sans selection:bg-rose-200">
       {splashEl}
 
-      {/* HOME: orange greeting header with the online switch */}
+      {/* HOME: crimson greeting header with the online switch */}
       {currentScreen === 'home' && (
-        <header className="bg-orange-500 text-white px-4 pt-4 pb-6 rounded-b-3xl shadow-sm">
+        <header className="bg-[#d11243] text-white px-4 pt-4 pb-6 rounded-b-3xl shadow-sm">
           <div className="max-w-md mx-auto space-y-4">
             <div className="flex items-center justify-between gap-2">
               <span className="font-black text-sm tracking-tight">BrisketBox Rider</span>
@@ -1764,7 +1764,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
             </div>
             <div>
               <h1 className="text-2xl font-black leading-tight">{greeting}, {firstName}!</h1>
-              <p className="text-sm text-orange-50">Ready to deliver fresh meat today?</p>
+              <p className="text-sm text-rose-50">Ready to deliver fresh meat today?</p>
             </div>
             <div className="flex items-center gap-3 p-3.5 rounded-2xl bg-white text-slate-900 shadow-sm">
               <span className={`w-3 h-3 rounded-full shrink-0 ${isOnline ? 'bg-emerald-500' : 'bg-slate-400'}`} />
@@ -1786,9 +1786,9 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
 
         {/* GPS problem banner (all tabs) */}
         {isOnline && (gpsError || gpsSignalLost) && (
-          <div className={`p-3 border rounded-2xl text-xs font-bold flex items-center justify-between gap-2 ${gpsError ? 'bg-amber-50 border-amber-300 text-amber-900' : 'bg-rose-50 border-rose-300 text-rose-800 animate-pulse'}`}>
+          <div className={`p-3 border rounded-2xl text-xs font-bold flex items-center justify-between gap-2 ${gpsError ? 'bg-rose-50 border-rose-300 text-[#5c071d]' : 'bg-rose-50 border-rose-300 text-rose-800 animate-pulse'}`}>
             <div className="flex items-center gap-2">
-              <AlertCircle className={`w-4 h-4 shrink-0 ${gpsError ? 'text-amber-600' : 'text-rose-600'}`} />
+              <AlertCircle className={`w-4 h-4 shrink-0 ${gpsError ? 'text-[#b80f3b]' : 'text-rose-600'}`} />
               <span>
                 {gpsError === 'unsupported'
                   ? 'This browser cannot share location. Open the rider app in Chrome or Safari on your phone.'
@@ -1808,7 +1808,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                   setGpsSignalLost(false);
                   setGpsRetryKey(k => k + 1);
                 }}
-                className={`shrink-0 text-[10px] uppercase font-mono px-2 py-1 rounded ${gpsError ? 'bg-amber-200 text-amber-900' : 'bg-rose-200 text-rose-900'}`}
+                className={`shrink-0 text-[10px] uppercase font-mono px-2 py-1 rounded ${gpsError ? 'bg-rose-200 text-[#5c071d]' : 'bg-rose-200 text-rose-900'}`}
               >
                 Retry
               </button>
@@ -1832,9 +1832,9 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
             hasFailed = Array.isArray(q) && q.some((item: any) => item.status === 'failed');
           } catch {}
           return (
-            <div className={`p-3 rounded-2xl border text-xs flex items-center justify-between gap-2 ${hasFailed ? 'bg-rose-50 border-rose-200 text-rose-900' : 'bg-amber-50 border-amber-200 text-amber-900'}`}>
+            <div className={`p-3 rounded-2xl border text-xs flex items-center justify-between gap-2 ${hasFailed ? 'bg-rose-50 border-rose-200 text-rose-900' : 'bg-rose-50 border-rose-200 text-[#5c071d]'}`}>
               <div className="flex items-center gap-2">
-                <Clock className={`w-4 h-4 shrink-0 ${hasFailed ? 'text-rose-500' : 'text-amber-500'}`} />
+                <Clock className={`w-4 h-4 shrink-0 ${hasFailed ? 'text-rose-500' : 'text-[#d11243]'}`} />
                 <span>
                   {hasFailed
                     ? <strong className="text-rose-700">Sync failed: re-check the PIN with the customer</strong>
@@ -1843,7 +1843,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
               </div>
               <button
                 onClick={syncOfflineQueue}
-                className={`px-2.5 py-1 rounded-lg font-black text-[10px] cursor-pointer shrink-0 ${hasFailed ? 'bg-rose-600 hover:bg-rose-500 text-white' : 'bg-amber-500 hover:bg-amber-400 text-slate-950'}`}
+                className={`px-2.5 py-1 rounded-lg font-black text-[10px] cursor-pointer shrink-0 ${hasFailed ? 'bg-rose-600 hover:bg-rose-500 text-white' : 'bg-[#d11243] hover:bg-rose-400 text-slate-950'}`}
               >
                 {hasFailed ? 'Retry' : 'Sync now'}
               </button>
@@ -1857,13 +1857,13 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
             <section className={`${card} p-4 space-y-3`}>
               <div className="flex items-center justify-between">
                 <h2 className="font-black text-slate-900">Today's overview</h2>
-                <button onClick={() => setCurrentScreen('earnings')} className="text-xs font-bold text-orange-600 cursor-pointer">View earnings</button>
+                <button onClick={() => setCurrentScreen('earnings')} className="text-xs font-bold text-[#b80f3b] cursor-pointer">View earnings</button>
               </div>
               <div className="grid grid-cols-2 gap-2">
                 {statTile({ icon: <IndianRupee className="w-4 h-4" />, value: `₹${earningsToday}`, label: 'Earnings' })}
                 {statTile({ icon: <CheckCircle2 className="w-4 h-4" />, value: perDay[6].count, label: 'Delivered today' })}
                 {statTile({ icon: <Package className="w-4 h-4" />, value: activeOrders.length, label: 'Active orders' })}
-                {statTile({ icon: <Banknote className="w-4 h-4" />, value: `₹${cashInHand}`, label: 'Cash in hand · deposit', tone: 'amber', onClick: () => setIsCashDepositModalOpen(true) })}
+                {statTile({ icon: <Banknote className="w-4 h-4" />, value: `₹${cashInHand}`, label: 'Cash in hand · deposit', tone: 'cash', onClick: () => setIsCashDepositModalOpen(true) })}
               </div>
             </section>
 
@@ -1871,7 +1871,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
               <div className="flex items-center justify-between">
                 <h2 className="font-black text-slate-900">{activeOrders.length > 1 ? 'Your orders' : 'Your order'}</h2>
                 {activeOrders.length > 0 && (
-                  <button onClick={() => setCurrentScreen('orders')} className="text-xs font-bold text-orange-600 cursor-pointer">View all</button>
+                  <button onClick={() => setCurrentScreen('orders')} className="text-xs font-bold text-[#b80f3b] cursor-pointer">View all</button>
                 )}
               </div>
               {activeOrders.length === 0 ? EmptyOrders : orderSummaryCard(activeOrders[0])}
@@ -1888,7 +1888,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                 <button
                   key={key}
                   onClick={() => setOrdersTab(key)}
-                  className={`flex-1 py-2 rounded-lg text-xs font-bold transition cursor-pointer ${ordersTab === key ? 'bg-orange-500 text-white' : 'text-slate-500 hover:text-slate-800'}`}
+                  className={`flex-1 py-2 rounded-lg text-xs font-bold transition cursor-pointer ${ordersTab === key ? 'bg-[#d11243] text-white' : 'text-slate-500 hover:text-slate-800'}`}
                 >
                   {label}
                 </button>
@@ -1899,9 +1899,9 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
               activeOrders.length === 0 ? EmptyOrders : (
                 <div className="space-y-3">
                   {activeOrders.length > 1 && (
-                    <div className="flex items-center gap-2 p-3 rounded-2xl bg-orange-50 border border-orange-200 text-xs">
-                      <Package className="w-5 h-5 text-orange-500 shrink-0" />
-                      <span className="text-slate-700"><strong className="text-orange-700">You have {activeOrders.length} orders.</strong> Finish each one in order.</span>
+                    <div className="flex items-center gap-2 p-3 rounded-2xl bg-rose-50 border border-rose-200 text-xs">
+                      <Package className="w-5 h-5 text-[#d11243] shrink-0" />
+                      <span className="text-slate-700"><strong className="text-[#8f0a2c]">You have {activeOrders.length} orders.</strong> Finish each one in order.</span>
                     </div>
                   )}
                   {activeOrders.map(ord => <React.Fragment key={ord.id}>{orderSummaryCard(ord)}</React.Fragment>)}
@@ -1928,9 +1928,9 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                   ))
                 )}
                 {deliveredOrders.length > 0 && (
-                  <div className="p-3.5 flex items-center justify-between text-sm bg-orange-50/60 rounded-b-2xl">
+                  <div className="p-3.5 flex items-center justify-between text-sm bg-rose-50/60 rounded-b-2xl">
                     <span className="font-bold text-slate-900">Total earnings ({deliveredOrders.length} deliveries)</span>
-                    <span className="font-black text-orange-600">₹{deliveredOrders.length * RIDER_PAY_PER_DELIVERY}</span>
+                    <span className="font-black text-[#b80f3b]">₹{deliveredOrders.length * RIDER_PAY_PER_DELIVERY}</span>
                   </div>
                 )}
               </div>
@@ -1948,7 +1948,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                   <button
                     key={o.id}
                     onClick={() => setFocusOrderId(o.id)}
-                    className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-bold border cursor-pointer ${currentOrder?.id === o.id ? 'bg-orange-500 text-white border-orange-500' : 'bg-white text-slate-700 border-slate-300'}`}
+                    className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-bold border cursor-pointer ${currentOrder?.id === o.id ? 'bg-[#d11243] text-white border-[#d11243]' : 'bg-white text-slate-700 border-slate-300'}`}
                   >
                     #{o.orderNumber || o.id}
                   </button>
@@ -1963,17 +1963,17 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
         {currentScreen === 'earnings' && (
           <>
             {screenTitle({ title: 'Earnings' })}
-            <section className="rounded-2xl p-4 bg-orange-500 text-white shadow-sm">
-              <span className="text-xs font-bold text-orange-50">Earned today</span>
+            <section className="rounded-2xl p-4 bg-[#d11243] text-white shadow-sm">
+              <span className="text-xs font-bold text-rose-50">Earned today</span>
               <span className="block text-3xl font-black mt-0.5">₹{earningsToday}</span>
-              <span className="block text-[11px] text-orange-50 mt-1">₹{RIDER_PAY_PER_DELIVERY} for every completed delivery</span>
+              <span className="block text-[11px] text-rose-50 mt-1">₹{RIDER_PAY_PER_DELIVERY} for every completed delivery</span>
             </section>
 
             <section className={`${card} p-4 grid grid-cols-2 gap-2`}>
               {statTile({ icon: <CheckCircle2 className="w-4 h-4" />, value: perDay[6].count, label: 'Delivered today' })}
               {statTile({ icon: <TrendingUp className="w-4 h-4" />, value: weekDeliveries, label: 'Delivered in 7 days' })}
               {statTile({ icon: <Star className="w-4 h-4" />, value: user.rating ? `${user.rating}` : 'New', label: user.ratingCount ? `Rating · ${user.ratingCount} reviews` : 'Rating' })}
-              {statTile({ icon: <Banknote className="w-4 h-4" />, value: `₹${cashInHand}`, label: 'Cash in hand · deposit', tone: 'amber', onClick: () => setIsCashDepositModalOpen(true) })}
+              {statTile({ icon: <Banknote className="w-4 h-4" />, value: `₹${cashInHand}`, label: 'Cash in hand · deposit', tone: 'cash', onClick: () => setIsCashDepositModalOpen(true) })}
             </section>
 
             <section className={`${card} p-4 space-y-3`}>
@@ -1986,7 +1986,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                   <div key={i} className="flex-1 flex flex-col items-center justify-end gap-1 h-full">
                     <span className="text-[10px] font-bold text-slate-500">{d.count ? `₹${d.count * RIDER_PAY_PER_DELIVERY}` : ''}</span>
                     <div
-                      className={`w-full max-w-7 rounded-t-md ${i === 6 ? 'bg-orange-500' : 'bg-orange-300'}`}
+                      className={`w-full max-w-7 rounded-t-md ${i === 6 ? 'bg-[#d11243]' : 'bg-rose-300'}`}
                       style={{ height: `${Math.max(4, (d.count / busiestDay) * 100)}%`, opacity: d.count ? 1 : 0.35 }}
                     />
                     <span className="text-[10px] text-slate-500">{d.label}</span>
@@ -2091,8 +2091,8 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
           };
 
           const changeStatus = pending ? (
-            <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-xs space-y-2">
-              <span className="flex items-center gap-1.5 font-bold text-amber-800"><Clock className="w-4 h-4" />Change waiting for approval</span>
+            <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-xs space-y-2">
+              <span className="flex items-center gap-1.5 font-bold text-[#7a0a27]"><Clock className="w-4 h-4" />Change waiting for approval</span>
               <ul className="space-y-1 text-slate-700">
                 {Object.entries(pending.changes || {}).map(([k, v]) => (
                   <li key={k}><span className="text-slate-500">{FIELD_LABELS[k] || k}:</span> <span className="line-through text-slate-400">{pending.previous?.[k] || 'none'}</span> → <strong>{v}</strong></li>
@@ -2101,7 +2101,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
               </ul>
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[11px] text-slate-500">Sent {new Date(pending.requestedAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}. Your current details stay active until approved.</span>
-                <button onClick={cancelChange} disabled={changeBusy} className="shrink-0 px-2.5 py-1.5 rounded-lg border border-amber-300 bg-white text-amber-800 font-bold cursor-pointer disabled:opacity-50">Cancel</button>
+                <button onClick={cancelChange} disabled={changeBusy} className="shrink-0 px-2.5 py-1.5 rounded-lg border border-rose-300 bg-white text-[#7a0a27] font-bold cursor-pointer disabled:opacity-50">Cancel</button>
               </div>
             </div>
           ) : last && Date.now() - new Date(last.decidedAt).getTime() < 7 * 86400000 ? (
@@ -2144,7 +2144,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                 {profilePage === 'personal' && (
                   <>
                     <div className="flex flex-col items-center gap-1 py-2">
-                      <span className="w-20 h-20 rounded-full bg-orange-500 text-white text-3xl font-black flex items-center justify-center">{firstName.charAt(0).toUpperCase()}</span>
+                      <span className="w-20 h-20 rounded-full bg-[#d11243] text-white text-3xl font-black flex items-center justify-center">{firstName.charAt(0).toUpperCase()}</span>
                       <span className="font-black text-slate-900">{u.name}</span>
                       {u.phone && <span className="text-xs text-slate-500">{u.phone}</span>}
                     </div>
@@ -2156,7 +2156,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                 {profilePage === 'vehicle' && (
                   <>
                     <div className="flex justify-center py-2">
-                      <span className="w-20 h-20 rounded-2xl bg-orange-50 text-orange-500 flex items-center justify-center"><Bike className="w-10 h-10" /></span>
+                      <span className="w-20 h-20 rounded-2xl bg-rose-50 text-[#d11243] flex items-center justify-center"><Bike className="w-10 h-10" /></span>
                     </div>
                     {detailRows([['Vehicle type', u.vehicleType], ['Vehicle number', u.vehicleNumber], ['Driving licence number', u.licenseNumber]])}
                     {changeNote}
@@ -2165,10 +2165,10 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
 
                 {profilePage === 'documents' && (
                   <>
-                    <div className="flex items-start gap-3 p-3.5 rounded-2xl bg-orange-50 border border-orange-200 text-xs">
-                      <ShieldCheck className="w-5 h-5 text-orange-500 shrink-0" />
+                    <div className="flex items-start gap-3 p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-xs">
+                      <ShieldCheck className="w-5 h-5 text-[#d11243] shrink-0" />
                       <span className="text-slate-700">
-                        <strong className="block text-orange-700">{approved ? 'Your documents were checked and approved' : 'Your documents are being checked'}</strong>
+                        <strong className="block text-[#8f0a2c]">{approved ? 'Your documents were checked and approved' : 'Your documents are being checked'}</strong>
                         Keep them up to date to avoid interruptions.
                       </span>
                     </div>
@@ -2188,7 +2188,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                           ) : approved ? (
                             <span className="flex items-center gap-1 text-[11px] font-bold text-emerald-600 shrink-0"><CheckCircle2 className="w-3.5 h-3.5" />Verified</span>
                           ) : (
-                            <span className="text-[11px] font-bold text-amber-600 shrink-0">Under review</span>
+                            <span className="text-[11px] font-bold text-[#b80f3b] shrink-0">Under review</span>
                           )}
                         </div>
                       ))}
@@ -2199,8 +2199,8 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
 
                 {profilePage === 'bank' && (
                   <>
-                    <div className="flex items-start gap-3 p-3.5 rounded-2xl bg-orange-50 border border-orange-200 text-xs">
-                      <Building2 className="w-5 h-5 text-orange-500 shrink-0" />
+                    <div className="flex items-start gap-3 p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-xs">
+                      <Building2 className="w-5 h-5 text-[#d11243] shrink-0" />
                       <span className="text-slate-700">Your rider pay is sent to this UPI ID.</span>
                     </div>
                     {detailRows([['UPI ID', u.upiId]])}
@@ -2228,7 +2228,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                         aria-checked={soundEnabled}
                         aria-label="New order sound"
                         onClick={() => { setSoundEnabled(!soundEnabled); if (!soundEnabled) playOrderChime(); }}
-                        className={`relative w-12 h-7 rounded-full transition cursor-pointer shrink-0 ${soundEnabled ? 'bg-orange-500' : 'bg-slate-300'}`}
+                        className={`relative w-12 h-7 rounded-full transition cursor-pointer shrink-0 ${soundEnabled ? 'bg-[#d11243]' : 'bg-slate-300'}`}
                       >
                         <span className={`absolute top-1 w-5 h-5 rounded-full bg-white shadow transition-all ${soundEnabled ? 'left-6' : 'left-1'}`} />
                       </button>
@@ -2259,17 +2259,17 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                       <label className="block">
                         <span className="block font-bold text-slate-700 mb-1">Mobile number</span>
                         <input type="tel" inputMode="numeric" value={changeForm.phone || ''} onChange={e => setChangeForm(f => ({ ...f, phone: e.target.value }))}
-                          className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-900 focus:outline-none focus:border-orange-500 focus:bg-white" />
+                          className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-900 focus:outline-none focus:border-[#d11243] focus:bg-white" />
                       </label>
                       <label className="block">
                         <span className="block font-bold text-slate-700 mb-1">UPI ID (for your pay)</span>
                         <input type="text" autoCapitalize="none" value={changeForm.upiId || ''} onChange={e => setChangeForm(f => ({ ...f, upiId: e.target.value }))} placeholder="name@okaxis"
-                          className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-900 focus:outline-none focus:border-orange-500 focus:bg-white" />
+                          className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-900 focus:outline-none focus:border-[#d11243] focus:bg-white" />
                       </label>
                       <label className="block">
                         <span className="block font-bold text-slate-700 mb-1">Vehicle type</span>
                         <select value={changeForm.vehicleType || ''} onChange={e => setChangeForm(f => ({ ...f, vehicleType: e.target.value }))}
-                          className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-900 focus:outline-none focus:border-orange-500 focus:bg-white">
+                          className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-900 focus:outline-none focus:border-[#d11243] focus:bg-white">
                           <option value="Electric 2-Wheeler (EV)">Electric 2-Wheeler (EV)</option>
                           <option value="Motorcycle (Petrol)">Motorcycle (Petrol)</option>
                           <option value="Scooter">Scooter</option>
@@ -2278,12 +2278,12 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                       <label className="block">
                         <span className="block font-bold text-slate-700 mb-1">Vehicle number</span>
                         <input type="text" value={changeForm.vehicleNumber || ''} onChange={e => setChangeForm(f => ({ ...f, vehicleNumber: e.target.value.toUpperCase() }))} placeholder="KA-01-EV-4521"
-                          className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-900 focus:outline-none focus:border-orange-500 focus:bg-white" />
+                          className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-900 focus:outline-none focus:border-[#d11243] focus:bg-white" />
                       </label>
                       <label className="block">
                         <span className="block font-bold text-slate-700 mb-1">Driving licence number</span>
                         <input type="text" value={changeForm.licenseNumber || ''} onChange={e => setChangeForm(f => ({ ...f, licenseNumber: e.target.value.toUpperCase() }))}
-                          className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-900 focus:outline-none focus:border-orange-500 focus:bg-white" />
+                          className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-900 focus:outline-none focus:border-[#d11243] focus:bg-white" />
                       </label>
                       <div>
                         <span className="block font-bold text-slate-700 mb-1">New document photos (if they changed)</span>
@@ -2305,7 +2305,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                         <span>{changeError}</span>
                       </div>
                     )}
-                    <button onClick={submitChange} disabled={changeBusy} className={`${orangeBtn} w-full py-3 text-sm flex items-center justify-center gap-2 disabled:opacity-50`}>
+                    <button onClick={submitChange} disabled={changeBusy} className={`${brandBtn} w-full py-3 text-sm flex items-center justify-center gap-2 disabled:opacity-50`}>
                       {changeBusy ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
                       <span>Send for approval</span>
                     </button>
@@ -2314,14 +2314,14 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
 
                 {profilePage === 'help' && (
                   <>
-                    <div className="p-4 rounded-2xl bg-orange-50 border border-orange-200">
-                      <span className="block text-lg font-black text-orange-600">Need help?</span>
+                    <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200">
+                      <span className="block text-lg font-black text-[#b80f3b]">Need help?</span>
                       <span className="block text-xs text-slate-700">We're here to help you with orders, pay and your account.</span>
                     </div>
                     <section className={`${card} divide-y divide-slate-100`}>
                       {SUPPORT_EMAIL ? (
                         <a href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('Rider help: ' + (u.name || ''))}`} className="px-4 py-3 flex items-center gap-3">
-                          <span className="w-9 h-9 rounded-xl bg-orange-50 text-orange-500 flex items-center justify-center shrink-0"><Mail className="w-4 h-4" /></span>
+                          <span className="w-9 h-9 rounded-xl bg-rose-50 text-[#d11243] flex items-center justify-center shrink-0"><Mail className="w-4 h-4" /></span>
                           <span className="min-w-0 flex-1">
                             <span className="block text-sm font-bold text-slate-900">Email support</span>
                             <span className="block text-[11px] text-slate-500 truncate">{SUPPORT_EMAIL}</span>
@@ -2332,7 +2332,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                         <p className="px-4 py-3 text-xs text-slate-500">Contact your BrisketBox operations manager for help.</p>
                       )}
                       <div className="px-4 py-3 flex items-center gap-3">
-                        <span className="w-9 h-9 rounded-xl bg-orange-50 text-orange-500 flex items-center justify-center shrink-0"><AlertCircle className="w-4 h-4" /></span>
+                        <span className="w-9 h-9 rounded-xl bg-rose-50 text-[#d11243] flex items-center justify-center shrink-0"><AlertCircle className="w-4 h-4" /></span>
                         <span className="min-w-0">
                           <span className="block text-sm font-bold text-slate-900">Problem with a delivery?</span>
                           <span className="block text-[11px] text-slate-500">Open the order in Current and tap "Can't deliver?"</span>
@@ -2365,12 +2365,12 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                 </span>
               </div>
 
-              <section className="rounded-2xl bg-orange-500 text-white p-4 pb-0 shadow-sm">
+              <section className="rounded-2xl bg-[#d11243] text-white p-4 pb-0 shadow-sm">
                 <button onClick={() => setProfilePage('personal')} className="w-full flex items-center gap-3 text-left cursor-pointer">
-                  <span className="w-14 h-14 rounded-full bg-white text-orange-500 text-xl font-black flex items-center justify-center shrink-0">{firstName.charAt(0).toUpperCase()}</span>
+                  <span className="w-14 h-14 rounded-full bg-white text-[#d11243] text-xl font-black flex items-center justify-center shrink-0">{firstName.charAt(0).toUpperCase()}</span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-lg font-black truncate">{u.name}</span>
-                    <span className="flex items-center gap-1 text-xs text-orange-50">
+                    <span className="flex items-center gap-1 text-xs text-rose-50">
                       <Star className="w-3.5 h-3.5 fill-current" />
                       {u.rating ? `${u.rating} (${u.ratingCount || 0} reviews)` : 'New rider'}
                       {u.city ? ` · ${u.city}` : ''}
@@ -2378,7 +2378,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                   </span>
                   <ChevronRight className="w-5 h-5 shrink-0" />
                 </button>
-                <div className="grid grid-cols-2 gap-px mt-4 -mx-4 bg-orange-100 rounded-b-2xl overflow-hidden translate-y-px">
+                <div className="grid grid-cols-2 gap-px mt-4 -mx-4 bg-rose-100 rounded-b-2xl overflow-hidden translate-y-px">
                   <div className="bg-white text-center py-3">
                     <span className="block text-lg font-black text-slate-900">{deliveredOrders.length}</span>
                     <span className="block text-[11px] text-slate-500">Completed deliveries</span>
@@ -2435,13 +2435,13 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
             if (item.key === 'current') {
               return (
                 <button key={item.key} onClick={() => setCurrentScreen('current')} className="flex flex-col items-center gap-0.5 pb-2 -mt-5 cursor-pointer" aria-label="Current order">
-                  <span className={`relative w-14 h-14 rounded-full flex items-center justify-center text-white shadow-lg ring-4 ring-white ${active ? 'bg-orange-600' : 'bg-orange-500'}`}>
+                  <span className={`relative w-14 h-14 rounded-full flex items-center justify-center text-white shadow-lg ring-4 ring-white ${active ? 'bg-[#b80f3b]' : 'bg-[#d11243]'}`}>
                     {item.icon}
                     {activeOrders.length > 0 && (
                       <span className="absolute -top-0.5 -right-0.5 min-w-5 h-5 px-1 rounded-full bg-slate-900 text-white text-[10px] font-black flex items-center justify-center">{activeOrders.length}</span>
                     )}
                   </span>
-                  <span className={`text-[10px] font-bold ${active ? 'text-orange-600' : 'text-slate-500'}`}>{item.label}</span>
+                  <span className={`text-[10px] font-bold ${active ? 'text-[#b80f3b]' : 'text-slate-500'}`}>{item.label}</span>
                 </button>
               );
             }
@@ -2449,12 +2449,12 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
               <button
                 key={item.key}
                 onClick={() => { setCurrentScreen(item.key); if (item.key === 'profile') setProfilePage(null); }}
-                className={`flex flex-col items-center gap-0.5 py-2.5 cursor-pointer ${active ? 'text-orange-600' : 'text-slate-500 hover:text-slate-800'}`}
+                className={`flex flex-col items-center gap-0.5 py-2.5 cursor-pointer ${active ? 'text-[#b80f3b]' : 'text-slate-500 hover:text-slate-800'}`}
                 aria-current={active ? 'page' : undefined}
               >
                 {item.icon}
                 <span className="text-[10px] font-bold">{item.label}</span>
-                <span className={`h-0.5 w-6 rounded-full ${active ? 'bg-orange-500' : 'bg-transparent'}`} />
+                <span className={`h-0.5 w-6 rounded-full ${active ? 'bg-[#d11243]' : 'bg-transparent'}`} />
               </button>
             );
           })}
@@ -2471,7 +2471,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
           <div className="relative w-full max-w-md bg-white border border-slate-200 rounded-2xl p-5 text-slate-900 z-10 space-y-4 text-xs shadow-2xl">
             <div className="flex justify-between items-center pb-2 border-b border-slate-100">
               <div className="flex items-center gap-2">
-                <Lock className="w-4 h-4 text-orange-500" />
+                <Lock className="w-4 h-4 text-[#d11243]" />
                 <h3 className="font-extrabold text-slate-900 text-sm">
                   Verify Handover • #{selectedOrder.orderNumber || selectedOrder.id}
                 </h3>
@@ -2493,7 +2493,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                 <div className="rounded-2xl border border-slate-200 divide-y divide-slate-100 text-left text-xs">
                   <div className="flex justify-between p-3">
                     <span className="font-bold text-slate-900">Order #{selectedOrder.orderNumber || selectedOrder.id}</span>
-                    <span className="font-black text-orange-600">+₹{RIDER_PAY_PER_DELIVERY}</span>
+                    <span className="font-black text-[#b80f3b]">+₹{RIDER_PAY_PER_DELIVERY}</span>
                   </div>
                   {(selectedOrder.paymentMethod?.toLowerCase().includes('cash') || selectedOrder.paymentMethod?.toLowerCase().includes('cod')) && (
                     <div className="flex justify-between p-3 text-slate-600">
@@ -2513,7 +2513,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                 <button
                   type="button"
                   onClick={() => { setSelectedOrder(null); setHandoverSuccess(false); setCashCollectedInput(''); setCurrentScreen('home'); }}
-                  className="w-full py-3 bg-orange-500 hover:bg-orange-600 text-white font-bold rounded-xl transition cursor-pointer"
+                  className="w-full py-3 bg-[#d11243] hover:bg-[#b80f3b] text-white font-bold rounded-xl transition cursor-pointer"
                 >
                   Back to Home
                 </button>
@@ -2535,16 +2535,16 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
 
                 {/* Cash on Delivery (COD) Collection Box */}
                 {(selectedOrder.paymentMethod?.toLowerCase().includes('cash') || selectedOrder.paymentMethod?.toLowerCase().includes('cod')) && (
-                  <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 space-y-2.5">
+                  <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 space-y-2.5">
                     <div className="flex items-center justify-between">
-                      <span className="font-bold text-amber-900 flex items-center gap-1.5">
-                        <Banknote className="w-4 h-4 text-amber-400" />
+                      <span className="font-bold text-[#5c071d] flex items-center gap-1.5">
+                        <Banknote className="w-4 h-4 text-rose-400" />
                         <span>Cash to Collect (COD):</span>
                       </span>
-                      <span className="font-mono font-black text-amber-800 text-base">₹{selectedOrder.total}</span>
+                      <span className="font-mono font-black text-[#7a0a27] text-base">₹{selectedOrder.total}</span>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-2 pt-1 border-t border-amber-200/80">
+                    <div className="grid grid-cols-2 gap-2 pt-1 border-t border-rose-200/80">
                       <div>
                         <label className="text-[10px] text-slate-600 block mb-1">Cash Received (₹)</label>
                         <input
@@ -2552,7 +2552,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                           placeholder={String(selectedOrder.total)}
                           value={cashCollectedInput}
                           onChange={(e) => setCashCollectedInput(e.target.value)}
-                          className="w-full px-2.5 py-1.5 bg-amber-50 border border-amber-300 rounded-lg text-amber-950 font-mono text-xs focus:outline-none focus:border-amber-500"
+                          className="w-full px-2.5 py-1.5 bg-rose-50 border border-rose-300 rounded-lg text-rose-950 font-mono text-xs focus:outline-none focus:border-[#d11243]"
                         />
                       </div>
                       <div className="text-right">
@@ -2566,7 +2566,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                 )}
 
                 {/* 4-Digit PIN Input Box */}
-                <div className="p-4 rounded-2xl bg-orange-50 border border-orange-200 text-center space-y-2">
+                <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-center space-y-2">
                   <div className="flex items-center justify-between text-xs">
                     <label className="font-bold text-slate-700">
                       Customer Handover PIN:
@@ -2587,7 +2587,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                         value={digit}
                         onChange={(e) => handlePinChange(idx, e.target.value)}
                         onKeyDown={(e) => handlePinKeyDown(idx, e)}
-                        className="w-11 h-12 text-center text-xl font-mono font-black rounded-xl bg-white border-2 border-orange-200 text-slate-900 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500 disabled:opacity-40"
+                        className="w-11 h-12 text-center text-xl font-mono font-black rounded-xl bg-white border-2 border-rose-200 text-slate-900 focus:outline-none focus:border-[#d11243] focus:ring-1 focus:ring-[#d11243] disabled:opacity-40"
                       />
                     ))}
                   </div>
@@ -2603,7 +2603,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                 <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
                   <div className="flex items-center justify-between">
                     <span className="font-bold text-slate-900 flex items-center gap-1.5">
-                      <RotateCcw className="w-3.5 h-3.5 text-orange-500" />
+                      <RotateCcw className="w-3.5 h-3.5 text-[#d11243]" />
                       <span>Cold Box Returned?</span>
                     </span>
                     <button
@@ -2628,7 +2628,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                           <button
                             type="button"
                             onClick={startCameraScanner}
-                            className="px-2 py-0.5 rounded-lg bg-orange-500 hover:bg-orange-600 text-white font-bold text-[10px] flex items-center gap-1 cursor-pointer"
+                            className="px-2 py-0.5 rounded-lg bg-[#d11243] hover:bg-[#b80f3b] text-white font-bold text-[10px] flex items-center gap-1 cursor-pointer"
                           >
                             <Camera className="w-3 h-3" />
                             <span>Scan</span>
@@ -2641,9 +2641,9 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                         type="button"
                         onClick={handleRunCoolerInspection}
                         disabled={isCheckingCooler}
-                        className="w-full py-2 px-3 rounded-xl bg-white hover:bg-orange-50 border border-orange-300 text-xs font-bold text-orange-700 flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs"
+                        className="w-full py-2 px-3 rounded-xl bg-white hover:bg-rose-50 border border-rose-300 text-xs font-bold text-[#8f0a2c] flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs"
                       >
-                        <Thermometer className="w-3.5 h-3.5 text-orange-500" />
+                        <Thermometer className="w-3.5 h-3.5 text-[#d11243]" />
                         <span>{isCheckingCooler ? 'Analyzing Cold Chain Data...' : 'Audit Cold-Chain Box'}</span>
                       </button>
 
@@ -2668,7 +2668,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                   type="button"
                   disabled={isVerifying || pinLockoutSeconds > 0}
                   onClick={handleSubmitHandover}
-                  className="w-full py-3 bg-orange-500 hover:bg-orange-600 text-white font-bold rounded-xl transition cursor-pointer disabled:opacity-50 shadow-md flex items-center justify-center gap-2"
+                  className="w-full py-3 bg-[#d11243] hover:bg-[#b80f3b] text-white font-bold rounded-xl transition cursor-pointer disabled:opacity-50 shadow-md flex items-center justify-center gap-2"
                 >
                   {isVerifying ? <RefreshCw className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
                   <span>Verify PIN & Complete Delivery</span>
@@ -2689,7 +2689,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
           <div className="relative w-full max-w-sm bg-slate-900 border border-slate-800 rounded-3xl p-5 text-gray-100 z-10 space-y-3.5 text-xs shadow-2xl">
             <div className="flex justify-between items-center pb-2 border-b border-slate-100">
               <div className="flex items-center gap-2">
-                <Camera className="w-4 h-4 text-sky-400" />
+                <Camera className="w-4 h-4 text-rose-400" />
                 <h3 className="font-black text-white text-sm">Scan Cold Box Barcode</h3>
               </div>
               <button onClick={stopCameraScanner} className="text-slate-400 hover:text-slate-600 cursor-pointer"><X className="w-4 h-4" /></button>
@@ -2705,20 +2705,20 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
               />
 
               {/* Target Scanframe Overlay */}
-              <div className="absolute inset-6 border-2 border-dashed border-sky-400/80 rounded-2xl pointer-events-none flex items-center justify-center">
+              <div className="absolute inset-6 border-2 border-dashed border-rose-400/80 rounded-2xl pointer-events-none flex items-center justify-center">
                 {/* Red Laser Scanline */}
                 <div className="w-full h-0.5 bg-rose-500 shadow-[0_0_8px_#f43f5e] animate-pulse" />
               </div>
 
               {!isCameraActive && (
                 <div className="absolute inset-0 bg-slate-950/90 flex flex-col items-center justify-center p-4 text-center space-y-2">
-                  <Camera className="w-8 h-8 text-sky-400" />
+                  <Camera className="w-8 h-8 text-rose-400" />
                   <span className="text-xs font-bold text-slate-800">
                     {cameraError || 'Activating live video stream...'}
                   </span>
                   <button
                     onClick={startCameraScanner}
-                    className="px-3 py-1.5 rounded-xl bg-sky-600 text-white font-bold text-[11px]"
+                    className="px-3 py-1.5 rounded-xl bg-[#b80f3b] text-white font-bold text-[11px]"
                   >
                     Retry Camera
                   </button>
@@ -2730,18 +2730,18 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
             {(import.meta.env.DEV || import.meta.env.VITE_DEMO_MODE === 'true') && (
               <div className="space-y-1.5 pt-1">
                 <div className="flex items-center justify-between">
-                  <span className="text-[10px] text-amber-800 uppercase font-bold block">1-Tap Tag Emulation (Hub Cold Boxes):</span>
-                  <span className="text-[9px] font-bold uppercase tracking-wider bg-amber-200 text-amber-900 px-1.5 py-0.2 rounded">SIMULATION / DEMO</span>
+                  <span className="text-[10px] text-[#7a0a27] uppercase font-bold block">1-Tap Tag Emulation (Hub Cold Boxes):</span>
+                  <span className="text-[9px] font-bold uppercase tracking-wider bg-rose-200 text-[#5c071d] px-1.5 py-0.2 rounded">SIMULATION / DEMO</span>
                 </div>
                 <div className="grid grid-cols-2 gap-1.5">
                   {[`${REGION_CONFIG.boxPrefix}-417`, `${REGION_CONFIG.boxPrefix}-182`, `${REGION_CONFIG.boxPrefix}-633`, `${REGION_CONFIG.boxPrefix}-983`].map(tag => (
                     <button
                       key={tag}
                       onClick={() => handleSelectScannedBarcode(tag)}
-                      className="p-2 rounded-xl bg-slate-950 border border-slate-700 hover:border-sky-500 text-left font-mono font-bold text-sky-300 hover:text-white transition cursor-pointer flex items-center justify-between"
+                      className="p-2 rounded-xl bg-slate-950 border border-slate-700 hover:border-[#d11243] text-left font-mono font-bold text-rose-300 hover:text-white transition cursor-pointer flex items-center justify-between"
                     >
                       <span>{tag}</span>
-                      <Check className="w-3 h-3 text-sky-400" />
+                      <Check className="w-3 h-3 text-rose-400" />
                     </button>
                   ))}
                 </div>
@@ -2768,15 +2768,15 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
           <div className="relative w-full max-w-sm bg-white border border-slate-200 rounded-2xl p-5 text-slate-900 z-10 space-y-4 text-xs shadow-2xl">
             <div className="flex justify-between items-center pb-2 border-b border-slate-100">
               <div className="flex items-center gap-2">
-                <Banknote className="w-4 h-4 text-amber-400" />
+                <Banknote className="w-4 h-4 text-rose-400" />
                 <h3 className="font-black text-slate-900 text-sm">Deposit cash at hub</h3>
               </div>
               <button onClick={() => setIsCashDepositModalOpen(false)} className="text-slate-400 hover:text-slate-600 cursor-pointer"><X className="w-4 h-4" /></button>
             </div>
 
-            <div className="p-4 rounded-xl bg-amber-50/80 border border-amber-200 text-center space-y-1">
-              <span className="text-[10px] text-amber-800 uppercase font-bold block">Current Floating Cash in Hand</span>
-              <span className="text-3xl font-black font-mono text-amber-800">₹{cashInHand}</span>
+            <div className="p-4 rounded-xl bg-rose-50/80 border border-rose-200 text-center space-y-1">
+              <span className="text-[10px] text-[#7a0a27] uppercase font-bold block">Current Floating Cash in Hand</span>
+              <span className="text-3xl font-black font-mono text-[#7a0a27]">₹{cashInHand}</span>
               <span className="text-[10px] text-slate-500 block">Maximum Allowed Holding: ₹2,000</span>
             </div>
 
@@ -2787,14 +2787,14 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                 placeholder={String(cashInHand)}
                 value={depositAmountInput}
                 onChange={(e) => setDepositAmountInput(e.target.value)}
-                className="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 font-mono text-xs focus:outline-none focus:border-amber-500 focus:bg-white"
+                className="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 font-mono text-xs focus:outline-none focus:border-[#d11243] focus:bg-white"
               />
             </div>
 
             <button
               onClick={handleDepositCash}
               disabled={cashInHand <= 0}
-              className="w-full py-3 bg-orange-500 hover:bg-orange-600 text-white font-black rounded-xl transition cursor-pointer disabled:opacity-40 shadow-md flex items-center justify-center gap-2"
+              className="w-full py-3 bg-[#d11243] hover:bg-[#b80f3b] text-white font-black rounded-xl transition cursor-pointer disabled:opacity-40 shadow-md flex items-center justify-center gap-2"
             >
               <CheckCircle2 className="w-4 h-4" />
               <span>Confirm Cash Deposit at Depot</span>
@@ -2812,7 +2812,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
             {/* Header with audio pulse */}
             <div className="flex justify-between items-center pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2">
-                <span className="w-3 h-3 rounded-full bg-orange-500 animate-ping" />
+                <span className="w-3 h-3 rounded-full bg-[#d11243] animate-ping" />
                 <h3 className="font-black text-lg text-slate-900">New Delivery Offer!</h3>
               </div>
 
@@ -2822,20 +2822,20 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
             <div className="space-y-1">
               <div className="flex justify-between text-xs font-bold">
                 <span className="text-slate-500">Auto-reject in</span>
-                <span className="font-mono text-orange-600 font-black">{offerCountdown}s</span>
+                <span className="font-mono text-[#b80f3b] font-black">{offerCountdown}s</span>
               </div>
               <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
                 <div 
                   style={{ width: `${(offerCountdown / 30) * 100}%` }}
-                  className="h-full bg-orange-500 transition-all duration-1000 ease-linear rounded-full"
+                  className="h-full bg-[#d11243] transition-all duration-1000 ease-linear rounded-full"
                 />
               </div>
             </div>
 
             {/* Payout Hero */}
-            <div className="p-4 rounded-2xl bg-orange-50 border border-orange-200 text-center space-y-1">
-              <span className="text-[10px] text-orange-800 uppercase font-black tracking-wider block">Your Payout for This Delivery</span>
-              <div className="text-3xl font-black font-mono text-orange-600">
+            <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-center space-y-1">
+              <span className="text-[10px] text-[#7a0a27] uppercase font-black tracking-wider block">Your Payout for This Delivery</span>
+              <div className="text-3xl font-black font-mono text-[#b80f3b]">
                 ₹{RIDER_PAY_PER_DELIVERY}
               </div>
               <span className="text-[11px] font-bold text-slate-600 block">
@@ -2846,7 +2846,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
             {/* Route Trip Specs */}
             <div className="space-y-3 bg-slate-50 p-4 rounded-2xl border border-slate-200">
               <div className="flex items-start gap-2.5">
-                <Store className="w-4 h-4 text-orange-600 shrink-0 mt-0.5" />
+                <Store className="w-4 h-4 text-[#b80f3b] shrink-0 mt-0.5" />
                 <div>
                   <span className="text-[10px] text-slate-500 font-bold uppercase block">Pickup from</span>
                   <span className="font-extrabold text-slate-900 block">{activeOffer.partnerName || 'Partner shop'}</span>
@@ -2854,7 +2854,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
               </div>
 
               <div className="border-t border-slate-200/80 pt-2 flex items-start gap-2.5">
-                <MapPin className="w-4 h-4 text-orange-500 shrink-0 mt-0.5" />
+                <MapPin className="w-4 h-4 text-[#d11243] shrink-0 mt-0.5" />
                 <div>
                   <span className="text-[10px] text-slate-500 font-bold uppercase block">Deliver to</span>
                   <span className="font-extrabold text-slate-900 block">{activeOffer.customerName}</span>
@@ -2867,14 +2867,14 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
             <div className="grid grid-cols-2 gap-3 pt-2">
               <button
                 onClick={() => handleRejectOffer(activeOffer.id, 'Declined by rider')}
-                className="py-3.5 rounded-xl border border-orange-500 text-orange-600 hover:bg-orange-50 font-black text-xs transition cursor-pointer text-center"
+                className="py-3.5 rounded-xl border border-[#d11243] text-[#b80f3b] hover:bg-rose-50 font-black text-xs transition cursor-pointer text-center"
               >
                 Decline
               </button>
 
               <button
                 onClick={() => handleAcceptOffer(activeOffer.id)}
-                className="py-3.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-black text-xs transition cursor-pointer shadow-lg shadow-orange-500/30 text-center animate-pulse"
+                className="py-3.5 rounded-xl bg-[#d11243] hover:bg-[#b80f3b] text-white font-black text-xs transition cursor-pointer shadow-lg shadow-[#d11243]/30 text-center animate-pulse"
               >
                 Accept Order
               </button>
@@ -2891,7 +2891,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
           <div className="relative w-full max-w-md bg-white border border-slate-200 rounded-3xl p-6 text-slate-900 z-10 space-y-4 text-xs shadow-2xl">
             <div className="flex justify-between items-center pb-2 border-b border-slate-100">
               <div className="flex items-center gap-2">
-                <AlertCircle className="w-5 h-5 text-amber-600" />
+                <AlertCircle className="w-5 h-5 text-[#b80f3b]" />
                 <h3 className="font-black text-base text-slate-900">Customer Unreachable Protocol</h3>
               </div>
               <button onClick={() => setUnreachableModalOpen(false)} className="text-slate-400 hover:text-slate-600 cursor-pointer">
@@ -2900,12 +2900,12 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
             </div>
 
             {/* 10-Min Timer Banner */}
-            <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-center space-y-1">
-              <span className="text-[10px] text-amber-800 uppercase font-black tracking-wider block">Doorstep Waiting Timer</span>
-              <div className="text-3xl font-black font-mono text-amber-900">
+            <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-center space-y-1">
+              <span className="text-[10px] text-[#7a0a27] uppercase font-black tracking-wider block">Doorstep Waiting Timer</span>
+              <div className="text-3xl font-black font-mono text-[#5c071d]">
                 {Math.floor(unreachableTimer / 60)}:{(unreachableTimer % 60).toString().padStart(2, '0')}
               </div>
-              <span className="text-[10px] text-amber-700 block">
+              <span className="text-[10px] text-[#8f0a2c] block">
                 {unreachableTimer > 0 ? 'Protocol requires waiting at doorstep before return authorization' : 'Wait time satisfied. You may initiate return.'}
               </span>
             </div>
@@ -2919,7 +2919,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                     <Check className="w-3 h-3" /> Logged
                   </span>
                 ) : (
-                  <span className="text-[10px] font-bold bg-amber-100 text-amber-800 px-2 py-0.5 rounded">Pending</span>
+                  <span className="text-[10px] font-bold bg-rose-100 text-[#7a0a27] px-2 py-0.5 rounded">Pending</span>
                 )}
               </div>
               <p className="text-[11px] text-slate-500">
@@ -2927,7 +2927,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
               </p>
               <button
                 onClick={() => handleInitiateCall(selectedOrder.id)}
-                className="w-full py-2 bg-orange-500 hover:bg-orange-600 text-white font-bold rounded-lg flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
+                className="w-full py-2 bg-[#d11243] hover:bg-[#b80f3b] text-white font-bold rounded-lg flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
               >
                 <Phone className="w-3.5 h-3.5" />
                 <span>Call Customer Now (Secure Bridge)</span>
@@ -2983,7 +2983,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
             <button
               onClick={handleReturnToHub}
               disabled={!callAttemptMade}
-              className="w-full py-3 bg-orange-500 hover:bg-orange-600 text-white font-black rounded-xl transition cursor-pointer disabled:opacity-50 shadow-md flex items-center justify-center gap-2"
+              className="w-full py-3 bg-[#d11243] hover:bg-[#b80f3b] text-white font-black rounded-xl transition cursor-pointer disabled:opacity-50 shadow-md flex items-center justify-center gap-2"
             >
               <RotateCcw className="w-4 h-4" />
               <span>Confirm Return to Hub</span>
