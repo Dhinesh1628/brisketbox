@@ -13,6 +13,7 @@ import { PRODUCT_VISUALS_MAP } from '../data/productVisuals';
 import { useDeliveryInfo } from '../hooks/useDeliveryInfo';
 
 import CookingGuideCard from '../components/CookingGuideCard';
+import CutToPlate from '../components/CutToPlate';
 
 const RecipePlanner = lazy(() => import('../components/RecipePlanner'));
 
@@ -37,7 +38,6 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
   });
   const [loading, setLoading] = useState<boolean>(!product);
   const [selectedWeight, setSelectedWeight] = useState<string>('500g');
-  const [viewCooked, setViewCooked] = useState<boolean>(false);
   const [quantity, setQuantity] = useState<number>(1);
   const [justAdded, setJustAdded] = useState<boolean>(false);
 
@@ -48,7 +48,6 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
 
   useEffect(() => {
     setQuantity(1);
-    setViewCooked(false);
   }, [productId]);
 
   useEffect(() => {
@@ -171,32 +170,28 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 lg:gap-10 items-start">
         <div className="space-y-2 lg:sticky lg:top-24">
-          <div className="aspect-4/3 rounded-2xl overflow-hidden bg-neutral-100 dark:bg-neutral-800">
-            <img
-              src={viewCooked && cookedImg ? cookedImg : rawImg}
-              alt={viewCooked ? `Serving idea for ${product.name}` : product.name}
-              className="w-full h-full object-cover"
-              fetchPriority="high"
-              onError={(e) => {
-                const img = e.currentTarget;
-                if (!img.src.endsWith('/images/placeholder.webp')) img.src = '/images/placeholder.webp';
-              }}
+          {cookedImg ? (
+            <CutToPlate
+              key={product.id}
+              productId={product.id}
+              productName={product.name}
+              rawSrc={rawImg}
+              cookedSrc={cookedImg}
+              dishName={PRODUCT_VISUALS_MAP[product.id]?.cookedDishName}
+              cookingTime={PRODUCT_VISUALS_MAP[product.id]?.cookingTime}
             />
-          </div>
-          {cookedImg && (
-            <div className="flex gap-2">
-              {[{ cooked: false, label: 'The cut', src: rawImg }, { cooked: true, label: 'Serving idea', src: cookedImg }].map(v => (
-                <button
-                  key={v.label}
-                  type="button"
-                  aria-pressed={viewCooked === v.cooked}
-                  onClick={() => setViewCooked(v.cooked)}
-                  className={`flex items-center gap-2 min-h-[44px] p-1 pr-3 rounded-lg border text-xs font-bold text-neutral-800 dark:text-neutral-200 cursor-pointer ${viewCooked === v.cooked ? 'border-neutral-900 dark:border-white' : 'border-neutral-200 dark:border-neutral-700'}`}
-                >
-                  <img src={v.src} alt="" loading="lazy" className="w-12 h-9 rounded-md object-cover" />
-                  {v.label}
-                </button>
-              ))}
+          ) : (
+            <div className="aspect-4/3 rounded-2xl overflow-hidden bg-neutral-100 dark:bg-neutral-800">
+              <img
+                src={rawImg}
+                alt={product.name}
+                className="w-full h-full object-cover"
+                fetchPriority="high"
+                onError={(e) => {
+                  const img = e.currentTarget;
+                  if (!img.src.endsWith('/images/placeholder.webp')) img.src = '/images/placeholder.webp';
+                }}
+              />
             </div>
           )}
         </div>
