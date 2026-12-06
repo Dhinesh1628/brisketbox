@@ -5,6 +5,8 @@ import type { CookStep } from '../data/cookSteps';
 interface CookModeProps {
   productName: string;
   steps: CookStep[];
+  /** The product's own photo and recipe words, shown faintly behind the steps. */
+  backdrop?: { image?: string; words: string[] };
   onClose: () => void;
 }
 
@@ -30,7 +32,7 @@ type AudioCtor = typeof AudioContext;
  * hands. Swipe or use the buttons or arrow keys. Timers use the clock, so they stay right even
  * if the phone sleeps the page for a moment, and the screen is kept awake while this is open.
  */
-export default function CookMode({ productName, steps, onClose }: CookModeProps) {
+export default function CookMode({ productName, steps, backdrop, onClose }: CookModeProps) {
   const [step, setStep] = useState(0);
   const [now, setNow] = useState(() => Date.now());
   const [timers, setTimers] = useState<Record<number, TimerState>>({});
@@ -167,7 +169,38 @@ export default function CookMode({ productName, steps, onClose }: CookModeProps)
       className="fixed inset-0 z-[100] flex flex-col bg-neutral-950 text-white outline-none"
       data-testid="cook-mode"
     >
-      <div className="flex items-center gap-3 px-4 pt-4">
+      {/* Background: the product photo (blurred, dim, drifting) and huge faint recipe words */}
+      <div className="absolute inset-0 overflow-hidden pointer-events-none" aria-hidden="true" data-testid="cook-backdrop">
+        {backdrop?.image && (
+          <img
+            src={backdrop.image}
+            alt=""
+            decoding="async"
+            className="absolute inset-0 w-full h-full object-cover opacity-70"
+            style={{ filter: 'blur(7px) saturate(1.2)', animation: 'cook-drift 40s ease-in-out infinite alternate' }}
+          />
+        )}
+        <div className="absolute inset-0 bg-linear-to-b from-neutral-950/75 via-neutral-950/30 to-neutral-950/90" />
+        {backdrop && backdrop.words.length > 0 && (
+          <div className="absolute inset-0 flex flex-col justify-around py-10">
+            {[0, 1, 2, 3].map(row => {
+              const text = backdrop.words.map((_, k) => backdrop.words[(k + row) % backdrop.words.length]).join('   ·   ');
+              return (
+                <div key={row} className="whitespace-nowrap" style={{ animation: `${row % 2 ? 'cook-slide-r' : 'cook-slide-l'} ${70 + row * 15}s linear infinite` }}>
+                  <span
+                    className="text-[22vw] sm:text-[12vw] font-black leading-none text-transparent"
+                    style={{ WebkitTextStroke: '1.5px rgba(255,255,255,0.09)' }}
+                  >
+                    {text}   ·   {text}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      <div className="relative flex items-center gap-3 px-4 pt-4">
         <button
           type="button"
           onClick={onClose}
@@ -182,7 +215,7 @@ export default function CookMode({ productName, steps, onClose }: CookModeProps)
         </div>
       </div>
 
-      <div className="flex gap-1.5 px-4 pt-3" aria-hidden="true">
+      <div className="relative flex gap-1.5 px-4 pt-3" aria-hidden="true">
         {steps.map((s, i) => (
           <span key={s.title} className={`h-1 flex-1 rounded-full transition-colors duration-300 ${i <= step ? 'bg-white' : 'bg-white/25'}`} />
         ))}
@@ -192,14 +225,14 @@ export default function CookMode({ productName, steps, onClose }: CookModeProps)
         <button
           type="button"
           onClick={() => go(otherRunning.i)}
-          className="mx-4 mt-3 min-h-[44px] rounded-xl bg-white/10 px-3 text-sm font-semibold text-left cursor-pointer"
+          className="relative mx-4 mt-3 min-h-[44px] rounded-xl bg-white/10 px-3 text-sm font-semibold text-left cursor-pointer"
         >
           Timer running: {steps[otherRunning.i].title} · {fmt(otherRunning.left)}
         </button>
       )}
 
       <div
-        className="flex-1 flex flex-col justify-center px-6 gap-4 overflow-y-auto touch-pan-y"
+        className="relative flex-1 flex flex-col justify-center px-6 gap-4 overflow-y-auto touch-pan-y"
         onPointerDown={e => { swipeX.current = e.clientX; }}
         onPointerUp={e => {
           const x0 = swipeX.current;
@@ -210,7 +243,7 @@ export default function CookMode({ productName, steps, onClose }: CookModeProps)
           else if (dx > 60) go(step - 1);
         }}
       >
-        <div key={step} className="space-y-3" style={{ animation: 'cook-in 350ms ease-out both' }}>
+        <div key={step} className="space-y-3" style={{ animation: 'cook-in 350ms ease-out both', textShadow: '0 2px 14px rgba(0,0,0,0.75)' }}>
           <p className="text-sm font-semibold tracking-[0.25em] text-white/60">{String(step + 1).padStart(2, '0')}</p>
           <h2 className="text-4xl sm:text-5xl font-black leading-tight tracking-tight" data-testid="cook-step-title">{current.title}</h2>
           <p className="text-xl sm:text-2xl text-white/90 leading-snug max-w-xl">{current.text}</p>
@@ -251,7 +284,7 @@ export default function CookMode({ productName, steps, onClose }: CookModeProps)
         )}
       </div>
 
-      <div className="flex gap-3 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+      <div className="relative flex gap-3 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
         <button
           type="button"
           onClick={() => go(step - 1)}
@@ -271,7 +304,7 @@ export default function CookMode({ productName, steps, onClose }: CookModeProps)
         </button>
       </div>
 
-      <style>{`@keyframes cook-in { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } } @media (prefers-reduced-motion: reduce) { [data-testid="cook-mode"] * { animation: none !important; } }`}</style>
+      <style>{`@keyframes cook-in { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } } @keyframes cook-drift { from { transform: scale(1.25) translate(-3%, -2%); } to { transform: scale(1.4) translate(3%, 2%); } } @keyframes cook-slide-l { from { transform: translateX(0); } to { transform: translateX(-50%); } } @keyframes cook-slide-r { from { transform: translateX(-50%); } to { transform: translateX(0); } } @media (prefers-reduced-motion: reduce) { [data-testid="cook-mode"] * { animation: none !important; } }`}</style>
     </div>
   );
 }

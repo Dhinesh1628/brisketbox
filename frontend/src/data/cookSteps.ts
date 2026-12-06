@@ -1,4 +1,5 @@
 import type { Product } from '../types';
+import { PRODUCT_VISUALS_MAP } from '../data/productVisuals';
 
 export interface CookStep {
   title: string;
@@ -94,4 +95,32 @@ const BY_CATEGORY: Record<string, CookStep[]> = {
 /** Cook Mode steps for a product, or null when there is nothing safe to say (for example a mixed box). */
 export function getCookSteps(product: Pick<Product, 'id' | 'category'>): CookStep[] | null {
   return STEPS[product.id] ?? BY_CATEGORY[(product.category || '').toLowerCase()] ?? null;
+}
+
+/** Recipe words shown huge and faint behind Cook Mode. Ingredients and spices only. */
+const WORDS: Record<string, string[]> = {
+  prod_1: ['TURMERIC', 'CHILLI', 'LEMON', 'RAVA', 'CURRY LEAF'],
+  prod_2: ['RECHADO', 'RED CHILLI', 'GARLIC', 'LEMON', 'TAMARIND'],
+  prod_3: ['GARLIC', 'BUTTER', 'PEPPER', 'PARSLEY', 'LEMON'],
+  prod_4: ['CLOVE', 'CARDAMOM', 'CINNAMON', 'GINGER', 'ONION'],
+  prod_5: ['PEPPER', 'ROSEMARY', 'GARLIC', 'LEMON', 'BUTTER'],
+  prod_6: ['PEPPER', 'CURRY LEAF', 'TURMERIC', 'ONION', 'GARLIC'],
+  prod_7: ['AJWAIN', 'GRAM FLOUR', 'MINT', 'CHAAT MASALA', 'LEMON']
+};
+const WORDS_BY_CATEGORY: Record<string, string[]> = {
+  seafood: ['LEMON', 'TURMERIC', 'CHILLI', 'CURRY LEAF'],
+  chicken: ['PEPPER', 'GARLIC', 'GINGER', 'HERBS'],
+  mutton: ['CLOVE', 'CARDAMOM', 'CINNAMON', 'ONION']
+};
+
+/**
+ * Background for Cook Mode: the product's own finished-dish photo (shown blurred and dim) and
+ * its recipe words. Chicken Breast's finished-dish photo shows a different cut, so it uses
+ * its own product photo instead. No outside images are used.
+ */
+export function getCookBackdrop(product: Pick<Product, 'id' | 'category'> & { image?: string }): { image?: string; words: string[] } {
+  const visual = PRODUCT_VISUALS_MAP[product.id];
+  const image = product.id === 'prod_5' ? visual?.rawImage : visual?.cookedImage ?? visual?.rawImage ?? product.image;
+  const words = WORDS[product.id] ?? WORDS_BY_CATEGORY[(product.category || '').toLowerCase()] ?? [];
+  return { image, words };
 }

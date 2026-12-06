@@ -2,7 +2,7 @@ import { lazy, Suspense, useState } from 'react';
 import { Flame, Play } from 'lucide-react';
 import type { Product } from '../types';
 import { getCookingGuide } from '../data/cookingGuides';
-import { getCookSteps } from '../data/cookSteps';
+import { getCookSteps, getCookBackdrop } from '../data/cookSteps';
 
 const CookMode = lazy(() => import('./CookMode'));
 
@@ -54,7 +54,7 @@ export default function CookingGuideCard({ product }: { product: Product }) {
 
       {cooking && cookSteps && (
         <Suspense fallback={null}>
-          <CookMode productName={product.name} steps={cookSteps} onClose={() => setCooking(false)} />
+          <CookMode productName={product.name} steps={cookSteps} backdrop={getCookBackdrop(product)} onClose={() => setCooking(false)} />
         </Suspense>
       )}
     </section>
