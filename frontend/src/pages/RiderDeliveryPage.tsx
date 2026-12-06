@@ -63,6 +63,7 @@ import type { Order } from '../types';
 import { SERVICE_CITIES } from '../utils/serviceArea';
 import { PortalRoleLogo } from '../components/PortalRoleLogo';
 import { PortalSkeleton } from '../components/PortalSkeleton';
+import { PortalTips } from '../components/PortalTips';
 
 interface RiderDeliveryPageProps {
   onBackToStore?: () => void;
@@ -1866,6 +1867,15 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
         {/* ========================= HOME ========================= */}
         {!(loading && !loadedOnce.current) && currentScreen === 'home' && (
           <>
+            <PortalTips
+              storageKey="brisketbox_tips_rider"
+              title="How your delivery app works"
+              steps={[
+                'Switch on "You\'re online" to get order offers.',
+                'Accept an order, collect it from the shop and keep the cold box closed.',
+                'At the door, ask the customer for their PIN to finish the delivery.'
+              ]}
+            />
             <section className={`${card} p-4 space-y-3`}>
               <div className="flex items-center justify-between">
                 <h2 className="font-black text-slate-900">Today's overview</h2>

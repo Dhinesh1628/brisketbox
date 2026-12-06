@@ -68,6 +68,7 @@ import { SERVICE_CITIES } from '../utils/serviceArea';
 import { isUpcomingPreorder, UpcomingPreordersPanel, PackPhotoButton, SealLabelButton } from '../components/ShopPackTools';
 import { PortalRoleLogo } from '../components/PortalRoleLogo';
 import { PortalSkeleton } from '../components/PortalSkeleton';
+import { PortalTips } from '../components/PortalTips';
 
 interface ButcherStationPageProps {
   onBackToStore?: () => void;
@@ -1428,6 +1429,16 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
         {!loading && partnerTab === 'dashboard' && (
           <div className="space-y-4 tab-enter">
             
+            <PortalTips
+              storageKey="brisketbox_tips_butcher"
+              title="How your shop app works"
+              steps={[
+                'New orders chime here. Tap Accept & Start Prep within 3 minutes.',
+                'Cut, weigh and pack the order, then mark it packed.',
+                'The rider gets a pickup PIN from you. Keep stock numbers updated in Inventory.'
+              ]}
+            />
+
             {/* Hero Revenue Bento Card (Figma Node: 1165:778) */}
             <div className="relative overflow-hidden bg-[#d11243] text-white rounded-2xl p-5 shadow-md">
               {/* Decorative cleaver watermark pattern */}

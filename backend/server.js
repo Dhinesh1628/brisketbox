@@ -302,6 +302,28 @@ const contactLimiter = rateLimit({
   message: { error: 'Too many contact messages submitted. Please try again later.' }
 });
 
+// Browser crashes are reported here so they show up in the server logs (Vercel > Logs, search "client-error").
+const clientErrorLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  max: isTest ? 50000 : 30,
+  skip: () => isTest,
+  standardHeaders: true,
+  legacyHeaders: false,
+  validate: { xForwardedForHeader: false, default: false }
+});
+app.post('/api/client-errors', clientErrorLimiter, express.json({ limit: '8kb' }), (req, res) => {
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const clip = (value, max) => String(value ?? '').replace(/[\r\n]+/g, ' ').slice(0, max);
+  console.error('[client-error]', JSON.stringify({
+    message: clip(body.message, 300),
+    source: clip(body.source, 200),
+    page: clip(body.page, 200),
+    stack: clip(body.stack, 800),
+    userAgent: clip(req.get('user-agent'), 160)
+  }));
+  res.status(204).end();
+});
+
 // Registration forms carry KYC photos (base64), so they get a larger allowance than the default
 // (still under Vercel's 4.5 MB request cap). The general parser below skips already-parsed bodies.
 app.use(['/api/rider/register', '/api/partner/register'], express.json({ limit: '4mb' }));
