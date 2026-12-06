@@ -12,6 +12,8 @@ import { getProductWeightOptions, netLabel } from '../utils/weightUtils';
 import { PRODUCT_VISUALS_MAP } from '../data/productVisuals';
 import { useDeliveryInfo } from '../hooks/useDeliveryInfo';
 
+import CookingGuideCard from '../components/CookingGuideCard';
+
 const RecipePlanner = lazy(() => import('../components/RecipePlanner'));
 
 interface ProductDetailPageProps {
@@ -265,6 +267,8 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
               </div>
             ))}
           </dl>
+
+          <CookingGuideCard product={product} />
 
           <Suspense fallback={null}>
             <RecipePlanner product={product} />
