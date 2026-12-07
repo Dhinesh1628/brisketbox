@@ -30,8 +30,13 @@ export function buildSitemapXml({ siteUrl, products = [] }) {
   for (const p of products) {
     if (!p || !p.id || seen.has(p.id)) continue;
     seen.add(p.id);
-    urls.push(`  <url>\n    <loc>${esc(`${base}/product/${encodeURIComponent(p.id)}`)}</loc>\n    <changefreq>daily</changefreq>\n    <priority>0.8</priority>\n  </url>`);
+    const img = p.image || p.imageUrl;
+    const imgUrl = img ? (/^https?:\/\//.test(img) ? img : `${base}${img.startsWith('/') ? img : `/${img}`}`) : '';
+    const imageXml = imgUrl
+      ? `\n    <image:image>\n      <image:loc>${esc(imgUrl)}</image:loc>\n      <image:title>${esc(p.name || p.id)}</image:title>\n    </image:image>`
+      : '';
+    urls.push(`  <url>\n    <loc>${esc(`${base}/product/${encodeURIComponent(p.id)}`)}</loc>\n    <changefreq>daily</changefreq>\n    <priority>0.8</priority>${imageXml}\n  </url>`);
   }
 
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${urls.join('\n')}\n</urlset>\n`;
 }

@@ -9,6 +9,7 @@ process.env.RAZORPAY_KEY_ID = process.env.RAZORPAY_KEY_ID || 'rzp_test_placehold
 process.env.RAZORPAY_KEY_SECRET = process.env.RAZORPAY_KEY_SECRET || 'test_secret_placeholder';
 
 import { db } from '../db.js';
+import { createToken } from '../services/auth.js';
 import { buildSitemapXml } from '../services/sitemap.js';
 import { renderPreviewHtml, __setIndexLoaderForTests } from '../services/linkPreview.js';
 
@@ -33,6 +34,17 @@ describe('sitemap.xml', () => {
     assert.strictEqual((xml.match(/\/product\/sc_fish_hilsa</g) || []).length, 1);
     assert.ok(xml.includes('/product/a%26b<'), 'ids are URL-encoded');
     assert.ok(!xml.includes('//tracking'), 'no login-only pages');
+  });
+
+  it('gives each product its picture and name for image search', () => {
+    const xml = buildSitemapXml({
+      siteUrl: 'https://shop.test',
+      products: [{ id: 'prod_1', name: 'Surmai <Steaks>', image: '/images/products/prod_1.webp' }, { id: 'p2', name: 'No picture' }]
+    });
+    assert.match(xml, /xmlns:image=/);
+    assert.ok(xml.includes('<image:loc>https://shop.test/images/products/prod_1.webp</image:loc>'));
+    assert.ok(xml.includes('<image:title>Surmai &lt;Steaks&gt;</image:title>'), 'names are escaped');
+    assert.strictEqual((xml.match(/<image:image>/g) || []).length, 1, 'only products that have a picture');
   });
 });
 
@@ -110,10 +122,78 @@ describe('server routes for bots, sitemap and health', () => {
     for (const p of products) assert.ok(r.body.includes(`/product/${encodeURIComponent(p.id)}<`), p.id);
   });
 
+  it('an unknown page address gets a real 404 status, with the app page so the shop can show its own message', async () => {
+    __setIndexLoaderForTests(async () => INDEX);
+    const r = await get('/definitely-not-a-page');
+    assert.strictEqual(r.status, 404);
+    assert.match(r.body, /<div id="root">/);
+  });
+
+  it('a 404 still answers (plain text) when the page cannot be loaded', async () => {
+    __setIndexLoaderForTests(async () => { throw new Error('down'); });
+    const r = await get('/also/not/a/page');
+    assert.strictEqual(r.status, 404);
+    assert.match(r.body, /not found/i);
+  });
+
+  it('an unknown /api address is still handled by the API, not the page 404', async () => {
+    __setIndexLoaderForTests(async () => INDEX);
+    const r = await get('/api/definitely-not-an-endpoint');
+    assert.ok(!r.body.includes('<div id="root">'));
+  });
+
   it('/api/health no longer reports uptime', async () => {
     const r = await get('/api/health');
     const j = JSON.parse(r.body);
     assert.strictEqual(j.status, 'ok');
     assert.ok(!('uptime' in j));
+  });
+});
+
+describe("seller FSSAI number on a customer's orders", () => {
+  let server;
+  let baseUrl;
+  const run = Date.now().toString(36);
+  const customer = { id: `cust_fssai_${run}`, name: 'Fssai Customer', email: `fssai.${run}@example.com`, role: 'customer' };
+  const otherCustomer = { id: `cust_fssai2_${run}`, name: 'Other', email: `fssai2.${run}@example.com`, role: 'customer' };
+  const withNumber = { id: `partner_fssai_${run}`, name: 'Shop A', shopId: `shop_fssai_${run}`, shopName: 'Shop A', email: `pa.${run}@example.com`, role: 'partner', approvalStatus: 'approved', fssaiNumber: '10020999000123' };
+  const noNumber = { id: `partner_nofssai_${run}`, name: 'Shop B', shopId: `shop_nofssai_${run}`, shopName: 'Shop B', email: `pb.${run}@example.com`, role: 'partner', approvalStatus: 'approved', fssaiNumber: '' };
+  const mkOrder = (id, partner, userId) => ({ id, orderNumber: id, userId, partnerId: partner.shopId, partnerName: partner.shopName, items: [], orderStatus: 'CONFIRMED', lifecycleStatus: 'CONFIRMED', total: 100, createdAt: new Date().toISOString() });
+
+  before(async () => {
+    for (const u of [customer, otherCustomer, withNumber, noNumber]) db.insert('users', u);
+    db.insert('orders', mkOrder(`ord_fa_${run}`, withNumber, customer.id));
+    db.insert('orders', mkOrder(`ord_fb_${run}`, noNumber, customer.id));
+    const app = (await import('../server.js')).default;
+    await new Promise(resolve => { server = app.listen(0, () => { baseUrl = `http://127.0.0.1:${server.address().port}`; resolve(); }); });
+  });
+  after(() => new Promise(resolve => server.close(resolve)));
+
+  const getJson = (path, user) => new Promise((resolve, reject) => {
+    http.get(baseUrl + path, { headers: { Authorization: `Bearer ${createToken(user)}` } }, res => {
+      let body = '';
+      res.on('data', d => (body += d));
+      res.on('end', () => resolve({ status: res.statusCode, data: JSON.parse(body) }));
+    }).on('error', reject);
+  });
+
+  it("adds the shop's FSSAI number to the customer's order list, and nothing when the shop has none", async () => {
+    const r = await getJson('/api/orders', customer);
+    assert.strictEqual(r.status, 200);
+    assert.strictEqual(r.data.find(o => o.id === `ord_fa_${run}`).partnerFssai, '10020999000123');
+    assert.ok(!('partnerFssai' in r.data.find(o => o.id === `ord_fb_${run}`)), 'no number is invented');
+  });
+
+  it('adds it to a single order too', async () => {
+    const r = await getJson(`/api/orders/ord_fa_${run}`, customer);
+    assert.strictEqual(r.data.partnerFssai, '10020999000123');
+  });
+
+  it('does not leak other partner details, and another customer cannot read the order', async () => {
+    const r = await getJson('/api/orders', customer);
+    const o = r.data.find(x => x.id === `ord_fa_${run}`);
+    assert.ok(!JSON.stringify(o).includes('fssaiDoc'));
+    const other = await getJson(`/api/orders/ord_fa_${run}`, otherCustomer);
+    assert.strictEqual(other.status, 403);
   });
 });

@@ -1209,6 +1209,26 @@ function sanitizeOrderForUser(order, user) {
   };
 }
 
+// FSSAI asks for the seller's licence number on the invoice. A customer's orders carry the number of
+// the shop that supplied them (blank numbers are skipped, never filled in). Only the number is added:
+// nothing else about the partner leaves the server.
+async function addSellerFssai(orders, user) {
+  if (!user || user.role !== 'customer') return orders;
+  if (!orders.some(o => o && o.partnerId)) return orders;
+  const partners = await findUsers({ role: 'partner' });
+  const fssaiByShop = new Map();
+  for (const p of partners) {
+    const n = String(p.fssaiNumber || '').trim();
+    if (!n) continue;
+    if (p.id) fssaiByShop.set(p.id, n);
+    if (p.shopId) fssaiByShop.set(p.shopId, n);
+  }
+  return orders.map(o => {
+    const n = o && o.partnerId ? fssaiByShop.get(o.partnerId) : null;
+    return n ? { ...o, partnerFssai: n } : o;
+  });
+}
+
 app.get('/api/orders', authenticate, async (req, res) => {
   let filter = {};
   if (req.user.role === 'admin') {
@@ -1228,7 +1248,7 @@ app.get('/api/orders', authenticate, async (req, res) => {
   }
 
   const orders = await findOrders(filter);
-  const sanitized = orders.map(o => sanitizeOrderForUser(o, req.user));
+  const sanitized = await addSellerFssai(orders.map(o => sanitizeOrderForUser(o, req.user)), req.user);
   res.json(sanitized);
 });
 
@@ -1248,7 +1268,7 @@ app.get('/api/orders/:id', authenticate, async (req, res) => {
   }
 
   const cooler = order.coolerId ? await findCoolerById(order.coolerId) : null;
-  const sanitized = sanitizeOrderForUser(order, req.user);
+  const [sanitized] = await addSellerFssai([sanitizeOrderForUser(order, req.user)], req.user);
 
   res.json({
     ...sanitized,
@@ -4528,6 +4548,19 @@ app.patch('/api/orders/:id/courier', authenticate, requireAdmin, async (req, res
   
   const updated = await updateOrder(req.params.id, updates);
   res.json(updated);
+});
+
+// vercel.json sends only addresses the shop does not use to this handler. The body is the normal page,
+// so people still see the shop's own "page not found" screen, but search engines now get a real 404
+// instead of a "200 OK" for every mistyped or stale address.
+app.get(/^\/(?!api(\/|$)).*/, async (req, res) => {
+  res.status(404).set('Cache-Control', 'public, s-maxage=60');
+  try {
+    const origin = `${req.protocol}://${req.get('host')}`;
+    res.set('Content-Type', 'text/html; charset=utf-8').send(await loadIndexHtml(origin));
+  } catch {
+    res.type('text/plain').send('Page not found.');
+  }
 });
 
 // Central Production Error Handler (Zero stack trace or internal path leaks)

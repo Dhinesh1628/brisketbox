@@ -41,8 +41,20 @@
       "destination": "/api/index.js"
     },
     {
-      "source": "/(.*)",
+      "source": "/",
       "destination": "/index.html"
+    },
+    {
+      "source": "/(rider|partner|butcher|admin|dashboard|catalog|privacy|terms|refund-policy|delivery|about|contact|faq|group|tracking)",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/(tracking|group|passport|category|product)/(.*)",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/api/index.js"
     }
   ],
   "headers": [

@@ -299,6 +299,8 @@ export interface Order {
   riderEta?: string;
   partnerId?: string;
   partnerName?: string;
+  /** The supplying shop's FSSAI number, added by the server for the customer's invoice. */
+  partnerFssai?: string;
   customerRating?: { riderRating: number | null; shopRating: number | null; comment?: string; at?: string } | null;
   weightAdjustment?: {
     amount: number;
