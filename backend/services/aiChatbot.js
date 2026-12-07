@@ -447,6 +447,40 @@ export async function processCustomerMessage(userMessage, userPhone = '', cartSu
     };
   }
 
+  // 6B. "WHICH IS BEST / WHAT DO YOU RECOMMEND"
+  // Honest answer: no single best item and no sales claims. Suggest by what the customer is cooking.
+  // =========================================================================
+  const namesACategory = /fish|seafood|prawn|crab|squid|mutton|goat|lamb|chicken|egg|murga|machli/.test(lower);
+  if (!namesACategory && /\b(best|top|popular|favou?rite|recommend|suggest|must try|good one|which one|what should i)\b/.test(lower)) {
+    return {
+      reply: `🍽️ *There is no single best one, it depends on what you are cooking.* A few easy picks:\n\n• *Family curry:* ${nameOf(mutton, 'Mutton Curry Cut')} (${priced(mutton)})\n• *Quick pan meal:* ${nameOf(fishTikka, 'Fish Tikka')} (${priced(fishTikka)})\n• *Lean and high protein:* ${nameOf(chickenBreast, 'Chicken Breast')} (${priced(chickenBreast)})\n• *Party starter:* ${nameOf(prawns, 'Jumbo Prawns')} (${priced(prawns)})\n• *A mix of fish, prawns and mutton:* ${nameOf(feastBox, 'Feast Box')} (${priced(feastBox)})\n\nTell me how many people you are cooking for, or what you like, and I will narrow it down.`,
+      products: [mutton, fishTikka, chickenBreast, prawns, feastBox].filter(Boolean),
+      suggestedReplies: ["Dinner for 4 people?", "Today's fish", "Mutton cuts", "Show today's deals"]
+    };
+  }
+
+  // =========================================================================
+  // 6C. A SPECIFIC PRODUCT NAMED IN FULL ("goat liver", "hilsa", "duck eggs")
+  // Runs before the broad category lists so a specific cut never gets a generic answer.
+  // =========================================================================
+  const foundReply = (found) => {
+    const lines = found.map(p => `• *${p.name}* (${priced(p)})${p.description ? `\n   ${p.description}` : ''}`).join('\n\n');
+    return {
+      reply: `🛒 *Here is what I found:*\n\n${lines}\n\nOpen a product page for a step-by-step cooking guide, or tap + Add below.`,
+      products: found,
+      suggestedReplies: [...found.slice(0, 2).map(p => withPrice(`Add ${p.name}`, p)), 'Dinner for 4 people?', "Show today's deals"]
+    };
+  };
+  const nameWordsOf = (p) => (p.name || '').toLowerCase().split(/[^a-z]+/).filter(w => w.length >= 3);
+  const namedInFull = products
+    .map(p => ({ p, n: nameWordsOf(p).length }))
+    .filter(x => x.n > 0 && nameWordsOf(x.p).every(w => lower.includes(w.replace(/s$/, ''))))
+    .sort((a, b) => b.n - a.n)
+    .slice(0, 3)
+    .map(x => x.p);
+  if (namedInFull.length) return foundReply(namedInFull);
+
+  // =========================================================================
   // 7. SURMAI & SEAFOOD SPECIFIC
   // =========================================================================
   if (lower.includes('surmai') || lower.includes('seer') || lower.includes('fish') || lower.includes('pomfret') || lower.includes('prawn') || lower.includes('tikka') || lower.includes('machli')) {
@@ -533,6 +567,26 @@ export async function processCustomerMessage(userMessage, userPhone = '', cartSu
         "Show today's deals"
       ]
     };
+  }
+
+  // =========================================================================
+  // 10B. ANY PRODUCT BY NAME (covers the whole live catalog, not only the first eight)
+  // =========================================================================
+  const STOP = new Set(['the','and','for','you','your','what','which','with','have','show','give','tell','about','this','that','any','can','get','want','need','how','much','price','cost','are','does','please','hai','kya','mein']);
+  const words = lower.split(/[^a-z]+/).filter(w => w.length >= 3 && !STOP.has(w));
+  if (words.length) {
+    const found = products
+      .map(p => {
+        const hay = `${p.name || ''} ${p.category || ''}`.toLowerCase();
+        return { p, score: words.filter(w => hay.includes(w)).length };
+      })
+      .filter(x => x.score > 0)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 3)
+      .map(x => x.p);
+    if (found.length) {
+      return foundReply(found);
+    }
   }
 
   // =========================================================================
