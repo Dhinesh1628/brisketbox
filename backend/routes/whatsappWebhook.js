@@ -117,7 +117,7 @@ router.post('/chatbot/chat', authenticateOptional, async (req, res) => {
     // "Where is my order" may only ever look up the signed-in customer's own orders. A phone number
     // taken from the request body let anyone read another person's latest order status.
     const ownPhone = req.user?.role === 'customer' ? (req.user.phone || '') : '';
-    const botResponse = await processCustomerMessage(message, ownPhone, cartSummary);
+    const botResponse = await processCustomerMessage(message, ownPhone, cartSummary, { ip: req.ip });
     res.json({
       success: true,
       timestamp: new Date().toISOString(),

@@ -6,6 +6,7 @@ import { db } from '../db.js';
 import { COUPON_REGISTRY } from './couponService.js';
 import { calculateItemUnitPrice } from './pricingService.js';
 import { findRecipe, planRecipe } from './recipes.js';
+import { askAssistant, aiEnabled, looksLikeQuestion } from './aiAssistant.js';
 
 /**
  * Master Butcher & Culinary Concierge Engine
@@ -13,7 +14,7 @@ import { findRecipe, planRecipe } from './recipes.js';
  * portion planning, cold-chain telemetry, and automated cart execution.
  */
 
-export async function processCustomerMessage(userMessage, userPhone = '', cartSummary = null) {
+async function ruleBasedReply(userMessage, userPhone = '', cartSummary = null) {
   const text = (userMessage || '').trim();
   const lower = text.toLowerCase();
 
@@ -600,5 +601,27 @@ export async function processCustomerMessage(userMessage, userPhone = '', cartSu
       "Dinner for 4 people?",
       "Show today's deals"
     ]
+  };
+}
+
+/**
+ * Entry point for the chat widget. Actions (cart, coupons, tracking, recipes to cart, portion plans)
+ * always use the rule-based answer. Free-form questions that only got an informational answer are
+ * offered to the AI first; if it is off, limited or fails, the rule-based answer is used.
+ */
+export async function processCustomerMessage(userMessage, userPhone = '', cartSummary = null, meta = {}) {
+  const ruleReply = await ruleBasedReply(userMessage, userPhone, cartSummary);
+
+  const isAction = Boolean(ruleReply.action || ruleReply.actionCard || ruleReply.recipe);
+  if (isAction || !aiEnabled() || !looksLikeQuestion(userMessage)) return ruleReply;
+
+  const isMongo = mongoose.connection && mongoose.connection.readyState === 1;
+  const products = isMongo ? await Product.find().lean() : (db.get('products') || []);
+  const aiText = await askAssistant({ text: userMessage, products, ip: meta.ip });
+  if (!aiText) return ruleReply;
+
+  return {
+    reply: aiText,
+    suggestedReplies: ["View my cart", "Dinner for 4 people?", "Show today's deals", "Today's fish"]
   };
 }
