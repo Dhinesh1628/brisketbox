@@ -82,7 +82,13 @@ test.describe('Policy pages are real addresses', () => {
   test('a licence number nobody has confirmed is still never shown', async ({ page }) => {
     await page.goto('/about', { waitUntil: 'networkidle' });
     await expect(page.locator('body')).not.toContainText('FSSAI licence number');
-    await expect(page.locator('body')).not.toContainText('Grievance officer');
+  });
+
+  test('the grievance officer is named on the About and Contact pages', async ({ page }) => {
+    for (const path of ['/about', '/contact']) {
+      await page.goto(path, { waitUntil: 'networkidle' });
+      await expect(page.getByTestId('business-details')).toContainText('Grievance officer: Rajesh Kumar, Director');
+    }
   });
 
   test('the support phone is shown spaced for reading and linked in a form phones understand', async ({ page }) => {

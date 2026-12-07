@@ -11,7 +11,9 @@ const CONFIRMED = {
   phone: '+917011112666',
   legalName: 'NEWEDGE STORE PRIVATE LIMITED',
   address: 'Ground Floor, 172/7, Picnic Garden Road, Kolkata, West Bengal 700039',
-  gstin: '19AAJCN0973B1ZH'
+  gstin: '19AAJCN0973B1ZH',
+  // A director named on the GST certificate; the business says this person handles complaints.
+  grievanceOfficer: 'Rajesh Kumar, Director'
 };
 const fromEnv = (value: unknown, confirmed: string) => String(value || confirmed).trim();
 
@@ -36,7 +38,8 @@ export const BUSINESS_DETAILS: Array<[string, string]> = ([
   ['FSSAI licence number', FSSAI_LICENSE],
   ['GSTIN', GSTIN],
   ['Business address', BUSINESS_ADDRESS],
-  ['Grievance officer', String(import.meta.env.VITE_GRIEVANCE_OFFICER || '').trim()]
+  // Complaints go to the support email, so it is printed with the officer's name when it is set.
+  ['Grievance officer', fromEnv(import.meta.env.VITE_GRIEVANCE_OFFICER, `${CONFIRMED.grievanceOfficer}${SUPPORT_EMAIL ? `, ${SUPPORT_EMAIL}` : ''}`)]
 ] as Array<[string, string]>).filter(([, value]) => value !== '');
 
 /** Rider pay: flat amount per delivered order (must match RIDER_PAY_PER_DELIVERY on the server). */
