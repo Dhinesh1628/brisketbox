@@ -129,6 +129,17 @@ describe('server routes for bots, sitemap and health', () => {
     assert.match(r.body, /<div id="root">/);
   });
 
+  it('a trailing slash goes to the clean address, keeps the query, and cannot redirect to another site', async () => {
+    const a = await get('/catalog/?q=fish');
+    assert.strictEqual(a.status, 308);
+    assert.strictEqual(a.headers.location, '/catalog?q=fish');
+    const b = await get('//example.com/');
+    assert.strictEqual(b.status, 308);
+    assert.strictEqual(b.headers.location, '/example.com', 'never a protocol-relative address');
+    const c = await get('///');
+    assert.ok(!String(c.headers.location || '').startsWith('//'));
+  });
+
   it('a 404 still answers (plain text) when the page cannot be loaded', async () => {
     __setIndexLoaderForTests(async () => { throw new Error('down'); });
     const r = await get('/also/not/a/page');

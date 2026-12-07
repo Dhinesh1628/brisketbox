@@ -4554,6 +4554,12 @@ app.patch('/api/orders/:id/courier', authenticate, requireAdmin, async (req, res
 // so people still see the shop's own "page not found" screen, but search engines now get a real 404
 // instead of a "200 OK" for every mistyped or stale address.
 app.get(/^\/(?!api(\/|$)).*/, async (req, res) => {
+  // A real page with a trailing slash (/catalog/) goes to its clean address. Leading slashes are
+  // collapsed so an address like //example.com/ can never become a redirect to another site.
+  if (req.path.length > 1 && req.path.endsWith('/')) {
+    const clean = '/' + req.path.replace(/^\/+/, '').replace(/\/+$/, '');
+    return res.redirect(308, clean + req.url.slice(req.path.length));
+  }
   res.status(404).set('Cache-Control', 'public, s-maxage=60');
   try {
     const origin = `${req.protocol}://${req.get('host')}`;
