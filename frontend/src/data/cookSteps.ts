@@ -1,5 +1,7 @@
 import type { Product } from '../types';
 import { PRODUCT_VISUALS_MAP } from '../data/productVisuals';
+import { getCookTemplate } from './cookTemplates';
+import { normalizeCategory } from './cookingGuides';
 
 export interface CookStep {
   title: string;
@@ -94,7 +96,7 @@ const BY_CATEGORY: Record<string, CookStep[]> = {
 
 /** Cook Mode steps for a product, or null when there is nothing safe to say (for example a mixed box). */
 export function getCookSteps(product: Pick<Product, 'id' | 'category'>): CookStep[] | null {
-  return STEPS[product.id] ?? BY_CATEGORY[(product.category || '').toLowerCase()] ?? null;
+  return STEPS[product.id] ?? getCookTemplate(product.id)?.steps ?? BY_CATEGORY[normalizeCategory(product.category)] ?? null;
 }
 
 /** Recipe words shown huge and faint behind Cook Mode. Ingredients and spices only. */
@@ -114,9 +116,9 @@ const WORDS_BY_CATEGORY: Record<string, string[]> = {
 };
 
 /** Background for Cook Mode: the product's own finished-dish photo (shown blurred and dim) and its recipe words. */
-export function getCookBackdrop(product: Pick<Product, 'id' | 'category'> & { image?: string }): { image?: string; words: string[] } {
+export function getCookBackdrop(product: Pick<Product, 'id' | 'category'> & { image?: string; imageUrl?: string }): { image?: string; words: string[] } {
   const visual = PRODUCT_VISUALS_MAP[product.id];
-  const image = visual?.cookedImage ?? visual?.rawImage ?? product.image;
-  const words = WORDS[product.id] ?? WORDS_BY_CATEGORY[(product.category || '').toLowerCase()] ?? [];
+  const image = visual?.cookedImage ?? visual?.rawImage ?? product.image ?? product.imageUrl;
+  const words = WORDS[product.id] ?? getCookTemplate(product.id)?.words ?? WORDS_BY_CATEGORY[normalizeCategory(product.category)] ?? [];
   return { image, words };
 }

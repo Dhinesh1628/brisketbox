@@ -1,4 +1,5 @@
 import type { Product } from '../types';
+import { getCookTemplate } from './cookTemplates';
 
 export interface CookingGuide {
   /** Short ways to cook this cut, e.g. "Curry", "Pan fry". */
@@ -100,5 +101,15 @@ const BY_CATEGORY: Record<string, CookingGuide> = {
  * (for example a mixed box), so the page shows no card rather than a wrong one.
  */
 export function getCookingGuide(product: Pick<Product, 'id' | 'category'>): CookingGuide | null {
-  return GUIDES[product.id] ?? BY_CATEGORY[(product.category || '').toLowerCase()] ?? null;
+  return GUIDES[product.id] ?? getCookTemplate(product.id)?.guide ?? BY_CATEGORY[normalizeCategory(product.category)] ?? null;
+}
+
+/** Maps the catalog's category names ("Fish & Seafood", "Fresh Chicken", "Tender Mutton"...) to our four families. */
+export function normalizeCategory(category?: string): string {
+  const c = (category || '').toLowerCase();
+  if (c.includes('egg')) return 'eggs';
+  if (c.includes('seafood') || c.includes('fish')) return 'seafood';
+  if (c.includes('chicken')) return 'chicken';
+  if (c.includes('mutton') || c.includes('goat')) return 'mutton';
+  return c;
 }
