@@ -74,10 +74,10 @@ const ROWS = [
   ['sc_fish_crab', 'Mud Crab', 'Fish & Seafood', 1349, 1349, '500g', '500g', '550g', '2-4 Crabs', 'Serves 2-3', 'Whole Cleaned', 'Cleaned and cut mud crab for crab masala and crab curry.'],
   ['sc_fish_squid_rings', 'Squid Rings', 'Fish & Seafood', 980, 1065, '350g', '350g', '370g', '60-80 Rings', 'Serves 5-6', 'Assorted Cuts', 'Cleaned squid cut into rings for fry and butter-garlic.'],
   // Eggs (6)
-  ['sc_eggs_classic_6', 'Eggs (6)', 'Eggs', 93, 111, '6 pcs', '6 eggs', '6 eggs', '6 Eggs', 'Serves 2-3', 'Whole', 'Farm-fresh white eggs.'],
-  ['sc_eggs_classic_12', 'Eggs (12)', 'Eggs', 180, 222, '12 pcs', '12 eggs', '12 eggs', '12 Eggs', 'Serves 4-6', 'Whole', 'Farm-fresh white eggs, family pack.'],
-  ['sc_eggs_classic_30', 'Eggs (30)', 'Eggs', 438, 555, '30 pcs', '30 eggs', '30 eggs', '30 Eggs', 'Serves 10+', 'Whole', 'A full tray of farm-fresh white eggs.'],
-  ['sc_eggs_brown_6', 'Brown Eggs (6)', 'Eggs', 125, 147, '6 pcs', '6 eggs', '6 eggs', '6 Eggs', 'Serves 2-3', 'Whole', 'Brown-shell eggs.'],
+  ['sc_eggs_classic_6', 'Eggs (6)', 'Eggs', 93, 111, '6 pcs', '6 eggs', '6 eggs', '6 Eggs', 'Serves 2-3', 'Whole', 'White eggs in a pack of 6, for omelettes, bhurji, boiled eggs and egg curry.'],
+  ['sc_eggs_classic_12', 'Eggs (12)', 'Eggs', 180, 222, '12 pcs', '12 eggs', '12 eggs', '12 Eggs', 'Serves 4-6', 'Whole', 'White eggs in a pack of 12, a family pack for breakfasts, baking and curries.'],
+  ['sc_eggs_classic_30', 'Eggs (30)', 'Eggs', 438, 555, '30 pcs', '30 eggs', '30 eggs', '30 Eggs', 'Serves 10+', 'Whole', 'A full tray of 30 white eggs for big families, baking and bulk cooking.'],
+  ['sc_eggs_brown_6', 'Brown Eggs (6)', 'Eggs', 125, 147, '6 pcs', '6 eggs', '6 eggs', '6 Eggs', 'Serves 2-3', 'Whole', 'Brown-shell eggs in a pack of 6, for breakfast, egg curry and baking.'],
   ['sc_eggs_country_6', 'Country Eggs (6)', 'Eggs', 137, 159, '6 pcs', '6 eggs', '6 eggs', '6 Eggs', 'Serves 2-3', 'Whole', 'Smaller country-hen eggs with a rich yolk.'],
   ['sc_eggs_duck_6', 'Duck Eggs (6)', 'Eggs', 129, 149, '6 pcs', '6 eggs', '6 eggs', '6 Eggs', 'Serves 2-3', 'Whole', 'Duck eggs (hansher dim) for dim-er dalna and curries.']
 ];

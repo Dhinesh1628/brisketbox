@@ -2,6 +2,8 @@
   "name": "BrisketBox",
   "short_name": "BrisketBox",
   "description": "Fresh chicken, mutton and seafood delivered chilled in reusable cold boxes.",
+  "id": "/",
+  "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "background_color": "#ffffff",

@@ -201,8 +201,6 @@ describe('Live Security Hotfix & Access Control Suite', () => {
     // Explicit public routes list (health, public products, auth login/registration, webhooks)
     const publicWhitelist = new Set([
       'GET /api/health',
-      'GET /api/db/status',
-      'GET /api/stats',
       'GET /api',
       'GET /api/products',
       'GET /api/products/:id',

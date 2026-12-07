@@ -20,3 +20,18 @@ test('short names and full net weights apply once and keep admin edits', () => {
   assert.deepEqual(rows.map(r => [r.name, r.netWeight]), [['Surmai Steaks', '500g'], ['Edited by admin', '480g'], ['White Pomfret', '400g']]);
   assert.deepEqual(apply(structuredClone(rows)), rows);
 });
+
+test('egg descriptions are rewritten once, without the unconfirmed "farm-fresh" claim, and admin edits are kept', () => {
+  const rows = apply([
+    { id: 'sc_eggs_classic_6', description: 'Farm-fresh white eggs.' },
+    { id: 'sc_eggs_classic_12', description: 'Farm-fresh white eggs, family pack.' },
+    { id: 'sc_eggs_classic_30', description: 'A full tray of farm-fresh white eggs.' },
+    { id: 'sc_eggs_brown_6', description: 'Edited by admin' }
+  ]);
+  assert.equal(rows[3].description, 'Edited by admin');
+  for (const r of rows.slice(0, 3)) {
+    assert.ok(r.description.length > 40, r.id);
+    assert.ok(!/farm/i.test(r.description), r.id);
+  }
+  assert.deepEqual(apply(structuredClone(rows)), rows);
+});

@@ -383,19 +383,33 @@ app.use('/api/analytics', authenticate, requireAdmin, analyticsRouter);
 app.use('/api/coupons', couponsRouter);
 app.use('/api/delivery', deliveryRouter);
 
-// Cold-chain telemetry route for IoT gateway
+// Cold-chain telemetry route for IoT gateway. It only echoes a reading back, but it must still know who
+// is calling: the gateway key comes from the environment (no key set = route closed), and a reading
+// must be a real number. A missing temperature is never replaced by a "normal" one.
+function sameSecret(given, expected) {
+  const a = Buffer.from(String(given ?? ''));
+  const b = Buffer.from(String(expected));
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
 app.post('/api/iot/coldchain-ping', (req, res) => {
-  const { coolerId, boxId, temp, temperature, battery, lat, lng, secretKey } = req.body;
-  const expectedKey = process.env.IOT_SECRET_KEY || 'bb_iot_sensor_secret_2026';
-  if (secretKey && secretKey !== expectedKey) {
+  const { coolerId, boxId, temp, temperature, secretKey } = req.body || {};
+  const expectedKey = process.env.IOT_SECRET_KEY;
+  if (!expectedKey) {
+    return res.status(503).json({ error: 'Sensor gateway is not configured' });
+  }
+  if (!sameSecret(secretKey, expectedKey)) {
     return res.status(403).json({ error: 'Unauthorized sensor gateway' });
   }
 
-  const id = coolerId || boxId || 'BOX-BLR-001';
-  const recordedTemp = Number(temp || temperature || 1.8);
-  const now = new Date();
-  const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  const id = coolerId || boxId;
+  const rawTemp = temp ?? temperature;
+  const recordedTemp = typeof rawTemp === 'number' || (typeof rawTemp === 'string' && rawTemp.trim() !== '') ? Number(rawTemp) : NaN;
+  if (!id || !Number.isFinite(recordedTemp)) {
+    return res.status(400).json({ error: 'coolerId (or boxId) and a real temperature reading are required' });
+  }
 
+  const now = new Date();
   const isCompliant = recordedTemp >= 0.0 && recordedTemp <= 4.0;
   res.json({
     success: true,
@@ -453,7 +467,8 @@ app.get(['/privacy', '/terms', '/refund-policy', '/delivery', '/about', '/contac
   }
 });
 
-app.get('/api/db/status', async (req, res) => {
+// Staff only: it names the database host and shows how many users and orders exist.
+app.get('/api/db/status', authenticate, requireAdmin, async (req, res) => {
   if (mongoose.connection.readyState !== 1) {
     try {
       await connectMongoDB();
@@ -478,7 +493,7 @@ app.get('/api/db/status', async (req, res) => {
   });
 });
 
-app.get('/api/stats', async (req, res) => {
+app.get('/api/stats', authenticate, requireAdmin, async (req, res) => {
   const [products, orders, coolers, users] = await Promise.all([
     findProducts(),
     findOrders(),
@@ -4567,6 +4582,11 @@ app.get(/^\/(?!api(\/|$)).*/, async (req, res) => {
   } catch {
     res.type('text/plain').send('Page not found.');
   }
+});
+
+// An unknown /api address is a plain JSON 404 (not the framework's default error page).
+app.use('/api', (req, res) => {
+  res.status(404).json({ error: 'Not found' });
 });
 
 // Central Production Error Handler (Zero stack trace or internal path leaks)

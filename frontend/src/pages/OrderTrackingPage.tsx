@@ -105,7 +105,7 @@ export const OrderTrackingPage: React.FC<OrderTrackingPageProps> = ({ onNavigate
           <div className="w-16 h-16 rounded-2xl bg-rose-50 dark:bg-rose-950/60 text-[#d11243] flex items-center justify-center mx-auto">
             <Lock className="w-8 h-8" />
           </div>
-          <h2 className="text-lg font-black text-gray-900 dark:text-white">Sign in to track your orders</h2>
+          <h1 className="text-lg font-black text-gray-900 dark:text-white">Sign in to track your orders</h1>
           <p className="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">Your orders and their delivery status are shown once you sign in.</p>
           <button type="button" onClick={onSignIn} className="px-5 min-h-[44px] rounded-xl bg-[#d11243] hover:bg-[#b80f3b] text-white font-bold text-xs cursor-pointer">
             Sign in
@@ -122,7 +122,7 @@ export const OrderTrackingPage: React.FC<OrderTrackingPageProps> = ({ onNavigate
           <div className="w-16 h-16 rounded-2xl bg-rose-50 dark:bg-rose-950/60 text-[#d11243] flex items-center justify-center mx-auto">
             <Package className="w-8 h-8" />
           </div>
-          <h2 className="text-lg font-black text-gray-900 dark:text-white">No Active Orders Found</h2>
+          <h1 className="text-lg font-black text-gray-900 dark:text-white">No Active Orders Found</h1>
           <p className="text-xs text-gray-500 dark:text-gray-400 leading-relaxed">
             You do not have any placed orders yet. Place an order to track transit and delivery status.
           </p>

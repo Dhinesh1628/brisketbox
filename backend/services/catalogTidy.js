@@ -51,9 +51,18 @@ export const FULL_NET_PACKS = [
   ['prod_6', '600g', '550g']
 ];
 
+/** Product descriptions rewritten (December 2026): [id, old description, new description]. */
+export const DESCRIPTIONS = [
+  [ 'sc_eggs_classic_6', 'Farm-fresh white eggs.', 'White eggs in a pack of 6, for omelettes, bhurji, boiled eggs and egg curry.' ],
+  [ 'sc_eggs_classic_12', 'Farm-fresh white eggs, family pack.', 'White eggs in a pack of 12, a family pack for breakfasts, baking and curries.' ],
+  [ 'sc_eggs_classic_30', 'A full tray of farm-fresh white eggs.', 'A full tray of 30 white eggs for big families, baking and bulk cooking.' ],
+  [ 'sc_eggs_brown_6', 'Brown-shell eggs.', 'Brown-shell eggs in a pack of 6, for breakfast, egg curry and baking.' ]
+];
+
 export function catalogTidyOperations() {
   return [
     ...SIMPLE_NAMES.map(([id, from, to]) => ({ updateOne: { filter: { id, name: from }, update: { $set: { name: to } } } })),
+    ...DESCRIPTIONS.map(([id, from, to]) => ({ updateOne: { filter: { id, description: from }, update: { $set: { description: to } } } })),
     ...FULL_NET_PACKS.map(([id, unit, netWeight]) => ({ updateOne: { filter: { id, unit, netWeight }, update: { $set: { netWeight: unit } } } }))
   ];
 }
