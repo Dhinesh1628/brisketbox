@@ -17,6 +17,42 @@ test.describe('Audit fixes', () => {
     expect(manifest.scope).toBe('/');
   });
 
+  test('the report-only content policy allows every outside service the site uses, and blocks plug-ins', async () => {
+    const file = fileURLToPath(new URL('../vercel.json', import.meta.url));
+    const config = JSON.parse(readFileSync(file, 'utf8'));
+    const all = config.headers.find((h: { source: string }) => h.source === '/(.*)').headers as Array<{ key: string; value: string }>;
+    const reportOnly = all.find(h => h.key === 'Content-Security-Policy-Report-Only')?.value ?? '';
+    for (const host of ['accounts.google.com', 'checkout.razorpay.com', 'api.razorpay.com', 'lumberjack.razorpay.com', 'nominatim.openstreetmap.org', 'api.bigdatacloud.net', 'fonts.gstatic.com']) {
+      expect(reportOnly, host).toContain(host);
+    }
+    expect(reportOnly).toContain("object-src 'none'");
+    expect(reportOnly).toContain('report-uri /api/csp-report');
+    expect(reportOnly).not.toContain('unsafe-eval');
+    expect(reportOnly).not.toMatch(/script-src[^;]*'unsafe-inline'/);
+    // the enforced policy stays the safe subset until a real test payment has been made
+    const enforced = all.find(h => h.key === 'Content-Security-Policy')?.value ?? '';
+    expect(enforced).toContain("frame-ancestors 'none'");
+    expect(enforced).not.toContain('script-src');
+  });
+
+  test('every outside address the app code talks to is in the policy', async () => {
+    const root = fileURLToPath(new URL('../frontend/src/', import.meta.url));
+    const { readdirSync, statSync } = await import('node:fs');
+    const files: string[] = [];
+    const walk = (dir: string) => { for (const name of readdirSync(dir)) { const full = dir + name; if (statSync(full).isDirectory()) walk(full + '/'); else if (/\.(ts|tsx)$/.test(name)) files.push(full); } };
+    walk(root);
+    const policy = JSON.parse(readFileSync(fileURLToPath(new URL('../vercel.json', import.meta.url)), 'utf8'))
+      .headers.find((h: { source: string }) => h.source === '/(.*)').headers
+      .find((h: { key: string }) => h.key === 'Content-Security-Policy-Report-Only').value as string;
+    // fetch() and script calls only; plain links the visitor clicks are not resource loads
+    const used = new Set<string>();
+    for (const file of files) {
+      const text = readFileSync(file, 'utf8');
+      for (const m of text.matchAll(/(?:fetch\(|\.src\s*=\s*|import\()\s*[`'"](https:\/\/[a-z0-9.-]+)/gi)) used.add(m[1]);
+    }
+    for (const origin of used) expect(policy, origin).toContain(origin);
+  });
+
   test('hashed files are cached for a year, pictures for an hour', async () => {
     const file = fileURLToPath(new URL('../vercel.json', import.meta.url));
     const config = JSON.parse(readFileSync(file, 'utf8'));

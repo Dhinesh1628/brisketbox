@@ -326,6 +326,24 @@ app.post('/api/client-errors', clientErrorLimiter, express.json({ limit: '8kb' }
   res.status(204).end();
 });
 
+// Browsers send a note here when the report-only content policy (vercel.json) WOULD have blocked
+// something. Nothing is blocked; the log (search "csp-report") shows what to allow before enforcing it.
+app.post('/api/csp-report',
+  clientErrorLimiter,
+  express.json({ limit: '8kb', type: ['application/csp-report', 'application/reports+json', 'application/json'] }),
+  (req, res) => {
+    const raw = Array.isArray(req.body) ? req.body[0]?.body : req.body?.['csp-report'];
+    const report = raw && typeof raw === 'object' ? raw : {};
+    // No query strings: addresses can carry tokens.
+    const clip = (value) => String(value ?? '').split('?')[0].replace(/[\r\n]+/g, ' ').slice(0, 160);
+    console.warn('[csp-report]', JSON.stringify({
+      directive: clip(report['violated-directive'] || report.effectiveDirective),
+      blocked: clip(report['blocked-uri'] || report.blockedURL),
+      page: clip(report['document-uri'] || report.documentURL)
+    }));
+    res.status(204).end();
+  });
+
 // Registration forms carry KYC photos (base64), so they get a larger allowance than the default
 // (still under Vercel's 4.5 MB request cap). The general parser below skips already-parsed bodies.
 app.use(['/api/rider/register', '/api/partner/register'], express.json({ limit: '4mb' }));

@@ -103,6 +103,50 @@ describe('audit fixes: status pages, sensor route, API 404', () => {
     assert.ok(!/Cannot (GET|POST)/.test(p.text));
   });
 
+  describe('/api/csp-report', () => {
+    const post = (type, payload) => new Promise((resolve, reject) => {
+      const req = http.request(baseUrl + '/api/csp-report', { method: 'POST', headers: { 'Content-Type': type } }, res => {
+        let text = '';
+        res.on('data', d => (text += d));
+        res.on('end', () => resolve({ status: res.statusCode, text }));
+      });
+      req.on('error', reject);
+      req.write(payload);
+      req.end();
+    });
+    const captureWarnings = async (fn) => {
+      const seen = [];
+      const original = console.warn;
+      console.warn = (...args) => { seen.push(args.join(' ')); };
+      try { await fn(); } finally { console.warn = original; }
+      return seen;
+    };
+
+    it('accepts a browser report, logs only the directive, blocked host and page, and no query string', async () => {
+      const body = JSON.stringify({ 'csp-report': { 'violated-directive': 'script-src-elem', 'blocked-uri': 'https://evil.example/x.js?token=SECRET', 'document-uri': 'https://shop.test/product/1?session=SECRET' } });
+      const logs = await captureWarnings(async () => {
+        const r = await post('application/csp-report', body);
+        assert.strictEqual(r.status, 204);
+      });
+      const line = logs.find(l => l.includes('[csp-report]'));
+      assert.ok(line, 'a log line was written');
+      assert.ok(line.includes('script-src-elem') && line.includes('https://evil.example/x.js'));
+      assert.ok(!line.includes('SECRET'), 'query strings are never logged');
+    });
+
+    it('also takes the newer reporting format, and garbage does not crash it', async () => {
+      const modern = JSON.stringify([{ type: 'csp-violation', body: { effectiveDirective: 'img-src', blockedURL: 'https://x.test/a.png', documentURL: 'https://shop.test/' } }]);
+      const logs = await captureWarnings(async () => {
+        assert.strictEqual((await post('application/reports+json', modern)).status, 204);
+        assert.strictEqual((await post('application/csp-report', '{"csp-report":"nonsense"}')).status, 204);
+      });
+      assert.ok(logs.some(l => l.includes('img-src')));
+      const bad = await post('application/csp-report', '{not json');
+      assert.ok(bad.status >= 400 && bad.status < 500, 'malformed JSON is a client error, not a crash');
+      assert.strictEqual((await call('GET', '/api/health')).status, 200, 'the server is still fine');
+    });
+  });
+
   it('real /api routes still work (health, products)', async () => {
     assert.strictEqual((await call('GET', '/api/health')).status, 200);
     assert.strictEqual((await call('GET', '/api/products')).status, 200);

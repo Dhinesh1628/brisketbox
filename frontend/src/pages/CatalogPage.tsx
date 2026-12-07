@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Search, Filter, ChevronRight, X, RotateCcw } from 'lucide-react';
 import type { Product } from '../types';
 import { api } from '../api';
+import { thumbOf } from '../utils/images';
 import { ProductTile } from '../components/ProductTile';
 import { CravingBar } from '../components/CravingBar';
 import { CRAVINGS, groupIntoAisles } from '../utils/cravings';
@@ -508,7 +509,7 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
               className="shrink-0 w-16 flex flex-col items-center gap-1 cursor-pointer active:scale-95 transition"
             >
               <span className={`block w-14 h-14 rounded-full overflow-hidden border-2 transition ${active ? 'border-emerald-600 ring-2 ring-emerald-600/30 scale-105' : 'border-neutral-200 dark:border-neutral-700'}`}>
-                <img src={CATEGORY_PHOTOS[cat]} alt="" className="w-full h-full object-cover" />
+                <img src={thumbOf(CATEGORY_PHOTOS[cat])} alt="" width={56} height={56} className="w-full h-full object-cover" />
               </span>
               <span className={`text-xs ${active ? 'font-black text-neutral-900 dark:text-white' : 'font-semibold text-neutral-700 dark:text-neutral-300'}`}>{cat}</span>
             </button>

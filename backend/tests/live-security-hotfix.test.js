@@ -219,6 +219,7 @@ describe('Live Security Hotfix & Access Control Suite', () => {
       'POST /api/chatbot/chat',
       'POST /api/contact',
       'POST /api/client-errors',
+      'POST /api/csp-report',
       'POST /api/iot/coldchain-ping',
       'GET /api/coupons/active',
       'GET /api/delivery/slots',

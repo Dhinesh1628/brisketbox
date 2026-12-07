@@ -1,4 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
+import mongoose from 'mongoose';
+import { AiUsage } from '../models/AiUsage.js';
 
 /**
  * AI answers for free-form customer questions in the chat widget.
@@ -56,31 +58,60 @@ function getClient() {
   return client;
 }
 
-// Best effort only: serverless instances do not share memory, so these limits are per instance.
+// Two limits. The daily cap protects the free quota, so its count is kept in the database and is shared
+// by every server instance. The per-minute limit per visitor only smooths bursts, so it stays in
+// memory on each instance. With no database (or if it fails) the daily count falls back to memory.
 const hits = new Map();
 let day = '';
 let dayCount = 0;
+let usageStore = null;
 
 export function __resetLimitsForTests() {
   hits.clear();
   day = '';
   dayCount = 0;
+  usageStore = null;
 }
 
-function allowed(ip) {
-  const today = new Date().toISOString().slice(0, 10);
-  if (day !== today) {
-    day = today;
-    dayCount = 0;
-  }
-  if (dayCount >= DAILY_CAP) return false;
+/** Tests replace the shared daily counter: an object with an async increment(day) that returns the new count. */
+export function __setUsageStoreForTests(store) {
+  usageStore = store;
+}
 
+/** Today's shared count after adding this question, or null when there is no database to ask. */
+async function bumpSharedDayCount(today) {
+  try {
+    if (usageStore) return await usageStore.increment(today);
+    if (mongoose.connection?.readyState !== 1) return null;
+    const row = await AiUsage.findOneAndUpdate(
+      { day: today },
+      { $inc: { count: 1 }, $setOnInsert: { expiresAt: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000) } },
+      { upsert: true, new: true }
+    );
+    return row.count;
+  } catch (err) {
+    console.error('[AI Assistant] shared daily count unavailable:', err?.name || 'error');
+    return null;
+  }
+}
+
+async function allowed(ip) {
   const now = Date.now();
   const recent = (hits.get(ip || 'unknown') || []).filter(t => now - t < 60_000);
   if (recent.length >= PER_IP_PER_MINUTE) return false;
   recent.push(now);
   hits.set(ip || 'unknown', recent);
   if (hits.size > 5000) hits.clear();
+
+  const today = new Date().toISOString().slice(0, 10);
+  const shared = await bumpSharedDayCount(today);
+  if (shared !== null) return shared <= DAILY_CAP;
+
+  if (day !== today) {
+    day = today;
+    dayCount = 0;
+  }
+  if (dayCount >= DAILY_CAP) return false;
   dayCount += 1;
   return true;
 }
@@ -181,7 +212,7 @@ export async function askAssistant({ text, products, ip }) {
   if (!aiEnabled()) return null;
   const question = String(text || '').trim().slice(0, MAX_QUESTION_CHARS);
   if (!question) return null;
-  if (!allowed(ip)) return null;
+  if (!(await allowed(ip))) return null;
 
   try {
     const system = buildSystemPrompt(products);

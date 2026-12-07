@@ -108,7 +108,7 @@ describe('Chatbot AI assistant', () => {
   });
 });
 
-import { __setFetchForTests } from '../services/aiAssistant.js';
+import { __setFetchForTests, __setUsageStoreForTests } from '../services/aiAssistant.js';
 
 describe('Chatbot AI assistant (free Groq provider)', () => {
   beforeEach(() => __resetLimitsForTests());
@@ -141,5 +141,46 @@ describe('Chatbot AI assistant (free Groq provider)', () => {
     __setFetchForTests(groqReply('All our meat is FSSAI certified and delivered within 30 minutes.'));
     const r = await ask('Is mutton heavy to digest for elders at home?');
     assert.ok(!/FSSAI/.test(r.reply));
+  });
+});
+
+describe('AI daily cap is shared across server instances', () => {
+  beforeEach(() => __resetLimitsForTests());
+  afterEach(() => { __setFetchForTests(null); __setUsageStoreForTests(null); });
+  const okFetch = async () => ({ ok: true, status: 200, json: async () => ({ choices: [{ message: { content: 'Mutton is rich, so enjoy it in small portions.' } }] }) });
+  const question = 'Is mutton heavy to digest for elders at home?';
+
+  it('counts every question in the shared store, keyed by day', async () => {
+    const days = [];
+    __setFetchForTests(okFetch);
+    __setUsageStoreForTests({ increment: async (d) => { days.push(d); return days.length; } });
+    await ask(question);
+    await ask(question);
+    assert.strictEqual(days.length, 2);
+    assert.match(days[0], /^\d{4}-\d{2}-\d{2}$/);
+  });
+
+  it('stops answering with AI once the shared count passes the cap, and still replies from the rules', async () => {
+    let fetched = 0;
+    __setFetchForTests(async (...a) => { fetched += 1; return okFetch(...a); });
+    __setUsageStoreForTests({ increment: async () => 100000 });
+    const r = await ask(question);
+    assert.strictEqual(fetched, 0, 'no AI call over the cap');
+    assert.ok(r.reply && r.reply.length > 10, 'the rule-based answer still comes back');
+  });
+
+  it('a failing shared store does not break the chat (falls back to the local count)', async () => {
+    __setFetchForTests(okFetch);
+    __setUsageStoreForTests({ increment: async () => { throw new Error('db down'); } });
+    const r = await ask(question);
+    assert.strictEqual(r.reply, 'Mutton is rich, so enjoy it in small portions.');
+  });
+
+  it('the per-visitor minute limit still applies when the shared store is fine', async () => {
+    let fetched = 0;
+    __setFetchForTests(async (...a) => { fetched += 1; return okFetch(...a); });
+    __setUsageStoreForTests({ increment: async () => 1 });
+    for (let i = 0; i < 9; i++) await processCustomerMessage(question, '+919999912345', {}, { ip: '9.9.9.9' });
+    assert.strictEqual(fetched, 6);
   });
 });
