@@ -61,14 +61,14 @@ const STEPS: Record<string, CookStep[]> = {
     { title: 'Get ready', text: `Rinse lightly and pat dry. ${WASH}` },
     { title: 'Marinate', text: 'Coat with pepper, turmeric, curry leaves and salt. Longer is better.', seconds: 1800 },
     { title: 'Start the base', text: 'Cook onion and tomato in oil until soft, then add the chicken.' },
-    { title: 'Cook covered', text: 'Cover and cook on low. Country chicken is firmer than farm chicken.', seconds: 1500 },
+    { title: 'Cook covered', text: 'Cover and cook on low. Country chicken is firmer than farm chicken and needs longer.', seconds: 2100 },
     { title: 'Check and serve', text: 'No pink should remain and the juices run clear. Add water if you want more gravy.' }
   ],
   prod_7: [
     { title: 'Get ready', text: `Take the cubes out of the pack. They are already marinated. ${WASH}` },
     { title: 'Heat the pan', text: 'Heat a tawa on medium with a little oil, or set the air fryer.' },
-    { title: 'Cook the first side', text: 'Lay the cubes in one layer. Do not crowd them.', seconds: 210 },
-    { title: 'Turn and finish', text: 'Turn gently and cook the other side.', seconds: 210 },
+    { title: 'Cook the first side', text: 'Lay the cubes in one layer. Do not crowd them.', seconds: 150 },
+    { title: 'Turn and finish', text: 'Turn gently and cook the other sides. Fish cubes break easily.', seconds: 150 },
     { title: 'Check and serve', text: 'The fish should be opaque and flake easily. Serve with mint chutney.' }
   ]
 };

@@ -47,7 +47,7 @@ const hilsa: CookTemplate = {
       { name: 'Shorshe ilish', how: 'Cook in a mustard paste gravy with green chillies, covered, on low heat.' },
       { name: 'Steamed', how: 'Coat in mustard paste and steam in a closed box until cooked through.' }
     ],
-    tips: ['Handle gently. Hilsa is soft and breaks easily.', 'Hilsa has many fine bones, so eat slowly.'],
+    tips: ['Handle gently. Hilsa is soft and breaks easily.', 'Grind the mustard with salt and green chilli just before using. Long grinding or long cooking turns it bitter.', 'Hilsa has many fine bones, so eat slowly.'],
     doneCheck: DONE_FISH
   },
   steps: [
@@ -78,6 +78,26 @@ const smallWholeFish: CookTemplate = {
     step('Check and serve', `${DONE_FISH} Serve at once while crisp.`)
   ],
   words: ['TURMERIC', 'CHILLI', 'RICE FLOUR', 'LEMON']
+};
+
+const bangda: CookTemplate = {
+  guide: {
+    methods: [
+      { name: 'Rava fry', how: 'Make shallow slits, marinate with chilli and turmeric, coat in rava and shallow fry on medium heat.' },
+      { name: 'Curry', how: 'Fry lightly, then simmer in a coconut or tamarind gravy.' }
+    ],
+    tips: ['Make shallow slits on both sides so the masala goes in and the thick body cooks evenly.', 'Bangda is oily, so it needs little oil in the pan.'],
+    doneCheck: DONE_FISH
+  },
+  steps: [
+    step('Get ready', `Rinse lightly, pat dry and make shallow slits on both sides. ${WASH}`),
+    step('Marinate', 'Rub chilli, turmeric, salt and lemon into the slits. Rest in the fridge.', 900),
+    step('Coat and heat', 'Coat in rava. Heat a little oil in a pan on medium.'),
+    step('Fry the first side', 'Lay the fish in. Leave it alone so the crust sets.', 270),
+    step('Turn and fry', 'Turn once and fry the other side.', 270),
+    step('Check and serve', `${DONE_FISH} Serve with lemon.`)
+  ],
+  words: ['CHILLI', 'TURMERIC', 'RAVA', 'LEMON', 'CURRY LEAF']
 };
 
 const fishSteaksTawa: CookTemplate = {
@@ -113,8 +133,8 @@ const fishFillet: CookTemplate = {
     step('Get ready', `Pat the fillets very dry. ${WASH}`),
     step('Season', 'Season with salt, pepper and lemon. Add a light coat of flour if you like.', 300),
     step('Heat the pan', 'Heat a pan on medium with a little oil.'),
-    step('Fry the first side', 'Lay the fillets in gently. Leave them alone.', 180),
-    step('Turn and finish', 'Turn once with a wide spatula and cook the other side.', 150),
+    step('Fry the first side', 'Lay the fillets in gently. Leave them alone.', 150),
+    step('Turn and finish', 'Turn once with a wide spatula and cook the other side. Thin fillets cook fast.', 120),
     step('Check and serve', `${DONE_FISH} Serve with lemon.`)
   ],
   words: ['LEMON', 'PEPPER', 'BREADCRUMB', 'GARLIC']
@@ -133,8 +153,8 @@ const prawns: CookTemplate = {
     step('Get ready', `Pat the prawns very dry. ${WASH}`),
     step('Season', 'Toss with turmeric, chilli, salt and lemon.', 600),
     step('Heat the pan', 'Heat oil on medium-high.'),
-    step('Cook the first side', 'Lay the prawns in one layer. Do not crowd the pan.', 90),
-    step('Turn and finish', 'Turn and cook until pink and curled.', 90),
+    step('Cook the first side', 'Lay the prawns in one layer. Do not crowd the pan.', 60),
+    step('Turn and finish', 'Turn and cook until pink and curled. Small prawns need very little time.', 60),
     step('Serve', 'Take them off the heat at once.')
   ],
   words: ['TURMERIC', 'CHILLI', 'GARLIC', 'LEMON', 'CURRY LEAF']
@@ -153,7 +173,7 @@ const crab: CookTemplate = {
     step('Get ready', `Rinse the pieces well. Lightly crack the claws. ${WASH}`),
     step('Make the masala', 'Cook onion, ginger-garlic and tomato in oil until soft, then add spices.', 420),
     step('Add the crab', 'Add the crab pieces and coat in the masala.'),
-    step('Cook covered', 'Cover and cook on medium-low. Stir once or twice.', 900),
+    step('Cook covered', 'Cover and cook on medium-low. Stir once or twice. Add a splash of water if it dries.', 1080),
     step('Check and serve', 'The shells should be bright orange-red and the meat firm and opaque. Rest briefly.')
   ],
   words: ['GINGER', 'GARLIC', 'TOMATO', 'CORIANDER', 'PEPPER']
@@ -212,7 +232,7 @@ const muttonCurryCut: CookTemplate = {
     step('Marinate', 'Coat with curd, ginger-garlic paste, salt and spices. Rest in the fridge.', 1800),
     step('Brown', 'Brown sliced onion in oil, then add the meat and stir on medium-high.', 480),
     step('Add spices and water', 'Add your masala and a little water. Cover the pot.'),
-    step('Slow cook', 'Cook covered on low until tender. Stir now and then. A pressure cooker is faster.', 2700),
+    step('Slow cook', 'Cook covered on low until tender. Stir now and then. A pressure cooker is much faster.', 3000),
     step('Check and serve', 'The meat should be soft and come off the bone easily. Rest briefly.')
   ],
   words: ['CLOVE', 'CARDAMOM', 'CINNAMON', 'GINGER', 'ONION']
@@ -272,7 +292,7 @@ const paya: CookTemplate = {
     step('Blanch', 'Boil in water for a short while, drain and rinse again.', 480),
     step('Start the base', 'Cook onion, ginger-garlic and whole spices in oil, then add the paya and turmeric.', 420),
     step('Pressure cook', 'Add plenty of water. Pressure cook until the meat is very soft.', 3000),
-    step('Check and thicken', 'Open when safe. The meat should fall off the bone. Simmer to thicken.', 600),
+    step('Check and thicken', 'Open only when the pressure has fully dropped. The meat should fall off the bone. If it is still firm, cook it longer. Simmer to thicken.', 600),
     step('Serve', 'Serve hot with bread, and a squeeze of lemon.')
   ],
   words: ['GINGER', 'PEPPER', 'TURMERIC', 'CLOVE', 'CARDAMOM']
@@ -397,8 +417,8 @@ const wings: CookTemplate = {
     step('Get ready', `Pat the wings very dry. ${WASH}`),
     step('Marinate', 'Coat with salt, pepper, chilli and a little cornflour. Rest in the fridge.', 900),
     step('Heat up', 'Heat the oil on medium, or set the air fryer.'),
-    step('Cook the first side', 'Lay the wings in a single layer.', 300),
-    step('Turn and finish', 'Turn and cook until deep golden and crisp.', 300),
+    step('Cook the first side', 'Lay the wings in a single layer on medium heat so they cook through before they darken.', 420),
+    step('Turn and finish', 'Turn and cook until deep golden and crisp.', 420),
     step('Check and serve', `${DONE_POULTRY} Toss in sauce if you like.`)
   ],
   words: ['CHILLI', 'GARLIC', 'PEPPER', 'SOY', 'LEMON']
@@ -463,7 +483,7 @@ const eggs: CookTemplate = {
   },
   steps: [
     step('Get ready', 'Check each egg for cracks. Wash your hands after touching raw eggs.'),
-    step('Boil', 'Lower the eggs gently into boiling water and cook for hard-boiled eggs.', 600),
+    step('Boil', 'Lower the eggs gently into boiling water. This time gives firm, fully set yolks.', 600),
     step('Cool', 'Move to cold water so they stop cooking and peel easily.', 180),
     step('Peel and serve', 'Tap gently, peel under water, and serve with salt and pepper.')
   ],
@@ -497,7 +517,7 @@ const BY_ID: Record<string, CookTemplate> = {
   sc_fish_hilsa: hilsa,
   sc_fish_pabda: smallWholeFish,
   sc_fish_bombil: smallWholeFish,
-  sc_fish_bangda: smallWholeFish,
+  sc_fish_bangda: bangda,
   sc_fish_rawas: fishSteaksTawa,
   sc_fish_basa: fishFillet,
   sc_fish_small_prawns: prawns,
