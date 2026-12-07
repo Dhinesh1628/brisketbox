@@ -1,7 +1,7 @@
 import React from 'react';
 import { LegalBody, SECTIONS } from '../components/LegalModals';
 import { POLICY_PATHS, POLICY_TITLES, type PolicyKind } from '../config/policyPages';
-import { BUSINESS_DETAILS, SUPPORT_EMAIL, SUPPORT_PHONE } from '../config/support';
+import { BUSINESS_DETAILS, SUPPORT_EMAIL, SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY } from '../config/support';
 import { SERVICE_CITY_LIST } from '../utils/serviceArea';
 
 // Every answer repeats the published policy text (LegalModals.tsx). Nothing new is promised here.
@@ -47,7 +47,7 @@ export const PolicyPage: React.FC<PolicyPageProps> = ({ kind, onOpenContactForm,
           {hasDirectContact && (
             <ul className="space-y-1">
               {SUPPORT_EMAIL && <li>Email: <a className="font-semibold underline" href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a></li>}
-              {SUPPORT_PHONE && <li>Phone: <a className="font-semibold underline" href={`tel:${SUPPORT_PHONE}`}>{SUPPORT_PHONE}</a></li>}
+              {SUPPORT_PHONE && <li>Phone: <a className="font-semibold underline" href={`tel:${SUPPORT_PHONE}`}>{SUPPORT_PHONE_DISPLAY}</a></li>}
             </ul>
           )}
           <button

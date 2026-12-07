@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { MessageCircle, X, ChevronRight, Sparkles, UtensilsCrossed, ExternalLink } from 'lucide-react';
 import { WhatsAppChatbotModal } from './WhatsAppChatbotModal';
+import { SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY } from '../config/support';
 import { useCart } from '../context/CartContext';
 
 interface WhatsAppButtonProps {
@@ -25,7 +26,7 @@ export const WhatsAppButton: React.FC<WhatsAppButtonProps> = ({
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   // The chat window is built the first time someone opens it, not while the page is loading
   const [chatUsed, setChatUsed] = useState(false);
-  const supportPhone = import.meta.env.VITE_SUPPORT_PHONE || '';
+  const supportPhone = SUPPORT_PHONE;
   const phoneNumber = supportPhone ? supportPhone.replace(/[^0-9]/g, '') : '';
 
   if (controlledIsOpen && !chatUsed) setChatUsed(true);
@@ -117,7 +118,7 @@ export const WhatsAppButton: React.FC<WhatsAppButtonProps> = ({
                   <div className="flex items-center gap-2">
                     <MessageCircle className="w-4 h-4 text-neutral-600 dark:text-neutral-400" />
                     <div>
-                      <div className="font-bold text-neutral-900 dark:text-white text-xs">Direct Support ({supportPhone})</div>
+                      <div className="font-bold text-neutral-900 dark:text-white text-xs">Direct Support ({SUPPORT_PHONE_DISPLAY})</div>
                       <div className="text-xs text-neutral-500 dark:text-neutral-400">Order assistance & questions</div>
                     </div>
                   </div>

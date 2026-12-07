@@ -67,18 +67,29 @@ test.describe('Policy pages are real addresses', () => {
     await expect(page.getByRole('dialog')).toBeVisible();
   });
 
-  test('no company name is shown that nobody has confirmed (it comes from Vercel, not from the code)', async ({ page }) => {
+  test('the confirmed company details are shown, and the old made-up company name is gone', async ({ page }) => {
     await page.goto('/about', { waitUntil: 'networkidle' });
     await expect(page.locator('body')).not.toContainText('Technologies Private Limited');
-    await expect(page.getByTestId('policy-page-about')).toContainText('Company');
-    await expect(page.getByRole('contentinfo')).toContainText('© 2026 BrisketBox.');
-    await expect(page.getByRole('contentinfo')).not.toContainText('Private Limited');
+    const details = page.getByTestId('business-details');
+    await expect(details).toContainText('NEWEDGE STORE PRIVATE LIMITED');
+    await expect(details).toContainText('19AAJCN0973B1ZH');
+    await expect(details).toContainText('Picnic Garden Road, Kolkata, West Bengal 700039');
+    await expect(page.getByTestId('policy-page-about')).toContainText('NEWEDGE STORE PRIVATE LIMITED, operating as BrisketBox.');
+    await expect(page.getByRole('contentinfo')).toContainText('Operated by NEWEDGE STORE PRIVATE LIMITED.');
+    await expect(page.getByRole('contentinfo')).toContainText('GSTIN: 19AAJCN0973B1ZH');
   });
 
-  test('licence and tax numbers are never shown unless they are set in Vercel', async ({ page }) => {
+  test('a licence number nobody has confirmed is still never shown', async ({ page }) => {
     await page.goto('/about', { waitUntil: 'networkidle' });
-    await expect(page.getByTestId('business-details')).toHaveCount(0);
     await expect(page.locator('body')).not.toContainText('FSSAI licence number');
+    await expect(page.locator('body')).not.toContainText('Grievance officer');
+  });
+
+  test('the support phone is shown spaced for reading and linked in a form phones understand', async ({ page }) => {
+    await page.goto('/contact', { waitUntil: 'networkidle' });
+    const link = page.getByTestId('policy-page-contact').getByRole('link', { name: '+91 70111 12666' });
+    await expect(link).toBeVisible();
+    await expect(link).toHaveAttribute('href', 'tel:+917011112666');
   });
 });
 

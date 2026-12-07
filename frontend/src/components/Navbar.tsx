@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { searchProductsWithTypoTolerance } from '../utils/searchUtils';
+import { SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY } from '../config/support';
 import { 
   ShoppingBag, 
   MapPin, 
@@ -694,17 +695,17 @@ export const Navbar: React.FC<NavbarProps> = ({
             <span className="truncate text-gray-800 dark:text-gray-200 font-medium">Cut to order, delivered in a cold box</span>
           </div>
 
-          {((import.meta.env.VITE_SUPPORT_PHONE || import.meta.env.SUPPORT_PHONE || '').trim()) && (
+          {SUPPORT_PHONE && (
             <div className="hidden sm:flex items-center gap-3 text-gray-600 dark:text-gray-300 shrink-0">
               <a 
-                href={`https://wa.me/${(import.meta.env.VITE_SUPPORT_PHONE || import.meta.env.SUPPORT_PHONE || '').trim().replace(/\D/g, '')}?text=Hello%20BrisketBox%2C%20I%20need%20assistance%20with%20my%20order`}
+                href={`https://wa.me/${SUPPORT_PHONE.replace(/\D/g, '')}?text=Hello%20BrisketBox%2C%20I%20need%20assistance%20with%20my%20order`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="hover:text-emerald-600 dark:hover:text-emerald-400 font-semibold flex items-center gap-1 cursor-pointer transition-colors text-gray-700 dark:text-gray-200"
                 title="Chat with BrisketBox Customer Support"
               >
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                <span>Support: {(import.meta.env.VITE_SUPPORT_PHONE || import.meta.env.SUPPORT_PHONE || '').trim()}</span>
+                <span>Support: {SUPPORT_PHONE_DISPLAY}</span>
               </a>
             </div>
           )}

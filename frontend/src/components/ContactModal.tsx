@@ -1,6 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { useFocusTrap } from '../hooks/useFocusTrap';
-import { SUPPORT_EMAIL, SUPPORT_PHONE } from '../config/support';
+import { SUPPORT_EMAIL, SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY } from '../config/support';
 import { 
   X, 
   Send, 
@@ -167,7 +167,7 @@ export const ContactModal: React.FC<ContactModalProps> = ({ isOpen, onClose, ini
                   <Phone className="w-3.5 h-3.5 text-emerald-600" />
                   <div>
                     <span className="text-[10px] text-gray-400 block">Helpline</span>
-                    <span className="font-bold text-gray-900 dark:text-gray-200">{supportPhone}</span>
+                    <span className="font-bold text-gray-900 dark:text-gray-200">{SUPPORT_PHONE_DISPLAY}</span>
                   </div>
                 </a>
               )}
