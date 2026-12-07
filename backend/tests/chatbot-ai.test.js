@@ -100,3 +100,39 @@ describe('Chatbot AI assistant', () => {
     assert.ok(!looksLikeQuestion("Today's fish"));
   });
 });
+
+import { __setFetchForTests } from '../services/aiAssistant.js';
+
+describe('Chatbot AI assistant (free Groq provider)', () => {
+  beforeEach(() => __resetLimitsForTests());
+  afterEach(() => __setFetchForTests(null));
+
+  const groqReply = (text, seen = []) => async (url, init) => {
+    seen.push({ url, body: JSON.parse(init.body) });
+    return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: text } }] }) };
+  };
+
+  it('answers a question through Groq, sending only the question and the catalog', async () => {
+    const seen = [];
+    __setFetchForTests(groqReply('Mutton is rich, so enjoy it in small portions.', seen));
+    const r = await processCustomerMessage('Is mutton heavy to digest for elders at home?', '+919999912345', { items: [{ name: 'Secret Item' }] }, { ip: '5.5.5.5' });
+    assert.strictEqual(r.reply, 'Mutton is rich, so enjoy it in small portions.');
+    assert.match(seen[0].url, /api\.groq\.com/);
+    assert.strictEqual(seen[0].body.messages[0].role, 'system');
+    const sent = JSON.stringify(seen[0].body);
+    assert.ok(!sent.includes('919999912345'));
+    assert.ok(!sent.includes('Secret Item'));
+  });
+
+  it('falls back to the rule-based answer when Groq is rate limited (429)', async () => {
+    __setFetchForTests(async () => ({ ok: false, status: 429, json: async () => ({}) }));
+    const r = await ask('Is fish a good choice for elders at home?');
+    assert.ok(r.reply && r.reply.length > 10);
+  });
+
+  it('applies the same claims filter to Groq replies', async () => {
+    __setFetchForTests(groqReply('All our meat is FSSAI certified and delivered within 30 minutes.'));
+    const r = await ask('Is mutton heavy to digest for elders at home?');
+    assert.ok(!/FSSAI/.test(r.reply));
+  });
+});
