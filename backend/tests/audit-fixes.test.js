@@ -54,10 +54,10 @@ describe('audit fixes: status pages, sensor route, API 404', () => {
   });
 
   describe('/api/iot/coldchain-ping', () => {
-    const good = { coolerId: 'BOX-1', temp: 2.5, secretKey: 'gateway-key-for-test' };
+    const good = { coolerId: 'BOX-1', temp: 2.5, secretKey: 'fake_test_gateway_key' };
     const withKey = async (fn) => {
       const old = process.env.IOT_SECRET_KEY;
-      process.env.IOT_SECRET_KEY = 'gateway-key-for-test';
+      process.env.IOT_SECRET_KEY = 'fake_test_gateway_key';
       try { await fn(); } finally { if (old === undefined) delete process.env.IOT_SECRET_KEY; else process.env.IOT_SECRET_KEY = old; }
     };
 
@@ -65,7 +65,7 @@ describe('audit fixes: status pages, sensor route, API 404', () => {
       const old = process.env.IOT_SECRET_KEY;
       delete process.env.IOT_SECRET_KEY;
       try {
-        assert.strictEqual((await call('POST', '/api/iot/coldchain-ping', { body: { ...good, secretKey: 'bb_iot_sensor_secret_2026' } })).status, 503);
+        assert.strictEqual((await call('POST', '/api/iot/coldchain-ping', { body: { ...good, secretKey: 'fake_test_old_default_key' } })).status, 503);
         assert.strictEqual((await call('POST', '/api/iot/coldchain-ping', { body: { coolerId: 'BOX-1', temp: 2 } })).status, 503);
       } finally { if (old !== undefined) process.env.IOT_SECRET_KEY = old; }
     });
