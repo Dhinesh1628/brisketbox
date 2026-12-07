@@ -622,6 +622,8 @@ export async function processCustomerMessage(userMessage, userPhone = '', cartSu
 
   return {
     reply: aiText,
+    // Keep the product cards the rules found, so the customer can still tap + Add.
+    ...(ruleReply.products?.length ? { products: ruleReply.products } : {}),
     suggestedReplies: ["View my cart", "Dinner for 4 people?", "Show today's deals", "Today's fish"]
   };
 }

@@ -43,6 +43,13 @@ describe('Chatbot AI assistant', () => {
     assert.match(calls[0].system, /Never promise or estimate delivery times/);
   });
 
+  it('keeps the product cards next to the AI answer', async () => {
+    __setClientForTests(fakeClient('We do list Mutton Curry Cut.'));
+    const r = await ask('Is mutton heavy to digest for elders at home?');
+    assert.strictEqual(r.reply, 'We do list Mutton Curry Cut.');
+    assert.ok(Array.isArray(r.products) && r.products.length > 0);
+  });
+
   it('sends only the question, never a phone number or the cart', async () => {
     const calls = [];
     __setClientForTests(fakeClient('Sure.', calls));
