@@ -6,7 +6,7 @@ import { SERVICE_CITY_LIST } from '../utils/serviceArea';
 
 export type LegalType = 'tos' | 'privacy' | 'refund' | 'delivery' | 'about';
 
-const TITLES: Record<LegalType, string> = {
+export const LEGAL_TITLES: Record<LegalType, string> = {
   tos: 'Terms and Conditions',
   privacy: 'Privacy Policy',
   refund: 'Refunds and Cancellation',
@@ -15,7 +15,7 @@ const TITLES: Record<LegalType, string> = {
 };
 
 // The refund and delivery text mirrors services/orderPolicy.js, pricingService.js and orderService.js.
-const SECTIONS: Record<'refund' | 'delivery' | 'about', Array<[string, string]>> = {
+export const SECTIONS: Record<'refund' | 'delivery' | 'about', Array<[string, string]>> = {
   refund: [
     ['Scheduled orders', 'Cancel free, or reschedule up to twice, until 2 hours before your slot starts, as long as the order is not yet packed.'],
     ['Express orders', 'Cancel free within 5 minutes of ordering. Express orders cannot be rescheduled.'],
@@ -36,6 +36,50 @@ const SECTIONS: Record<'refund' | 'delivery' | 'about', Array<[string, string]>>
     ['Company', 'BrisketBox Technologies Private Limited.']
   ]
 };
+
+/** The policy text, shared by the pop-up and the real pages (/privacy, /terms, ...). */
+export const LegalBody: React.FC<{ type: LegalType; className?: string }> = ({ type, className = '' }) => (
+  type === 'refund' || type === 'delivery' || type === 'about' ? (
+          <div className={`space-y-4 ${className}`}>
+            {SECTIONS[type].map(([heading, text]) => (
+              <p key={heading}><strong>{heading}:</strong> {text}</p>
+            ))}
+          </div>
+        ) : type === 'tos' ? (
+          <div className={`space-y-4 ${className}`}>
+            <p>
+              <strong>1. Fresh Delivery & Quality:</strong> Every order is cut fresh and packed in a cold box. If your order arrives damaged, contact customer support promptly for resolution or replacement.
+            </p>
+            <p>
+              <strong>2. Delivery Timing:</strong> Orders are prepared and scheduled for your selected delivery window. Times may vary based on route conditions and local weather.
+            </p>
+            <p>
+              <strong>3. Product Quality Support:</strong> Orders are packed in a cold box to keep meat and fish chilled during local delivery. If you have any packaging concerns upon arrival, reach out to our support team.
+            </p>
+            <p>
+              <strong>4. Order Cancellations & Delivery Slots:</strong> Scheduled orders can be cancelled or rescheduled (up to twice) until 2 hours before the slot, if not yet packed. Express orders can be cancelled within 5 minutes of ordering.
+            </p>
+            <p>
+              <strong>5. Governing Law:</strong> These terms are governed by the laws of India, under the jurisdiction of courts in Bengaluru, Karnataka.
+            </p>
+          </div>
+        ) : (
+          <div className={`space-y-4 ${className}`}>
+            <p>
+              <strong>1. Information Collection:</strong> We collect your name, delivery address, and contact number solely for order fulfillment, delivery updates, and customer support.
+            </p>
+            <p>
+              <strong>2. Data Usage:</strong> Your delivery coordinates are shared only with the assigned local delivery partner (in the city your order is delivered in) to complete your drop-off.
+            </p>
+            <p>
+              <strong>3. Payment Security:</strong> We do not store debit/credit card numbers or UPI PINs. Transactions are processed through RBI-licensed payment gateways.
+            </p>
+            <p>
+              <strong>4. Account Deletion & Rights:</strong> Under the Digital Personal Data Protection Act (DPDP), you can request complete erasure of your profile and address history by contacting {SUPPORT_EMAIL || 'BrisketBox support through the Contact form'}.
+            </p>
+          </div>
+        )
+);
 
 interface LegalModalProps {
   type: LegalType | null;
@@ -62,7 +106,7 @@ export const LegalModal: React.FC<LegalModalProps> = ({ type, onClose }) => {
       >
         <div className="flex items-center justify-between pb-3 border-b border-slate-800">
           <h2 id="legal-modal-title" className="text-base font-semibold text-white">
-            {TITLES[type]}
+            {LEGAL_TITLES[type]}
           </h2>
           <button 
             onClick={onClose} 
@@ -73,46 +117,7 @@ export const LegalModal: React.FC<LegalModalProps> = ({ type, onClose }) => {
           </button>
         </div>
 
-        {type === 'refund' || type === 'delivery' || type === 'about' ? (
-          <div className="mt-4 space-y-4 text-xs leading-relaxed text-slate-300">
-            {SECTIONS[type].map(([heading, text]) => (
-              <p key={heading}><strong>{heading}:</strong> {text}</p>
-            ))}
-          </div>
-        ) : type === 'tos' ? (
-          <div className="mt-4 space-y-4 text-xs leading-relaxed text-slate-300">
-            <p>
-              <strong>1. Fresh Delivery & Quality:</strong> Every order is cut fresh and packed in a cold box. If your order arrives damaged, contact customer support promptly for resolution or replacement.
-            </p>
-            <p>
-              <strong>2. Delivery Timing:</strong> Orders are prepared and scheduled for your selected delivery window. Times may vary based on route conditions and local weather.
-            </p>
-            <p>
-              <strong>3. Product Quality Support:</strong> Orders are packed in a cold box to keep meat and fish chilled during local delivery. If you have any packaging concerns upon arrival, reach out to our support team.
-            </p>
-            <p>
-              <strong>4. Order Cancellations & Delivery Slots:</strong> Scheduled orders can be cancelled or rescheduled (up to twice) until 2 hours before the slot, if not yet packed. Express orders can be cancelled within 5 minutes of ordering.
-            </p>
-            <p>
-              <strong>5. Governing Law:</strong> These terms are governed by the laws of India, under the jurisdiction of courts in Bengaluru, Karnataka.
-            </p>
-          </div>
-        ) : (
-          <div className="mt-4 space-y-4 text-xs leading-relaxed text-slate-300">
-            <p>
-              <strong>1. Information Collection:</strong> We collect your name, delivery address, and contact number solely for order fulfillment, delivery updates, and customer support.
-            </p>
-            <p>
-              <strong>2. Data Usage:</strong> Your delivery coordinates are shared only with the assigned local delivery partner (in the city your order is delivered in) to complete your drop-off.
-            </p>
-            <p>
-              <strong>3. Payment Security:</strong> We do not store debit/credit card numbers or UPI PINs. Transactions are processed through RBI-licensed payment gateways.
-            </p>
-            <p>
-              <strong>4. Account Deletion & Rights:</strong> Under the Digital Personal Data Protection Act (DPDP), you can request complete erasure of your profile and address history by contacting {SUPPORT_EMAIL || 'BrisketBox support through the Contact form'}.
-            </p>
-          </div>
-        )}
+        <LegalBody type={type} className="mt-4 text-xs leading-relaxed text-slate-300" />
 
         <div className="mt-6 pt-3 border-t border-slate-800 flex justify-end">
           <button

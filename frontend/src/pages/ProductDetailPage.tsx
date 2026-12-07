@@ -13,6 +13,7 @@ import { useDeliveryInfo } from '../hooks/useDeliveryInfo';
 
 import CookingGuideCard from '../components/CookingGuideCard';
 import ProductGallery from '../components/ProductGallery';
+import { SEOHead } from '../components/SEOHead';
 import { getServingPhotos } from '../data/productVisuals';
 
 const RecipePlanner = lazy(() => import('../components/RecipePlanner'));
@@ -158,6 +159,13 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
 
   return (
     <div className="space-y-4 sm:space-y-6 pb-24 sm:pb-8 max-w-6xl mx-auto" data-testid="product-detail-page">
+      <SEOHead
+        title={`${product.name} | BrisketBox`}
+        description={product.description || `${product.name} from BrisketBox.`}
+        path={`/product/${product.id}`}
+        image={rawImg}
+        product={product}
+      />
       <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-xs text-neutral-600 dark:text-neutral-400 min-w-0">
         <button onClick={onNavigateHome} className="hover:text-neutral-950 dark:hover:text-white cursor-pointer shrink-0 whitespace-nowrap min-h-[44px] min-w-[44px] px-1">Home</button>
         <ChevronRight className="w-3.5 h-3.5 shrink-0" />

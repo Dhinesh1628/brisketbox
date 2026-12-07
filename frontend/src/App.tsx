@@ -17,7 +17,7 @@ import { SiteFooter } from './components/SiteFooter';
 import type { LegalType } from './components/LegalModals';
 import { SEOHead } from './components/SEOHead';
 import { SplashIntro } from './components/SplashIntro';
-import { DEFAULT_HONEST_PRODUCTS } from './data/honestProducts';
+import { POLICY_PATHS, POLICY_TITLES, POLICY_DESCRIPTIONS, type PolicyKind } from './config/policyPages';
 import type { Order, DeliveryAddress } from './types';
 import { areaStatus } from './utils/serviceArea';
 import NoDeliveryNotice from './components/NoDeliveryNotice';
@@ -29,6 +29,7 @@ const ButcherStationPage = lazy(() => import('./pages/ButcherStationPage').then(
 const CustomerDashboardPage = lazy(() => import('./pages/CustomerDashboardPage').then(m => ({ default: m.CustomerDashboardPage })));
 const OrderTrackingPage = lazy(() => import('./pages/OrderTrackingPage').then(m => ({ default: m.OrderTrackingPage })));
 const PassportPage = lazy(() => import('./pages/PassportPage').then(m => ({ default: m.PassportPage })));
+const PolicyPage = lazy(() => import('./pages/PolicyPage').then(m => ({ default: m.PolicyPage })));
 const GroupOrderPage = lazy(() => import('./pages/GroupOrderPage').then(m => ({ default: m.GroupOrderPage })));
 
 // Lazy-load overlay modals
@@ -59,12 +60,13 @@ const PageLoadingSpinner = () => (
 );
 
 interface RouteState {
-  page: 'home' | 'catalog' | 'tracking' | 'dashboard' | 'admin' | 'rider' | 'butcher' | 'product' | 'passport' | 'group' | 'notfound';
+  page: 'home' | 'catalog' | 'tracking' | 'dashboard' | 'admin' | 'rider' | 'butcher' | 'product' | 'passport' | 'group' | 'policy' | 'notfound';
   category?: string;
   productId?: string;
   orderId?: string;
   token?: string;
   groupCode?: string;
+  policy?: PolicyKind;
 }
 
 const parseCurrentRoute = (): RouteState => {
@@ -109,6 +111,9 @@ const parseCurrentRoute = (): RouteState => {
   }
 
   // Anything else is a mistyped or stale link, not the home page.
+  const policy = (Object.keys(POLICY_PATHS) as PolicyKind[]).find(k => POLICY_PATHS[k] === pathname);
+  if (policy) return { page: 'policy', policy };
+
   return { page: pathname === '/' || pathname === '/index.html' ? 'home' : 'notfound' };
 };
 
@@ -127,18 +132,6 @@ const MainApp: React.FC = () => {
   const [isContactOpen, setIsContactOpen] = useState(false);
   const [isAiButcherOpen, setIsAiButcherOpen] = useState(false);
   const [isLocationModalOpen, setIsLocationModalOpen] = useState(false);
-  const [activeProductForSeo, setActiveProductForSeo] = useState<any>(null);
-
-  useEffect(() => {
-    if (route.page === 'product' && route.productId) {
-      const match = DEFAULT_HONEST_PRODUCTS.find(p => p.id === route.productId);
-      if (match) {
-        setActiveProductForSeo(match);
-      }
-    } else if (route.page !== 'product') {
-      setActiveProductForSeo(null);
-    }
-  }, [route.page, route.productId]);
 
   // Customer Delivery Address State (saved in localStorage - null for new visitors)
   const [currentAddress, setCurrentAddress] = useState<DeliveryAddress | null>(() => {
@@ -289,8 +282,8 @@ const MainApp: React.FC = () => {
   };
 
   const handleOpenLegalModal = (type: LegalType) => {
-    window.history.pushState({ type: 'modal', name: 'legal' }, '');
-    setLegalModalType(type);
+    navigate(POLICY_PATHS[type]);
+    window.scrollTo(0, 0);
   };
 
   const handleOpenAiButcher = () => {
@@ -316,15 +309,14 @@ const MainApp: React.FC = () => {
       {/* Dynamic SEO Metadata & Schema */}
       {route.page === 'notfound' ? (
         <SEOHead title="Page not found | BrisketBox" description="This page does not exist." path="/" />
-      ) : route.page === 'product' ? (
-        <SEOHead 
-          title={activeProductForSeo ? `${activeProductForSeo.name} | BrisketBox` : 'Fresh Cut Meat & Seafood | BrisketBox'}
-          description={activeProductForSeo?.description || 'Fresh meat cut to order and delivered cold in reusable packaging.'}
-          path={`/product/${route.productId}`}
-          image={activeProductForSeo?.image || '/images/hero_banner_meat.webp'}
-          product={activeProductForSeo}
+      ) : route.page === 'policy' && route.policy ? (
+        <SEOHead
+          title={`${POLICY_TITLES[route.policy]} | BrisketBox`}
+          description={POLICY_DESCRIPTIONS[route.policy]}
+          path={POLICY_PATHS[route.policy]}
         />
-      ) : route.page === 'catalog' && selectedCategory && selectedCategory !== 'All' ? (
+      ) : route.page === 'product' ? null
+      : route.page === 'catalog' && selectedCategory && selectedCategory !== 'All' ? (
         <SEOHead 
           title={`Fresh ${selectedCategory} Cut Daily | BrisketBox`}
           description={`Order fresh ${selectedCategory.toLowerCase()} cuts delivered chilled.`}
@@ -391,6 +383,12 @@ const MainApp: React.FC = () => {
               <button type="button" onClick={() => navigate('/catalog')} className="min-h-[48px] px-6 rounded-xl border border-neutral-300 dark:border-neutral-700 text-sm font-bold text-neutral-900 dark:text-white cursor-pointer">See all products</button>
             </div>
           </div>
+        )}
+
+        {route.page === 'policy' && route.policy && (
+          <Suspense fallback={<PageLoadingSpinner />}>
+            <PolicyPage kind={route.policy} onOpenContactForm={handleOpenContact} onNavigate={(to) => { navigate(to); window.scrollTo(0, 0); }} />
+          </Suspense>
         )}
 
         {deliveryArea !== 'not_serviceable' && route.page === 'home' && (
@@ -524,7 +522,7 @@ const MainApp: React.FC = () => {
       {!['rider', 'butcher', 'admin'].includes(currentTab) && (
         <SiteFooter
           onOpenLegal={handleOpenLegalModal}
-          onOpenContact={handleOpenContact}
+          onOpenContact={() => { navigate(POLICY_PATHS.contact); window.scrollTo(0, 0); }}
           onGroupOrder={() => navigate('/group')}
           onRider={() => handleTabChange('rider')}
           onPartner={() => handleTabChange('butcher')}
