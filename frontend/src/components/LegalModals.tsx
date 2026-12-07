@@ -1,7 +1,7 @@
 import React, { useRef } from 'react';
 import { X } from 'lucide-react';
 import { useFocusTrap } from '../hooks/useFocusTrap';
-import { SUPPORT_EMAIL } from '../config/support';
+import { SUPPORT_EMAIL, LEGAL_NAME } from '../config/support';
 import { SERVICE_CITY_LIST } from '../utils/serviceArea';
 
 export type LegalType = 'tos' | 'privacy' | 'refund' | 'delivery' | 'about';
@@ -33,7 +33,7 @@ export const SECTIONS: Record<'refund' | 'delivery' | 'about', Array<[string, st
   about: [
     ['What we do', 'BrisketBox sells meat, seafood and eggs online. Orders are prepared by partner butcher shops and brought to you by delivery riders.'],
     ['Where', `We deliver in ${SERVICE_CITY_LIST}.`],
-    ['Company', 'BrisketBox Technologies Private Limited.']
+    ['Company', LEGAL_NAME ? `${LEGAL_NAME}, operating as BrisketBox.` : 'BrisketBox.']
   ]
 };
 

@@ -10,13 +10,17 @@ export const SUPPORT_PHONE = String(import.meta.env.VITE_SUPPORT_PHONE || '').tr
  * they come only from Vercel env variables and are hidden when not set. Never type a licence or tax
  * number into the code: set VITE_FSSAI_LICENSE and VITE_GSTIN in Vercel once they are confirmed.
  */
-export const FSSAI_LICENSE = String(import.meta.env.VITE_FSSAI_LICENSE || '').trim();
+/** The registered company name (from the GST certificate), shown only when set in Vercel as VITE_LEGAL_NAME. */
+export const LEGAL_NAME = String(import.meta.env.VITE_LEGAL_NAME || '').trim();
+export const BUSINESS_ADDRESS = String(import.meta.env.VITE_BUSINESS_ADDRESS || '').trim();
+export const FSSAI_LICENSE =String(import.meta.env.VITE_FSSAI_LICENSE || '').trim();
 export const GSTIN = String(import.meta.env.VITE_GSTIN || '').trim();
 
 export const BUSINESS_DETAILS: Array<[string, string]> = ([
+  ['Operated by', LEGAL_NAME],
   ['FSSAI licence number', FSSAI_LICENSE],
   ['GSTIN', GSTIN],
-  ['Registered address', String(import.meta.env.VITE_BUSINESS_ADDRESS || '').trim()],
+  ['Business address', BUSINESS_ADDRESS],
   ['Grievance officer', String(import.meta.env.VITE_GRIEVANCE_OFFICER || '').trim()]
 ] as Array<[string, string]>).filter(([, value]) => value !== '');
 

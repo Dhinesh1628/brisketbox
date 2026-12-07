@@ -67,6 +67,14 @@ test.describe('Policy pages are real addresses', () => {
     await expect(page.getByRole('dialog')).toBeVisible();
   });
 
+  test('no company name is shown that nobody has confirmed (it comes from Vercel, not from the code)', async ({ page }) => {
+    await page.goto('/about', { waitUntil: 'networkidle' });
+    await expect(page.locator('body')).not.toContainText('Technologies Private Limited');
+    await expect(page.getByTestId('policy-page-about')).toContainText('Company');
+    await expect(page.getByRole('contentinfo')).toContainText('© 2026 BrisketBox.');
+    await expect(page.getByRole('contentinfo')).not.toContainText('Private Limited');
+  });
+
   test('licence and tax numbers are never shown unless they are set in Vercel', async ({ page }) => {
     await page.goto('/about', { waitUntil: 'networkidle' });
     await expect(page.getByTestId('business-details')).toHaveCount(0);

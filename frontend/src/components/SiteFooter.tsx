@@ -1,6 +1,6 @@
 import React from 'react';
 import type { LegalType } from './LegalModals';
-import { BUSINESS_DETAILS } from '../config/support';
+import { BUSINESS_DETAILS, LEGAL_NAME } from '../config/support';
 
 interface SiteFooterProps {
   onOpenLegal: (type: LegalType) => void;
@@ -46,7 +46,7 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({ onOpenLegal, onOpenConta
         </div>
         <div className="border-t border-neutral-200 dark:border-slate-800 pt-3 flex flex-wrap items-center justify-between gap-x-4">
           <p className="text-xs text-neutral-600 dark:text-neutral-400">
-            © 2026 BrisketBox Technologies Private Limited.
+            © 2026 BrisketBox.{LEGAL_NAME ? ` Operated by ${LEGAL_NAME}.` : ''}
             {BUSINESS_DETAILS.filter(([label]) => label === 'FSSAI licence number' || label === 'GSTIN').map(([label, value]) => ' · ' + label + ': ' + value)}
           </p>
           <div className="flex flex-wrap gap-x-4">

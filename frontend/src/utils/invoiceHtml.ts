@@ -3,6 +3,9 @@ import type { Order } from '../types';
 /** Everything the invoice needs that does not live on the order. Passed in so this file stays pure. */
 export interface InvoiceContext {
   supportEmail: string;
+  /** The registered company name and business address, from Vercel env variables; empty hides them. */
+  legalName: string;
+  address: string;
   /** BrisketBox's own GSTIN and FSSAI licence, from Vercel env variables; empty hides the line. */
   gstin: string;
   fssaiLicense: string;
@@ -86,8 +89,12 @@ export function buildInvoiceHtml(order: Order, ctx: InvoiceContext): string {
         <div class="parties">
           <div class="party">
             <h4>Billed By:</h4>
-            <strong>BrisketBox Fresh Meats & Seafood</strong><br>
-            Cold-Chain Operations & Delivery${ctx.supportEmail ? `<br>
+            ${ctx.legalName
+              ? `<strong>${escapeHtml(ctx.legalName)}</strong><br>
+            Trading as BrisketBox Fresh Meats & Seafood<br>`
+              : '<strong>BrisketBox Fresh Meats & Seafood</strong><br>'}
+            Cold-Chain Operations & Delivery${ctx.address ? `<br>
+            ${escapeHtml(ctx.address)}` : ''}${ctx.supportEmail ? `<br>
             Support: ${escapeHtml(ctx.supportEmail)}` : ''}${ctx.gstin ? `<br>
             GSTIN: ${escapeHtml(ctx.gstin)}` : ''}${ctx.fssaiLicense ? `<br>
             FSSAI licence: ${escapeHtml(ctx.fssaiLicense)}` : ''}${order.partnerName ? `<br><br>
