@@ -526,10 +526,6 @@ const MainApp: React.FC = () => {
           onGroupOrder={() => navigate('/group')}
           onRider={() => handleTabChange('rider')}
           onPartner={() => handleTabChange('butcher')}
-          onOperations={() => {
-            if (user?.role === 'admin') handleTabChange('admin');
-            else handleOpenAuth('admin');
-          }}
         />
       )}
 

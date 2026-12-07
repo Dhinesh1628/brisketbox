@@ -77,6 +77,9 @@ export const LegalBody: React.FC<{ type: LegalType; className?: string }> = ({ t
             <p>
               <strong>4. Account Deletion & Rights:</strong> Under the Digital Personal Data Protection Act (DPDP), you can request complete erasure of your profile and address history by contacting {SUPPORT_EMAIL || 'BrisketBox support through the Contact form'}.
             </p>
+            <p>
+              <strong>5. Chat assistant:</strong> Questions you type into the chat assistant may be processed by a third-party AI service so it can write an answer. We send only the text of your question and our public product list, never your phone number, address, orders or cart. Please do not type personal details into the chat.
+            </p>
           </div>
         )
 );

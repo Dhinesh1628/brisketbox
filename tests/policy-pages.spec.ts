@@ -34,6 +34,21 @@ test.describe('Policy pages are real addresses', () => {
     await expect(page).toHaveURL(/\/$/);
   });
 
+  test('the privacy page says customer chat questions go to a third-party AI service', async ({ page }) => {
+    await page.goto('/privacy', { waitUntil: 'networkidle' });
+    const privacy = page.getByTestId('policy-page-privacy');
+    await expect(privacy).toContainText('Chat assistant');
+    await expect(privacy).toContainText('third-party AI service');
+    await expect(privacy).toContainText('never your phone number');
+  });
+
+  test('the public footer has no staff Operations link, but the admin address still works', async ({ page }) => {
+    await page.goto('/', { waitUntil: 'networkidle' });
+    await expect(page.getByRole('contentinfo').getByRole('button', { name: 'Operations' })).toHaveCount(0);
+    await page.goto('/admin', { waitUntil: 'networkidle' });
+    await expect(page.getByText('Admin sign-in required')).toBeVisible();
+  });
+
   test('the refund page carries the published policy text', async ({ page }) => {
     await page.goto('/refund-policy', { waitUntil: 'networkidle' });
     await expect(page.getByTestId('policy-page-refund')).toContainText('Scheduled orders');

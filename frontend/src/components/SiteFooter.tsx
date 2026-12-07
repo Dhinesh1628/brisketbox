@@ -8,12 +8,11 @@ interface SiteFooterProps {
   onGroupOrder: () => void;
   onRider: () => void;
   onPartner: () => void;
-  onOperations: () => void;
 }
 
 const linkClass = 'min-h-[44px] min-w-[44px] sm:min-h-[32px] flex items-center text-left text-xs text-neutral-700 dark:text-neutral-300 hover:text-neutral-950 dark:hover:text-white hover:underline underline-offset-4 cursor-pointer';
 
-export const SiteFooter: React.FC<SiteFooterProps> = ({ onOpenLegal, onOpenContact, onGroupOrder, onRider, onPartner, onOperations }) => {
+export const SiteFooter: React.FC<SiteFooterProps> = ({ onOpenLegal, onOpenContact, onGroupOrder, onRider, onPartner }) => {
   const columns: Array<{ title: string; links: Array<[string, () => void]> }> = [
     {
       title: 'BrisketBox',
@@ -53,7 +52,6 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({ onOpenLegal, onOpenConta
           <div className="flex flex-wrap gap-x-4">
             <button type="button" onClick={onRider} className={linkClass}>Ride with us</button>
             <button type="button" onClick={onPartner} className={linkClass}>Butcher partners</button>
-            <button type="button" onClick={onOperations} className={linkClass}>Operations</button>
           </div>
         </div>
       </div>
