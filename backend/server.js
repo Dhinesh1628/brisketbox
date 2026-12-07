@@ -25,6 +25,8 @@ import {
   setAuthCookie,
   clearAuthCookie
 } from './services/auth.js';
+import { buildSitemapXml } from './services/sitemap.js';
+import { renderPreviewHtml, productPreview, pagePreview, loadIndexHtml, SITE_URL } from './services/linkPreview.js';
 import express from 'express';
 import mongoose from 'mongoose';
 import cors from 'cors';
@@ -407,7 +409,48 @@ app.post('/api/iot/coldchain-ping', (req, res) => {
 
 // Health & Database Status check
 app.get('/api/health', (req, res) => {
-  res.json({ status: 'ok', name: 'BrisketBox API', uptime: process.uptime() });
+  res.json({ status: 'ok', name: 'BrisketBox API' });
+});
+// sitemap.xml, built from the live catalog so every product is listed.
+app.get('/sitemap.xml', async (req, res) => {
+  try {
+    const products = await findProducts();
+    res.set('Content-Type', 'application/xml; charset=utf-8');
+    res.set('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
+    res.send(buildSitemapXml({ siteUrl: SITE_URL, products }));
+  } catch (err) {
+    console.error('[Sitemap] failed:', err.message);
+    res.status(503).type('text/plain').send('Sitemap is temporarily unavailable.');
+  }
+});
+
+// Link previews for bots only (vercel.json sends only link-preview and search bots here). The page is
+// the normal index.html with this page's own title, description and picture.
+async function sendPreview(req, res, preview) {
+  const origin = `${req.protocol}://${req.get('host')}`;
+  const html = await loadIndexHtml(origin);
+  res.set('Content-Type', 'text/html; charset=utf-8');
+  res.set('Cache-Control', 'public, s-maxage=600, stale-while-revalidate=3600');
+  res.send(preview ? renderPreviewHtml(html, preview) : html);
+}
+
+app.get('/product/:id', async (req, res) => {
+  try {
+    const product = await findProductById(req.params.id);
+    await sendPreview(req, res, product ? productPreview(product) : null);
+  } catch (err) {
+    console.error('[Preview] product failed:', err.message);
+    res.status(503).type('text/plain').send('Temporarily unavailable.');
+  }
+});
+
+app.get(['/privacy', '/terms', '/refund-policy', '/delivery', '/about', '/contact', '/faq'], async (req, res) => {
+  try {
+    await sendPreview(req, res, pagePreview(req.path));
+  } catch (err) {
+    console.error('[Preview] page failed:', err.message);
+    res.status(503).type('text/plain').send('Temporarily unavailable.');
+  }
 });
 
 app.get('/api/db/status', async (req, res) => {
@@ -451,7 +494,7 @@ app.get('/api/stats', async (req, res) => {
 });
 
 app.get('/api', (req, res) => {
-  res.json({ status: 'ok', name: 'BrisketBox API', uptime: process.uptime() });
+  res.json({ status: 'ok', name: 'BrisketBox API' });
 });
 
 // ==========================================
