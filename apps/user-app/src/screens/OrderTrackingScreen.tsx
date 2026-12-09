@@ -10,14 +10,11 @@ import {
 } from 'react-native';
 import {
   ShieldCheck,
-  Snowflake,
   KeyRound,
   Phone,
   CheckCircle2,
   Clock,
-  Box,
   Truck,
-  MapPin,
   RefreshCw,
 } from 'lucide-react-native';
 import { theme } from '../theme';

@@ -18,7 +18,7 @@ import { useAuth } from '../context/AuthContext';
 import { VerificationCode } from '../components/VerificationCode';
 import { signInWithGoogle } from '../services/googleSignIn';
 
-type Step = 'choice' | 'login' | 'signup' | 'phone' | 'code';
+type Step = 'choice' | 'login' | 'signup' | 'phone' | 'code' | 'forgot' | 'reset';
 
 interface Props {
   initial?: 'choice' | 'login' | 'signup';
@@ -42,6 +42,9 @@ export const AuthFlow: React.FC<Props> = ({ initial = 'choice', onDone, allowGue
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
+  const [resetCode, setResetCode] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [notice, setNotice] = useState<string | null>(null);
 
   // What the server currently allows. Both default to off until it answers.
   const [emailCodeNeeded, setEmailCodeNeeded] = useState(false);
@@ -51,10 +54,11 @@ export const AuthFlow: React.FC<Props> = ({ initial = 'choice', onDone, allowGue
     api.getOtpConfig().then((c) => setOtpEnabled(!!c?.enabled)).catch(() => {});
   }, []);
 
-  const go = (next: Step) => { setError(null); setStep(next); };
+  const go = (next: Step) => { setError(null); setNotice(null); setStep(next); };
   const back = () => {
     if (step === 'code') return go(codeFor === 'phone' ? 'phone' : 'signup');
-    if (step === 'phone') return go('login');
+    if (step === 'phone' || step === 'forgot') return go('login');
+    if (step === 'reset') return go('forgot');
     if (initial === 'choice' || step === 'choice') return go('choice');
     onDone();
   };
@@ -74,6 +78,27 @@ export const AuthFlow: React.FC<Props> = ({ initial = 'choice', onDone, allowGue
   const doLogin = () => {
     if (!identifier.trim() || !password) return setError('Enter your email or mobile number and your password');
     run(async () => { await login(identifier.trim(), password); onDone(); }, 'Could not sign in. Please check your details.');
+  };
+
+  const sendResetCode = () => {
+    if (!identifier.trim()) return setError('Enter your registered email or 10-digit mobile number');
+    run(async () => {
+      await api.requestPasswordReset(identifier.trim());
+      setStep('reset');
+    }, 'Could not send a reset code. Please try again.');
+  };
+
+  const doReset = () => {
+    if (resetCode.trim().length < 6) return setError('Enter the 6-digit code we sent you');
+    if (newPassword.length < 6) return setError('Your new password must be at least 6 characters');
+    run(async () => {
+      await api.resetPassword(identifier.trim(), resetCode.trim(), newPassword);
+      setPassword('');
+      setResetCode('');
+      setNewPassword('');
+      setNotice('Password changed. Sign in with your new password.');
+      setStep('login');
+    }, 'Could not change the password. Please try again.');
   };
 
   const doGoogle = () =>
@@ -150,6 +175,8 @@ export const AuthFlow: React.FC<Props> = ({ initial = 'choice', onDone, allowGue
     signup: ['Create your account', 'It takes a minute. Then you can order from partner butcher shops near you.'],
     phone: ['Login with your mobile', 'We will text you a code to confirm it is you.'],
     code: ['Verification code', ''],
+    forgot: ['Forgot your password?', 'We will send a 6-digit code to your registered email or mobile.'],
+    reset: ['Choose a new password', 'Enter the code we sent and your new password.'],
   };
 
   return (
@@ -201,7 +228,11 @@ export const AuthFlow: React.FC<Props> = ({ initial = 'choice', onDone, allowGue
                   <View style={{ gap: 14, marginTop: 24 }}>
                     {field(ic(Mail), { value: identifier, onChangeText: setIdentifier, placeholder: 'Email or mobile number', autoCapitalize: 'none', keyboardType: 'email-address' })}
                     {field(ic(Lock), { value: password, onChangeText: setPassword, placeholder: 'Password', secureTextEntry: true, autoCapitalize: 'none', autoCorrect: false, autoComplete: 'current-password' })}
+                    {!!notice && <Text style={styles.notice}>{notice}</Text>}
                     {!!error && <Text style={styles.error}>{error}</Text>}
+                    <Pressable onPress={() => go('forgot')} style={{ alignSelf: 'flex-end' }}>
+                      <Text style={styles.switchLink}>Forgot password?</Text>
+                    </Pressable>
                     <Pressable style={[styles.primary, loading && { opacity: 0.6 }]} onPress={doLogin} disabled={loading}>
                       {loading ? <ActivityIndicator color="#ffffff" /> : <Text style={styles.primaryText}>Login</Text>}
                     </Pressable>
@@ -246,6 +277,30 @@ export const AuthFlow: React.FC<Props> = ({ initial = 'choice', onDone, allowGue
                   </View>
                 )}
 
+                {step === 'forgot' && (
+                  <View style={{ gap: 14, marginTop: 24 }}>
+                    {field(ic(Mail), { value: identifier, onChangeText: setIdentifier, placeholder: 'Email or mobile number', autoCapitalize: 'none', keyboardType: 'email-address' })}
+                    {!!error && <Text style={styles.error}>{error}</Text>}
+                    <Pressable style={[styles.primary, loading && { opacity: 0.6 }]} onPress={sendResetCode} disabled={loading}>
+                      {loading ? <ActivityIndicator color="#ffffff" /> : <Text style={styles.primaryText}>Send me the code</Text>}
+                    </Pressable>
+                  </View>
+                )}
+
+                {step === 'reset' && (
+                  <View style={{ gap: 14, marginTop: 24 }}>
+                    {field(ic(Lock), { value: resetCode, onChangeText: setResetCode, placeholder: '6-digit code', keyboardType: 'number-pad', maxLength: 6 })}
+                    {field(ic(Lock), { value: newPassword, onChangeText: setNewPassword, placeholder: 'New password (at least 6 characters)', secureTextEntry: true, autoCapitalize: 'none', autoCorrect: false, autoComplete: 'new-password' })}
+                    {!!error && <Text style={styles.error}>{error}</Text>}
+                    <Pressable style={[styles.primary, loading && { opacity: 0.6 }]} onPress={doReset} disabled={loading}>
+                      {loading ? <ActivityIndicator color="#ffffff" /> : <Text style={styles.primaryText}>Change password</Text>}
+                    </Pressable>
+                    <Pressable onPress={sendResetCode} style={{ alignItems: 'center', paddingVertical: 8 }} disabled={loading}>
+                      <Text style={styles.switchLink}>Send the code again</Text>
+                    </Pressable>
+                  </View>
+                )}
+
                 {step === 'code' && (
                   <View style={{ marginTop: 14 }}>
                     <VerificationCode
@@ -267,6 +322,7 @@ export const AuthFlow: React.FC<Props> = ({ initial = 'choice', onDone, allowGue
 };
 
 const styles = StyleSheet.create({
+  notice: { color: '#34d399', fontSize: 13, fontWeight: '700' },
   or: { color: '#64748b', textAlign: 'center', fontSize: 13 },
   google: {
     height: 52, borderRadius: 14, backgroundColor: '#ffffff', flexDirection: 'row',

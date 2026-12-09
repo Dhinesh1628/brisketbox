@@ -2,8 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, StyleSheet, Pressable, Modal } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Flame, Play, X } from 'lucide-react-native';
-import { getCookingGuide, getCookSteps, type CookStep } from '@brisketbox/shared';
-import type { Product } from '@brisketbox/shared';
+import { getCookingGuide, getCookSteps, type CookStep, type Product } from '@brisketbox/shared';
 import { theme } from '../theme';
 
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;

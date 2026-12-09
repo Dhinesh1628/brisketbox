@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useMemo, useEffect } from 'react';
 import type { Product, CartItem } from '@brisketbox/shared';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { config } from '../config';
 import { api } from '../services/api';
 
@@ -43,6 +44,8 @@ interface CartContextType {
   totalItemCount: number;
 }
 
+const CART_KEY = 'brisketbox_cart_v1';
+
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
 export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -52,6 +55,25 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [coupons, setCoupons] = useState<ServerCoupon[]>([]);
 
   const freeDeliveryThreshold = config.freeDeliveryThreshold;
+
+  // Keep the cart across app restarts, like the website's localStorage cart.
+  const [restored, setRestored] = useState(false);
+  useEffect(() => {
+    AsyncStorage.getItem(CART_KEY)
+      .then((raw) => {
+        if (!raw) return;
+        const saved = JSON.parse(raw);
+        if (Array.isArray(saved.items)) setItems((cur) => (cur.length ? cur : saved.items));
+        if (typeof saved.appliedCoupon === 'string') setAppliedCoupon(saved.appliedCoupon);
+        if (typeof saved.tip === 'number') setTip(saved.tip);
+      })
+      .catch(() => {})
+      .finally(() => setRestored(true));
+  }, []);
+  useEffect(() => {
+    if (!restored) return; // do not overwrite the saved cart with the empty startup state
+    AsyncStorage.setItem(CART_KEY, JSON.stringify({ items, appliedCoupon, tip })).catch(() => {});
+  }, [restored, items, appliedCoupon, tip]);
 
   // Offers come from the server so the app never carries its own list of codes.
   useEffect(() => {

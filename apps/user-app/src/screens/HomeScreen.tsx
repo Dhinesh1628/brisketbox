@@ -304,7 +304,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigateToCart, onOpen
           <View style={styles.searchActiveBanner}>
             <View style={styles.searchActiveTextRow}>
               <Text style={styles.searchActiveTitle}>
-                Showing results for <Text style={styles.searchActiveQuery}>"{debouncedQuery}"</Text>
+                Showing results for <Text style={styles.searchActiveQuery}>&ldquo;{debouncedQuery}&rdquo;</Text>
               </Text>
               <Text style={styles.searchActiveSub}>
                 {visible.length} {visible.length === 1 ? 'cut' : 'cuts'} found

@@ -52,6 +52,9 @@ class ApiService {
     }
   }
 
+  /** Called when the server rejects a saved login (expired or revoked), so the app can sign out. */
+  onUnauthorized: (() => void) | null = null;
+
   getToken(): string | null {
     return this.token;
   }
@@ -81,6 +84,10 @@ class ApiService {
       clearTimeout(timeoutId);
 
       const data = await response.json().catch(() => null);
+
+      if (response.status === 401 && this.token && !endpoint.startsWith('/auth/login') && !endpoint.startsWith('/auth/google') && !endpoint.startsWith('/auth/otp')) {
+        this.onUnauthorized?.();
+      }
 
       if (!response.ok) {
         const errorMsg = data?.message || data?.error || `HTTP error ${response.status}`;
@@ -122,6 +129,17 @@ class ApiService {
       await this.setToken(res.token);
     }
     return res;
+  }
+
+  // Forgot password: the server sends a 6-digit code, then accepts it with the new password
+  async getPasswordResetConfig() {
+    return this.request<{ available: boolean }>('/auth/password/config');
+  }
+  async requestPasswordReset(identifier: string) {
+    return this.request<{ success: boolean; message: string }>('/auth/password/forgot', { method: 'POST', body: JSON.stringify({ identifier, role: 'customer' }) });
+  }
+  async resetPassword(identifier: string, code: string, newPassword: string) {
+    return this.request<{ success: boolean; message: string }>('/auth/password/reset', { method: 'POST', body: JSON.stringify({ identifier, code, newPassword, role: 'customer' }) });
   }
 
   // Mobile-number login with a texted code. The server turns this on only when it has SMS keys.
