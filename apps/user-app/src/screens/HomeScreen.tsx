@@ -15,7 +15,7 @@ import { theme } from '../theme';
 import { api } from '../services/api';
 import { ProductCard } from '../components/ProductCard';
 import { FloatingCartBar } from '../components/FloatingCartBar';
-import { CRAVINGS, searchProductsWithTypoTolerance } from '@brisketbox/shared';
+import { CRAVINGS, groupIntoAisles, searchProductsWithTypoTolerance } from '@brisketbox/shared';
 import type { Product } from '@brisketbox/shared';
 
 // Same lists as the website catalogue
@@ -134,6 +134,15 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigateToCart, onOpen
     return [...list].sort((a, b) =>
       sortBy === 'price-asc' ? a.price - b.price : sortBy === 'price-desc' ? b.price - a.price : 0);
   }, [products, debouncedQuery, selectedCategory, cutStyle, priceBudget, cravingId, inStockOnly, sortBy]);
+
+  // With nothing narrowed down the catalogue reads as aisles, same as the website
+  const showAisles = selectedCategory === 'All' && !cravingId && !debouncedQuery && sortBy === 'featured';
+  const aisles = useMemo(
+    () => (showAisles
+      ? groupIntoAisles(visible)
+      : [{ category: 'results', title: '', emoji: '', products: visible }]),
+    [showAisles, visible],
+  );
 
   const activeFilterCount =
     (cutStyle !== 'All' ? 1 : 0) + (priceBudget !== 'all' ? 1 : 0) + (inStockOnly ? 1 : 0) + (sortBy !== 'featured' ? 1 : 0);
@@ -283,7 +292,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigateToCart, onOpen
         )}
 
         {/* Section Header */}
-        {debouncedQuery.length === 0 && (
+        {debouncedQuery.length === 0 && !showAisles && (
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>
               {selectedCategory === 'All' ? 'All Cuts' : `${selectedCategory} Cuts`}
@@ -331,8 +340,18 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigateToCart, onOpen
           </View>
         ) : (
           /* Product Cards */
-          visible.map((product) => (
-            <ProductCard key={product.id} product={product} onOpen={onOpenProduct} />
+          aisles.map((aisle) => (
+            <View key={aisle.category}>
+              {!!aisle.title && (
+                <View style={styles.aisleHeader}>
+                  <Text style={styles.aisleTitle}>{aisle.emoji} {aisle.title}</Text>
+                  <Text style={styles.aisleCount}>{aisle.products.length}</Text>
+                </View>
+              )}
+              {aisle.products.map((product) => (
+                <ProductCard key={product.id} product={product} onOpen={onOpenProduct} />
+              ))}
+            </View>
           ))
         )}
       </ScrollView>
@@ -390,6 +409,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigateToCart, onOpen
 };
 
 const styles = StyleSheet.create({
+  aisleHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: theme.spacing.lg, marginTop: 6, marginBottom: 10 },
+  aisleTitle: { fontSize: 16, fontWeight: '900', color: theme.colors.navy },
+  aisleCount: {
+    fontSize: 11, fontWeight: '800', color: theme.colors.navyMuted, backgroundColor: theme.colors.surfaceSubtle,
+    paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, overflow: 'hidden',
+  },
   cravingRow: { backgroundColor: theme.colors.surface, paddingBottom: 8, gap: 8 },
   filterBtn: {
     alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6,
