@@ -1,0 +1,162 @@
+import React from 'react';
+import { View, Text, StyleSheet, Pressable, Modal, ScrollView, Linking } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { X, ShoppingBag, Wallet, Users, Truck, MessageCircle, Phone, LogIn, LogOut, ChevronRight } from 'lucide-react-native';
+import { theme } from '../theme';
+import { useAuth } from '../context/AuthContext';
+import { useCart } from '../context/CartContext';
+import { PAGES, SITE_URL, SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY, LEGAL_NAME, GSTIN } from '../config/support';
+
+export type MenuTarget = 'home' | 'cart' | 'track' | 'vault' | 'chat' | 'account' | 'group';
+
+interface Props {
+  visible: boolean;
+  onClose: () => void;
+  onGo: (target: MenuTarget) => void;
+  onCategory: (name: string) => void;
+  onLogin: () => void;
+}
+
+// Menu label -> catalogue category (same six as the website's category bar)
+const CATEGORIES: Array<[string, string, string]> = [
+  ['🍗', 'Chicken', 'Chicken'],
+  ['🍖', 'Mutton', 'Mutton'],
+  ['🐟', 'Fish', 'Seafood'],
+  ['🥚', 'Eggs', 'Eggs'],
+  ['🧺', 'Ready to Cook', 'Ready to Cook'],
+  ['🎁', 'Combos', 'Combos'],
+];
+
+const web = (path: string) => Linking.openURL(`${SITE_URL}${path}`).catch(() => {});
+
+const Row = ({ icon, label, hint, onPress }: { icon: React.ReactNode; label: string; hint?: string; onPress: () => void }) => (
+  <Pressable style={styles.row} onPress={onPress} accessibilityRole="button">
+    <View style={styles.rowIcon}>{icon}</View>
+    <View style={{ flex: 1 }}>
+      <Text style={styles.rowLabel}>{label}</Text>
+      {!!hint && <Text style={styles.rowHint}>{hint}</Text>}
+    </View>
+    <ChevronRight size={16} color={theme.colors.textMuted} />
+  </Pressable>
+);
+
+// The app's menu: account details, shortcuts, categories, support and policies, like the website's header menu and footer.
+export const MenuSheet: React.FC<Props> = ({ visible, onClose, onGo, onCategory, onLogin }) => {
+  const { user, logout } = useAuth();
+  const { totalItemCount } = useCart();
+  const go = (t: MenuTarget) => { onClose(); onGo(t); };
+
+  return (
+    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+      <View style={styles.backdrop}>
+        <SafeAreaView style={styles.sheet} edges={['top', 'bottom', 'left']}>
+          <View style={styles.top}>
+            <Text style={styles.brand}>Brisket<Text style={{ color: theme.colors.primary }}>Box</Text></Text>
+            <Pressable onPress={onClose} hitSlop={12} accessibilityLabel="Close menu"><X size={22} color={theme.colors.navy} /></Pressable>
+          </View>
+
+          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
+            {user ? (
+              <View style={styles.account}>
+                <View style={styles.avatar}><Text style={styles.avatarText}>{(user.name || 'U')[0].toUpperCase()}</Text></View>
+                <Text style={styles.name} numberOfLines={1}>{user.name}</Text>
+                <Text style={styles.email} numberOfLines={1}>{user.email}</Text>
+                <View style={styles.badges}>
+                  {user.authProvider === 'google' && <Text style={styles.verified}>✓ Verified with Google</Text>}
+                  <Text style={styles.role}>Role: {user.role}</Text>
+                </View>
+                <Pressable style={styles.walletChip} onPress={() => go('vault')}>
+                  <Wallet size={16} color="#047857" />
+                  <Text style={styles.walletText}>BrisketBox Wallet: ₹{Number(user.walletBalance || 0)}</Text>
+                  <Text style={styles.walletSub}>Store Credit</Text>
+                </Pressable>
+              </View>
+            ) : (
+              <View style={styles.account}>
+                <Text style={styles.name}>Welcome to BrisketBox</Text>
+                <Text style={styles.email}>Login to order, pay and track your deliveries.</Text>
+                <Pressable style={styles.loginBtn} onPress={() => { onClose(); onLogin(); }}>
+                  <LogIn size={16} color="#ffffff" /><Text style={styles.loginText}>Login or sign up</Text>
+                </Pressable>
+              </View>
+            )}
+
+            <Text style={styles.section}>Your account</Text>
+            <Row icon={<ShoppingBag size={18} color={theme.colors.navy} />} label="Your orders" hint="Dashboard: orders and profile" onPress={() => go('account')} />
+            <Row icon={<Truck size={18} color={theme.colors.navy} />} label="Order & temperature status" hint="Track your delivery" onPress={() => go('track')} />
+            <Row icon={<Wallet size={18} color={theme.colors.navy} />} label="BrisketBox Vault Wallet" onPress={() => go('vault')} />
+            <Row icon={<Users size={18} color={theme.colors.navy} />} label="Order with your building" hint="Group order: one rider, lower fee" onPress={() => go('group')} />
+            <Row icon={<ShoppingBag size={18} color={theme.colors.primary} />} label={`Cart${totalItemCount ? ` (${totalItemCount})` : ''}`} onPress={() => go('cart')} />
+
+            <Text style={styles.section}>Categories</Text>
+            <View style={styles.cats}>
+              {CATEGORIES.map(([emoji, label, cat]) => (
+                <Pressable key={label} style={styles.cat} onPress={() => { onClose(); onCategory(cat); }}>
+                  <Text style={styles.catEmoji}>{emoji}</Text>
+                  <Text style={styles.catLabel}>{label}</Text>
+                </Pressable>
+              ))}
+            </View>
+
+            <Text style={styles.section}>Help</Text>
+            <Row icon={<Phone size={18} color={theme.colors.navy} />} label={`Support: ${SUPPORT_PHONE_DISPLAY}`} onPress={() => Linking.openURL(`tel:${SUPPORT_PHONE}`)} />
+            <Row icon={<MessageCircle size={18} color={theme.colors.navy} />} label="Chat & Support" hint="Ask about your order or the menu" onPress={() => go('chat')} />
+
+            <Text style={styles.section}>BrisketBox</Text>
+            <Text style={styles.link} onPress={() => web(PAGES.about)}>About us</Text>
+            <Text style={styles.link} onPress={() => web(PAGES.contact)}>Contact</Text>
+            <Text style={styles.section}>Policies</Text>
+            <Text style={styles.link} onPress={() => web(PAGES.delivery)}>Delivery information</Text>
+            <Text style={styles.link} onPress={() => web(PAGES.refund)}>Refunds and cancellation</Text>
+            <Text style={styles.link} onPress={() => web(PAGES.terms)}>Terms and conditions</Text>
+            <Text style={styles.link} onPress={() => web(PAGES.privacy)}>Privacy policy</Text>
+            <Text style={styles.link} onPress={() => web(PAGES.rider)}>Ride with us</Text>
+            <Text style={styles.link} onPress={() => web(PAGES.partner)}>Butcher partners</Text>
+
+            {user && (
+              <Pressable style={styles.signOut} onPress={() => { onClose(); logout(); }}>
+                <LogOut size={16} color="#b91c1c" /><Text style={styles.signOutText}>Sign Out</Text>
+              </Pressable>
+            )}
+            <Text style={styles.legal}>© 2026 BrisketBox. Operated by {LEGAL_NAME}. · GSTIN: {GSTIN}</Text>
+          </ScrollView>
+        </SafeAreaView>
+        <Pressable style={styles.scrim} onPress={onClose} accessibilityLabel="Close menu" />
+      </View>
+    </Modal>
+  );
+};
+
+const styles = StyleSheet.create({
+  backdrop: { flex: 1, flexDirection: 'row', backgroundColor: 'rgba(0,0,0,0.45)' },
+  sheet: { width: '84%', maxWidth: 360, backgroundColor: theme.colors.surface },
+  scrim: { flex: 1 },
+  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, height: 52, borderBottomWidth: 1, borderBottomColor: theme.colors.border },
+  brand: { fontSize: 22, fontWeight: '900', color: theme.colors.navy },
+  account: { margin: 16, padding: 16, borderRadius: 16, backgroundColor: theme.colors.surfaceSubtle, gap: 4 },
+  avatar: { width: 48, height: 48, borderRadius: 24, backgroundColor: theme.colors.primary, alignItems: 'center', justifyContent: 'center', marginBottom: 6 },
+  avatarText: { color: '#ffffff', fontSize: 20, fontWeight: '900' },
+  name: { fontSize: 17, fontWeight: '900', color: theme.colors.navy },
+  email: { fontSize: 12, color: theme.colors.textSecondary },
+  badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 },
+  verified: { fontSize: 11, fontWeight: '800', color: '#047857', backgroundColor: '#ecfdf5', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, overflow: 'hidden' },
+  role: { fontSize: 11, fontWeight: '700', color: theme.colors.navyMuted, backgroundColor: theme.colors.surface, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, overflow: 'hidden', textTransform: 'capitalize' },
+  walletChip: { marginTop: 10, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#ecfdf5', padding: 10, borderRadius: 12 },
+  walletText: { flex: 1, fontSize: 13, fontWeight: '800', color: '#065f46' },
+  walletSub: { fontSize: 11, color: '#047857' },
+  loginBtn: { marginTop: 10, height: 46, borderRadius: 12, backgroundColor: theme.colors.primary, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  loginText: { color: '#ffffff', fontWeight: '800', fontSize: 14 },
+  section: { fontSize: 11, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', color: theme.colors.textSecondary, paddingHorizontal: 16, marginTop: 16, marginBottom: 4 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, minHeight: 52 },
+  rowIcon: { width: 32, height: 32, borderRadius: 8, backgroundColor: theme.colors.surfaceSubtle, alignItems: 'center', justifyContent: 'center' },
+  rowLabel: { fontSize: 14, fontWeight: '700', color: theme.colors.navy },
+  rowHint: { fontSize: 11, color: theme.colors.textSecondary, marginTop: 1 },
+  cats: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 12, gap: 8 },
+  cat: { width: '30%', flexGrow: 1, alignItems: 'center', paddingVertical: 12, borderRadius: 12, borderWidth: 1, borderColor: theme.colors.border, gap: 4 },
+  catEmoji: { fontSize: 22 },
+  catLabel: { fontSize: 12, fontWeight: '700', color: theme.colors.navy, textAlign: 'center' },
+  link: { fontSize: 14, color: theme.colors.navyMuted, paddingHorizontal: 16, paddingVertical: 10 },
+  signOut: { margin: 16, height: 46, borderRadius: 12, borderWidth: 1, borderColor: theme.colors.border, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  signOutText: { color: '#b91c1c', fontWeight: '800', fontSize: 14 },
+  legal: { fontSize: 10, color: theme.colors.textMuted, paddingHorizontal: 16, lineHeight: 15 },
+});

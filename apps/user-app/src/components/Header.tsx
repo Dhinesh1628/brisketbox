@@ -1,21 +1,33 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
-import { MapPin, User as UserIcon, LogOut } from 'lucide-react-native';
+import { MapPin, User as UserIcon, LogOut, Menu } from 'lucide-react-native';
 import { theme } from '../theme';
 import { useAuth } from '../context/AuthContext';
+import { api } from '../services/api';
+import { SERVICE_CITIES } from '../config/support';
 
 interface HeaderProps {
   onOpenLogin?: () => void;
   onOpenWallet?: () => void;
   onOpenAccount?: () => void;
+  onOpenMenu?: () => void;
 }
 
-export const Header: React.FC<HeaderProps> = ({ onOpenLogin, onOpenAccount }) => {
+export const Header: React.FC<HeaderProps> = ({ onOpenLogin, onOpenAccount, onOpenMenu }) => {
   const { user, logout } = useAuth();
+  const [nextSlot, setNextSlot] = useState<string | null>(null);
+  useEffect(() => {
+    api.getDeliverySlots().then((d) => setNextSlot(d?.nextAvailableSlot?.label || null)).catch(() => {});
+  }, []);
 
   return (
     <View style={styles.headerContainer}>
       <View style={styles.topRow}>
+        {!!onOpenMenu && (
+          <Pressable onPress={onOpenMenu} style={styles.menuBtn} hitSlop={8} accessibilityLabel="Open menu" accessibilityRole="button">
+            <Menu size={22} color={theme.colors.navy} />
+          </Pressable>
+        )}
         <View style={styles.brandContainer}>
           <Text style={styles.brandTitle}>
             Brisket<Text style={styles.brandAccent}>Box</Text>
@@ -50,7 +62,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenLogin, onOpenAccount }) =>
       <Pressable style={styles.locationPill}>
         <MapPin size={14} color={theme.colors.primary} />
         <Text style={styles.locationAddress} numberOfLines={1}>
-          We deliver in Bengaluru, Kolkata and Mumbai
+          {nextSlot ? `Next slot: ${nextSlot}` : `We deliver in ${SERVICE_CITIES}`}
         </Text>
       </Pressable>
     </View>
@@ -72,6 +84,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: theme.spacing.sm,
   },
+  menuBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: theme.colors.surfaceSubtle, alignItems: 'center', justifyContent: 'center', marginRight: 10 },
   brandContainer: {
     flex: 1,
   },

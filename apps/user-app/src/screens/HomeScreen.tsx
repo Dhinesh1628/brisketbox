@@ -15,6 +15,7 @@ import { theme } from '../theme';
 import { api } from '../services/api';
 import { ProductCard } from '../components/ProductCard';
 import { FloatingCartBar } from '../components/FloatingCartBar';
+import { HomeFooter } from '../components/HomeFooter';
 import { CRAVINGS, groupIntoAisles, searchProductsWithTypoTolerance } from '@brisketbox/shared';
 import type { Product } from '@brisketbox/shared';
 
@@ -27,6 +28,14 @@ const PRICE_FILTERS = [
   { label: '₹300 - ₹600', value: '300to600' },
   { label: 'Above ₹600', value: 'above600' },
 ];
+// Aisle -> catalogue category for "See all"
+const AISLE_TO_CATEGORY: Record<string, string> = {
+  'Fresh Chicken': 'Chicken',
+  'Tender Mutton': 'Mutton',
+  'Fish & Seafood': 'Seafood',
+  Eggs: 'Eggs',
+  All: 'Ready to Cook',
+};
 const SORTS = [
   { label: 'Featured', value: 'featured' },
   { label: 'Price: Low to High', value: 'price-asc' },
@@ -47,9 +56,13 @@ const POPULAR_SEARCHES = [
 interface HomeScreenProps {
   onNavigateToCart: () => void;
   onOpenProduct?: (product: Product) => void;
+  /** Set by the menu: show this category (ts changes on every request) */
+  categoryRequest?: { name: string; ts: number } | null;
+  onOpenGroups?: () => void;
+  onOpenChat?: () => void;
 }
 
-export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigateToCart, onOpenProduct }) => {
+export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigateToCart, onOpenProduct, categoryRequest, onOpenGroups, onOpenChat }) => {
   const [products, setProducts] = useState<Product[]>([]);
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
@@ -64,6 +77,17 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigateToCart, onOpen
   const [sortBy, setSortBy] = useState<'featured' | 'price-asc' | 'price-desc'>('featured');
   const [cravingId, setCravingId] = useState<string | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  // Only scrollTo is used, so the ref is typed for just that (RN 0.88 does not export the ScrollView instance type)
+  const scrollRef = React.useRef<{ scrollTo: (o: { y: number; animated?: boolean }) => void } | null>(null);
+
+  // A category chosen from the menu
+  useEffect(() => {
+    if (!categoryRequest) return;
+    setSelectedCategory(categoryRequest.name);
+    setCutStyle('All'); setPriceBudget('all'); setInStockOnly(false); setSortBy('featured'); setCravingId(null);
+    setSearchQuery(''); setDebouncedQuery('');
+    scrollRef.current?.scrollTo({ y: 0, animated: true });
+  }, [categoryRequest]);
 
   const placeholders = useMemo(() => [
     'Search chicken, mutton, prawns, fish...',
@@ -177,6 +201,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigateToCart, onOpen
   return (
     <View style={styles.container}>
       <ScrollView
+        ref={scrollRef as React.Ref<any>}
         contentContainerStyle={styles.scrollContent}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[theme.colors.primary]} />}
         showsVerticalScrollIndicator={false}
@@ -346,6 +371,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigateToCart, onOpen
                 <View style={styles.aisleHeader}>
                   <Text style={styles.aisleTitle}>{aisle.emoji} {aisle.title}</Text>
                   <Text style={styles.aisleCount}>{aisle.products.length}</Text>
+                  <View style={{ flex: 1 }} />
+                  <Text style={styles.seeAll} onPress={() => { setSelectedCategory(AISLE_TO_CATEGORY[aisle.category] || 'All'); scrollRef.current?.scrollTo({ y: 0, animated: true }); }}>See all</Text>
                 </View>
               )}
               {aisle.products.map((product) => (
@@ -354,6 +381,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigateToCart, onOpen
             </View>
           ))
         )}
+        <HomeFooter onOpenGroups={() => onOpenGroups?.()} onOpenChat={() => onOpenChat?.()} />
       </ScrollView>
 
       <Modal visible={filtersOpen} transparent animationType="slide" onRequestClose={() => setFiltersOpen(false)}>
@@ -411,6 +439,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigateToCart, onOpen
 const styles = StyleSheet.create({
   aisleHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: theme.spacing.lg, marginTop: 6, marginBottom: 10 },
   aisleTitle: { fontSize: 16, fontWeight: '900', color: theme.colors.navy },
+  seeAll: { fontSize: 12, fontWeight: '800', color: theme.colors.primary },
   aisleCount: {
     fontSize: 11, fontWeight: '800', color: theme.colors.navyMuted, backgroundColor: theme.colors.surfaceSubtle,
     paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, overflow: 'hidden',
