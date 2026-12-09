@@ -171,6 +171,13 @@ class ApiService {
     return this.request<any[]>(`/products${query}`);
   }
 
+  // Express delivery: whether the shops and riders near a pincode can promise it, and the extra fee
+  async getExpress(pincode: string) {
+    return this.request<{ available: boolean; fee: number; minutes: number; reason: string | null; promisedBy: string | null }>(
+      `/delivery/express?pincode=${encodeURIComponent(pincode)}`,
+    );
+  }
+
   // Delivery time slots the server will let people book
   async getDeliverySlots() {
     return this.request<{ nextAvailableSlot: DeliverySlot | null; slots: DeliverySlot[] }>('/delivery/slots');
