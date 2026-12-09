@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "BrisketBox",
-    "slug": "brisketbox-user",
+    "slug": "brisketbox",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -22,6 +22,12 @@
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "da216f42-9ede-464f-8615-8223dc95edcb"
+      }
+    },
+    "owner": "dineshkandukuris-team"
   }
 }
