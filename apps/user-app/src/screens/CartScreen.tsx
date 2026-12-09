@@ -27,6 +27,7 @@ import { assetUrl } from '../config';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { api, type DeliverySlot } from '../services/api';
+import { useActiveGroup, clearActiveGroup, groupShippingFee } from '../services/group';
 import { RazorpayCheckout, RazorpayResult, isTestKey } from '../components/RazorpayCheckout';
 
 interface CartScreenProps {
@@ -60,6 +61,9 @@ export const CartScreen: React.FC<CartScreenProps> = ({
   } = useCart();
 
   const { user, refreshUser } = useAuth();
+  // Ordering with a building group: its slot is fixed and its delivery fee applies (no express)
+  const group = useActiveGroup();
+  const shippingFee = group ? groupShippingFee(group, subtotal) : deliveryFee;
   const [address, setAddress] = useState<string>(user?.address || '');
   const [city, setCity] = useState<string>(user?.city || '');
   const [pincode, setPincode] = useState<string>('');
@@ -98,13 +102,13 @@ export const CartScreen: React.FC<CartScreenProps> = ({
       .catch(() => { if (live) { setExpress(null); setMode('scheduled'); } });
     return () => { live = false; };
   }, [pincode]);
-  const isExpress = mode === 'express' && !!express?.available;
+  const isExpress = !group && mode === 'express' && !!express?.available;
   const expressFee = isExpress ? Number(express?.fee || 0) : 0;
 
   // Wallet money is used first, same as the website; what is left is paid by the chosen method.
   const [useWallet, setUseWallet] = useState(true);
   const walletBalance = Number(user?.walletBalance || 0);
-  const payable = grandTotal + expressFee;
+  const payable = grandTotal - deliveryFee + shippingFee + expressFee;
   const walletUsed = useWallet && walletBalance > 0 ? Math.min(walletBalance, payable) : 0;
   const toPay = Math.max(0, payable - walletUsed);
 
@@ -141,7 +145,7 @@ export const CartScreen: React.FC<CartScreenProps> = ({
         addressDetails: { street: address.trim(), city: city.trim(), pincode: pincode.trim() },
         city: city.trim(),
         deliveryType: isExpress ? 'express' : 'scheduled',
-        ...(!isExpress && chosenSlot ? { deliverySlotId: chosenSlot.id, deliverySlot: chosenSlot.label } : {}),
+        ...(group ? { deliverySlotId: group.slotId, deliverySlot: group.slotLabel, groupCode: group.code } : (!isExpress && chosenSlot ? { deliverySlotId: chosenSlot.id, deliverySlot: chosenSlot.label } : {})),
         useWallet: walletUsed > 0,
         deliveryNotes: selectedInstruction,
         couponCode: appliedCoupon,
@@ -371,7 +375,17 @@ export const CartScreen: React.FC<CartScreenProps> = ({
         </View>
 
         {/* Delivery time */}
-        {(slots.length > 0 || express?.available) && (
+        {group && (
+          <View style={styles.card}>
+            <Text style={styles.cardHeader}>Ordering with {group.building}</Text>
+            <Text style={styles.tipSubtext}>Delivery {group.slotLabel}. Group delivery fee: {shippingFee === 0 ? 'FREE' : `₹${shippingFee}`}.</Text>
+            <Pressable onPress={() => clearActiveGroup()} style={{ marginTop: 8 }}>
+              <Text style={{ color: theme.colors.primary, fontWeight: '800', fontSize: 13 }}>Leave this group</Text>
+            </Pressable>
+          </View>
+        )}
+
+        {!group && (slots.length > 0 || express?.available) && (
           <View style={styles.card}>
             <Text style={styles.cardHeader}>Delivery time</Text>
             {express?.available && (
@@ -450,8 +464,8 @@ export const CartScreen: React.FC<CartScreenProps> = ({
           </View>
           <View style={styles.billRow}>
             <Text style={styles.billLabel}>Delivery Partner Fee</Text>
-            <Text style={[styles.billValue, deliveryFee === 0 && styles.freeValue]}>
-              {deliveryFee === 0 ? 'FREE' : `₹${deliveryFee}`}
+            <Text style={[styles.billValue, shippingFee === 0 && styles.freeValue]}>
+              {shippingFee === 0 ? 'FREE' : `₹${shippingFee}`}
             </Text>
           </View>
           {discount > 0 && (
