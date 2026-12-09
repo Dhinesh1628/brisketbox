@@ -21,3 +21,12 @@ export function assetUrl(path?: string | null): string | undefined {
   if (/^(https?:|data:)/i.test(path)) return path;
   return config.apiBaseUrl.replace(/\/api$/, '') + (path.startsWith('/') ? path : `/${path}`);
 }
+
+// Google sign-in. The client ID is the website's public one (the server only accepts tokens made for it).
+// Google must list GOOGLE_REDIRECT_URI as an authorised redirect address for that client.
+export const googleAuth = {
+  clientId:
+    process.env.EXPO_PUBLIC_GOOGLE_CLIENT_ID ||
+    '938924164898-ch4lvils61jkqp39cfl23pn2rkgrfggp.apps.googleusercontent.com',
+  redirectUri: `${config.apiBaseUrl.replace(/\/api$/, '')}/auth/mobile-callback.html`,
+};

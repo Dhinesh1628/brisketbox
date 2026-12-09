@@ -28,6 +28,10 @@
         "projectId": "da216f42-9ede-464f-8615-8223dc95edcb"
       }
     },
-    "owner": "dineshkandukuris-team"
+    "owner": "dineshkandukuris-team",
+    "plugins": [
+      "expo-status-bar",
+      "expo-web-browser"
+    ]
   }
 }
