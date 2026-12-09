@@ -37,6 +37,7 @@ const CheckoutModal = lazy(() => import('./components/CheckoutModal').then(m => 
 const OrderConfirmationModal = lazy(() => import('./components/OrderConfirmationModal').then(m => ({ default: m.OrderConfirmationModal })));
 const LegalModal = lazy(() => import('./components/LegalModals').then(m => ({ default: m.LegalModal })));
 const ContactModal = lazy(() => import('./components/ContactModal').then(m => ({ default: m.ContactModal })));
+const InstallAppBanner = lazy(() => import('./components/InstallAppBanner'));
 const WhatsAppButton = lazy(() => import('./components/WhatsAppButton').then(m => ({ default: m.WhatsAppButton })));
 const GlassmorphicLoginGate = lazy(() => import('./components/GlassmorphicLoginGate').then(m => ({ default: m.GlassmorphicLoginGate })));
 const LocationSelectorModal = lazy(() => import('./components/LocationSelectorModal').then(m => ({ default: m.LocationSelectorModal })));
@@ -370,6 +371,12 @@ const MainApp: React.FC = () => {
 
       {/* Main Container */}
       <main className={`flex-1 w-full min-w-0 ${['rider', 'butcher', 'admin'].includes(currentTab) ? 'p-0 max-w-full' : 'max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-3 sm:pt-5'}`}>
+        {!['rider', 'butcher', 'admin'].includes(currentTab) && (
+          <Suspense fallback={null}>
+            <InstallAppBanner showBanner={['home', 'catalog'].includes(route.page)} />
+          </Suspense>
+        )}
+
         {deliveryArea === 'not_serviceable' && ['home', 'catalog', 'product'].includes(route.page) && (
           <NoDeliveryNotice place={chosenPlace} onChangeLocation={handleOpenLocationModal} />
         )}

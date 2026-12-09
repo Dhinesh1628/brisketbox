@@ -61,5 +61,9 @@ test.describe('Audit fixes', () => {
     expect(rule('/assets/(.*)').headers[0].value).toContain('immutable');
     expect(rule('/(images|icons)/(.*)').headers[0].value).toContain('max-age=3600');
     expect(rule('/(images|icons)/(.*)').headers[0].value).not.toContain('immutable');
+    // The service worker, offline page and manifest are always re-checked, so installed apps update at once.
+    const live = rule(String.raw`/(sw\.js|offline\.html|manifest\.webmanifest)`).headers[0].value;
+    expect(live).toContain('max-age=0');
+    expect(live).toContain('must-revalidate');
   });
 });

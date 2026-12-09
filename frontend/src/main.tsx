@@ -3,8 +3,10 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App'
 import { installErrorReporting } from './utils/reportError'
+import { initPwa } from './utils/pwa'
 
 installErrorReporting();
+initPwa();
 
 // Notification taps: the service worker asks an already-open window to go to the alert's page
 // (e.g. /partner for a new order) when it cannot navigate the window itself (common on iOS).

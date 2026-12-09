@@ -1,7 +1,39 @@
-/* BrisketBox service worker: Web Push notifications only (no offline caching). */
+/*
+ * BrisketBox service worker.
+ *  - Web Push notifications.
+ *  - Makes the site installable and shows a friendly page when the phone is offline.
+ *  - Never caches pages, API answers or scripts, so every launch loads the latest version.
+ */
 
-self.addEventListener('install', () => self.skipWaiting());
-self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
+// Change this when /offline.html changes so phones pick up the new copy.
+const OFFLINE_CACHE = 'brisketbox-offline-v1';
+const OFFLINE_URL = '/offline.html';
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(OFFLINE_CACHE)
+      .then((cache) => cache.add(new Request(OFFLINE_URL, { cache: 'reload' })))
+      .catch(() => {})
+      .then(() => self.skipWaiting())
+  );
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil((async () => {
+    const names = await caches.keys();
+    await Promise.all(names.filter((n) => n.startsWith('brisketbox-offline-') && n !== OFFLINE_CACHE).map((n) => caches.delete(n)));
+    await self.clients.claim();
+  })());
+});
+
+// Only page navigations are handled: try the network, and show the offline page if it is unreachable.
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  if (req.mode !== 'navigate') return;
+  event.respondWith(
+    fetch(req).catch(async () => (await caches.match(OFFLINE_URL)) || Response.error())
+  );
+});
 
 self.addEventListener('push', (event) => {
   let data = {};
