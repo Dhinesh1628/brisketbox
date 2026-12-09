@@ -143,7 +143,7 @@ function MainApp() {
               activeTab === 'vault' && styles.tabLabelActive,
             ]}
           >
-            Vault & Box
+            Wallet
           </Text>
         </Pressable>
       </View>

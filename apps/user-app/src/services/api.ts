@@ -73,6 +73,29 @@ class ApiService {
     return this.request<any[]>('/coupons/active');
   }
 
+  // Creating an account: the server may ask for a 6-digit code it emails first
+  async getEmailConfig() {
+    return this.request<{ verificationRequired: boolean; emailSending: boolean }>('/auth/email/config');
+  }
+
+  async sendEmailCode(email: string) {
+    return this.request<{ success: boolean; message: string }>('/auth/email/send-code', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    });
+  }
+
+  async register(payload: { name: string; email: string; password: string; phone?: string; emailCode?: string }) {
+    const res = await this.request<{ token: string; user: any }>('/auth/register', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    if (res?.token) {
+      await this.setToken(res.token);
+    }
+    return res;
+  }
+
   // Auth Endpoints
   async login(loginIdentifier: string, password: string) {
     const res = await this.request<{ success: boolean; token: string; user: any }>('/auth/login', {
@@ -118,17 +141,11 @@ class ApiService {
     });
   }
 
-  // Wallet & Cold Box Return
+  // Wallet
   async getWallet() {
     return this.request<any>('/wallet');
   }
 
-  async requestCoolerReturn(coolerId: string, upiId: string, method = 'wallet') {
-    return this.request<any>('/wallet/return-request', {
-      method: 'POST',
-      body: JSON.stringify({ coolerId, upiId, method }),
-    });
-  }
 }
 
 export const api = new ApiService();
