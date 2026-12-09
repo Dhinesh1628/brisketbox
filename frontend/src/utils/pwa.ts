@@ -25,6 +25,11 @@ export const wasInstalledThisSession = () => installed;
 export const isUpdateReady = () => updateReady;
 export const clearInstallOffer = () => { offer = null; notify(); };
 
+// The iPhone steps sheet is opened from either the banner or the menu, so its state lives here.
+let stepsOpen = false;
+export const isStepsOpen = () => stepsOpen;
+export const setStepsOpen = (open: boolean) => { stepsOpen = open; notify(); };
+
 const ua = () => (typeof navigator === 'undefined' ? '' : navigator.userAgent);
 
 export const isIos = () =>
@@ -43,7 +48,28 @@ export const isMobileDevice = () => /Android|iPhone|iPad|iPod|Mobile/i.test(ua()
 export const isInAppBrowser = () => /FBAN|FBAV|Instagram|Line\/|WhatsApp|Snapchat|Twitter|; wv\)/i.test(ua());
 
 const DISMISS_KEY = 'brisketbox_install_dismissed';
-const DISMISS_DAYS = 14;
+// "Not now" only pauses the banner for a few days; the menu entry stays available.
+const DISMISS_DAYS = 3;
+
+/** Is there a way to install right now: a browser offer (Android) or the iPhone Share steps. */
+export const canOfferInstall = () =>
+  isMobileDevice() && !isStandalone() && !installed && (offer !== null || isIos());
+
+/** What the "Install App" buttons do: open the browser's install dialog, or show the iPhone steps. */
+export async function startInstall() {
+  if (offer) {
+    const current = offer;
+    try {
+      await current.prompt();
+      await current.userChoice;
+    } catch {
+      // the browser refused or the person closed it: nothing to do
+    }
+    clearInstallOffer();
+    return;
+  }
+  if (isIos()) setStepsOpen(true);
+}
 
 export const isDismissedRecently = () => {
   try {

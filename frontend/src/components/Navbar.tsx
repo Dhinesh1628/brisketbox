@@ -40,6 +40,7 @@ import { useTheme } from '../context/ThemeContext';
 import { useSound } from '../context/SoundContext';
 import { api } from '../api';
 import type { DeliveryAddress, Product } from '../types';
+import { InstallMenuItem } from './InstallMenuItem';
 
 interface NavbarProps {
   currentTab: string;
@@ -1246,6 +1247,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       {/* Mobile Drawer */}
       {mobileMenuOpen && (
         <div className="md:hidden px-4 pt-2 pb-4 bg-white dark:bg-slate-900 border-b border-gray-200 dark:border-slate-800 space-y-2 text-xs">
+          <InstallMenuItem onDone={() => setMobileMenuOpen(false)} />
           {onOpenSupport && (
             <button
               type="button"

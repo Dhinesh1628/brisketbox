@@ -1,14 +1,14 @@
-import { useState, useSyncExternalStore } from 'react';
+import { useSyncExternalStore } from 'react';
 import { Download, Share, PlusSquare, X, RefreshCw } from 'lucide-react';
 import {
   subscribe,
   getInstallOffer,
-  clearInstallOffer,
   wasInstalledThisSession,
   isUpdateReady,
-  isIos,
-  isStandalone,
-  isMobileDevice,
+  canOfferInstall,
+  startInstall,
+  isStepsOpen,
+  setStepsOpen,
   isInAppBrowser,
   isDismissedRecently,
   rememberDismissed
@@ -16,7 +16,7 @@ import {
 
 // A snapshot string so React re-renders whenever pwa.ts says something changed.
 const snapshot = () =>
-  [getInstallOffer() ? 'offer' : 'none', wasInstalledThisSession() ? 'installed' : '', isUpdateReady() ? 'update' : '', isDismissedRecently() ? 'dismissed' : ''].join('|');
+  [getInstallOffer() ? 'offer' : 'none', wasInstalledThisSession() ? 'installed' : '', isUpdateReady() ? 'update' : '', isDismissedRecently() ? 'dismissed' : '', isStepsOpen() ? 'steps' : ''].join('|');
 
 /**
  * "Install App" banner for phones. Android and other Chromium browsers give the site an install
@@ -25,34 +25,11 @@ const snapshot = () =>
  */
 export function InstallAppBanner({ showBanner = true }: { showBanner?: boolean }) {
   const state = useSyncExternalStore(subscribe, snapshot, () => '');
-  const [showSteps, setShowSteps] = useState(false);
-
-  const hasOffer = state.includes('offer');
-  const ios = isIos();
+  const showSteps = state.includes('steps');
   const updateReady = state.includes('update');
 
-  const canInstall =
-    showBanner &&
-    isMobileDevice() &&
-    !isStandalone() &&
-    !state.includes('installed') &&
-    !state.includes('dismissed') &&
-    (hasOffer || ios);
-
-  const install = async () => {
-    const offer = getInstallOffer();
-    if (offer) {
-      try {
-        await offer.prompt();
-        await offer.userChoice;
-      } catch {
-        // the browser refused or the person closed it: nothing to do
-      }
-      clearInstallOffer();
-      return;
-    }
-    if (ios) setShowSteps(true);
-  };
+  // The banner stays until the app is installed (or paused with "Not now"). The menu entry is always there.
+  const canInstall = showBanner && canOfferInstall() && !state.includes('dismissed');
 
   return (
     <>
@@ -69,7 +46,7 @@ export function InstallAppBanner({ showBanner = true }: { showBanner?: boolean }
           </div>
           <button
             type="button"
-            onClick={install}
+            onClick={startInstall}
             className="shrink-0 inline-flex items-center gap-1.5 rounded-xl bg-white text-[#d11243] font-extrabold text-sm px-3.5 py-2.5 min-h-[44px] active:scale-95 transition-transform"
           >
             <Download size={16} aria-hidden="true" />
@@ -92,12 +69,12 @@ export function InstallAppBanner({ showBanner = true }: { showBanner?: boolean }
           aria-modal="true"
           aria-label="Add BrisketBox to your home screen"
           className="fixed inset-0 z-[300] bg-black/60 flex items-end sm:items-center justify-center p-3"
-          onClick={() => setShowSteps(false)}
+          onClick={() => setStepsOpen(false)}
         >
           <div className="bg-white dark:bg-[#111827] text-gray-800 dark:text-gray-100 rounded-2xl w-full max-w-sm p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-start justify-between gap-3">
               <h2 className="font-extrabold text-lg leading-tight">Add BrisketBox to your home screen</h2>
-              <button type="button" onClick={() => setShowSteps(false)} aria-label="Close" className="p-1 text-gray-500">
+              <button type="button" onClick={() => setStepsOpen(false)} aria-label="Close" className="p-1 text-gray-500">
                 <X size={18} aria-hidden="true" />
               </button>
             </div>
@@ -122,7 +99,7 @@ export function InstallAppBanner({ showBanner = true }: { showBanner?: boolean }
             </ol>
             <button
               type="button"
-              onClick={() => { setShowSteps(false); rememberDismissed(); }}
+              onClick={() => setStepsOpen(false)}
               className="mt-5 w-full rounded-xl bg-[#d11243] text-white font-bold py-3"
             >
               Got it

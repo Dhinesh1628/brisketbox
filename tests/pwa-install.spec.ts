@@ -72,6 +72,14 @@ test.describe('Installable web app', () => {
       await expect(page.getByTestId('install-app-banner')).toHaveCount(0);
     });
 
+    test('the menu has an "Install app" entry that opens the browser install dialog', async ({ page }) => {
+      await page.goto('/', { waitUntil: 'networkidle' });
+      await offerInstall(page);
+      await page.getByLabel('Toggle Navigation Menu').click();
+      await page.getByTestId('menu-install-app').click();
+      await expect.poll(() => page.evaluate(() => (window as any).__promptCalls)).toBe(1);
+    });
+
     test('it is not shown once the app is installed', async ({ page }) => {
       await page.addInitScript(() => {
         const real = window.matchMedia.bind(window);
@@ -80,6 +88,8 @@ test.describe('Installable web app', () => {
       await page.goto('/', { waitUntil: 'networkidle' });
       await offerInstall(page);
       await expect(page.getByTestId('install-app-banner')).toHaveCount(0);
+      await page.getByLabel('Toggle Navigation Menu').click();
+      await expect(page.getByTestId('menu-install-app')).toHaveCount(0);
     });
 
     test('it does not appear on the partner, rider or admin portals', async ({ page }) => {
@@ -104,7 +114,20 @@ test.describe('Installable web app', () => {
       await expect(steps).toContainText('Share');
       await expect(steps).toContainText('Add to Home Screen');
       await steps.getByRole('button', { name: 'Got it' }).click();
+      // An iPhone cannot tell whether the person finished adding it, so the banner stays until the app is installed.
+      await expect(steps).toHaveCount(0);
+      await expect(banner).toBeVisible();
+      await page.reload({ waitUntil: 'networkidle' });
+      await expect(page.getByTestId('install-app-banner')).toBeVisible();
+    });
+
+    test('the menu always has an "Install app" entry, even after "Not now"', async ({ page }) => {
+      await page.goto('/', { waitUntil: 'networkidle' });
+      await page.getByRole('button', { name: 'Not now' }).click();
       await expect(page.getByTestId('install-app-banner')).toHaveCount(0);
+      await page.getByLabel('Toggle Navigation Menu').click();
+      await page.getByTestId('menu-install-app').click();
+      await expect(page.getByRole('dialog', { name: /home screen/i })).toBeVisible();
     });
   });
 
