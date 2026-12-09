@@ -1,0 +1,208 @@
+import React, { useEffect, useState } from 'react';
+import { View, Text, StyleSheet, ScrollView, Pressable, Image, BackHandler } from 'react-native';
+import { ArrowLeft, Plus, Minus, Check, Truck, Snowflake } from 'lucide-react-native';
+import { getProductWeightOptions } from '@brisketbox/shared';
+import type { Product } from '@brisketbox/shared';
+import { theme } from '../theme';
+import { assetUrl, config } from '../config';
+import { api } from '../services/api';
+import { useCart } from '../context/CartContext';
+
+interface Props {
+  product: Product;
+  onBack: () => void;
+  onOpenCart: () => void;
+}
+
+// The website's product page, for the phone: photo, price, pack sizes, add to cart, delivery and storage.
+export const ProductDetailScreen: React.FC<Props> = ({ product: initial, onBack, onOpenCart }) => {
+  const { items, addItem, updateQuantity } = useCart();
+  const [product, setProduct] = useState<Product>(initial);
+  const options = getProductWeightOptions(product);
+  const [weight, setWeight] = useState(options[0]?.weight || product.unit || '500g');
+  const [quantity, setQuantity] = useState(1);
+  const [justAdded, setJustAdded] = useState(false);
+  const [nextSlot, setNextSlot] = useState<string | null>(null);
+
+  // Fresh details (price, stock) from the server, like the website
+  useEffect(() => {
+    api.getProduct(initial.id).then((p) => p && setProduct(p)).catch(() => {});
+    api.getDeliverySlots().then((d) => setNextSlot(d?.nextAvailableSlot?.label || null)).catch(() => {});
+  }, [initial.id]);
+
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => { onBack(); return true; });
+    return () => sub.remove();
+  }, [onBack]);
+
+  const option = options.find((o) => o.weight === weight) || options[0];
+  const price = option?.price ?? product.price;
+  const mrp = option?.mrp ?? product.mrp ?? price;
+  const off = mrp > price ? Math.round(((mrp - price) / mrp) * 100) : 0;
+  const inCart = items.find((i) => i.product.id === product.id && i.selectedWeight === (option?.weight || weight));
+  const inCartQty = inCart?.quantity || 0;
+  const soldOut = typeof product.stock === 'number' && product.stock <= 0;
+  const isEggs = (product.category || '').toLowerCase() === 'eggs';
+  const img = assetUrl(product.image || product.imageUrl || `/images/products/${product.id}.webp`);
+
+  const facts = ([
+    ['Cut type', product.cutStyle],
+    ['Net weight', option?.netWeight],
+    ['Gross weight', option?.grossWeight],
+    ['Pieces', option?.pieces],
+    ['Serves', option?.serves?.replace(/^serves\s*/i, '')],
+  ] as Array<[string, string | undefined]>).filter(([, v]) => !!v);
+
+  const add = () => {
+    addItem(product, option?.weight || weight, product.cutStyle, quantity, price, mrp);
+    setQuantity(1);
+    setJustAdded(true);
+    setTimeout(() => setJustAdded(false), 2000);
+  };
+
+  return (
+    <View style={styles.container}>
+      <View style={styles.topBar}>
+        <Pressable onPress={onBack} style={styles.back} hitSlop={8} accessibilityLabel="Back">
+          <ArrowLeft size={20} color={theme.colors.navy} />
+        </Pressable>
+        <Text style={styles.topTitle} numberOfLines={1}>{product.name}</Text>
+      </View>
+
+      <ScrollView contentContainerStyle={{ paddingBottom: 120 }} showsVerticalScrollIndicator={false}>
+        {!!img && <Image source={{ uri: img }} style={styles.image} resizeMode="cover" />}
+
+        <View style={styles.body}>
+          <Text style={styles.category}>{product.category}</Text>
+          <Text style={styles.name}>{product.name}</Text>
+          <View style={styles.priceRow}>
+            <Text style={styles.price}>₹{price}</Text>
+            {off > 0 && (
+              <>
+                <Text style={styles.mrp}>₹{mrp}</Text>
+                <Text style={styles.off}>{off}% OFF</Text>
+              </>
+            )}
+            {!!option?.netWeight && <Text style={styles.net}>{option.netWeight}</Text>}
+          </View>
+          {!!product.description && <Text style={styles.desc}>{product.description}</Text>}
+
+          {options.length > 1 && (
+            <View style={{ marginTop: 18 }}>
+              <Text style={styles.sectionTitle}>Pack size</Text>
+              <View style={styles.packGrid}>
+                {options.map((o) => {
+                  const active = o.weight === (option?.weight || weight);
+                  return (
+                    <Pressable key={o.weight} style={[styles.pack, active && styles.packActive]} onPress={() => setWeight(o.weight)}>
+                      <Text style={styles.packWeight}>{o.weight}</Text>
+                      <Text style={styles.packSub}>₹{o.price}{o.netWeight ? ` · ${o.netWeight}` : ''}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+          )}
+
+          <View style={styles.infoBox}>
+            <View style={styles.infoRow}>
+              <Truck size={20} color="#047857" />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.infoTitle}>Delivery</Text>
+                <Text style={styles.infoText}>{nextSlot ? `Next slot: ${nextSlot}.` : 'Choose your delivery slot at checkout.'}</Text>
+                <Text style={styles.infoText}>Free delivery on orders of ₹{config.freeDeliveryThreshold} or more, otherwise ₹{config.standardDeliveryFee}.</Text>
+              </View>
+            </View>
+            <View style={[styles.infoRow, styles.infoDivider]}>
+              <Snowflake size={20} color="#047857" />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.infoTitle}>Storage and preparation</Text>
+                <Text style={styles.infoText}>{isEggs ? 'Keep eggs refrigerated and cook thoroughly.' : 'Keep refrigerated, cook within 2 days and cook thoroughly before eating.'}</Text>
+              </View>
+            </View>
+          </View>
+
+          {facts.length > 0 && (
+            <View style={styles.facts}>
+              {facts.map(([k, v]) => (
+                <View key={k} style={styles.fact}>
+                  <Text style={styles.factKey}>{k}</Text>
+                  <Text style={styles.factVal}>{v}</Text>
+                </View>
+              ))}
+            </View>
+          )}
+        </View>
+      </ScrollView>
+
+      <View style={styles.buyBar}>
+        {soldOut ? (
+          <View style={[styles.addBtn, { backgroundColor: theme.colors.surfaceSubtle }]}>
+            <Text style={[styles.addText, { color: theme.colors.textSecondary }]}>Out of stock</Text>
+          </View>
+        ) : inCartQty > 0 ? (
+          <>
+            <View style={styles.stepper}>
+              <Pressable style={styles.stepBtn} onPress={() => updateQuantity(product.id, option?.weight || weight, -1)}><Minus size={16} color={theme.colors.primary} /></Pressable>
+              <Text style={styles.stepQty}>{inCartQty}</Text>
+              <Pressable style={styles.stepBtn} onPress={() => updateQuantity(product.id, option?.weight || weight, 1)}><Plus size={16} color={theme.colors.primary} /></Pressable>
+            </View>
+            <Pressable style={[styles.addBtn, { backgroundColor: theme.colors.navy }]} onPress={onOpenCart}>
+              <Text style={styles.addText}>View cart</Text>
+            </Pressable>
+          </>
+        ) : (
+          <>
+            <View style={styles.stepper}>
+              <Pressable style={styles.stepBtn} onPress={() => setQuantity((q) => Math.max(1, q - 1))}><Minus size={16} color={theme.colors.primary} /></Pressable>
+              <Text style={styles.stepQty}>{quantity}</Text>
+              <Pressable style={styles.stepBtn} onPress={() => setQuantity((q) => Math.min(20, q + 1))}><Plus size={16} color={theme.colors.primary} /></Pressable>
+            </View>
+            <Pressable style={styles.addBtn} onPress={add}>
+              {justAdded ? <Check size={18} color="#ffffff" /> : <Plus size={18} color="#ffffff" />}
+              <Text style={styles.addText}>{justAdded ? 'Added' : `Add to Cart · ₹${price * quantity}`}</Text>
+            </Pressable>
+          </>
+        )}
+      </View>
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: theme.colors.bg },
+  topBar: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, height: 52, backgroundColor: theme.colors.surface, borderBottomWidth: 1, borderBottomColor: theme.colors.border },
+  back: { width: 36, height: 36, borderRadius: 18, backgroundColor: theme.colors.surfaceSubtle, alignItems: 'center', justifyContent: 'center' },
+  topTitle: { flex: 1, fontSize: 15, fontWeight: '700', color: theme.colors.navy },
+  image: { width: '100%', height: 280, backgroundColor: theme.colors.surfaceSubtle },
+  body: { padding: 16 },
+  category: { fontSize: 11, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', color: '#047857' },
+  name: { fontSize: 26, fontWeight: '900', color: theme.colors.navy, marginTop: 4, lineHeight: 31 },
+  priceRow: { flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', gap: 8, marginTop: 8 },
+  price: { fontSize: 30, fontWeight: '900', color: theme.colors.navy },
+  mrp: { fontSize: 14, color: theme.colors.textSecondary, textDecorationLine: 'line-through' },
+  off: { fontSize: 12, fontWeight: '800', color: '#047857' },
+  net: { fontSize: 14, fontWeight: '600', color: theme.colors.navyMuted },
+  desc: { fontSize: 14, lineHeight: 21, color: theme.colors.navyMuted, marginTop: 10 },
+  sectionTitle: { fontSize: 14, fontWeight: '800', color: theme.colors.navy, marginBottom: 8 },
+  packGrid: { flexDirection: 'row', gap: 8 },
+  pack: { flex: 1, minHeight: 52, padding: 10, borderRadius: 10, borderWidth: 1, borderColor: theme.colors.border, backgroundColor: theme.colors.surface },
+  packActive: { borderColor: theme.colors.navy, borderWidth: 2 },
+  packWeight: { fontSize: 14, fontWeight: '800', color: theme.colors.navy },
+  packSub: { fontSize: 11, color: theme.colors.textSecondary, marginTop: 2 },
+  infoBox: { marginTop: 18, borderRadius: 12, borderWidth: 1, borderColor: theme.colors.border, backgroundColor: theme.colors.surface },
+  infoRow: { flexDirection: 'row', gap: 12, padding: 12 },
+  infoDivider: { borderTopWidth: 1, borderTopColor: theme.colors.border },
+  infoTitle: { fontSize: 13, fontWeight: '800', color: theme.colors.navy },
+  infoText: { fontSize: 13, color: theme.colors.navyMuted, marginTop: 2 },
+  facts: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 14 },
+  fact: { width: '50%', paddingVertical: 8, paddingRight: 8, borderBottomWidth: 1, borderBottomColor: theme.colors.border },
+  factKey: { fontSize: 11, color: theme.colors.textSecondary },
+  factVal: { fontSize: 14, fontWeight: '800', color: theme.colors.navy },
+  buyBar: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', gap: 10, padding: 12, backgroundColor: theme.colors.surface, borderTopWidth: 1, borderTopColor: theme.colors.border },
+  stepper: { flexDirection: 'row', alignItems: 'center', borderRadius: 12, borderWidth: 1, borderColor: theme.colors.border },
+  stepBtn: { width: 40, height: 48, alignItems: 'center', justifyContent: 'center' },
+  stepQty: { minWidth: 24, textAlign: 'center', fontSize: 15, fontWeight: '800', color: theme.colors.navy },
+  addBtn: { flex: 1, minHeight: 48, borderRadius: 12, backgroundColor: theme.colors.primary, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  addText: { color: '#ffffff', fontSize: 14, fontWeight: '800' },
+});

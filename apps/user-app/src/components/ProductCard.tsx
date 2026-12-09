@@ -8,9 +8,11 @@ import type { Product } from '@brisketbox/shared';
 
 interface ProductCardProps {
   product: Product;
+  /** Opens the product page */
+  onOpen?: (product: Product) => void;
 }
 
-export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
+export const ProductCard: React.FC<ProductCardProps> = ({ product, onOpen }) => {
   const { items, addItem, updateQuantity } = useCart();
 
   // If product has weight options, select the first one by default
@@ -49,6 +51,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
 
   return (
     <View style={styles.card}>
+      <Pressable onPress={() => onOpen?.(product)} accessibilityRole="button" accessibilityLabel={`Open ${product.name}`}>
       <View style={styles.imageContainer}>
         <Image source={{ uri: imageUrl }} style={styles.image} resizeMode="cover" />
         {discountPct > 0 && (
@@ -62,6 +65,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
           <Text style={styles.coldText}>Cold box</Text>
         </View>
       </View>
+      </Pressable>
 
       <View style={styles.details}>
         <View style={styles.categoryRow}>
@@ -71,7 +75,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
           ) : null}
         </View>
 
-        <Text style={styles.productName} numberOfLines={2}>
+        <Text style={styles.productName} numberOfLines={2} onPress={() => onOpen?.(product)}>
           {product.name}
         </Text>
 
