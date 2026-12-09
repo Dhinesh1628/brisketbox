@@ -5,6 +5,8 @@ import { theme } from '../theme';
 import { assetUrl } from '../config';
 import { api } from '../services/api';
 import { useAuth } from '../context/AuthContext';
+import { useCart } from '../context/CartContext';
+import { SavedAddresses } from '../components/SavedAddresses';
 
 interface Props {
   /** Which section to show: they are separate screens, like the website's dashboard sections */
@@ -12,13 +14,40 @@ interface Props {
   onBrowse: () => void;
   onTrackOrder: (orderId: string) => void;
   onOpenWallet: () => void;
+  onOpenCart: () => void;
   onRequireLogin: () => void;
   onOpenGroups?: () => void;
 }
 
 // The website's customer dashboard for the phone: My Orders and Profile.
-export const AccountScreen: React.FC<Props> = ({ section, onBrowse, onTrackOrder, onOpenWallet, onRequireLogin, onOpenGroups }) => {
+export const AccountScreen: React.FC<Props> = ({ section, onBrowse, onTrackOrder, onOpenWallet, onOpenCart, onRequireLogin, onOpenGroups }) => {
   const { user, logout, refreshUser } = useAuth();
+  const { addItem } = useCart();
+  const [reordering, setReordering] = useState<string | null>(null);
+
+  // Put the items of a past order back in the cart at today's prices, skipping anything sold out.
+  const reorder = async (o: any) => {
+    setReordering(o.id);
+    let added = 0;
+    let skipped = 0;
+    try {
+      for (const it of o.items || []) {
+        try {
+          const p = await api.getProduct(it.productId);
+          if (!p || p.stock <= 0) { skipped++; continue; }
+          addItem(p, it.selectedWeight || it.weight || p.unit, it.selectedCutStyle || it.cutStyle, it.quantity || 1);
+          added++;
+        } catch {
+          skipped++;
+        }
+      }
+    } finally {
+      setReordering(null);
+    }
+    if (added === 0) return Alert.alert('Reorder', 'None of these items are available right now.');
+    if (skipped > 0) Alert.alert('Reorder', `${added} item(s) added. ${skipped} could not be added because they are unavailable.`, [{ text: 'View cart', onPress: onOpenCart }, { text: 'OK' }]);
+    else onOpenCart();
+  };
   const tab = section;
   const [orders, setOrders] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -151,6 +180,11 @@ export const AccountScreen: React.FC<Props> = ({ section, onBrowse, onTrackOrder
                       {canCancel && (
                         <Pressable style={styles.ghost} onPress={() => cancel(o)}><Text style={[styles.ghostText, { color: '#b91c1c' }]}>Cancel</Text></Pressable>
                       )}
+                      {done && (
+                        <Pressable style={[styles.small, reordering === o.id && { opacity: 0.6 }]} onPress={() => reorder(o)} disabled={reordering !== null}>
+                          <Text style={styles.smallText}>{reordering === o.id ? 'Adding...' : 'Reorder'}</Text>
+                        </Pressable>
+                      )}
                       {!done && (
                         <Pressable style={styles.small} onPress={() => onTrackOrder(o.id)}><Text style={styles.smallText}>Track</Text></Pressable>
                       )}
@@ -186,6 +220,7 @@ export const AccountScreen: React.FC<Props> = ({ section, onBrowse, onTrackOrder
               {saving ? <ActivityIndicator color="#ffffff" /> : <Text style={styles.primaryText}>Save changes</Text>}
             </Pressable>
           </View>
+          <SavedAddresses />
           <Pressable style={styles.card} onPress={onOpenWallet}>
             <Text style={styles.label}>BrisketBox Wallet</Text>
             <Text style={styles.total}>₹{Number(user.walletBalance || 0)}</Text>
