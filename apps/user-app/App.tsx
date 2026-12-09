@@ -18,6 +18,7 @@ import { OnboardingScreen } from './src/screens/OnboardingScreen';
 import { ChatScreen } from './src/screens/ChatScreen';
 import { GroupOrderScreen } from './src/screens/GroupOrderScreen';
 import { AccountScreen } from './src/screens/AccountScreen';
+import { MenuSheet } from './src/components/MenuSheet';
 import { ProductDetailScreen } from './src/screens/ProductDetailScreen';
 import type { Product } from '@brisketbox/shared';
 
@@ -31,6 +32,8 @@ function MainApp() {
   const [activeOrderId, setActiveOrderId] = useState<string | undefined>(undefined);
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
   const [detailProduct, setDetailProduct] = useState<Product | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [categoryRequest, setCategoryRequest] = useState<{ name: string; ts: number } | null>(null);
   const { totalItemCount } = useCart();
 
   // Choosing a bottom tab leaves the product page
@@ -49,12 +52,13 @@ function MainApp() {
       {!detailProduct && <Header
         onOpenLogin={() => setIsLoginModalOpen(true)}
         onOpenAccount={() => setActiveTab('account')}
+        onOpenMenu={() => setMenuOpen(true)}
       />}
 
       {/* Screen Container */}
       <View style={styles.screenContainer}>
         {activeTab === 'home' && (
-          <HomeScreen onNavigateToCart={() => setActiveTab('cart')} onOpenProduct={setDetailProduct} />
+          <HomeScreen onNavigateToCart={() => setActiveTab('cart')} onOpenProduct={setDetailProduct} categoryRequest={categoryRequest} onOpenGroups={() => setActiveTab('group')} onOpenChat={() => setActiveTab('chat')} />
         )}
         {activeTab === 'cart' && (
           <CartScreen
@@ -69,7 +73,7 @@ function MainApp() {
             onBackToHome={() => setActiveTab('home')}
           />
         )}
-        {activeTab === 'vault' && <WalletScreen />}
+        {activeTab === 'vault' && <WalletScreen onShop={() => setActiveTab('home')} onRequireLogin={() => setIsLoginModalOpen(true)} />}
         {activeTab === 'account' && (
           <AccountScreen
             onBrowse={() => setActiveTab('home')}
@@ -94,6 +98,14 @@ function MainApp() {
       )}
 
       </View>
+
+      <MenuSheet
+        visible={menuOpen}
+        onClose={() => setMenuOpen(false)}
+        onGo={(t) => setActiveTab(t)}
+        onCategory={(name) => { setActiveTab('home'); setCategoryRequest({ name, ts: Date.now() }); }}
+        onLogin={() => setIsLoginModalOpen(true)}
+      />
 
       {/* Bottom Tab Bar */}
       <View style={styles.tabBar}>
