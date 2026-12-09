@@ -87,11 +87,26 @@ export const CartScreen: React.FC<CartScreenProps> = ({
   const slotsForDay = useMemo(() => slots.filter((x) => dayOf(x) === slotDay), [slots, slotDay]);
   const chosenSlot = slots.find((x) => x.id === slotId);
 
+  // Express delivery, offered when the shops and riders near the pincode can promise it
+  const [express, setExpress] = useState<{ available: boolean; fee: number; minutes: number; reason: string | null } | null>(null);
+  const [mode, setMode] = useState<'scheduled' | 'express'>('scheduled');
+  useEffect(() => {
+    if (!/^[0-9]{6}$/.test(pincode.trim())) { setExpress(null); setMode('scheduled'); return; }
+    let live = true;
+    api.getExpress(pincode.trim())
+      .then((e) => { if (!live) return; setExpress(e); if (!e?.available) setMode('scheduled'); })
+      .catch(() => { if (live) { setExpress(null); setMode('scheduled'); } });
+    return () => { live = false; };
+  }, [pincode]);
+  const isExpress = mode === 'express' && !!express?.available;
+  const expressFee = isExpress ? Number(express?.fee || 0) : 0;
+
   // Wallet money is used first, same as the website; what is left is paid by the chosen method.
   const [useWallet, setUseWallet] = useState(true);
   const walletBalance = Number(user?.walletBalance || 0);
-  const walletUsed = useWallet && walletBalance > 0 ? Math.min(walletBalance, grandTotal) : 0;
-  const toPay = Math.max(0, grandTotal - walletUsed);
+  const payable = grandTotal + expressFee;
+  const walletUsed = useWallet && walletBalance > 0 ? Math.min(walletBalance, payable) : 0;
+  const toPay = Math.max(0, payable - walletUsed);
 
   const tipsList = [20, 30, 50];
   const instructionsList = ['Leave at door', 'Do not ring bell', 'Call upon arrival'];
@@ -125,8 +140,8 @@ export const CartScreen: React.FC<CartScreenProps> = ({
         deliveryAddress: fullAddress,
         addressDetails: { street: address.trim(), city: city.trim(), pincode: pincode.trim() },
         city: city.trim(),
-        deliveryType: 'scheduled',
-        ...(chosenSlot ? { deliverySlotId: chosenSlot.id, deliverySlot: chosenSlot.label } : {}),
+        deliveryType: isExpress ? 'express' : 'scheduled',
+        ...(!isExpress && chosenSlot ? { deliverySlotId: chosenSlot.id, deliverySlot: chosenSlot.label } : {}),
         useWallet: walletUsed > 0,
         deliveryNotes: selectedInstruction,
         couponCode: appliedCoupon,
@@ -356,9 +371,20 @@ export const CartScreen: React.FC<CartScreenProps> = ({
         </View>
 
         {/* Delivery time */}
-        {slots.length > 0 && (
+        {(slots.length > 0 || express?.available) && (
           <View style={styles.card}>
             <Text style={styles.cardHeader}>Delivery time</Text>
+            {express?.available && (
+              <View style={[styles.instructionRow, { marginTop: 8 }]}>
+                <Pressable style={[styles.instructionChip, isExpress && styles.instructionChipActive]} onPress={() => setMode('express')}>
+                  <Text style={[styles.instructionText, isExpress && styles.instructionTextActive]}>⚡ Express · {express.minutes} min · +₹{express.fee}</Text>
+                </Pressable>
+                <Pressable style={[styles.instructionChip, !isExpress && styles.instructionChipActive]} onPress={() => setMode('scheduled')}>
+                  <Text style={[styles.instructionText, !isExpress && styles.instructionTextActive]}>Scheduled</Text>
+                </Pressable>
+              </View>
+            )}
+            {!isExpress && (<>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, marginTop: 8 }}>
               {days.map((d) => (
                 <Pressable key={d} style={[styles.instructionChip, slotDay === d && styles.instructionChipActive]} onPress={() => { setSlotDay(d); const f = slots.find((x) => dayOf(x) === d); if (f) setSlotId(f.id); }}>
@@ -374,6 +400,8 @@ export const CartScreen: React.FC<CartScreenProps> = ({
               ))}
             </View>
             {chosenSlot?.isPreorder && <Text style={styles.tipSubtext}>This is a pre-order: the shop cuts it fresh on the delivery day.</Text>}
+            </>)}
+            {isExpress && <Text style={styles.tipSubtext}>We aim to deliver within {express?.minutes} minutes of confirming your order.</Text>}
           </View>
         )}
 
@@ -436,6 +464,12 @@ export const CartScreen: React.FC<CartScreenProps> = ({
             <View style={styles.billRow}>
               <Text style={styles.billLabel}>Delivery Partner Tip</Text>
               <Text style={styles.billValue}>₹{tip}</Text>
+            </View>
+          )}
+          {expressFee > 0 && (
+            <View style={styles.billRow}>
+              <Text style={styles.billLabel}>Express delivery</Text>
+              <Text style={styles.billValue}>₹{expressFee}</Text>
             </View>
           )}
           {walletUsed > 0 && (
