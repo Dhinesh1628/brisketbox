@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { StyleSheet, View, Text, Pressable, Platform } from 'react-native';
+import { StyleSheet, View, Text, Pressable } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Home, ShoppingBag, Truck, Wallet as WalletIcon, MessageCircle } from 'lucide-react-native';
 
 import { theme } from './src/theme';
@@ -18,6 +18,7 @@ import { OnboardingScreen } from './src/screens/OnboardingScreen';
 import { ChatScreen } from './src/screens/ChatScreen';
 import { GroupOrderScreen } from './src/screens/GroupOrderScreen';
 import { AccountScreen } from './src/screens/AccountScreen';
+import { ErrorBoundary } from './src/components/ErrorBoundary';
 import { MenuSheet } from './src/components/MenuSheet';
 import { ProductDetailScreen } from './src/screens/ProductDetailScreen';
 import type { Product } from '@brisketbox/shared';
@@ -35,6 +36,7 @@ function MainApp() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [categoryRequest, setCategoryRequest] = useState<{ name: string; ts: number } | null>(null);
   const { totalItemCount } = useCart();
+  const insets = useSafeAreaInsets();
 
   // Choosing a bottom tab leaves the product page
   useEffect(() => { setDetailProduct(null); }, [activeTab]);
@@ -57,6 +59,7 @@ function MainApp() {
 
       {/* Screen Container */}
       <View style={styles.screenContainer}>
+        <ErrorBoundary key={activeTab}>
         {activeTab === 'home' && (
           <HomeScreen onNavigateToCart={() => setActiveTab('cart')} onOpenProduct={setDetailProduct} categoryRequest={categoryRequest} onOpenGroups={() => setActiveTab('group')} onOpenChat={() => setActiveTab('chat')} />
         )}
@@ -97,7 +100,7 @@ function MainApp() {
           />
         </View>
       )}
-
+        </ErrorBoundary>
       </View>
 
       <MenuSheet
@@ -109,7 +112,7 @@ function MainApp() {
       />
 
       {/* Bottom Tab Bar */}
-      <View style={styles.tabBar}>
+      <View style={[styles.tabBar, { paddingBottom: Math.max(insets.bottom, 8) }]}>
         <Pressable
           style={styles.tabBtn}
           onPress={() => setActiveTab('home')}
@@ -281,7 +284,6 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: theme.colors.border,
     paddingVertical: 8,
-    paddingBottom: Platform.OS === 'ios' ? 20 : 8,
     ...theme.shadow.card,
   },
   tabBtn: {

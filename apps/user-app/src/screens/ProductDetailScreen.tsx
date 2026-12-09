@@ -154,6 +154,10 @@ export const ProductDetailScreen: React.FC<Props> = ({ product: initial, onBack,
               <Text style={styles.addText}>View cart</Text>
             </Pressable>
           </>
+        ) : product.stock <= 0 ? (
+          <View style={[styles.addBtn, { backgroundColor: theme.colors.border }]}>
+            <Text style={[styles.addText, { color: theme.colors.textSecondary }]}>Sold out right now</Text>
+          </View>
         ) : (
           <>
             <View style={styles.stepper}>

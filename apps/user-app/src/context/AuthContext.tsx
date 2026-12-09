@@ -42,6 +42,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     initAuth();
   }, []);
 
+  // A saved login the server no longer accepts: sign out instead of leaving a half-working session.
+  useEffect(() => {
+    api.onUnauthorized = () => { api.setToken(null); setToken(null); setUser(null); };
+    return () => { api.onUnauthorized = null; };
+  }, []);
+
   // isLoading only covers restoring a saved session at startup. The sign-in screens show their own
   // progress, so these must not flip it (that would blank the screen and lose what was typed).
   const login = async (emailOrPhone: string, password: string) => {

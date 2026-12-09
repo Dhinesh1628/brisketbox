@@ -112,7 +112,7 @@ export const GroupOrderScreen: React.FC<Props> = ({ onBrowse, onRequireLogin }) 
           <Text style={styles.line}>⏰ {group.isOpen ? `Order before ${fmtClose(group.closesAt)}` : 'Closed for new orders'}</Text>
           <Text style={styles.line}>👥 {group.memberCount} of {group.maxMembers} {group.memberCount === 1 ? 'order' : 'orders'} so far</Text>
           <Text style={styles.note}>
-            Everyone orders and pays for their own cuts. One rider brings the whole building's orders together, so delivery is ₹{group.deliveryFee} instead of ₹40 (free above ₹{group.freeDeliveryAbove}).
+            Everyone orders and pays for their own cuts. One rider brings the whole building&apos;s orders together, so delivery is ₹{group.deliveryFee} instead of ₹40 (free above ₹{group.freeDeliveryAbove}).
           </Text>
           {group.isOpen ? (
             <>

@@ -117,7 +117,11 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onOpen }) => 
             )}
           </View>
 
-          {currentQuantity === 0 ? (
+          {product.stock <= 0 ? (
+            <View style={[styles.addBtn, { backgroundColor: theme.colors.border }]}>
+              <Text style={[styles.addBtnText, { color: theme.colors.textSecondary }]}>SOLD OUT</Text>
+            </View>
+          ) : currentQuantity === 0 ? (
             <Pressable style={styles.addBtn} onPress={handleAdd}>
               <Text style={styles.addBtnText}>ADD</Text>
               <Plus size={14} color="#ffffff" strokeWidth={3} />

@@ -9,18 +9,18 @@ import {
   TextInput,
   Alert,
   ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import {
   Trash2,
   Plus,
   Minus,
   Tag,
-  ShieldCheck,
   CheckCircle2,
   Truck,
   ArrowRight,
   Heart,
-  Info,
 } from 'lucide-react-native';
 import { theme } from '../theme';
 import { assetUrl } from '../config';
@@ -44,7 +44,6 @@ export const CartScreen: React.FC<CartScreenProps> = ({
   const {
     items,
     updateQuantity,
-    removeItem,
     clearCart,
     subtotal,
     deliveryFee,
@@ -225,8 +224,8 @@ export const CartScreen: React.FC<CartScreenProps> = ({
   }
 
   return (
-    <View style={styles.container}>
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+    <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
         {/* Free Delivery Milestone Progress */}
         <View style={styles.progressCard}>
           <View style={styles.progressRow}>
@@ -538,7 +537,7 @@ export const CartScreen: React.FC<CartScreenProps> = ({
           }}
         />
       )}
-    </View>
+    </KeyboardAvoidingView>
   );
 };
 

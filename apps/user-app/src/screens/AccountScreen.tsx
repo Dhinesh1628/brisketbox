@@ -36,7 +36,7 @@ export const AccountScreen: React.FC<Props> = ({ section, onBrowse, onTrackOrder
     try {
       setError(null);
       setOrders((await api.getMyOrders()) || []);
-    } catch (e: any) {
+    } catch {
       setError('Could not load your orders. Pull down to retry.');
     } finally {
       setLoading(false);
