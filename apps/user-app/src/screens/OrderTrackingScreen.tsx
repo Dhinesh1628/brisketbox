@@ -35,7 +35,6 @@ export const OrderTrackingScreen: React.FC<OrderTrackingScreenProps> = ({
 }) => {
   const [order, setOrder] = useState<any>(null);
   const [loading, setLoading] = useState(true);
-  const [tempReading, setTempReading] = useState(2.3);
 
   const fetchOrder = async () => {
     if (!orderId) {
@@ -66,23 +65,13 @@ export const OrderTrackingScreen: React.FC<OrderTrackingScreenProps> = ({
   useEffect(() => {
     fetchOrder();
 
-    // Swiggy-grade real-time order polling
+    // Refresh the order status every 10 seconds
     const pollInterval = setInterval(() => {
       fetchOrder();
-    }, 3000);
-
-    // Gentle live temperature fluctuation between 1.8°C and 2.7°C
-    const timer = setInterval(() => {
-      setTempReading((prev) => {
-        const delta = (Math.random() - 0.5) * 0.2;
-        const next = Math.max(1.8, Math.min(2.8, prev + delta));
-        return parseFloat(next.toFixed(1));
-      });
-    }, 4000);
+    }, 10000);
 
     return () => {
       clearInterval(pollInterval);
-      clearInterval(timer);
     };
   }, [orderId]);
 
@@ -93,18 +82,18 @@ export const OrderTrackingScreen: React.FC<OrderTrackingScreenProps> = ({
   const isPacked = isOutForDelivery || order?.status === 'Cold Box Packed' || order?.status === 'Packed' || order?.orderStatus === 'PACKED' || order?.prepStage === 'ready_for_dispatch';
 
   const trackingSteps = [
-    { title: 'Order Confirmed', desc: 'Received & routed to dark store', done: true },
-    { title: 'Chilled Pack Sealed', desc: order?.coolerId ? `Packed in EPP Box #${order.coolerId} with -18°C gel bricks` : 'Packed in wholesale EPP box with eutectic gel', done: isPacked },
-    { title: 'Dispatched with Fleet', desc: order?.deliveryExecutive || 'Assigned to cold-chain delivery rider', done: isOutForDelivery },
-    { title: 'Out for Delivery', desc: isDelivered ? 'Arrived at your gate' : 'Rider is on the way with your cold box', done: isOutForDelivery },
-    { title: 'Doorstep Handover', desc: isDelivered ? '✓ Handover verified with 4-digit PIN' : 'Verify 4-digit PIN upon cooler handover', done: isDelivered },
+    { title: 'Order Confirmed', desc: 'Received and sent to a partner shop', done: true },
+    { title: 'Packed', desc: 'Your order is packed in a cold box', done: isPacked },
+    { title: 'Rider assigned', desc: order?.deliveryExecutive || 'Assigned to a delivery rider', done: isOutForDelivery },
+    { title: 'Out for Delivery', desc: isDelivered ? 'Arrived at your gate' : 'Rider is on the way with your order', done: isOutForDelivery },
+    { title: 'Doorstep Handover', desc: isDelivered ? '✓ Handover verified with 4-digit PIN' : 'Give the 4-digit PIN to the rider at handover', done: isDelivered },
   ];
 
   if (loading) {
     return (
       <View style={styles.centerContainer}>
         <ActivityIndicator size="large" color={theme.colors.primary} />
-        <Text style={styles.loadingText}>Connecting to ThermalVault Cold-Chain Feed...</Text>
+        <Text style={styles.loadingText}>Loading your order...</Text>
       </View>
     );
   }
@@ -127,7 +116,7 @@ export const OrderTrackingScreen: React.FC<OrderTrackingScreenProps> = ({
           </View>
         </View>
 
-        {/* 4-DIGIT COLD BOX HANDOVER PIN CARD */}
+        {/* 4-DIGIT DELIVERY PIN CARD */}
         <View style={styles.pinCard}>
           <View style={styles.pinTopRow}>
             <View style={styles.pinKeyCircle}>
@@ -150,39 +139,7 @@ export const OrderTrackingScreen: React.FC<OrderTrackingScreenProps> = ({
           <View style={styles.pinNotice}>
             <ShieldCheck size={14} color="#15803d" />
             <Text style={styles.pinNoticeText}>
-              Share this PIN with your delivery partner only after receiving the sealed Thermal Cold Box.
-            </Text>
-          </View>
-        </View>
-
-        {/* LIVE 0°C–4°C THERMAL VAULT TELEMETRY */}
-        <View style={styles.vaultCard}>
-          <View style={styles.vaultHeader}>
-            <View style={styles.snowCircle}>
-              <Snowflake size={18} color={theme.colors.sky} />
-            </View>
-            <View style={styles.vaultHeaderContent}>
-              <Text style={styles.vaultTitle}>ThermalVault™ Live Cold Chain</Text>
-              <Text style={styles.vaultSub}>IoT EPP Box Sensor Telemetry</Text>
-            </View>
-            <View style={styles.liveBadge}>
-              <View style={styles.liveDot} />
-              <Text style={styles.liveText}>LIVE</Text>
-            </View>
-          </View>
-
-          <View style={styles.tempGauge}>
-            <Text style={styles.tempLarge}>{tempReading.toFixed(1)}°C</Text>
-            <View style={styles.tempStatusPill}>
-              <CheckCircle2 size={12} color="#15803d" />
-              <Text style={styles.tempStatusText}>Sub-4°C Safe Range Verified</Text>
-            </View>
-          </View>
-
-          <View style={styles.boxDepositInfo}>
-            <Box size={14} color={theme.colors.textMuted} />
-            <Text style={styles.boxDepositInfoText}>
-              ₹250 Refundable Cooler Box: Return to rider now, or schedule doorstep pickup from your BrisketBox Vault.
+              Share this PIN with your delivery partner only after you receive your order.
             </Text>
           </View>
         </View>
@@ -195,8 +152,8 @@ export const OrderTrackingScreen: React.FC<OrderTrackingScreenProps> = ({
             </View>
             <View>
               <Text style={styles.riderName}>{order?.assignedRider?.fullName || order?.riderFullName || (order?.deliveryExecutive ? order.deliveryExecutive.replace(/\s*\([^)]*\)/g, '').trim() : 'Suresh Patil')}</Text>
-              <Text style={styles.riderRole}>BrisketBox Cold-Fleet Specialist</Text>
-              <Text style={styles.riderVehicle}>{order?.assignedRider?.vehicle || order?.riderVehicle || 'KA-04-EV-819 • Ather 450X'}</Text>
+              <Text style={styles.riderRole}>BrisketBox delivery partner</Text>
+              <Text style={styles.riderVehicle}>{order?.assignedRider?.vehicle || order?.riderVehicle || ''}</Text>
             </View>
           </View>
           <Pressable

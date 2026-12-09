@@ -1,26 +1,23 @@
-import { Platform } from 'react-native';
+// Expo fills process.env.EXPO_PUBLIC_* in at build time.
+declare const process: { env: Record<string, string | undefined> };
 
-// Local Wi-Fi IP for physical mobile device testing
-const LAN_IP = '192.168.29.228';
-const PORT = '5000';
-
-function getApiBaseUrl(): string {
-  if (Platform.OS === 'web') {
-    return `http://localhost:${PORT}/api`;
-  }
-  // On Android emulator, 10.0.2.2 maps to host machine localhost, but on real Wi-Fi device LAN_IP is universal
-  return `http://${LAN_IP}:${PORT}/api`;
-}
+// The app talks to the live BrisketBox server. For testing against a server on your own computer, set
+// EXPO_PUBLIC_API_URL (for example http://192.168.1.10:5000/api) before starting Expo.
+const LIVE_API = 'https://brisketbox.vercel.app/api';
 
 export const config = {
-  apiBaseUrl: getApiBaseUrl(),
+  apiBaseUrl: (process.env.EXPO_PUBLIC_API_URL || LIVE_API).replace(/\/+$/, ''),
   appName: 'BrisketBox',
   tagline: 'Freshness, Sealed with Flavour',
-  coldBoxDeposit: 250,
+  // The server prices every order. These two only drive the "add Rs X for free delivery" hint, so they
+  // match the website: Rs 40 delivery below Rs 499, free from Rs 499.
   freeDeliveryThreshold: 499,
   standardDeliveryFee: 40,
-  tempSafeRange: {
-    min: 0,
-    max: 4,
-  },
 };
+
+// The server sends photo paths like /images/products/prod_1.webp; the phone needs the full address.
+export function assetUrl(path?: string | null): string | undefined {
+  if (!path) return undefined;
+  if (/^(https?:|data:)/i.test(path)) return path;
+  return config.apiBaseUrl.replace(/\/api$/, '') + (path.startsWith('/') ? path : `/${path}`);
+}

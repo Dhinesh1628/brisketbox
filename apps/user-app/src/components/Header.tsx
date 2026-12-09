@@ -17,7 +17,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenLogin, onOpenWallet }) => 
       <View style={styles.topRow}>
         <View style={styles.brandContainer}>
           <Text style={styles.brandTitle}>
-            Go<Text style={styles.brandAccent}>Meat</Text>
+            Brisket<Text style={styles.brandAccent}>Box</Text>
           </Text>
           <Text style={styles.tagline}>Freshness, Sealed with Flavour</Text>
         </View>
@@ -48,9 +48,8 @@ export const Header: React.FC<HeaderProps> = ({ onOpenLogin, onOpenWallet }) => 
 
       <Pressable style={styles.locationPill}>
         <MapPin size={14} color={theme.colors.primary} />
-        <Text style={styles.locationCity}>Bengaluru</Text>
         <Text style={styles.locationAddress} numberOfLines={1}>
-          • 100ft Road, Indiranagar (15-20 Mins)
+          We deliver in Bengaluru, Kolkata and Mumbai
         </Text>
       </Pressable>
     </View>

@@ -1,6 +1,18 @@
-import React, { createContext, useContext, useState, useMemo } from 'react';
+import React, { createContext, useContext, useState, useMemo, useEffect } from 'react';
 import type { Product, CartItem } from '@brisketbox/shared';
 import { config } from '../config';
+import { api } from '../services/api';
+
+// A coupon as the server lists it (GET /coupons/active). The server re-checks it when the order is placed.
+export interface ServerCoupon {
+  code: string;
+  description: string;
+  type: 'flat' | 'percentage';
+  discount: number;
+  discountPercent: number;
+  minOrderValue: number;
+  maxDiscount: number;
+}
 
 interface CartContextType {
   items: CartItem[];
@@ -12,13 +24,13 @@ interface CartContextType {
   
   // Financial calculations
   subtotal: number;
-  coldBoxDeposit: number;
   deliveryFee: number;
   discount: number;
   tip: number;
   grandTotal: number;
   
   // Coupons & tips
+  coupons: ServerCoupon[];
   appliedCoupon: string | null;
   applyCoupon: (code: string) => boolean;
   removeCoupon: () => void;
@@ -37,9 +49,16 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [items, setItems] = useState<CartItem[]>([]);
   const [appliedCoupon, setAppliedCoupon] = useState<string | null>(null);
   const [tip, setTip] = useState<number>(0);
+  const [coupons, setCoupons] = useState<ServerCoupon[]>([]);
 
-  const coldBoxDeposit = config.coldBoxDeposit; // ₹250 refundable
-  const freeDeliveryThreshold = config.freeDeliveryThreshold; // ₹499
+  const freeDeliveryThreshold = config.freeDeliveryThreshold;
+
+  // Offers come from the server so the app never carries its own list of codes.
+  useEffect(() => {
+    let cancelled = false;
+    api.getActiveCoupons().then((list) => { if (!cancelled && Array.isArray(list)) setCoupons(list); }).catch(() => {});
+    return () => { cancelled = true; };
+  }, []);
 
   const addItem = (product: Product, weight?: string, cutStyle?: string) => {
     const selectedWeight = weight || product.unit || '500g';
@@ -129,22 +148,21 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const deliveryFee = useMemo(() => {
     if (subtotal === 0) return 0;
     if (subtotal >= freeDeliveryThreshold) return 0;
-    if (appliedCoupon === 'FREESHIP') return 0;
     return config.standardDeliveryFee;
-  }, [subtotal, appliedCoupon, freeDeliveryThreshold]);
+  }, [subtotal, freeDeliveryThreshold]);
 
   const discount = useMemo(() => {
     if (subtotal === 0) return 0;
-    if (appliedCoupon === 'WELCOME50') return Math.min(50, subtotal);
-    if (appliedCoupon === 'BRISKET100') return Math.min(100, subtotal);
-    if (appliedCoupon === 'FREESHIP') return config.standardDeliveryFee;
-    return 0;
-  }, [appliedCoupon, subtotal]);
+    const coupon = coupons.find((c) => c.code === appliedCoupon);
+    if (!coupon || subtotal < coupon.minOrderValue) return 0;
+    const raw = coupon.type === 'percentage' ? Math.floor((subtotal * coupon.discountPercent) / 100) : coupon.discount;
+    return Math.min(raw, coupon.maxDiscount || raw, subtotal);
+  }, [appliedCoupon, coupons, subtotal]);
 
   const grandTotal = useMemo(() => {
     if (items.length === 0) return 0;
-    return subtotal - discount + deliveryFee + tip + coldBoxDeposit;
-  }, [items.length, subtotal, discount, deliveryFee, tip, coldBoxDeposit]);
+    return subtotal - discount + deliveryFee + tip;
+  }, [items.length, subtotal, discount, deliveryFee, tip]);
 
   const amountNeededForFreeDelivery = useMemo(() => {
     return Math.max(0, freeDeliveryThreshold - subtotal);
@@ -157,11 +175,10 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const applyCoupon = (code: string): boolean => {
     const clean = code.trim().toUpperCase();
-    if (clean === 'WELCOME50' || clean === 'BRISKET100' || clean === 'FREESHIP') {
-      setAppliedCoupon(clean);
-      return true;
-    }
-    return false;
+    const coupon = coupons.find((c) => c.code === clean);
+    if (!coupon || subtotal < coupon.minOrderValue) return false;
+    setAppliedCoupon(clean);
+    return true;
   };
 
   const removeCoupon = () => {
@@ -178,11 +195,11 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
         clearCart,
         getItemQuantity,
         subtotal,
-        coldBoxDeposit: items.length > 0 ? coldBoxDeposit : 0,
         deliveryFee,
         discount,
         tip,
         grandTotal,
+        coupons,
         appliedCoupon,
         applyCoupon,
         removeCoupon,

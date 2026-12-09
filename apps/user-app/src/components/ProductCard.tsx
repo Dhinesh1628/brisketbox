@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { View, Text, StyleSheet, Image, Pressable } from 'react-native';
 import { Plus, Minus, Snowflake, Sparkles } from 'lucide-react-native';
 import { theme } from '../theme';
+import { assetUrl } from '../config';
 import { useCart } from '../context/CartContext';
 import type { Product } from '@brisketbox/shared';
 
@@ -44,7 +45,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
     updateQuantity(product.id, selectedWeight, -1);
   };
 
-  const imageUrl = product.imageUrl || product.image || 'https://images.unsplash.com/photo-1604503468506-a8da13d82791?auto=format&fit=crop&w=400&q=80';
+  const imageUrl = assetUrl(product.imageUrl || product.image) || 'https://images.unsplash.com/photo-1604503468506-a8da13d82791?auto=format&fit=crop&w=400&q=80';
 
   return (
     <View style={styles.card}>
@@ -58,7 +59,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
         )}
         <View style={styles.coldBadge}>
           <Snowflake size={10} color={theme.colors.sky} />
-          <Text style={styles.coldText}>0°C–4°C Fresh</Text>
+          <Text style={styles.coldText}>Cold box</Text>
         </View>
       </View>
 
@@ -75,7 +76,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
         </Text>
 
         <Text style={styles.productMeta} numberOfLines={1}>
-          {product.netWeight || selectedWeight} {product.serves ? `• Serves ${product.serves}` : ''} {product.pieces ? `• ${product.pieces}` : ''}
+          {product.netWeight || selectedWeight} {product.serves ? `• ${/^serves/i.test(product.serves) ? product.serves : `Serves ${product.serves}`}` : ''} {product.pieces ? `• ${product.pieces}` : ''}
         </Text>
 
         {/* Weight Selector Pills */}

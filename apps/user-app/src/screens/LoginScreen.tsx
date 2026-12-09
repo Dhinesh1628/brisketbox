@@ -48,9 +48,9 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onClose, onSuccess }) 
         <View style={styles.header}>
           <View>
             <Text style={styles.brandTitle}>
-              Go<Text style={styles.brandAccent}>Meat</Text>
+              Brisket<Text style={styles.brandAccent}>Box</Text>
             </Text>
-            <Text style={styles.subtext}>Login to track cold orders & claim box deposits</Text>
+            <Text style={styles.subtext}>Sign in to order and track your deliveries</Text>
           </View>
           <Pressable style={styles.closeBtn} onPress={onClose}>
             <X size={18} color={theme.colors.textMuted} />
@@ -114,7 +114,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onClose, onSuccess }) 
           <View style={styles.securityNote}>
             <ShieldCheck size={14} color="#15803d" />
             <Text style={styles.securityText}>
-              256-bit Encrypted. Authentic BrisketBox Cold-Chain Ecosystem.
+              Your details are sent over a secure connection.
             </Text>
           </View>
         </View>

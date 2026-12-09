@@ -68,6 +68,11 @@ class ApiService {
     }
   }
 
+  // Offers the server currently runs
+  async getActiveCoupons() {
+    return this.request<any[]>('/coupons/active');
+  }
+
   // Auth Endpoints
   async login(loginIdentifier: string, password: string) {
     const res = await this.request<{ success: boolean; token: string; user: any }>('/auth/login', {

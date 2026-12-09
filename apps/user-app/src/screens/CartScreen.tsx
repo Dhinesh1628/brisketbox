@@ -6,6 +6,7 @@ import {
   ScrollView,
   Pressable,
   Image,
+  TextInput,
   Alert,
   ActivityIndicator,
 } from 'react-native';
@@ -22,6 +23,7 @@ import {
   Info,
 } from 'lucide-react-native';
 import { theme } from '../theme';
+import { assetUrl } from '../config';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
@@ -29,11 +31,13 @@ import { api } from '../services/api';
 interface CartScreenProps {
   onOrderPlaced: (orderId: string) => void;
   onContinueShopping: () => void;
+  onRequireLogin: () => void;
 }
 
 export const CartScreen: React.FC<CartScreenProps> = ({
   onOrderPlaced,
   onContinueShopping,
+  onRequireLogin,
 }) => {
   const {
     items,
@@ -41,11 +45,11 @@ export const CartScreen: React.FC<CartScreenProps> = ({
     removeItem,
     clearCart,
     subtotal,
-    coldBoxDeposit,
     deliveryFee,
     discount,
     tip,
     grandTotal,
+    coupons,
     appliedCoupon,
     applyCoupon,
     removeCoupon,
@@ -55,6 +59,9 @@ export const CartScreen: React.FC<CartScreenProps> = ({
   } = useCart();
 
   const { user } = useAuth();
+  const [address, setAddress] = useState<string>(user?.address || '');
+  const [city, setCity] = useState<string>(user?.city || '');
+  const [pincode, setPincode] = useState<string>('');
   const [selectedInstruction, setSelectedInstruction] = useState<string>('Leave at door');
   const [isPlacingOrder, setIsPlacingOrder] = useState(false);
 
@@ -64,45 +71,45 @@ export const CartScreen: React.FC<CartScreenProps> = ({
   const handlePlaceOrder = async () => {
     if (items.length === 0) return;
 
+    // Orders need a real customer: the server uses the signed-in account for the name, phone and receipt.
+    if (!user) {
+      Alert.alert('Sign in to order', 'Please sign in or create an account to place your order.');
+      onRequireLogin();
+      return;
+    }
+    if (address.trim().length < 6 || !city.trim() || !/^d{6}$/.test(pincode.trim())) {
+      Alert.alert('Delivery address', 'Please enter your street address, city and 6-digit pincode.');
+      return;
+    }
+
     setIsPlacingOrder(true);
     try {
+      const fullAddress = `${address.trim()}, ${city.trim()} ${pincode.trim()}`;
+      // The server works out every price itself, so only the choices go up, never totals or payment status.
       const orderPayload = {
         items: items.map((it) => ({
           productId: it.product.id,
-          name: it.product.name,
-          price: it.unitPrice || it.product.price,
           quantity: it.quantity,
-          unit: it.selectedWeight || it.product.unit || '500g',
-          cutStyle: it.selectedCutStyle || it.product.cutStyle || 'Standard Curry Cut',
-          image: it.product.imageUrl || it.product.image,
+          selectedCutStyle: it.selectedCutStyle || it.product.cutStyle,
+          selectedWeight: it.selectedWeight || it.product.unit || '500g',
+          unitPrice: it.unitPrice || it.product.price,
         })),
-        total: grandTotal,
-        subtotal,
-        depositAmount: coldBoxDeposit,
-        deliveryFee,
-        discount,
-        tip,
-        couponCode: appliedCoupon,
-        paymentMethod: 'razorpay',
-        paymentStatus: 'paid',
+        deliveryAddress: fullAddress,
+        addressDetails: { street: address.trim(), city: city.trim(), pincode: pincode.trim() },
+        city: city.trim(),
+        deliveryType: 'scheduled',
         deliveryNotes: selectedInstruction,
-        customerName: user?.name || 'BrisketBox Guest Customer',
-        customerEmail: user?.email || 'customer@brisketbox.com',
-        customerPhone: user?.phone || '9876543210',
-        shippingAddress: {
-          address: user?.address || '100ft Road, Indiranagar',
-          city: user?.city || 'Bengaluru',
-          pincode: '560038',
-        },
+        couponCode: appliedCoupon,
+        tipAmount: tip,
+        paymentMethod: 'cod',
       };
 
       const res = await api.createOrder(orderPayload);
-      const createdOrderId = res?.id || res?.order?.id || `ORD-${Date.now().toString().slice(-6)}`;
+      const createdOrderId = res?.id || res?.order?.id || res?.orderNumber;
       clearCart();
       onOrderPlaced(createdOrderId);
     } catch (err: any) {
-      console.log('Error creating order:', err);
-      Alert.alert('Checkout Notice', err.message || 'Unable to place order. Please try again.');
+      Alert.alert('Could not place the order', err.message || 'Unable to place order. Please try again.');
     } finally {
       setIsPlacingOrder(false);
     }
@@ -116,7 +123,7 @@ export const CartScreen: React.FC<CartScreenProps> = ({
         </View>
         <Text style={styles.emptyTitle}>Your Cart is Empty</Text>
         <Text style={styles.emptySubtitle}>
-          Stock up on farm-fresh cuts, fresh sea catch, and ready-to-cook delicacies.
+          Order meat, seafood and eggs from partner butcher shops.
         </Text>
         <Pressable style={styles.shopNowBtn} onPress={onContinueShopping}>
           <Text style={styles.shopNowText}>Explore Cuts</Text>
@@ -155,7 +162,7 @@ export const CartScreen: React.FC<CartScreenProps> = ({
         <View style={styles.card}>
           <Text style={styles.cardHeader}>Selected Cuts ({items.length})</Text>
           {items.map((it, idx) => {
-            const img = it.product.imageUrl || it.product.image || 'https://images.unsplash.com/photo-1604503468506-a8da13d82791?auto=format&fit=crop&w=400&q=80';
+            const img = assetUrl(it.product.imageUrl || it.product.image) || 'https://images.unsplash.com/photo-1604503468506-a8da13d82791?auto=format&fit=crop&w=400&q=80';
             const price = it.unitPrice || it.product.price;
             return (
               <View
@@ -198,26 +205,6 @@ export const CartScreen: React.FC<CartScreenProps> = ({
           })}
         </View>
 
-        {/* 100% Refundable Cold Box Deposit Banner */}
-        <View style={styles.depositCard}>
-          <View style={styles.depositTop}>
-            <View style={styles.depositShield}>
-              <ShieldCheck size={20} color="#0284c7" />
-            </View>
-            <View style={styles.depositContent}>
-              <View style={styles.depositTitleRow}>
-                <Text style={styles.depositTitle}>₹{coldBoxDeposit} Refundable Cold Box Deposit</Text>
-                <View style={styles.safeTag}>
-                  <Text style={styles.safeTagText}>100% REFUNDABLE</Text>
-                </View>
-              </View>
-              <Text style={styles.depositDesc}>
-                Guarantees sub-4°C chill during transit. Return the insulated cooler box anytime to rider or doorstep collection for instant ₹250 refund to your BrisketBox Vault.
-              </Text>
-            </View>
-          </View>
-        </View>
-
         {/* 1-Click Coupons */}
         <View style={styles.card}>
           <View style={styles.cardHeaderRow}>
@@ -225,31 +212,24 @@ export const CartScreen: React.FC<CartScreenProps> = ({
             <Text style={styles.cardHeader}>Offers & Coupons</Text>
           </View>
           <View style={styles.couponRow}>
-            <Pressable
-              style={[
-                styles.couponChip,
-                appliedCoupon === 'WELCOME50' && styles.couponChipActive,
-              ]}
-              onPress={() => (appliedCoupon === 'WELCOME50' ? removeCoupon() : applyCoupon('WELCOME50'))}
-            >
-              <Text style={[styles.couponText, appliedCoupon === 'WELCOME50' && styles.couponTextActive]}>
-                WELCOME50 (₹50 OFF)
-              </Text>
-              {appliedCoupon === 'WELCOME50' && <CheckCircle2 size={14} color="#ffffff" />}
-            </Pressable>
-
-            <Pressable
-              style={[
-                styles.couponChip,
-                appliedCoupon === 'FREESHIP' && styles.couponChipActive,
-              ]}
-              onPress={() => (appliedCoupon === 'FREESHIP' ? removeCoupon() : applyCoupon('FREESHIP'))}
-            >
-              <Text style={[styles.couponText, appliedCoupon === 'FREESHIP' && styles.couponTextActive]}>
-                FREESHIP (Free Delivery)
-              </Text>
-              {appliedCoupon === 'FREESHIP' && <CheckCircle2 size={14} color="#ffffff" />}
-            </Pressable>
+            {coupons.length === 0 && <Text style={styles.tipSubtext}>No offers right now.</Text>}
+            {coupons.map((c) => {
+              const active = appliedCoupon === c.code;
+              const eligible = subtotal >= c.minOrderValue;
+              return (
+                <Pressable
+                  key={c.code}
+                  style={[styles.couponChip, active && styles.couponChipActive, !eligible && !active && { opacity: 0.5 }]}
+                  onPress={() => {
+                    if (active) removeCoupon();
+                    else if (!applyCoupon(c.code)) Alert.alert('Offer not available yet', c.description);
+                  }}
+                >
+                  <Text style={[styles.couponText, active && styles.couponTextActive]}>{c.code}: {c.description}</Text>
+                  {active && <CheckCircle2 size={14} color="#ffffff" />}
+                </Pressable>
+              );
+            })}
           </View>
         </View>
 
@@ -257,7 +237,7 @@ export const CartScreen: React.FC<CartScreenProps> = ({
         <View style={styles.card}>
           <View style={styles.cardHeaderRow}>
             <Heart size={16} color={theme.colors.primary} />
-            <Text style={styles.cardHeader}>Tip Your Cold-Chain Partner</Text>
+            <Text style={styles.cardHeader}>Tip your delivery partner</Text>
           </View>
           <Text style={styles.tipSubtext}>100% of the tip goes directly to your delivery partner.</Text>
           <View style={styles.tipRow}>
@@ -302,19 +282,23 @@ export const CartScreen: React.FC<CartScreenProps> = ({
           </View>
         </View>
 
+        {/* Delivery address */}
+        <View style={styles.card}>
+          <Text style={styles.cardHeader}>Delivery address</Text>
+          <TextInput style={styles.input} value={address} onChangeText={setAddress} placeholder="Flat, building and street" placeholderTextColor={theme.colors.textMuted} />
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <TextInput style={[styles.input, { flex: 1 }]} value={city} onChangeText={setCity} placeholder="City" placeholderTextColor={theme.colors.textMuted} />
+            <TextInput style={[styles.input, { flex: 1 }]} value={pincode} onChangeText={setPincode} placeholder="Pincode" keyboardType="number-pad" maxLength={6} placeholderTextColor={theme.colors.textMuted} />
+          </View>
+          <Text style={styles.tipSubtext}>We deliver in Bengaluru, Kolkata and Mumbai. Pay cash on delivery.</Text>
+        </View>
+
         {/* Bill Breakdown */}
         <View style={styles.card}>
           <Text style={styles.cardHeader}>Bill Details</Text>
           <View style={styles.billRow}>
             <Text style={styles.billLabel}>Item Total</Text>
             <Text style={styles.billValue}>₹{subtotal}</Text>
-          </View>
-          <View style={styles.billRow}>
-            <View style={styles.row}>
-              <Text style={styles.billLabel}>Cold Box Deposit</Text>
-              <Text style={styles.refundableHint}> (Refundable)</Text>
-            </View>
-            <Text style={styles.billValue}>₹{coldBoxDeposit}</Text>
           </View>
           <View style={styles.billRow}>
             <Text style={styles.billLabel}>Delivery Partner Fee</Text>
@@ -337,7 +321,7 @@ export const CartScreen: React.FC<CartScreenProps> = ({
           <View style={[styles.billRow, styles.grandTotalRow]}>
             <View>
               <Text style={styles.grandTotalLabel}>To Pay</Text>
-              <Text style={styles.inclTaxesText}>Incl. all taxes & ₹{coldBoxDeposit} deposit</Text>
+              <Text style={styles.inclTaxesText}>Pay cash on delivery</Text>
             </View>
             <Text style={styles.grandTotalValue}>₹{grandTotal}</Text>
           </View>
@@ -359,7 +343,7 @@ export const CartScreen: React.FC<CartScreenProps> = ({
             <ActivityIndicator size="small" color="#ffffff" />
           ) : (
             <>
-              <Text style={styles.checkoutBtnText}>Place Cold Order</Text>
+              <Text style={styles.checkoutBtnText}>Place order</Text>
               <ArrowRight size={18} color="#ffffff" strokeWidth={2.5} />
             </>
           )}
@@ -530,10 +514,19 @@ const styles = StyleSheet.create({
     color: '#0284c7',
     lineHeight: 16,
   },
+  input: {
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    borderRadius: theme.radius.md,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginTop: 8,
+    fontSize: 14,
+    color: theme.colors.navy,
+    backgroundColor: theme.colors.surface,
+  },
   couponRow: {
-    flexDirection: 'row',
     gap: 8,
-    flexWrap: 'wrap',
   },
   couponChip: {
     flexDirection: 'row',
@@ -551,6 +544,7 @@ const styles = StyleSheet.create({
     borderColor: theme.colors.primary,
   },
   couponText: {
+    flexShrink: 1,
     fontSize: 12,
     fontWeight: theme.typography.weightSemi,
     color: theme.colors.navy,

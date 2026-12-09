@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { StyleSheet, View, Text, Pressable, Platform } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
@@ -13,6 +14,9 @@ import { CartScreen } from './src/screens/CartScreen';
 import { OrderTrackingScreen } from './src/screens/OrderTrackingScreen';
 import { WalletScreen } from './src/screens/WalletScreen';
 import { LoginScreen } from './src/screens/LoginScreen';
+import { OnboardingScreen } from './src/screens/OnboardingScreen';
+
+const ONBOARDED_KEY = 'brisketbox_onboarded';
 
 type Tab = 'home' | 'cart' | 'track' | 'vault';
 
@@ -46,6 +50,7 @@ function MainApp() {
           <CartScreen
             onOrderPlaced={handleOrderPlaced}
             onContinueShopping={() => setActiveTab('home')}
+            onRequireLogin={() => setIsLoginModalOpen(true)}
           />
         )}
         {activeTab === 'track' && (
@@ -154,12 +159,39 @@ function MainApp() {
   );
 }
 
+// Shows the welcome screens once, the first time the app opens.
+function Root() {
+  const [onboarded, setOnboarded] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    AsyncStorage.getItem(ONBOARDED_KEY)
+      .then((v) => setOnboarded(v === 'true'))
+      .catch(() => setOnboarded(true));
+  }, []);
+
+  const finish = () => {
+    setOnboarded(true);
+    AsyncStorage.setItem(ONBOARDED_KEY, 'true').catch(() => {});
+  };
+
+  if (onboarded === null) return <View style={{ flex: 1, backgroundColor: '#ffffff' }} />;
+  if (!onboarded) {
+    return (
+      <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right', 'bottom']}>
+        <StatusBar style="dark" />
+        <OnboardingScreen onDone={finish} />
+      </SafeAreaView>
+    );
+  }
+  return <MainApp />;
+}
+
 export default function App() {
   return (
     <SafeAreaProvider>
       <AuthProvider>
         <CartProvider>
-          <MainApp />
+          <Root />
         </CartProvider>
       </AuthProvider>
     </SafeAreaProvider>

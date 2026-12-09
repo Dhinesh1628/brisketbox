@@ -13,7 +13,6 @@ import { Search, X, Sparkles, Filter, RotateCcw } from 'lucide-react-native';
 import { theme } from '../theme';
 import { api } from '../services/api';
 import { ProductCard } from '../components/ProductCard';
-import { ThermalBadge } from '../components/ThermalBadge';
 import { FloatingCartBar } from '../components/FloatingCartBar';
 import type { Product } from '@brisketbox/shared';
 
@@ -166,8 +165,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigateToCart }) => {
           </ScrollView>
         </View>
 
-        {/* Thermal Vault Cold-Chain Banner */}
-        <ThermalBadge currentTemp={2.3} />
 
         {/* Category Horizontal Filter Pills */}
         <View style={styles.categoryContainer}>
@@ -208,7 +205,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigateToCart }) => {
         {debouncedQuery.length === 0 && (
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>
-              {selectedCategory === 'All' ? 'All Farm Fresh Cuts' : `${selectedCategory} Cuts`}
+              {selectedCategory === 'All' ? 'All Cuts' : `${selectedCategory} Cuts`}
             </Text>
             <Text style={styles.productCount}>{products.length} Items</Text>
           </View>
