@@ -14,6 +14,23 @@ export interface DeliverySlot {
   availableCapacity: number;
 }
 
+export interface GroupView {
+  code: string;
+  building: string;
+  pincode: string;
+  slotId: string;
+  slotLabel: string;
+  closesAt: string;
+  isOpen: boolean;
+  status: 'open' | 'closed';
+  memberCount: number;
+  maxMembers: number;
+  organiserFirstName: string;
+  deliveryFee: number;
+  freeDeliveryAbove: number;
+  isOrganiser?: boolean;
+}
+
 class ApiService {
   private token: string | null = null;
 
@@ -185,6 +202,20 @@ class ApiService {
 
   async getProduct(id: string) {
     return this.request<any>(`/products/${encodeURIComponent(id)}`);
+  }
+
+  // Building group orders
+  async createGroup(data: { building: string; pincode: string; slotId: string }) {
+    return this.request<GroupView>('/groups', { method: 'POST', body: JSON.stringify(data) });
+  }
+  async getGroup(code: string) {
+    return this.request<GroupView>(`/groups/${encodeURIComponent(code)}`);
+  }
+  async getMyGroups() {
+    return this.request<GroupView[]>('/groups/mine');
+  }
+  async closeGroup(code: string) {
+    return this.request<GroupView>(`/groups/${encodeURIComponent(code)}/close`, { method: 'POST' });
   }
 
   // Orders

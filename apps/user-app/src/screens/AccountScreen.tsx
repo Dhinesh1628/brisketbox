@@ -11,10 +11,11 @@ interface Props {
   onTrackOrder: (orderId: string) => void;
   onOpenWallet: () => void;
   onRequireLogin: () => void;
+  onOpenGroups?: () => void;
 }
 
 // The website's customer dashboard for the phone: My Orders and Profile.
-export const AccountScreen: React.FC<Props> = ({ onBrowse, onTrackOrder, onOpenWallet, onRequireLogin }) => {
+export const AccountScreen: React.FC<Props> = ({ onBrowse, onTrackOrder, onOpenWallet, onRequireLogin, onOpenGroups }) => {
   const { user, logout, refreshUser } = useAuth();
   const [tab, setTab] = useState<'orders' | 'profile'>('orders');
   const [orders, setOrders] = useState<any[]>([]);
@@ -102,6 +103,12 @@ export const AccountScreen: React.FC<Props> = ({ onBrowse, onTrackOrder, onOpenW
           contentContainerStyle={styles.scroll}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} colors={[theme.colors.primary]} />}
         >
+          {!!onOpenGroups && (
+            <Pressable style={styles.card} onPress={onOpenGroups}>
+              <Text style={styles.orderNo}>Order with your building</Text>
+              <Text style={styles.meta}>Start or join a group order: one rider, one slot, lower delivery fee.</Text>
+            </Pressable>
+          )}
           {loading ? (
             <ActivityIndicator color={theme.colors.primary} style={{ marginTop: 40 }} />
           ) : error ? (
