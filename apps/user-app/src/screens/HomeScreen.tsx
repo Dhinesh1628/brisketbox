@@ -46,9 +46,10 @@ const POPULAR_SEARCHES = [
 
 interface HomeScreenProps {
   onNavigateToCart: () => void;
+  onOpenProduct?: (product: Product) => void;
 }
 
-export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigateToCart }) => {
+export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigateToCart, onOpenProduct }) => {
   const [products, setProducts] = useState<Product[]>([]);
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
@@ -331,7 +332,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigateToCart }) => {
         ) : (
           /* Product Cards */
           visible.map((product) => (
-            <ProductCard key={product.id} product={product} />
+            <ProductCard key={product.id} product={product} onOpen={onOpenProduct} />
           ))
         )}
       </ScrollView>

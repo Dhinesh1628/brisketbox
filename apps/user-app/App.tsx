@@ -16,6 +16,8 @@ import { WalletScreen } from './src/screens/WalletScreen';
 import { AuthFlow } from './src/screens/AuthFlow';
 import { OnboardingScreen } from './src/screens/OnboardingScreen';
 import { ChatScreen } from './src/screens/ChatScreen';
+import { ProductDetailScreen } from './src/screens/ProductDetailScreen';
+import type { Product } from '@brisketbox/shared';
 
 const ONBOARDED_KEY = 'brisketbox_onboarded';
 const AUTH_PROMPTED_KEY = 'brisketbox_auth_prompted';
@@ -26,7 +28,11 @@ function MainApp() {
   const [activeTab, setActiveTab] = useState<Tab>('home');
   const [activeOrderId, setActiveOrderId] = useState<string | undefined>(undefined);
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
+  const [detailProduct, setDetailProduct] = useState<Product | null>(null);
   const { totalItemCount } = useCart();
+
+  // Choosing a bottom tab leaves the product page
+  useEffect(() => { setDetailProduct(null); }, [activeTab]);
 
   const handleOrderPlaced = (orderId: string) => {
     setActiveOrderId(orderId);
@@ -38,15 +44,15 @@ function MainApp() {
       <StatusBar style="dark" />
       
       {/* Top Header */}
-      <Header
+      {!detailProduct && <Header
         onOpenLogin={() => setIsLoginModalOpen(true)}
         onOpenWallet={() => setActiveTab('vault')}
-      />
+      />}
 
       {/* Screen Container */}
       <View style={styles.screenContainer}>
         {activeTab === 'home' && (
-          <HomeScreen onNavigateToCart={() => setActiveTab('cart')} />
+          <HomeScreen onNavigateToCart={() => setActiveTab('cart')} onOpenProduct={setDetailProduct} />
         )}
         {activeTab === 'cart' && (
           <CartScreen
@@ -63,6 +69,16 @@ function MainApp() {
         )}
         {activeTab === 'vault' && <WalletScreen />}
         {activeTab === 'chat' && <ChatScreen onOpenCart={() => setActiveTab('cart')} />}
+        {detailProduct && (
+        <View style={StyleSheet.absoluteFill}>
+          <ProductDetailScreen
+            product={detailProduct}
+            onBack={() => setDetailProduct(null)}
+            onOpenCart={() => { setDetailProduct(null); setActiveTab('cart'); }}
+          />
+        </View>
+      )}
+
       </View>
 
       {/* Bottom Tab Bar */}

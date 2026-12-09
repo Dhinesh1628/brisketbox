@@ -176,6 +176,10 @@ class ApiService {
     return this.request<{ nextAvailableSlot: DeliverySlot | null; slots: DeliverySlot[] }>('/delivery/slots');
   }
 
+  async getProduct(id: string) {
+    return this.request<any>(`/products/${encodeURIComponent(id)}`);
+  }
+
   // Orders
   async getMyOrders() {
     return this.request<any[]>('/orders');

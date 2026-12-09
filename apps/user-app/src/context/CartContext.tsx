@@ -16,7 +16,7 @@ export interface ServerCoupon {
 
 interface CartContextType {
   items: CartItem[];
-  addItem: (product: Product, weight?: string, cutStyle?: string) => void;
+  addItem: (product: Product, weight?: string, cutStyle?: string, quantity?: number, price?: number, mrp?: number) => void;
   updateQuantity: (productId: string, weight: string, delta: number) => void;
   removeItem: (productId: string, weight: string) => void;
   clearCart: () => void;
@@ -60,7 +60,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return () => { cancelled = true; };
   }, []);
 
-  const addItem = (product: Product, weight?: string, cutStyle?: string) => {
+  const addItem = (product: Product, weight?: string, cutStyle?: string, quantity = 1, priceOverride?: number, mrpOverride?: number) => {
     const selectedWeight = weight || product.unit || '500g';
     const selectedCut = cutStyle || product.cutStyle || 'Standard Curry Cut';
     
@@ -75,6 +75,9 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
         mrp = opt.mrp;
       }
     }
+    // The product page passes the price of the pack size it showed
+    if (priceOverride) price = priceOverride;
+    if (mrpOverride) mrp = mrpOverride;
 
     setItems((prev) => {
       const existingIdx = prev.findIndex(
@@ -83,7 +86,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       if (existingIdx > -1) {
         const copy = [...prev];
-        copy[existingIdx] = { ...copy[existingIdx], quantity: copy[existingIdx].quantity + 1 };
+        copy[existingIdx] = { ...copy[existingIdx], quantity: copy[existingIdx].quantity + quantity };
         return copy;
       }
 
@@ -92,7 +95,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
         {
           id: `${product.id}-${selectedWeight}`,
           product,
-          quantity: 1,
+          quantity,
           selectedWeight,
           selectedCutStyle: selectedCut,
           unitPrice: price,
