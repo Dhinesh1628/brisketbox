@@ -96,6 +96,29 @@ class ApiService {
     return res;
   }
 
+  // Mobile-number login with a texted code. The server turns this on only when it has SMS keys.
+  async getOtpConfig() {
+    return this.request<{ enabled: boolean }>('/auth/otp/config');
+  }
+
+  async sendOtp(phone: string) {
+    return this.request<{ success: boolean; message: string }>('/auth/otp/send', {
+      method: 'POST',
+      body: JSON.stringify({ phone, role: 'customer' }),
+    });
+  }
+
+  async verifyOtp(phone: string, code: string) {
+    const res = await this.request<{ token: string; user: any }>('/auth/otp/verify', {
+      method: 'POST',
+      body: JSON.stringify({ phone, code, role: 'customer' }),
+    });
+    if (res?.token) {
+      await this.setToken(res.token);
+    }
+    return res;
+  }
+
   // Auth Endpoints
   async login(loginIdentifier: string, password: string) {
     const res = await this.request<{ success: boolean; token: string; user: any }>('/auth/login', {

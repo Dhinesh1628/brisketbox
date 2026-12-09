@@ -6,18 +6,19 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { Home, ShoppingBag, Truck, Wallet as WalletIcon, MessageCircle } from 'lucide-react-native';
 
 import { theme } from './src/theme';
-import { AuthProvider } from './src/context/AuthContext';
+import { AuthProvider, useAuth } from './src/context/AuthContext';
 import { CartProvider, useCart } from './src/context/CartContext';
 import { Header } from './src/components/Header';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { CartScreen } from './src/screens/CartScreen';
 import { OrderTrackingScreen } from './src/screens/OrderTrackingScreen';
 import { WalletScreen } from './src/screens/WalletScreen';
-import { LoginScreen } from './src/screens/LoginScreen';
+import { AuthFlow } from './src/screens/AuthFlow';
 import { OnboardingScreen } from './src/screens/OnboardingScreen';
 import { ChatScreen } from './src/screens/ChatScreen';
 
 const ONBOARDED_KEY = 'brisketbox_onboarded';
+const AUTH_PROMPTED_KEY = 'brisketbox_auth_prompted';
 
 type Tab = 'home' | 'cart' | 'track' | 'vault' | 'chat';
 
@@ -162,39 +163,49 @@ function MainApp() {
         </Pressable>
       </View>
 
-      {/* Login Modal Sheet */}
+      {/* Login / sign up, opened from the header or when an order needs an account */}
       {isLoginModalOpen && (
-        <LoginScreen
-          onClose={() => setIsLoginModalOpen(false)}
-          onSuccess={() => setIsLoginModalOpen(false)}
-        />
+        <AuthFlow initial="login" onDone={() => setIsLoginModalOpen(false)} />
       )}
     </SafeAreaView>
   );
 }
 
-// Shows the welcome screens once, the first time the app opens.
+// First launch: the welcome screens, then Sign up / Login (with "Continue as guest"). Both show once.
 function Root() {
+  const { user, isLoading } = useAuth();
   const [onboarded, setOnboarded] = useState<boolean | null>(null);
+  const [authPrompted, setAuthPrompted] = useState<boolean | null>(null);
 
   useEffect(() => {
-    AsyncStorage.getItem(ONBOARDED_KEY)
-      .then((v) => setOnboarded(v === 'true'))
-      .catch(() => setOnboarded(true));
+    AsyncStorage.getItem(ONBOARDED_KEY).then((v) => setOnboarded(v === 'true')).catch(() => setOnboarded(true));
+    AsyncStorage.getItem(AUTH_PROMPTED_KEY).then((v) => setAuthPrompted(v === 'true')).catch(() => setAuthPrompted(true));
   }, []);
 
-  const finish = () => {
+  const finishIntro = () => {
     setOnboarded(true);
     AsyncStorage.setItem(ONBOARDED_KEY, 'true').catch(() => {});
   };
+  const finishAuth = () => {
+    setAuthPrompted(true);
+    AsyncStorage.setItem(AUTH_PROMPTED_KEY, 'true').catch(() => {});
+  };
 
-  if (onboarded === null) return <View style={{ flex: 1, backgroundColor: '#ffffff' }} />;
+  if (onboarded === null || authPrompted === null || isLoading) return <View style={{ flex: 1, backgroundColor: '#0b1220' }} />;
   if (!onboarded) {
     return (
-      <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right', 'bottom']}>
-        <StatusBar style="dark" />
-        <OnboardingScreen onDone={finish} />
-      </SafeAreaView>
+      <View style={{ flex: 1, backgroundColor: '#0b1220' }}>
+        <StatusBar style="light" />
+        <OnboardingScreen onDone={finishIntro} />
+      </View>
+    );
+  }
+  if (!user && !authPrompted) {
+    return (
+      <View style={{ flex: 1, backgroundColor: '#0b1220' }}>
+        <StatusBar style="light" />
+        <AuthFlow initial="choice" allowGuest onDone={finishAuth} />
+      </View>
     );
   }
   return <MainApp />;

@@ -8,6 +8,7 @@ interface AuthContextType {
   isLoading: boolean;
   login: (emailOrPhone: string, password: string) => Promise<void>;
   register: (payload: { name: string; email: string; password: string; phone?: string; emailCode?: string }) => Promise<void>;
+  loginWithOtp: (phone: string, code: string) => Promise<void>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
 }
@@ -40,29 +41,29 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     initAuth();
   }, []);
 
+  // isLoading only covers restoring a saved session at startup. The sign-in screens show their own
+  // progress, so these must not flip it (that would blank the screen and lose what was typed).
   const login = async (emailOrPhone: string, password: string) => {
-    setIsLoading(true);
-    try {
-      const res = await api.login(emailOrPhone, password);
-      if (res.token) {
-        setToken(res.token);
-        setUser(res.user);
-      }
-    } finally {
-      setIsLoading(false);
+    const res = await api.login(emailOrPhone, password);
+    if (res.token) {
+      setToken(res.token);
+      setUser(res.user);
     }
   };
 
   const register = async (payload: { name: string; email: string; password: string; phone?: string; emailCode?: string }) => {
-    setIsLoading(true);
-    try {
-      const res = await api.register(payload);
-      if (res.token) {
-        setToken(res.token);
-        setUser(res.user);
-      }
-    } finally {
-      setIsLoading(false);
+    const res = await api.register(payload);
+    if (res.token) {
+      setToken(res.token);
+      setUser(res.user);
+    }
+  };
+
+  const loginWithOtp = async (phone: string, code: string) => {
+    const res = await api.verifyOtp(phone, code);
+    if (res.token) {
+      setToken(res.token);
+      setUser(res.user);
     }
   };
 
@@ -84,7 +85,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   return (
-    <AuthContext.Provider value={{ user, token, isLoading, login, register, logout, refreshUser }}>
+    <AuthContext.Provider value={{ user, token, isLoading, login, register, loginWithOtp, logout, refreshUser }}>
       {children}
     </AuthContext.Provider>
   );
