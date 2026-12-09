@@ -184,7 +184,7 @@ export const AuthFlow: React.FC<Props> = ({ initial = 'choice', onDone, allowGue
                 {step === 'login' && (
                   <View style={{ gap: 14, marginTop: 24 }}>
                     {field(ic(Mail), { value: identifier, onChangeText: setIdentifier, placeholder: 'Email or mobile number', autoCapitalize: 'none', keyboardType: 'email-address' })}
-                    {field(ic(Lock), { value: password, onChangeText: setPassword, placeholder: 'Password', secureTextEntry: true })}
+                    {field(ic(Lock), { value: password, onChangeText: setPassword, placeholder: 'Password', secureTextEntry: true, autoCapitalize: 'none', autoCorrect: false, autoComplete: 'current-password' })}
                     {!!error && <Text style={styles.error}>{error}</Text>}
                     <Pressable style={[styles.primary, loading && { opacity: 0.6 }]} onPress={doLogin} disabled={loading}>
                       {loading ? <ActivityIndicator color="#ffffff" /> : <Text style={styles.primaryText}>Login</Text>}
@@ -205,7 +205,7 @@ export const AuthFlow: React.FC<Props> = ({ initial = 'choice', onDone, allowGue
                     {field(ic(UserIcon), { value: name, onChangeText: setName, placeholder: 'Full name', autoCapitalize: 'words' })}
                     {field(ic(Mail), { value: email, onChangeText: setEmail, placeholder: 'Email address', autoCapitalize: 'none', keyboardType: 'email-address' })}
                     {field(ic(Phone), { value: phone, onChangeText: setPhone, placeholder: 'Mobile number (optional)', keyboardType: 'phone-pad' })}
-                    {field(ic(Lock), { value: password, onChangeText: setPassword, placeholder: 'Password (at least 6 characters)', secureTextEntry: true })}
+                    {field(ic(Lock), { value: password, onChangeText: setPassword, placeholder: 'Password (at least 6 characters)', secureTextEntry: true, autoCapitalize: 'none', autoCorrect: false, autoComplete: 'new-password' })}
                     {!!error && <Text style={styles.error}>{error}</Text>}
                     <Pressable style={[styles.primary, loading && { opacity: 0.6 }]} onPress={submitSignup} disabled={loading}>
                       {loading ? <ActivityIndicator color="#ffffff" /> : <Text style={styles.primaryText}>{emailCodeNeeded ? 'Send me the code' : 'Create account'}</Text>}

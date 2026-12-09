@@ -98,6 +98,20 @@ export const OrderTrackingScreen: React.FC<OrderTrackingScreenProps> = ({
     );
   }
 
+  if (!order) {
+    return (
+      <View style={styles.centerContainer}>
+        <Truck size={32} color={theme.colors.textMuted} />
+        <Text style={styles.loadingText}>
+          No active order to track. Place an order, or log in if you already have one.
+        </Text>
+        <Pressable style={styles.refreshBtn} onPress={onBackToHome}>
+          <Text style={styles.loadingText}>Back to Fresh Cuts</Text>
+        </Pressable>
+      </View>
+    );
+  }
+
   return (
     <View style={styles.container}>
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
@@ -106,7 +120,7 @@ export const OrderTrackingScreen: React.FC<OrderTrackingScreenProps> = ({
           <View style={styles.headerTop}>
             <View>
               <Text style={styles.orderNumber}>
-                Order #{order?.id || order?.orderNumber || 'ORD-88219'}
+                Order #{order?.id || order?.orderNumber}
               </Text>
               <Text style={styles.estimatedTime}>Arriving in 12–15 Mins</Text>
             </View>
@@ -151,7 +165,7 @@ export const OrderTrackingScreen: React.FC<OrderTrackingScreenProps> = ({
               <Truck size={18} color="#ffffff" />
             </View>
             <View>
-              <Text style={styles.riderName}>{order?.assignedRider?.fullName || order?.riderFullName || (order?.deliveryExecutive ? order.deliveryExecutive.replace(/\s*\([^)]*\)/g, '').trim() : 'Suresh Patil')}</Text>
+              <Text style={styles.riderName}>{order?.assignedRider?.fullName || order?.riderFullName || (order?.deliveryExecutive ? order.deliveryExecutive.replace(/\s*\([^)]*\)/g, '').trim() : 'Assigning a rider…')}</Text>
               <Text style={styles.riderRole}>BrisketBox delivery partner</Text>
               <Text style={styles.riderVehicle}>{order?.assignedRider?.vehicle || order?.riderVehicle || ''}</Text>
             </View>

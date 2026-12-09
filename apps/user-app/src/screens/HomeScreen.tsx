@@ -8,15 +8,30 @@ import {
   TextInput,
   ActivityIndicator,
   RefreshControl,
+  Modal,
 } from 'react-native';
 import { Search, X, Sparkles, Filter, RotateCcw } from 'lucide-react-native';
 import { theme } from '../theme';
 import { api } from '../services/api';
 import { ProductCard } from '../components/ProductCard';
 import { FloatingCartBar } from '../components/FloatingCartBar';
+import { CRAVINGS, searchProductsWithTypoTolerance } from '@brisketbox/shared';
 import type { Product } from '@brisketbox/shared';
 
-const CATEGORIES = ['All', 'Chicken', 'Mutton', 'Fish & Seafood', 'Cold Cuts', 'Eggs'];
+// Same lists as the website catalogue
+const CATEGORIES = ['All', 'Chicken', 'Mutton', 'Seafood', 'Eggs', 'Ready to Cook', 'Combos'];
+const CUT_STYLES = ['All', 'Curry Cut', 'Steaks', 'Boneless Fillet', 'Whole Cleaned', 'Assorted Cuts'];
+const PRICE_FILTERS = [
+  { label: 'All Prices', value: 'all' },
+  { label: 'Under ₹300', value: 'under300' },
+  { label: '₹300 - ₹600', value: '300to600' },
+  { label: 'Above ₹600', value: 'above600' },
+];
+const SORTS = [
+  { label: 'Featured', value: 'featured' },
+  { label: 'Price: Low to High', value: 'price-asc' },
+  { label: 'Price: High to Low', value: 'price-desc' },
+] as const;
 
 const POPULAR_SEARCHES = [
   '🍗 Curry Cut',
@@ -42,6 +57,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigateToCart }) => {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [placeholderIdx, setPlaceholderIdx] = useState(0);
+  const [cutStyle, setCutStyle] = useState('All');
+  const [priceBudget, setPriceBudget] = useState('all');
+  const [inStockOnly, setInStockOnly] = useState(false);
+  const [sortBy, setSortBy] = useState<'featured' | 'price-asc' | 'price-desc'>('featured');
+  const [cravingId, setCravingId] = useState<string | null>(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   const placeholders = useMemo(() => [
     'Search chicken, mutton, prawns, fish...',
@@ -72,9 +93,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigateToCart }) => {
   const fetchProducts = useCallback(async () => {
     try {
       setError(null);
-      // When searching, search across all categories (Swiggy standard)
-      const catToFilter = debouncedQuery.trim() ? 'All' : selectedCategory;
-      const data = await api.getProducts(catToFilter, debouncedQuery.trim());
+      // Load the whole catalogue once; category, search and filters run on the phone, same as the website.
+      const data = await api.getProducts();
       setProducts(data || []);
     } catch (err: any) {
       console.log('Error fetching products:', err);
@@ -83,12 +103,50 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigateToCart }) => {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [selectedCategory, debouncedQuery]);
+  }, []);
 
   useEffect(() => {
     setLoading(true);
     fetchProducts();
   }, [fetchProducts]);
+
+  const visible = useMemo(() => {
+    const typoIds = debouncedQuery
+      ? new Set(searchProductsWithTypoTolerance(debouncedQuery, products, 100).products.map((p: Product) => p.id))
+      : null;
+    const craving = CRAVINGS.find(c => c.id === cravingId);
+    const list = products.filter((p) => {
+      if (typoIds && !typoIds.has(p.id)) return false;
+      if (selectedCategory !== 'All') {
+        const pCat = (p.category || '').toLowerCase();
+        const sCat = selectedCategory.toLowerCase();
+        if (sCat === 'combos' ? !pCat.includes('combo') : !pCat.includes(sCat)) return false;
+      }
+      if (cutStyle !== 'All' && !(p.cutStyle || '').toLowerCase().includes(cutStyle.toLowerCase())) return false;
+      if (priceBudget === 'under300' && p.price >= 300) return false;
+      if (priceBudget === '300to600' && (p.price < 300 || p.price > 600)) return false;
+      if (priceBudget === 'above600' && p.price <= 600) return false;
+      if (craving && !craving.matches(p)) return false;
+      if (inStockOnly && typeof p.stock === 'number' && p.stock <= 0) return false;
+      return true;
+    });
+    return [...list].sort((a, b) =>
+      sortBy === 'price-asc' ? a.price - b.price : sortBy === 'price-desc' ? b.price - a.price : 0);
+  }, [products, debouncedQuery, selectedCategory, cutStyle, priceBudget, cravingId, inStockOnly, sortBy]);
+
+  const activeFilterCount =
+    (cutStyle !== 'All' ? 1 : 0) + (priceBudget !== 'all' ? 1 : 0) + (inStockOnly ? 1 : 0) + (sortBy !== 'featured' ? 1 : 0);
+
+  const resetFilters = () => {
+    setSelectedCategory('All');
+    setCutStyle('All');
+    setPriceBudget('all');
+    setInStockOnly(false);
+    setSortBy('featured');
+    setCravingId(null);
+    setSearchQuery('');
+    setDebouncedQuery('');
+  };
 
   const onRefresh = () => {
     setRefreshing(true);
@@ -184,6 +242,28 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigateToCart }) => {
           </ScrollView>
         </View>
 
+        {/* What are you cooking? + Filters (same picks as the website) */}
+        <View style={styles.cravingRow}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.categoryScroll}>
+            {CRAVINGS.map((c) => {
+              const active = c.id === cravingId;
+              return (
+                <Pressable
+                  key={c.id}
+                  style={[styles.categoryPill, active && styles.categoryPillActive]}
+                  onPress={() => setCravingId(active ? null : c.id)}
+                >
+                  <Text style={[styles.categoryText, active && styles.categoryTextActive]}>{c.emoji} {c.label}</Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+          <Pressable style={styles.filterBtn} onPress={() => setFiltersOpen(true)}>
+            <Filter size={14} color="#ffffff" />
+            <Text style={styles.filterBtnText}>Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}</Text>
+          </Pressable>
+        </View>
+
         {/* Active Search Results Indicator */}
         {debouncedQuery.length > 0 && (
           <View style={styles.searchActiveBanner}>
@@ -192,7 +272,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigateToCart }) => {
                 Showing results for <Text style={styles.searchActiveQuery}>"{debouncedQuery}"</Text>
               </Text>
               <Text style={styles.searchActiveSub}>
-                {products.length} {products.length === 1 ? 'cut' : 'cuts'} found
+                {visible.length} {visible.length === 1 ? 'cut' : 'cuts'} found
               </Text>
             </View>
             <Pressable style={styles.searchActiveClearBtn} onPress={handleClearSearch}>
@@ -207,7 +287,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigateToCart }) => {
             <Text style={styles.sectionTitle}>
               {selectedCategory === 'All' ? 'All Cuts' : `${selectedCategory} Cuts`}
             </Text>
-            <Text style={styles.productCount}>{products.length} Items</Text>
+            <Text style={styles.productCount}>{visible.length} Items</Text>
           </View>
         )}
 
@@ -224,7 +304,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigateToCart }) => {
               <Text style={styles.retryBtnText}>Retry</Text>
             </Pressable>
           </View>
-        ) : products.length === 0 ? (
+        ) : visible.length === 0 ? (
           /* NO RESULTS FOUND FOR SEARCH */
           <View style={styles.centerContainer}>
             <View style={styles.emptyIconCircle}>
@@ -241,20 +321,66 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigateToCart }) => {
                 : 'Check back shortly for incoming fresh morning catch.'}
             </Text>
 
-            {debouncedQuery.length > 0 && (
-              <Pressable style={styles.viewAllBtn} onPress={handleClearSearch}>
+            {(debouncedQuery.length > 0 || activeFilterCount > 0 || cravingId || selectedCategory !== 'All') && (
+              <Pressable style={styles.viewAllBtn} onPress={resetFilters}>
                 <RotateCcw size={14} color="#ffffff" />
-                <Text style={styles.viewAllBtnText}>View All Fresh Cuts</Text>
+                <Text style={styles.viewAllBtnText}>Reset filters</Text>
               </Pressable>
             )}
           </View>
         ) : (
           /* Product Cards */
-          products.map((product) => (
+          visible.map((product) => (
             <ProductCard key={product.id} product={product} />
           ))
         )}
       </ScrollView>
+
+      <Modal visible={filtersOpen} transparent animationType="slide" onRequestClose={() => setFiltersOpen(false)}>
+        <View style={styles.sheetBackdrop}>
+          <View style={styles.sheet}>
+            <View style={styles.sheetHeader}>
+              <Text style={styles.sheetTitle}>Filter & Sort Cuts</Text>
+              <Pressable onPress={() => setFiltersOpen(false)} hitSlop={12}><X size={20} color={theme.colors.textSecondary} /></Pressable>
+            </View>
+            <ScrollView contentContainerStyle={{ padding: theme.spacing.lg, gap: 14 }}>
+              <Text style={styles.sheetLabel}>Cut style</Text>
+              <View style={styles.optionWrap}>
+                {CUT_STYLES.map(v => (
+                  <Pressable key={v} style={[styles.option, cutStyle === v && styles.optionActive]} onPress={() => setCutStyle(v)}>
+                    <Text style={[styles.optionText, cutStyle === v && styles.optionTextActive]}>{v}</Text>
+                  </Pressable>
+                ))}
+              </View>
+              <Text style={styles.sheetLabel}>Price</Text>
+              <View style={styles.optionWrap}>
+                {PRICE_FILTERS.map(v => (
+                  <Pressable key={v.value} style={[styles.option, priceBudget === v.value && styles.optionActive]} onPress={() => setPriceBudget(v.value)}>
+                    <Text style={[styles.optionText, priceBudget === v.value && styles.optionTextActive]}>{v.label}</Text>
+                  </Pressable>
+                ))}
+              </View>
+              <Text style={styles.sheetLabel}>Sort by</Text>
+              <View style={styles.optionWrap}>
+                {SORTS.map(v => (
+                  <Pressable key={v.value} style={[styles.option, sortBy === v.value && styles.optionActive]} onPress={() => setSortBy(v.value)}>
+                    <Text style={[styles.optionText, sortBy === v.value && styles.optionTextActive]}>{v.label}</Text>
+                  </Pressable>
+                ))}
+              </View>
+              <Pressable style={[styles.option, inStockOnly && styles.optionActive]} onPress={() => setInStockOnly(!inStockOnly)}>
+                <Text style={[styles.optionText, inStockOnly && styles.optionTextActive]}>In stock only</Text>
+              </Pressable>
+            </ScrollView>
+            <View style={styles.sheetFooter}>
+              <Pressable style={styles.sheetReset} onPress={resetFilters}><Text style={styles.sheetResetText}>Reset</Text></Pressable>
+              <Pressable style={styles.sheetApply} onPress={() => setFiltersOpen(false)}>
+                <Text style={styles.sheetApplyText}>Show {visible.length} items</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
 
       {/* Floating Bottom Cart Bar */}
       <FloatingCartBar onPress={onNavigateToCart} />
@@ -263,6 +389,37 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigateToCart }) => {
 };
 
 const styles = StyleSheet.create({
+  cravingRow: { backgroundColor: theme.colors.surface, paddingBottom: 8, gap: 8 },
+  filterBtn: {
+    alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6,
+    marginLeft: theme.spacing.lg, backgroundColor: theme.colors.navy,
+    paddingHorizontal: 14, height: 40, borderRadius: theme.radius.md,
+  },
+  filterBtnText: { color: '#ffffff', fontSize: 12, fontWeight: '700' },
+  sheetBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' },
+  sheet: { maxHeight: '85%', backgroundColor: theme.colors.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24 },
+  sheetHeader: {
+    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
+    padding: theme.spacing.lg, borderBottomWidth: 1, borderBottomColor: theme.colors.border,
+  },
+  sheetTitle: { fontSize: 16, fontWeight: '900', color: theme.colors.navy },
+  sheetLabel: { fontSize: 11, fontWeight: '700', letterSpacing: 0.8, textTransform: 'uppercase', color: theme.colors.navyMuted },
+  optionWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  option: {
+    minHeight: 44, paddingHorizontal: 14, justifyContent: 'center', borderRadius: theme.radius.md,
+    borderWidth: 1, borderColor: theme.colors.border, backgroundColor: theme.colors.surface,
+  },
+  optionActive: { backgroundColor: theme.colors.navy, borderColor: theme.colors.navy },
+  optionText: { fontSize: 12, fontWeight: '700', color: theme.colors.navyMuted },
+  optionTextActive: { color: '#ffffff' },
+  sheetFooter: { flexDirection: 'row', gap: 10, padding: theme.spacing.lg, borderTopWidth: 1, borderTopColor: theme.colors.border },
+  sheetReset: {
+    height: 48, paddingHorizontal: 18, justifyContent: 'center', borderRadius: theme.radius.md,
+    borderWidth: 1, borderColor: theme.colors.border,
+  },
+  sheetResetText: { fontSize: 13, fontWeight: '700', color: theme.colors.navyMuted },
+  sheetApply: { flex: 1, height: 48, alignItems: 'center', justifyContent: 'center', borderRadius: theme.radius.md, backgroundColor: theme.colors.primary },
+  sheetApplyText: { color: '#ffffff', fontSize: 13, fontWeight: '800' },
   container: {
     flex: 1,
     backgroundColor: theme.colors.bg,
