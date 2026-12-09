@@ -7,6 +7,8 @@ import { api } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 
 interface Props {
+  /** Which section to show: they are separate screens, like the website's dashboard sections */
+  section: 'orders' | 'profile';
   onBrowse: () => void;
   onTrackOrder: (orderId: string) => void;
   onOpenWallet: () => void;
@@ -15,9 +17,9 @@ interface Props {
 }
 
 // The website's customer dashboard for the phone: My Orders and Profile.
-export const AccountScreen: React.FC<Props> = ({ onBrowse, onTrackOrder, onOpenWallet, onRequireLogin, onOpenGroups }) => {
+export const AccountScreen: React.FC<Props> = ({ section, onBrowse, onTrackOrder, onOpenWallet, onRequireLogin, onOpenGroups }) => {
   const { user, logout, refreshUser } = useAuth();
-  const [tab, setTab] = useState<'orders' | 'profile'>('orders');
+  const tab = section;
   const [orders, setOrders] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -90,12 +92,8 @@ export const AccountScreen: React.FC<Props> = ({ onBrowse, onTrackOrder, onOpenW
 
   return (
     <View style={styles.container}>
-      <View style={styles.tabs}>
-        {(['orders', 'profile'] as const).map((t) => (
-          <Pressable key={t} style={[styles.tab, tab === t && styles.tabActive]} onPress={() => setTab(t)}>
-            <Text style={[styles.tabText, tab === t && styles.tabTextActive]}>{t === 'orders' ? `My Orders (${orders.length})` : 'Profile'}</Text>
-          </Pressable>
-        ))}
+      <View style={styles.sectionBar}>
+        <Text style={styles.sectionTitle}>{tab === 'orders' ? `My Orders (${orders.length})` : 'Profile'}</Text>
       </View>
 
       {tab === 'orders' ? (
@@ -165,6 +163,14 @@ export const AccountScreen: React.FC<Props> = ({ onBrowse, onTrackOrder, onOpenW
         </ScrollView>
       ) : (
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+          <View style={[styles.card, { flexDirection: 'row', alignItems: 'center', gap: 12 }]}>
+            <View style={styles.avatar}><Text style={styles.avatarText}>{(user.name || 'U')[0].toUpperCase()}</Text></View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.orderNo} numberOfLines={1}>{user.name}</Text>
+              <Text style={styles.meta} numberOfLines={1}>{user.email}</Text>
+              {user.authProvider === 'google' && <Text style={styles.verified}>✓ Verified with Google</Text>}
+            </View>
+          </View>
           <View style={styles.card}>
             <Text style={styles.label}>Name</Text>
             <TextInput style={styles.input} value={name} onChangeText={setName} placeholder="Your name" placeholderTextColor={theme.colors.textMuted} />
@@ -193,6 +199,11 @@ export const AccountScreen: React.FC<Props> = ({ onBrowse, onTrackOrder, onOpenW
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: theme.colors.bg },
+  sectionBar: { paddingHorizontal: 16, paddingVertical: 14, backgroundColor: theme.colors.surface, borderBottomWidth: 1, borderBottomColor: theme.colors.border },
+  sectionTitle: { fontSize: 16, fontWeight: '900', color: theme.colors.navy },
+  avatar: { width: 46, height: 46, borderRadius: 23, backgroundColor: theme.colors.primary, alignItems: 'center', justifyContent: 'center' },
+  avatarText: { color: '#ffffff', fontSize: 19, fontWeight: '900' },
+  verified: { marginTop: 4, alignSelf: 'flex-start', fontSize: 11, fontWeight: '800', color: '#047857', backgroundColor: '#ecfdf5', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, overflow: 'hidden' },
   tabs: { flexDirection: 'row', backgroundColor: theme.colors.surface, borderBottomWidth: 1, borderBottomColor: theme.colors.border },
   tab: { flex: 1, paddingVertical: 14, alignItems: 'center', borderBottomWidth: 2, borderBottomColor: 'transparent' },
   tabActive: { borderBottomColor: theme.colors.primary },

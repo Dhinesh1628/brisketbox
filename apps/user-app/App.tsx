@@ -25,7 +25,7 @@ import type { Product } from '@brisketbox/shared';
 const ONBOARDED_KEY = 'brisketbox_onboarded';
 const AUTH_PROMPTED_KEY = 'brisketbox_auth_prompted';
 
-type Tab = 'home' | 'cart' | 'track' | 'vault' | 'chat' | 'account' | 'group';
+type Tab = 'home' | 'cart' | 'track' | 'vault' | 'chat' | 'account' | 'profile' | 'group';
 
 function MainApp() {
   const [activeTab, setActiveTab] = useState<Tab>('home');
@@ -51,7 +51,7 @@ function MainApp() {
       {/* Top Header */}
       {!detailProduct && <Header
         onOpenLogin={() => setIsLoginModalOpen(true)}
-        onOpenAccount={() => setActiveTab('account')}
+        onOpenAccount={() => setActiveTab('profile')}
         onOpenMenu={() => setMenuOpen(true)}
       />}
 
@@ -74,8 +74,9 @@ function MainApp() {
           />
         )}
         {activeTab === 'vault' && <WalletScreen onShop={() => setActiveTab('home')} onRequireLogin={() => setIsLoginModalOpen(true)} />}
-        {activeTab === 'account' && (
+        {(activeTab === 'account' || activeTab === 'profile') && (
           <AccountScreen
+            section={activeTab === 'profile' ? 'profile' : 'orders'}
             onBrowse={() => setActiveTab('home')}
             onTrackOrder={(id) => { setActiveOrderId(id); setActiveTab('track'); }}
             onOpenWallet={() => setActiveTab('vault')}
