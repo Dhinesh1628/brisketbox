@@ -185,6 +185,14 @@ class ApiService {
     return this.request<any[]>('/orders');
   }
 
+  async cancelOrder(id: string) {
+    return this.request<any>(`/orders/${encodeURIComponent(id)}/cancel`, { method: 'POST' });
+  }
+
+  async updateProfile(data: { name?: string; phone?: string; city?: string; address?: string }) {
+    return this.request<any>('/auth/profile', { method: 'PATCH', body: JSON.stringify(data) });
+  }
+
   async getOrderById(id: string) {
     return this.request<any>(`/orders/${id}`);
   }

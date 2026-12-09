@@ -7,9 +7,10 @@ import { useAuth } from '../context/AuthContext';
 interface HeaderProps {
   onOpenLogin?: () => void;
   onOpenWallet?: () => void;
+  onOpenAccount?: () => void;
 }
 
-export const Header: React.FC<HeaderProps> = ({ onOpenLogin, onOpenWallet }) => {
+export const Header: React.FC<HeaderProps> = ({ onOpenLogin, onOpenAccount }) => {
   const { user, logout } = useAuth();
 
   return (
@@ -25,7 +26,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenLogin, onOpenWallet }) => 
         <View style={styles.actionsContainer}>
           {user ? (
             <View style={styles.userSection}>
-              <Pressable style={styles.userBadge} onPress={onOpenWallet}>
+              <Pressable style={styles.userBadge} onPress={onOpenAccount}>
                 <View style={styles.userAvatar}>
                   <Text style={styles.avatarText}>{user.name ? user.name[0].toUpperCase() : 'U'}</Text>
                 </View>

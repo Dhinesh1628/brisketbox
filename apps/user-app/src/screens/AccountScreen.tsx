@@ -1,0 +1,220 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { View, Text, StyleSheet, ScrollView, Pressable, TextInput, Alert, ActivityIndicator, Image, RefreshControl } from 'react-native';
+import { orderStatusLabel } from '@brisketbox/shared';
+import { theme } from '../theme';
+import { assetUrl } from '../config';
+import { api } from '../services/api';
+import { useAuth } from '../context/AuthContext';
+
+interface Props {
+  onBrowse: () => void;
+  onTrackOrder: (orderId: string) => void;
+  onOpenWallet: () => void;
+  onRequireLogin: () => void;
+}
+
+// The website's customer dashboard for the phone: My Orders and Profile.
+export const AccountScreen: React.FC<Props> = ({ onBrowse, onTrackOrder, onOpenWallet, onRequireLogin }) => {
+  const { user, logout, refreshUser } = useAuth();
+  const [tab, setTab] = useState<'orders' | 'profile'>('orders');
+  const [orders, setOrders] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const [name, setName] = useState(user?.name || '');
+  const [phone, setPhone] = useState(user?.phone || '');
+  const [city, setCity] = useState(user?.city || '');
+  const [address, setAddress] = useState(user?.address || '');
+  const [saving, setSaving] = useState(false);
+
+  const load = useCallback(async () => {
+    if (!user) { setLoading(false); return; }
+    try {
+      setError(null);
+      setOrders((await api.getMyOrders()) || []);
+    } catch (e: any) {
+      setError('Could not load your orders. Pull down to retry.');
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, [user]);
+
+  useEffect(() => { load(); }, [load]);
+
+  if (!user) {
+    return (
+      <View style={styles.center}>
+        <Text style={styles.emptyTitle}>Login to see your account</Text>
+        <Text style={styles.emptySub}>Your orders, wallet and details live here.</Text>
+        <Pressable style={styles.primary} onPress={onRequireLogin}><Text style={styles.primaryText}>Login</Text></Pressable>
+      </View>
+    );
+  }
+
+  const cancel = (o: any) =>
+    Alert.alert('Cancel this order?', `#${o.orderNumber || o.id} will be cancelled. Any online payment is refunded.`, [
+      { text: 'Keep order', style: 'cancel' },
+      {
+        text: 'Cancel order', style: 'destructive',
+        onPress: async () => {
+          try {
+            await api.cancelOrder(o.id);
+            await Promise.all([load(), refreshUser()]);
+          } catch (e: any) {
+            Alert.alert('Could not cancel', e?.message || 'Please try again.');
+          }
+        },
+      },
+    ]);
+
+  const save = async () => {
+    setSaving(true);
+    try {
+      await api.updateProfile({ name: name.trim(), phone: phone.trim(), city: city.trim(), address: address.trim() });
+      await refreshUser();
+      Alert.alert('Saved', 'Your details are updated.');
+    } catch (e: any) {
+      Alert.alert('Could not save', e?.message || 'Please try again.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const statusColor = (s: string) =>
+    s === 'DELIVERED' || s === 'COOLER_RETURNED' ? { bg: '#ecfdf5', fg: '#065f46' }
+      : s === 'CANCELLED' || s === 'REFUNDED' ? { bg: '#fef2f2', fg: '#991b1b' }
+      : { bg: '#fffbeb', fg: '#92400e' };
+
+  return (
+    <View style={styles.container}>
+      <View style={styles.tabs}>
+        {(['orders', 'profile'] as const).map((t) => (
+          <Pressable key={t} style={[styles.tab, tab === t && styles.tabActive]} onPress={() => setTab(t)}>
+            <Text style={[styles.tabText, tab === t && styles.tabTextActive]}>{t === 'orders' ? `My Orders (${orders.length})` : 'Profile'}</Text>
+          </Pressable>
+        ))}
+      </View>
+
+      {tab === 'orders' ? (
+        <ScrollView
+          contentContainerStyle={styles.scroll}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} colors={[theme.colors.primary]} />}
+        >
+          {loading ? (
+            <ActivityIndicator color={theme.colors.primary} style={{ marginTop: 40 }} />
+          ) : error ? (
+            <Text style={styles.error}>{error}</Text>
+          ) : orders.length === 0 ? (
+            <View style={styles.center}>
+              <Text style={styles.emptyTitle}>No orders placed yet</Text>
+              <Text style={styles.emptySub}>Explore fresh fish, chicken and mutton cuts packed in cold boxes.</Text>
+              <Pressable style={styles.primary} onPress={onBrowse}><Text style={styles.primaryText}>Browse Fresh Cuts</Text></Pressable>
+            </View>
+          ) : (
+            orders.map((o) => {
+              const st = String(o.orderStatus || o.status || '').toUpperCase().replace(/\s+/g, '_');
+              const c = statusColor(st);
+              const done = st === 'DELIVERED' || st === 'CANCELLED' || st === 'COOLER_RETURNED';
+              const policy = o.customerPolicy;
+              const canCancel = policy ? policy.canCancel : !done && st !== 'PACKED' && st !== 'OUT_FOR_DELIVERY';
+              return (
+                <View key={o.id} style={styles.card}>
+                  <View style={styles.cardTop}>
+                    <Text style={styles.orderNo}>#{o.orderNumber || o.id}</Text>
+                    <View style={[styles.chip, { backgroundColor: c.bg }]}>
+                      <Text style={[styles.chipText, { color: c.fg }]}>{orderStatusLabel(o.orderStatus || o.status)}</Text>
+                    </View>
+                  </View>
+                  <Text style={styles.meta}>
+                    {o.createdAt ? new Date(o.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''}
+                    {o.paymentStatus ? `  ·  Payment: ${o.paymentStatus}` : ''}
+                  </Text>
+                  {(o.items || []).map((it: any, i: number) => (
+                    <View key={i} style={styles.itemRow}>
+                      <Image source={{ uri: assetUrl(it.image || it.imageUrl || `/images/products/${it.productId}.webp`) }} style={styles.itemImg} />
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.itemName} numberOfLines={1}>{it.name}</Text>
+                        <Text style={styles.itemSub}>{it.quantity} x ₹{it.price}{it.cutStyle ? ` (${it.cutStyle})` : ''}</Text>
+                      </View>
+                    </View>
+                  ))}
+                  <View style={styles.cardBottom}>
+                    <Text style={styles.total}>₹{o.total ?? o.totalAmount}</Text>
+                    <View style={{ flexDirection: 'row', gap: 8 }}>
+                      {canCancel && (
+                        <Pressable style={styles.ghost} onPress={() => cancel(o)}><Text style={[styles.ghostText, { color: '#b91c1c' }]}>Cancel</Text></Pressable>
+                      )}
+                      {!done && (
+                        <Pressable style={styles.small} onPress={() => onTrackOrder(o.id)}><Text style={styles.smallText}>Track</Text></Pressable>
+                      )}
+                    </View>
+                  </View>
+                </View>
+              );
+            })
+          )}
+        </ScrollView>
+      ) : (
+        <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+          <View style={styles.card}>
+            <Text style={styles.label}>Name</Text>
+            <TextInput style={styles.input} value={name} onChangeText={setName} placeholder="Your name" placeholderTextColor={theme.colors.textMuted} />
+            <Text style={styles.label}>Email</Text>
+            <TextInput style={[styles.input, { opacity: 0.6 }]} value={user.email} editable={false} />
+            <Text style={styles.label}>Mobile number</Text>
+            <TextInput style={styles.input} value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="10-digit mobile" placeholderTextColor={theme.colors.textMuted} />
+            <Text style={styles.label}>City</Text>
+            <TextInput style={styles.input} value={city} onChangeText={setCity} placeholder="City" placeholderTextColor={theme.colors.textMuted} />
+            <Text style={styles.label}>Address</Text>
+            <TextInput style={[styles.input, { height: 72 }]} value={address} onChangeText={setAddress} multiline placeholder="Flat, building and street" placeholderTextColor={theme.colors.textMuted} />
+            <Pressable style={[styles.primary, saving && { opacity: 0.6 }]} onPress={save} disabled={saving}>
+              {saving ? <ActivityIndicator color="#ffffff" /> : <Text style={styles.primaryText}>Save changes</Text>}
+            </Pressable>
+          </View>
+          <Pressable style={styles.card} onPress={onOpenWallet}>
+            <Text style={styles.label}>BrisketBox Wallet</Text>
+            <Text style={styles.total}>₹{Number(user.walletBalance || 0)}</Text>
+          </Pressable>
+          <Pressable style={styles.ghostWide} onPress={logout}><Text style={[styles.ghostText, { color: '#b91c1c' }]}>Log out</Text></Pressable>
+        </ScrollView>
+      )}
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: theme.colors.bg },
+  tabs: { flexDirection: 'row', backgroundColor: theme.colors.surface, borderBottomWidth: 1, borderBottomColor: theme.colors.border },
+  tab: { flex: 1, paddingVertical: 14, alignItems: 'center', borderBottomWidth: 2, borderBottomColor: 'transparent' },
+  tabActive: { borderBottomColor: theme.colors.primary },
+  tabText: { fontSize: 13, fontWeight: '700', color: theme.colors.textSecondary },
+  tabTextActive: { color: theme.colors.primary },
+  scroll: { padding: 16, gap: 12, paddingBottom: 100 },
+  center: { alignItems: 'center', padding: 32, gap: 8 },
+  emptyTitle: { fontSize: 16, fontWeight: '800', color: theme.colors.navy },
+  emptySub: { fontSize: 13, color: theme.colors.textSecondary, textAlign: 'center' },
+  error: { color: theme.colors.danger, textAlign: 'center', marginTop: 30 },
+  card: { backgroundColor: theme.colors.surface, borderRadius: 16, borderWidth: 1, borderColor: theme.colors.border, padding: 14, gap: 8 },
+  cardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  orderNo: { fontSize: 15, fontWeight: '900', color: theme.colors.navy },
+  chip: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: 999 },
+  chipText: { fontSize: 11, fontWeight: '800' },
+  meta: { fontSize: 11, color: theme.colors.textMuted },
+  itemRow: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 8, backgroundColor: theme.colors.surfaceSubtle, borderRadius: 12 },
+  itemImg: { width: 44, height: 44, borderRadius: 8, backgroundColor: theme.colors.border },
+  itemName: { fontSize: 13, fontWeight: '800', color: theme.colors.navy },
+  itemSub: { fontSize: 11, color: theme.colors.textSecondary },
+  cardBottom: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingTop: 8, borderTopWidth: 1, borderTopColor: theme.colors.border },
+  total: { fontSize: 18, fontWeight: '900', color: theme.colors.navy },
+  small: { backgroundColor: theme.colors.primary, paddingHorizontal: 16, height: 38, borderRadius: 10, justifyContent: 'center' },
+  smallText: { color: '#ffffff', fontSize: 13, fontWeight: '800' },
+  ghost: { borderWidth: 1, borderColor: theme.colors.border, paddingHorizontal: 14, height: 38, borderRadius: 10, justifyContent: 'center' },
+  ghostWide: { borderWidth: 1, borderColor: theme.colors.border, height: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.surface },
+  ghostText: { fontSize: 13, fontWeight: '800' },
+  label: { fontSize: 11, fontWeight: '700', letterSpacing: 0.6, textTransform: 'uppercase', color: theme.colors.textSecondary },
+  input: { borderWidth: 1, borderColor: theme.colors.borderStrong, backgroundColor: theme.colors.surfaceSubtle, borderRadius: 10, paddingHorizontal: 12, height: 44, fontSize: 14, color: theme.colors.navy },
+  primary: { backgroundColor: theme.colors.primary, height: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24, marginTop: 6 },
+  primaryText: { color: '#ffffff', fontSize: 14, fontWeight: '800' },
+});
