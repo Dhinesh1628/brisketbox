@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -26,7 +26,7 @@ import { theme } from '../theme';
 import { assetUrl } from '../config';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
-import { api } from '../services/api';
+import { api, type DeliverySlot } from '../services/api';
 import { RazorpayCheckout, RazorpayResult, isTestKey } from '../components/RazorpayCheckout';
 
 interface CartScreenProps {
@@ -59,7 +59,7 @@ export const CartScreen: React.FC<CartScreenProps> = ({
     freeDeliveryProgress,
   } = useCart();
 
-  const { user } = useAuth();
+  const { user, refreshUser } = useAuth();
   const [address, setAddress] = useState<string>(user?.address || '');
   const [city, setCity] = useState<string>(user?.city || '');
   const [pincode, setPincode] = useState<string>('');
@@ -67,6 +67,31 @@ export const CartScreen: React.FC<CartScreenProps> = ({
   const [isPlacingOrder, setIsPlacingOrder] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<'cod' | 'online'>('cod');
   const [paySession, setPaySession] = useState<{ keyId: string; razorpayOrderId: string; amount: number; orderId: string; customer: any } | null>(null);
+
+  // Delivery time: the server lists the slots it will take; the earliest free one is picked to start with.
+  const [slots, setSlots] = useState<DeliverySlot[]>([]);
+  const [slotId, setSlotId] = useState('');
+  const [slotDay, setSlotDay] = useState('');
+  useEffect(() => {
+    api.getDeliverySlots()
+      .then((d) => {
+        const open = (d?.slots || []).filter((x) => !x.isFull && !x.isPastCutoff);
+        setSlots(open);
+        const first = d?.nextAvailableSlot || open[0];
+        if (first) { setSlotId(first.id); setSlotDay(first.dayLabel || (first.isToday ? 'Today' : 'Tomorrow')); }
+      })
+      .catch(() => {});
+  }, []);
+  const dayOf = (x: DeliverySlot) => x.dayLabel || (x.isToday ? 'Today' : 'Tomorrow');
+  const days = useMemo(() => Array.from(new Set(slots.map(dayOf))), [slots]);
+  const slotsForDay = useMemo(() => slots.filter((x) => dayOf(x) === slotDay), [slots, slotDay]);
+  const chosenSlot = slots.find((x) => x.id === slotId);
+
+  // Wallet money is used first, same as the website; what is left is paid by the chosen method.
+  const [useWallet, setUseWallet] = useState(true);
+  const walletBalance = Number(user?.walletBalance || 0);
+  const walletUsed = useWallet && walletBalance > 0 ? Math.min(walletBalance, grandTotal) : 0;
+  const toPay = Math.max(0, grandTotal - walletUsed);
 
   const tipsList = [20, 30, 50];
   const instructionsList = ['Leave at door', 'Do not ring bell', 'Call upon arrival'];
@@ -101,6 +126,8 @@ export const CartScreen: React.FC<CartScreenProps> = ({
         addressDetails: { street: address.trim(), city: city.trim(), pincode: pincode.trim() },
         city: city.trim(),
         deliveryType: 'scheduled',
+        ...(chosenSlot ? { deliverySlotId: chosenSlot.id, deliverySlot: chosenSlot.label } : {}),
+        useWallet: walletUsed > 0,
         deliveryNotes: selectedInstruction,
         couponCode: appliedCoupon,
         tipAmount: tip,
@@ -109,6 +136,13 @@ export const CartScreen: React.FC<CartScreenProps> = ({
 
       if (paymentMethod === 'online') {
         const res = await api.createPaymentOrder(orderPayload);
+        if (res?.isWalletPaid) {
+          // The wallet covered the whole bill, so there is nothing to pay online.
+          clearCart();
+          await refreshUser();
+          onOrderPlaced(res?.order?.id || res?.orderId);
+          return;
+        }
         // A development build (Expo Go) must never move real money: only Razorpay test keys are allowed there.
         if (__DEV__ && !isTestKey(res?.keyId)) {
           Alert.alert('Test builds cannot take live payments', 'The server is using live payment keys. Choose cash on delivery, or switch the server to Razorpay test keys.');
@@ -127,6 +161,7 @@ export const CartScreen: React.FC<CartScreenProps> = ({
       const res = await api.createOrder(orderPayload);
       const createdOrderId = res?.id || res?.order?.id || res?.orderNumber;
       clearCart();
+      if (walletUsed > 0) await refreshUser();
       onOrderPlaced(createdOrderId);
     } catch (err: any) {
       Alert.alert('Could not place the order', err.message || 'Unable to place order. Please try again.');
@@ -144,6 +179,7 @@ export const CartScreen: React.FC<CartScreenProps> = ({
     try {
       const res = await api.verifyPayment({ orderId: session.orderId, ...r });
       clearCart();
+      if (walletUsed > 0) await refreshUser();
       onOrderPlaced(res?.order?.id || session.orderId);
     } catch (err: any) {
       Alert.alert('Payment could not be confirmed', (err.message || 'Please contact support') + '. If money was taken it will be refunded.');
@@ -319,6 +355,40 @@ export const CartScreen: React.FC<CartScreenProps> = ({
           </View>
         </View>
 
+        {/* Delivery time */}
+        {slots.length > 0 && (
+          <View style={styles.card}>
+            <Text style={styles.cardHeader}>Delivery time</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, marginTop: 8 }}>
+              {days.map((d) => (
+                <Pressable key={d} style={[styles.instructionChip, slotDay === d && styles.instructionChipActive]} onPress={() => { setSlotDay(d); const f = slots.find((x) => dayOf(x) === d); if (f) setSlotId(f.id); }}>
+                  <Text style={[styles.instructionText, slotDay === d && styles.instructionTextActive]}>{d}</Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+            <View style={[styles.instructionRow, { marginTop: 8 }]}>
+              {slotsForDay.map((x) => (
+                <Pressable key={x.id} style={[styles.instructionChip, slotId === x.id && styles.instructionChipActive]} onPress={() => setSlotId(x.id)}>
+                  <Text style={[styles.instructionText, slotId === x.id && styles.instructionTextActive]}>{x.label.replace(/^[^,]+,\s*/, '')}</Text>
+                </Pressable>
+              ))}
+            </View>
+            {chosenSlot?.isPreorder && <Text style={styles.tipSubtext}>This is a pre-order: the shop cuts it fresh on the delivery day.</Text>}
+          </View>
+        )}
+
+        {/* Wallet */}
+        {walletBalance > 0 && (
+          <View style={styles.card}>
+            <Text style={styles.cardHeader}>BrisketBox Wallet</Text>
+            <Pressable style={[styles.couponChip, useWallet && styles.couponChipActive, { marginTop: 8 }]} onPress={() => setUseWallet(!useWallet)}>
+              <Text style={[styles.couponText, useWallet && styles.couponTextActive]}>
+                {useWallet ? `Using ₹${walletUsed} from your wallet (balance ₹${walletBalance})` : `Use wallet balance ₹${walletBalance}`}
+              </Text>
+            </Pressable>
+          </View>
+        )}
+
         {/* Delivery address */}
         <View style={styles.card}>
           <Text style={styles.cardHeader}>Delivery address</Text>
@@ -368,12 +438,18 @@ export const CartScreen: React.FC<CartScreenProps> = ({
               <Text style={styles.billValue}>₹{tip}</Text>
             </View>
           )}
+          {walletUsed > 0 && (
+            <View style={styles.billRow}>
+              <Text style={[styles.billLabel, styles.discountLabel]}>Paid from wallet</Text>
+              <Text style={[styles.billValue, styles.discountValue]}>- ₹{walletUsed}</Text>
+            </View>
+          )}
           <View style={[styles.billRow, styles.grandTotalRow]}>
             <View>
               <Text style={styles.grandTotalLabel}>To Pay</Text>
-              <Text style={styles.inclTaxesText}>{paymentMethod === 'online' ? 'Pay online' : 'Pay cash on delivery'}</Text>
+              <Text style={styles.inclTaxesText}>{toPay === 0 ? 'Fully paid from wallet' : paymentMethod === 'online' ? 'Pay online' : 'Pay cash on delivery'}</Text>
             </View>
-            <Text style={styles.grandTotalValue}>₹{grandTotal}</Text>
+            <Text style={styles.grandTotalValue}>₹{toPay}</Text>
           </View>
         </View>
       </ScrollView>
@@ -381,8 +457,8 @@ export const CartScreen: React.FC<CartScreenProps> = ({
       {/* Sticky Bottom Checkout Action */}
       <View style={styles.checkoutBar}>
         <View style={styles.checkoutLeft}>
-          <Text style={styles.checkoutTotalLabel}>Grand Total</Text>
-          <Text style={styles.checkoutTotalAmount}>₹{grandTotal}</Text>
+          <Text style={styles.checkoutTotalLabel}>{walletUsed > 0 ? 'To pay' : 'Grand Total'}</Text>
+          <Text style={styles.checkoutTotalAmount}>₹{toPay}</Text>
         </View>
         <Pressable
           style={[styles.checkoutBtn, isPlacingOrder && styles.checkoutBtnDisabled]}
