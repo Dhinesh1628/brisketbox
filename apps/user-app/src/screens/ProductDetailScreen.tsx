@@ -7,6 +7,7 @@ import { theme } from '../theme';
 import { assetUrl, config } from '../config';
 import { api } from '../services/api';
 import { useCart } from '../context/CartContext';
+import { CookingGuideCard } from '../components/CookingGuideCard';
 
 interface Props {
   product: Product;
@@ -132,6 +133,8 @@ export const ProductDetailScreen: React.FC<Props> = ({ product: initial, onBack,
               ))}
             </View>
           )}
+
+          <CookingGuideCard product={product} />
         </View>
       </ScrollView>
 
