@@ -3,6 +3,17 @@ import { config } from '../config';
 
 const TOKEN_KEY = 'brisketbox_token';
 
+export interface DeliverySlot {
+  id: string;
+  label: string;
+  dayLabel?: string;
+  isToday?: boolean;
+  isFull: boolean;
+  isPastCutoff: boolean;
+  isPreorder?: boolean;
+  availableCapacity: number;
+}
+
 class ApiService {
   private token: string | null = null;
 
@@ -158,6 +169,11 @@ class ApiService {
     }
     const query = params.length > 0 ? `?${params.join('&')}` : '';
     return this.request<any[]>(`/products${query}`);
+  }
+
+  // Delivery time slots the server will let people book
+  async getDeliverySlots() {
+    return this.request<{ nextAvailableSlot: DeliverySlot | null; slots: DeliverySlot[] }>('/delivery/slots');
   }
 
   // Orders
