@@ -16,6 +16,7 @@ import { theme } from '../theme';
 import { api } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { VerificationCode } from '../components/VerificationCode';
+import { signInWithGoogle } from '../services/googleSignIn';
 
 type Step = 'choice' | 'login' | 'signup' | 'phone' | 'code';
 
@@ -30,7 +31,7 @@ interface Props {
 const EMAIL = /^\S+@\S+\.\S+$/;
 
 export const AuthFlow: React.FC<Props> = ({ initial = 'choice', onDone, allowGuest = false }) => {
-  const { login, register, loginWithOtp } = useAuth();
+  const { login, register, loginWithOtp, loginWithGoogle } = useAuth();
   const [step, setStep] = useState<Step>(initial);
   const [codeFor, setCodeFor] = useState<'email' | 'phone'>('email');
   const [loading, setLoading] = useState(false);
@@ -74,6 +75,21 @@ export const AuthFlow: React.FC<Props> = ({ initial = 'choice', onDone, allowGue
     if (!identifier.trim() || !password) return setError('Enter your email or mobile number and your password');
     run(async () => { await login(identifier.trim(), password); onDone(); }, 'Could not sign in. Please check your details.');
   };
+
+  const doGoogle = () =>
+    run(async () => {
+      const idToken = await signInWithGoogle();
+      await loginWithGoogle(idToken);
+      onDone();
+    }, 'Google sign-in did not work. Please try again.');
+
+  const googleButton = (
+    <Pressable style={[styles.google, loading && { opacity: 0.6 }]} onPress={doGoogle} disabled={loading}>
+      <Text style={styles.googleG}>G</Text>
+      <Text style={styles.googleText}>Continue with Google</Text>
+    </Pressable>
+  );
+  const orDivider = <Text style={styles.or}>or</Text>;
 
   const sendEmailCode = () =>
     run(async () => {
@@ -189,6 +205,8 @@ export const AuthFlow: React.FC<Props> = ({ initial = 'choice', onDone, allowGue
                     <Pressable style={[styles.primary, loading && { opacity: 0.6 }]} onPress={doLogin} disabled={loading}>
                       {loading ? <ActivityIndicator color="#ffffff" /> : <Text style={styles.primaryText}>Login</Text>}
                     </Pressable>
+                    {orDivider}
+                    {googleButton}
                     {otpEnabled && (
                       <Pressable style={styles.secondary} onPress={() => go('phone')}>
                         <Text style={styles.secondaryText}>Use my mobile number instead</Text>
@@ -210,6 +228,8 @@ export const AuthFlow: React.FC<Props> = ({ initial = 'choice', onDone, allowGue
                     <Pressable style={[styles.primary, loading && { opacity: 0.6 }]} onPress={submitSignup} disabled={loading}>
                       {loading ? <ActivityIndicator color="#ffffff" /> : <Text style={styles.primaryText}>{emailCodeNeeded ? 'Send me the code' : 'Create account'}</Text>}
                     </Pressable>
+                    {orDivider}
+                    {googleButton}
                     <Pressable onPress={() => go('login')} style={{ alignItems: 'center', paddingVertical: 8 }}>
                       <Text style={styles.switch}>Already have an account? <Text style={styles.switchLink}>Login</Text></Text>
                     </Pressable>
@@ -247,6 +267,13 @@ export const AuthFlow: React.FC<Props> = ({ initial = 'choice', onDone, allowGue
 };
 
 const styles = StyleSheet.create({
+  or: { color: '#64748b', textAlign: 'center', fontSize: 13 },
+  google: {
+    height: 52, borderRadius: 14, backgroundColor: '#ffffff', flexDirection: 'row',
+    alignItems: 'center', justifyContent: 'center', gap: 10,
+  },
+  googleG: { fontSize: 20, fontWeight: '900', color: '#4285F4' },
+  googleText: { fontSize: 16, fontWeight: '700', color: '#0f172a' },
   overlay: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, backgroundColor: '#0b1220', zIndex: 1000 },
   topBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingTop: 8, height: 56 },
   round: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#1e293b', alignItems: 'center', justifyContent: 'center' },

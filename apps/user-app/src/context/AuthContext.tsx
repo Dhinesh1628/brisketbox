@@ -9,6 +9,7 @@ interface AuthContextType {
   login: (emailOrPhone: string, password: string) => Promise<void>;
   register: (payload: { name: string; email: string; password: string; phone?: string; emailCode?: string }) => Promise<void>;
   loginWithOtp: (phone: string, code: string) => Promise<void>;
+  loginWithGoogle: (idToken: string) => Promise<void>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
 }
@@ -67,6 +68,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
+  const loginWithGoogle = async (idToken: string) => {
+    const res = await api.googleLogin(idToken);
+    if (res.token) {
+      setToken(res.token);
+      setUser(res.user);
+    }
+  };
+
   const logout = async () => {
     await api.setToken(null);
     setToken(null);
@@ -85,7 +94,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   return (
-    <AuthContext.Provider value={{ user, token, isLoading, login, register, loginWithOtp, logout, refreshUser }}>
+    <AuthContext.Provider value={{ user, token, isLoading, login, register, loginWithOtp, loginWithGoogle, logout, refreshUser }}>
       {children}
     </AuthContext.Provider>
   );

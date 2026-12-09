@@ -131,6 +131,18 @@ class ApiService {
     return res;
   }
 
+  // Google sign-in: the server checks the ID token with Google and signs the person in
+  async googleLogin(idToken: string) {
+    const res = await this.request<{ token: string; user: any }>('/auth/google', {
+      method: 'POST',
+      body: JSON.stringify({ credential: idToken }),
+    });
+    if (res?.token) {
+      await this.setToken(res.token);
+    }
+    return res;
+  }
+
   async getMe() {
     return this.request<{ success: boolean; user: any }>('/auth/me');
   }

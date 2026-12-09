@@ -30,7 +30,8 @@
     },
     "owner": "dineshkandukuris-team",
     "plugins": [
-      "expo-status-bar"
+      "expo-status-bar",
+      "expo-web-browser"
     ]
   }
 }
