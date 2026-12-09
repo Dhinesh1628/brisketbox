@@ -3,7 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { StyleSheet, View, Text, Pressable, Platform } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { Home, ShoppingBag, Truck, Wallet as WalletIcon } from 'lucide-react-native';
+import { Home, ShoppingBag, Truck, Wallet as WalletIcon, MessageCircle } from 'lucide-react-native';
 
 import { theme } from './src/theme';
 import { AuthProvider } from './src/context/AuthContext';
@@ -15,10 +15,11 @@ import { OrderTrackingScreen } from './src/screens/OrderTrackingScreen';
 import { WalletScreen } from './src/screens/WalletScreen';
 import { LoginScreen } from './src/screens/LoginScreen';
 import { OnboardingScreen } from './src/screens/OnboardingScreen';
+import { ChatScreen } from './src/screens/ChatScreen';
 
 const ONBOARDED_KEY = 'brisketbox_onboarded';
 
-type Tab = 'home' | 'cart' | 'track' | 'vault';
+type Tab = 'home' | 'cart' | 'track' | 'vault' | 'chat';
 
 function MainApp() {
   const [activeTab, setActiveTab] = useState<Tab>('home');
@@ -60,6 +61,7 @@ function MainApp() {
           />
         )}
         {activeTab === 'vault' && <WalletScreen />}
+        {activeTab === 'chat' && <ChatScreen onOpenCart={() => setActiveTab('cart')} />}
       </View>
 
       {/* Bottom Tab Bar */}
@@ -126,6 +128,18 @@ function MainApp() {
           >
             Track Order
           </Text>
+        </Pressable>
+
+        <Pressable
+          style={styles.tabBtn}
+          onPress={() => setActiveTab('chat')}
+        >
+          <MessageCircle
+            size={22}
+            color={activeTab === 'chat' ? theme.colors.primary : theme.colors.textMuted}
+            strokeWidth={activeTab === 'chat' ? 2.5 : 2}
+          />
+          <Text style={[styles.tabLabel, activeTab === 'chat' && styles.tabLabelActive]}>Ask</Text>
         </Pressable>
 
         <Pressable

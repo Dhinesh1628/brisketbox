@@ -83,7 +83,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       if (existingIdx > -1) {
         const copy = [...prev];
-        copy[existingIdx].quantity += 1;
+        copy[existingIdx] = { ...copy[existingIdx], quantity: copy[existingIdx].quantity + 1 };
         return copy;
       }
 

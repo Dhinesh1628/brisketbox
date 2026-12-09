@@ -141,6 +141,29 @@ class ApiService {
     });
   }
 
+  // The BrisketBox chat assistant. Order lookups use the signed-in account on the server.
+  async chat(message: string, cartSummary: any) {
+    return this.request<any>('/whatsapp/chatbot/chat', {
+      method: 'POST',
+      body: JSON.stringify({ message, cartSummary }),
+    });
+  }
+
+  // Online payment (Razorpay). The server creates the order and checks the payment signature itself.
+  async createPaymentOrder(payload: any) {
+    return this.request<any>('/payments/create-order', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async verifyPayment(payload: { orderId: string; razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) {
+    return this.request<any>('/payments/verify', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
   // Wallet
   async getWallet() {
     return this.request<any>('/wallet');

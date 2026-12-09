@@ -27,6 +27,7 @@ import { assetUrl } from '../config';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
+import { RazorpayCheckout, RazorpayResult, isTestKey } from '../components/RazorpayCheckout';
 
 interface CartScreenProps {
   onOrderPlaced: (orderId: string) => void;
@@ -64,6 +65,8 @@ export const CartScreen: React.FC<CartScreenProps> = ({
   const [pincode, setPincode] = useState<string>('');
   const [selectedInstruction, setSelectedInstruction] = useState<string>('Leave at door');
   const [isPlacingOrder, setIsPlacingOrder] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState<'cod' | 'online'>('cod');
+  const [paySession, setPaySession] = useState<{ keyId: string; razorpayOrderId: string; amount: number; orderId: string; customer: any } | null>(null);
 
   const tipsList = [20, 30, 50];
   const instructionsList = ['Leave at door', 'Do not ring bell', 'Call upon arrival'];
@@ -77,7 +80,7 @@ export const CartScreen: React.FC<CartScreenProps> = ({
       onRequireLogin();
       return;
     }
-    if (address.trim().length < 6 || !city.trim() || !/^d{6}$/.test(pincode.trim())) {
+    if (address.trim().length < 6 || !city.trim() || !/^[0-9]{6}$/.test(pincode.trim())) {
       Alert.alert('Delivery address', 'Please enter your street address, city and 6-digit pincode.');
       return;
     }
@@ -101,8 +104,25 @@ export const CartScreen: React.FC<CartScreenProps> = ({
         deliveryNotes: selectedInstruction,
         couponCode: appliedCoupon,
         tipAmount: tip,
-        paymentMethod: 'cod',
+        paymentMethod: paymentMethod === 'online' ? 'razorpay' : 'cod',
       };
+
+      if (paymentMethod === 'online') {
+        const res = await api.createPaymentOrder(orderPayload);
+        // A development build (Expo Go) must never move real money: only Razorpay test keys are allowed there.
+        if (__DEV__ && !isTestKey(res?.keyId)) {
+          Alert.alert('Test builds cannot take live payments', 'The server is using live payment keys. Choose cash on delivery, or switch the server to Razorpay test keys.');
+          return;
+        }
+        setPaySession({
+          keyId: res.keyId,
+          razorpayOrderId: res.razorpayOrderId,
+          amount: res.amount,
+          orderId: res.orderId,
+          customer: res.customer || {},
+        });
+        return;
+      }
 
       const res = await api.createOrder(orderPayload);
       const createdOrderId = res?.id || res?.order?.id || res?.orderNumber;
@@ -110,6 +130,23 @@ export const CartScreen: React.FC<CartScreenProps> = ({
       onOrderPlaced(createdOrderId);
     } catch (err: any) {
       Alert.alert('Could not place the order', err.message || 'Unable to place order. Please try again.');
+    } finally {
+      setIsPlacingOrder(false);
+    }
+  };
+
+  // Razorpay reported a payment: the server checks the signature and the amount before the order counts as paid.
+  const handlePaid = async (r: RazorpayResult) => {
+    const session = paySession;
+    setPaySession(null);
+    if (!session) return;
+    setIsPlacingOrder(true);
+    try {
+      const res = await api.verifyPayment({ orderId: session.orderId, ...r });
+      clearCart();
+      onOrderPlaced(res?.order?.id || session.orderId);
+    } catch (err: any) {
+      Alert.alert('Payment could not be confirmed', (err.message || 'Please contact support') + '. If money was taken it will be refunded.');
     } finally {
       setIsPlacingOrder(false);
     }
@@ -290,7 +327,20 @@ export const CartScreen: React.FC<CartScreenProps> = ({
             <TextInput style={[styles.input, { flex: 1 }]} value={city} onChangeText={setCity} placeholder="City" placeholderTextColor={theme.colors.textMuted} />
             <TextInput style={[styles.input, { flex: 1 }]} value={pincode} onChangeText={setPincode} placeholder="Pincode" keyboardType="number-pad" maxLength={6} placeholderTextColor={theme.colors.textMuted} />
           </View>
-          <Text style={styles.tipSubtext}>We deliver in Bengaluru, Kolkata and Mumbai. Pay cash on delivery.</Text>
+          <Text style={styles.tipSubtext}>We deliver in Bengaluru, Kolkata and Mumbai.</Text>
+        </View>
+
+        {/* Payment method */}
+        <View style={styles.card}>
+          <Text style={styles.cardHeader}>Payment</Text>
+          <View style={{ gap: 8, marginTop: 8 }}>
+            {([['cod', 'Cash on delivery', 'Pay the rider when your order arrives'], ['online', 'Pay online', 'Card, UPI or net banking through Razorpay']] as const).map(([key, title, sub]) => (
+              <Pressable key={key} style={[styles.couponChip, paymentMethod === key && styles.couponChipActive, { alignItems: 'flex-start', flexDirection: 'column', gap: 2 }]} onPress={() => setPaymentMethod(key)}>
+                <Text style={[styles.couponText, paymentMethod === key && styles.couponTextActive, { fontSize: 14 }]}>{title}</Text>
+                <Text style={[styles.tipSubtext, paymentMethod === key && { color: '#ffffff' }]}>{sub}</Text>
+              </Pressable>
+            ))}
+          </View>
         </View>
 
         {/* Bill Breakdown */}
@@ -321,7 +371,7 @@ export const CartScreen: React.FC<CartScreenProps> = ({
           <View style={[styles.billRow, styles.grandTotalRow]}>
             <View>
               <Text style={styles.grandTotalLabel}>To Pay</Text>
-              <Text style={styles.inclTaxesText}>Pay cash on delivery</Text>
+              <Text style={styles.inclTaxesText}>{paymentMethod === 'online' ? 'Pay online' : 'Pay cash on delivery'}</Text>
             </View>
             <Text style={styles.grandTotalValue}>₹{grandTotal}</Text>
           </View>
@@ -349,6 +399,21 @@ export const CartScreen: React.FC<CartScreenProps> = ({
           )}
         </Pressable>
       </View>
+
+      {paySession && (
+        <RazorpayCheckout
+          visible
+          keyId={paySession.keyId}
+          razorpayOrderId={paySession.razorpayOrderId}
+          amountInPaise={paySession.amount}
+          customer={paySession.customer}
+          onSuccess={handlePaid}
+          onDismiss={(reason) => {
+            setPaySession(null);
+            if (reason && !/cancelled/i.test(reason)) Alert.alert('Payment not completed', reason);
+          }}
+        />
+      )}
     </View>
   );
 };
