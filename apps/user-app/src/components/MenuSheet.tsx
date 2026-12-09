@@ -1,13 +1,13 @@
 import React from 'react';
 import { View, Text, StyleSheet, Pressable, Modal, ScrollView, Linking } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { X, ShoppingBag, Wallet, Users, Truck, MessageCircle, Phone, LogIn, LogOut, ChevronRight } from 'lucide-react-native';
+import { X, User as UserIcon, ShoppingBag, Wallet, Users, Truck, MessageCircle, Phone, LogIn, LogOut, ChevronRight } from 'lucide-react-native';
 import { theme } from '../theme';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { PAGES, SITE_URL, SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY, LEGAL_NAME, GSTIN } from '../config/support';
 
-export type MenuTarget = 'home' | 'cart' | 'track' | 'vault' | 'chat' | 'account' | 'group';
+export type MenuTarget = 'home' | 'cart' | 'track' | 'vault' | 'chat' | 'account' | 'profile' | 'group';
 
 interface Props {
   visible: boolean;
@@ -82,7 +82,8 @@ export const MenuSheet: React.FC<Props> = ({ visible, onClose, onGo, onCategory,
             )}
 
             <Text style={styles.section}>Your account</Text>
-            <Row icon={<ShoppingBag size={18} color={theme.colors.navy} />} label="Your orders" hint="Dashboard: orders and profile" onPress={() => go('account')} />
+            <Row icon={<UserIcon size={18} color={theme.colors.navy} />} label="Profile" hint="Your name, mobile, city and address" onPress={() => go('profile')} />
+            <Row icon={<ShoppingBag size={18} color={theme.colors.navy} />} label="Your orders" hint="Past and current orders" onPress={() => go('account')} />
             <Row icon={<Truck size={18} color={theme.colors.navy} />} label="Order & temperature status" hint="Track your delivery" onPress={() => go('track')} />
             <Row icon={<Wallet size={18} color={theme.colors.navy} />} label="BrisketBox Vault Wallet" onPress={() => go('vault')} />
             <Row icon={<Users size={18} color={theme.colors.navy} />} label="Order with your building" hint="Group order: one rider, lower fee" onPress={() => go('group')} />
