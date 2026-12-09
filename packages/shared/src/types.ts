@@ -10,6 +10,13 @@ export interface WalletTransaction {
   coolerId?: string;
 }
 
+export interface SavedAddress {
+  id: string;
+  type: 'home' | 'work' | 'other';
+  text: string;
+  isDefault?: boolean;
+}
+
 export interface User {
   id: string;
   name: string;
@@ -18,6 +25,7 @@ export interface User {
   phone?: string;
   city?: string;
   address?: string;
+  savedAddresses?: SavedAddress[];
   depositBalance?: number;
   walletBalance?: number;
   walletTransactions?: WalletTransaction[];

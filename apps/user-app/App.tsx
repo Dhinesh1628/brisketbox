@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { StyleSheet, View, Text, Pressable } from 'react-native';
+import { StyleSheet, View, Text, Pressable, Linking } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Home, ShoppingBag, Truck, Wallet as WalletIcon, MessageCircle } from 'lucide-react-native';
@@ -18,6 +18,7 @@ import { OnboardingScreen } from './src/screens/OnboardingScreen';
 import { ChatScreen } from './src/screens/ChatScreen';
 import { GroupOrderScreen } from './src/screens/GroupOrderScreen';
 import { AccountScreen } from './src/screens/AccountScreen';
+import { api } from './src/services/api';
 import { ErrorBoundary } from './src/components/ErrorBoundary';
 import { MenuSheet } from './src/components/MenuSheet';
 import { ProductDetailScreen } from './src/screens/ProductDetailScreen';
@@ -37,6 +38,30 @@ function MainApp() {
   const [categoryRequest, setCategoryRequest] = useState<{ name: string; ts: number } | null>(null);
   const { totalItemCount } = useCart();
   const insets = useSafeAreaInsets();
+
+  // Deep links: brisketbox://product/<id>, cart, wallet, orders, profile, track/<orderId>, group, help
+  useEffect(() => {
+    const open = (url?: string | null) => {
+      if (!url || !url.startsWith('brisketbox://') || /id_token|error=/.test(url)) return;
+      const [kind, id] = url.replace('brisketbox://', '').split('?')[0].replace(/\/+$/, '').split('/');
+      switch (kind) {
+        case 'product':
+          if (id) api.getProduct(id).then((p) => { setActiveTab('home'); setDetailProduct(p); }).catch(() => {});
+          break;
+        case 'cart': setActiveTab('cart'); break;
+        case 'wallet': setActiveTab('vault'); break;
+        case 'orders': setActiveTab('account'); break;
+        case 'profile': setActiveTab('profile'); break;
+        case 'group': setActiveTab('group'); break;
+        case 'help': setActiveTab('chat'); break;
+        case 'track': setActiveOrderId(id || undefined); setActiveTab('track'); break;
+        default: break;
+      }
+    };
+    Linking.getInitialURL().then(open).catch(() => {});
+    const sub = Linking.addEventListener('url', (e) => open(e.url));
+    return () => sub.remove();
+  }, []);
 
   // Choosing a bottom tab leaves the product page
   useEffect(() => { setDetailProduct(null); }, [activeTab]);
@@ -83,6 +108,7 @@ function MainApp() {
             onBrowse={() => setActiveTab('home')}
             onTrackOrder={(id) => { setActiveOrderId(id); setActiveTab('track'); }}
             onOpenWallet={() => setActiveTab('vault')}
+            onOpenCart={() => setActiveTab('cart')}
             onRequireLogin={() => setIsLoginModalOpen(true)}
             onOpenGroups={() => setActiveTab('group')}
           />

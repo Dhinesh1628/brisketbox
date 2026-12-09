@@ -66,6 +66,22 @@ export const CartScreen: React.FC<CartScreenProps> = ({
   const [address, setAddress] = useState<string>(user?.address || '');
   const [city, setCity] = useState<string>(user?.city || '');
   const [pincode, setPincode] = useState<string>('');
+  const saved = user?.savedAddresses || [];
+
+  // Fill the form from a saved address: the pincode and city are picked out of its text
+  const useSaved = (text: string) => {
+    const pin = text.match(/\b\d{6}\b/);
+    const cityMatch = text.match(/\b(Bengaluru|Bangalore|Kolkata|Mumbai)\b/i);
+    setPincode(pin ? pin[0] : '');
+    if (cityMatch) setCity(cityMatch[0].toLowerCase() === 'bangalore' ? 'Bengaluru' : cityMatch[0][0].toUpperCase() + cityMatch[0].slice(1).toLowerCase());
+    setAddress(text.replace(/\b\d{6}\b/, '').replace(/[,\s]+$/, '').trim());
+  };
+  // Start from the default saved address when one exists and nothing was typed yet
+  useEffect(() => {
+    const def = (user?.savedAddresses || []).find((a) => a.isDefault);
+    if (def && !address.trim()) useSaved(def.text);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.savedAddresses]);
   const [selectedInstruction, setSelectedInstruction] = useState<string>('Leave at door');
   const [isPlacingOrder, setIsPlacingOrder] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<'cod' | 'online'>('cod');
@@ -433,6 +449,16 @@ export const CartScreen: React.FC<CartScreenProps> = ({
         {/* Delivery address */}
         <View style={styles.card}>
           <Text style={styles.cardHeader}>Delivery address</Text>
+          {saved.length > 0 && (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+              {saved.map((a) => (
+                <Pressable key={a.id} style={styles.savedChip} onPress={() => useSaved(a.text)}>
+                  <Text style={styles.savedChipText}>{a.type[0].toUpperCase() + a.type.slice(1)}{a.isDefault ? ' · Default' : ''}</Text>
+                  <Text style={styles.savedChipSub} numberOfLines={1}>{a.text}</Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+          )}
           <TextInput style={styles.input} value={address} onChangeText={setAddress} placeholder="Flat, building and street" placeholderTextColor={theme.colors.textMuted} />
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <TextInput style={[styles.input, { flex: 1 }]} value={city} onChangeText={setCity} placeholder="City" placeholderTextColor={theme.colors.textMuted} />
@@ -906,6 +932,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginBottom: 16,
   },
+  savedChip: { maxWidth: 220, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, borderWidth: 1, borderColor: theme.colors.border, backgroundColor: theme.colors.surfaceSubtle },
+  savedChipText: { fontSize: 12, fontWeight: '800', color: theme.colors.navy },
+  savedChipSub: { fontSize: 11, color: theme.colors.textSecondary, marginTop: 1 },
   emptyTitle: {
     fontSize: 18,
     fontWeight: theme.typography.weightBold,
