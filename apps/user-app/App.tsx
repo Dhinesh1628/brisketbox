@@ -31,12 +31,14 @@ const AUTH_PROMPTED_KEY = 'brisketbox_auth_prompted';
 type Tab = 'home' | 'cart' | 'track' | 'vault' | 'chat' | 'account' | 'profile' | 'group';
 
 function MainApp() {
-  const [activeTab, setActiveTab] = useState<Tab>('home');
+  const [activeTab, setTab] = useState<Tab>('home');
   const [activeOrderId, setActiveOrderId] = useState<string | undefined>(undefined);
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
   const [detailProduct, setDetailProduct] = useState<Product | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [passportToken, setPassportToken] = useState<string | null>(null);
+  // Choosing a tab leaves the product page and the passport
+  const setActiveTab = (t: Tab) => { setTab(t); setDetailProduct(null); setPassportToken(null); };
   const [categoryRequest, setCategoryRequest] = useState<{ name: string; ts: number } | null>(null);
   const { totalItemCount } = useCart();
   const insets = useSafeAreaInsets();
@@ -66,8 +68,6 @@ function MainApp() {
     return () => sub.remove();
   }, []);
 
-  // Choosing a bottom tab leaves the product page
-  useEffect(() => { setDetailProduct(null); setPassportToken(null); }, [activeTab]);
 
   const handleOrderPlaced = (orderId: string) => {
     setActiveOrderId(orderId);

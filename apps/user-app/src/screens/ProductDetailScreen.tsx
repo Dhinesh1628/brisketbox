@@ -53,7 +53,7 @@ export const ProductDetailScreen: React.FC<Props> = ({ product: initial, onBack,
     ['Gross weight', option?.grossWeight],
     ['Pieces', option?.pieces],
     ['Serves', option?.serves?.replace(/^serves\s*/i, '')],
-  ] as Array<[string, string | undefined]>).filter(([, v]) => !!v);
+  ] as [string, string | undefined][]).filter(([, v]) => !!v);
 
   const add = () => {
     addItem(product, option?.weight || weight, product.cutStyle, quantity, price, mrp);

@@ -9,7 +9,7 @@ export interface RecipePlan {
   people: number;
   gramsNeeded: number;
   gramsPacked: number;
-  items: Array<{ productId: string; name: string; selectedWeight: string; quantity: number; unitPrice: number; lineTotal: number }>;
+  items: { productId: string; name: string; selectedWeight: string; quantity: number; unitPrice: number; lineTotal: number }[];
   total: number;
 }
 
@@ -20,9 +20,9 @@ export interface Passport {
   batchLotId: string | null;
   shop: { name: string; butcher: string | null; city: string | null; record: { orders: number; fullWeightPercent: number } | null };
   timeline: { orderedAt: string | null; cuttingStartedAt: string | null; packedAt: string | null; pickedUpAt: string | null; deliveredAt: string | null };
-  items: Array<{ name: string; cutStyle: string | null; packSize: string | null; quantity: number; orderedGrams: number | null; packedGrams: number | null; weightStatus: 'full' | 'under' | 'unweighed' | null; refund: number }>;
+  items: { name: string; cutStyle: string | null; packSize: string | null; quantity: number; orderedGrams: number | null; packedGrams: number | null; weightStatus: 'full' | 'under' | 'unweighed' | null; refund: number }[];
   weight: { allFull: boolean; totalRefund: number } | null;
-  coldChain: { readings: Array<{ at: string | null; time: string | null; temp: number; source: string }>; count: number; min: number | null; max: number | null; safeMaxC: number; allSafe: boolean };
+  coldChain: { readings: { at: string | null; time: string | null; temp: number; source: string }[]; count: number; min: number | null; max: number | null; safeMaxC: number; allSafe: boolean };
   packPhotoUrl: string | null;
 }
 
@@ -247,7 +247,7 @@ class ApiService {
 
   // Recipe planner: recipes for a product and the cheapest mix of packs for N people
   async getRecipes(productId: string) {
-    return this.request<Array<{ id: string; title: string; productId: string; gramsPerPerson: number }>>(`/recipes?productId=${encodeURIComponent(productId)}`);
+    return this.request<{ id: string; title: string; productId: string; gramsPerPerson: number }[]>(`/recipes?productId=${encodeURIComponent(productId)}`);
   }
   async getRecipePlan(recipeId: string, people: number) {
     return this.request<RecipePlan>(`/recipes/${encodeURIComponent(recipeId)}/plan?people=${people}`);

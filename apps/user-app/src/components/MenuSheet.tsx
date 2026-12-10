@@ -18,7 +18,7 @@ interface Props {
 }
 
 // Menu label -> catalogue category (same six as the website's category bar)
-const CATEGORIES: Array<[string, string, string]> = [
+const CATEGORIES: [string, string, string][] = [
   ['🍗', 'Chicken', 'Chicken'],
   ['🍖', 'Mutton', 'Mutton'],
   ['🐟', 'Fish', 'Seafood'],

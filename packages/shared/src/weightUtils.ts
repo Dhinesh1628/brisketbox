@@ -1,9 +1,7 @@
 import type { Product, WeightOption } from './types';
 
 /**
- * Returns standard weight options (500g, 800g, 1kg) for any product.
- * Prices are calibrated to be consistently lower than the local offline market price.
- * Bulk options (800g, 1kg) offer additional bulk value savings.
+ * The pack sizes a customer can choose. Prices must match calculateItemUnitPrice on the server.
  */
 export function getProductWeightOptions(product: Product): WeightOption[] {
   if (product.weightOptions && product.weightOptions.length > 0) {
@@ -11,51 +9,24 @@ export function getProductWeightOptions(product: Product): WeightOption[] {
   }
 
   const basePrice = Number(product.price) || 200;
-  // Local market price is typically 20-30% higher than BrisketBox farm/harbor direct price
-  const baseMrp = Number(product.mrp) > basePrice ? Number(product.mrp) : Math.round(basePrice * 1.25);
+  const baseMrp = Number(product.mrp) > basePrice ? Number(product.mrp) : basePrice;
+  const unit = (product.unit || '500g').trim();
 
-  const unitLower = (product.unit || '').toLowerCase();
-
-  // Special case: Eggs
-  if (unitLower.includes('egg') || product.category?.toLowerCase() === 'eggs') {
+  // Anything not listed as a 500g pack (eggs, "6 pcs", 100g liver, 1kg family packs, combos) is
+  // sold in its own pack only: offering 500g / 800g / 1kg for it would misstate what arrives.
+  if (unit.toLowerCase().replace(/\s+/g, '') !== '500g' || product.category?.toLowerCase() === 'eggs') {
     return [
       {
-        weight: '6 Eggs',
-        label: '6 Eggs (Trial Pack)',
+        weight: unit,
+        label: unit,
         price: basePrice,
         mrp: baseMrp,
         discountPercent: Math.round(((baseMrp - basePrice) / baseMrp) * 100),
         savings: baseMrp - basePrice,
-        netWeight: '6 Eggs',
-        grossWeight: '6 Eggs',
-        pieces: '6 Farm Fresh Eggs',
-        serves: 'Serves 1-2'
-      },
-      {
-        weight: '12 Eggs',
-        label: '12 Eggs (Regular Pack)',
-        price: Math.round(basePrice * 1.9), // Extra discount
-        mrp: Math.round(baseMrp * 2),
-        discountPercent: Math.round((((baseMrp * 2) - Math.round(basePrice * 1.9)) / (baseMrp * 2)) * 100),
-        savings: (baseMrp * 2) - Math.round(basePrice * 1.9),
-        netWeight: '12 Eggs',
-        grossWeight: '12 Eggs',
-        pieces: '12 Farm Fresh Eggs',
-        serves: 'Serves 2-4',
-        badge: 'Popular'
-      },
-      {
-        weight: '30 Eggs',
-        label: '30 Eggs (Value Tray)',
-        price: Math.round(basePrice * 4.4), // Maximum bulk discount
-        mrp: Math.round(baseMrp * 5),
-        discountPercent: Math.round((((baseMrp * 5) - Math.round(basePrice * 4.4)) / (baseMrp * 5)) * 100),
-        savings: (baseMrp * 5) - Math.round(basePrice * 4.4),
-        netWeight: '30 Eggs',
-        grossWeight: '30 Eggs',
-        pieces: '30 Farm Fresh Eggs (Crate)',
-        serves: 'Family Monthly Value',
-        badge: 'Best Value 🔥'
+        netWeight: product.netWeight || unit,
+        grossWeight: product.grossWeight || unit,
+        pieces: product.pieces,
+        serves: product.serves || ''
       }
     ];
   }
@@ -115,8 +86,10 @@ export function getProductWeightOptions(product: Product): WeightOption[] {
       netWeight: `${Math.round(netNum * 2)}g`,
       grossWeight: '1000g (1kg)',
       pieces: '8-12 cuts',
-      serves: 'Serves 4-6',
-      badge: 'Best Value 🔥'
+      serves: 'Serves 4-6'
     }
   ];
 }
+
+/** "500g net" for weights; counts such as "6 eggs" are shown as they are. */
+export const netLabel = (value: string) => (/^[\d.\s-]+(g|gm|kg)$/i.test(value.trim()) ? `${value} net` : value);

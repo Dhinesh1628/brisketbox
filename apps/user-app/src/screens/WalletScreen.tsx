@@ -56,10 +56,21 @@ export const WalletScreen: React.FC<Props> = ({ onShop, onRequireLogin }) => {
     }
   }, []);
 
+  // First load (pull-to-refresh uses load); results are ignored once the screen has closed
   useEffect(() => {
-    if (user) load();
-    else setLoading(false);
-  }, [user, load]);
+    if (!user) return;
+    let live = true;
+    api.getWallet()
+      .then((data) => {
+        if (!live) return;
+        setBalance(Number(data?.balance) || 0);
+        setTransactions(Array.isArray(data?.transactions) ? [...data.transactions].reverse() : []);
+        setFailed(false);
+      })
+      .catch(() => { if (live) setFailed(true); })
+      .finally(() => { if (live) setLoading(false); });
+    return () => { live = false; };
+  }, [user]);
 
   if (!user) {
     return (

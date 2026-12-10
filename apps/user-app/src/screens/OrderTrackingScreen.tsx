@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -19,7 +19,8 @@ import {
 } from 'lucide-react-native';
 import { theme } from '../theme';
 import { api } from '../services/api';
-import { getOrderDeliveryPin } from '@brisketbox/shared';
+import { getOrderDeliveryPin, orderStatusLabel } from '@brisketbox/shared';
+import { SUPPORT_PHONE } from '../config/support';
 
 interface OrderTrackingScreenProps {
   orderId?: string;
@@ -35,58 +36,58 @@ export const OrderTrackingScreen: React.FC<OrderTrackingScreenProps> = ({
   const [order, setOrder] = useState<any>(null);
   const [loading, setLoading] = useState(true);
 
-  const fetchOrder = async () => {
-    if (!orderId) {
-      // If no specific order ID passed, load latest order
-      try {
-        const myOrders = await api.getMyOrders();
-        if (myOrders && myOrders.length > 0) {
-          setOrder(myOrders[0]);
-        }
-      } catch (err) {
-        console.log('Error fetching orders:', err);
-      } finally {
-        setLoading(false);
-      }
-      return;
-    }
-
+  const fetchOrder = useCallback(async () => {
     try {
-      const data = await api.getOrderById(orderId);
-      setOrder(data);
+      // Without a specific order, show the latest one
+      const data = orderId ? await api.getOrderById(orderId) : (await api.getMyOrders())?.[0];
+      if (data) setOrder(data);
     } catch (err) {
-      console.log('Error fetching order by ID:', err);
+      console.log('Error fetching order:', err);
     } finally {
       setLoading(false);
     }
-  };
-
-  useEffect(() => {
-    fetchOrder();
-
-    // Refresh the order status every 10 seconds
-    const pollInterval = setInterval(() => {
-      fetchOrder();
-    }, 10000);
-
-    return () => {
-      clearInterval(pollInterval);
-    };
   }, [orderId]);
+
+  const statusCode = String(order?.orderStatus || order?.status || '').toUpperCase().replace(/\s+/g, '_');
+  const isFinished = statusCode === 'DELIVERED' || statusCode === 'CANCELLED' || statusCode === 'COOLER_RETURNED';
+
+  // First load when the order changes (the poll and the refresh button use fetchOrder)
+  useEffect(() => {
+    let live = true;
+    (orderId ? api.getOrderById(orderId) : api.getMyOrders().then((list) => list?.[0]))
+      .then((data) => { if (live && data) setOrder(data); })
+      .catch((err) => console.log('Error fetching order:', err))
+      .finally(() => { if (live) setLoading(false); });
+    return () => { live = false; };
+  }, [orderId]);
+
+  // Refresh the status every 10 seconds until the order is delivered or cancelled
+  useEffect(() => {
+    if (isFinished) return;
+    const pollInterval = setInterval(fetchOrder, 10000);
+    return () => clearInterval(pollInterval);
+  }, [fetchOrder, isFinished]);
 
   const deliveryPin = order?.deliveryPin || getOrderDeliveryPin(order);
 
-  const isDelivered = order?.status === 'Delivered' || order?.orderStatus === 'DELIVERED';
+  const isCancelled = statusCode === 'CANCELLED';
+  const isDelivered = statusCode === 'DELIVERED' || statusCode === 'COOLER_RETURNED' || order?.status === 'Delivered';
   const isOutForDelivery = isDelivered || order?.status === 'Out for Delivery' || order?.orderStatus === 'OUT_FOR_DELIVERY';
   const isPacked = isOutForDelivery || order?.status === 'Cold Box Packed' || order?.status === 'Packed' || order?.orderStatus === 'PACKED' || order?.prepStage === 'ready_for_dispatch';
 
-  const trackingSteps = [
+  const progressSteps = [
     { title: 'Order Confirmed', desc: 'Received and sent to a partner shop', done: true },
     { title: 'Packed', desc: 'Your order is packed in a cold box', done: isPacked },
     { title: 'Rider assigned', desc: order?.deliveryExecutive || 'Assigned to a delivery rider', done: isOutForDelivery },
     { title: 'Out for Delivery', desc: isDelivered ? 'Arrived at your gate' : 'Rider is on the way with your order', done: isOutForDelivery },
     { title: 'Doorstep Handover', desc: isDelivered ? '✓ Handover verified with 4-digit PIN' : 'Give the 4-digit PIN to the rider at handover', done: isDelivered },
   ];
+  const trackingSteps = isCancelled
+    ? [
+        { title: 'Order Confirmed', desc: 'Received and sent to a partner shop', done: true },
+        { title: 'Cancelled', desc: 'Any amount you paid is refunded to your wallet or original payment method.', done: true },
+      ]
+    : progressSteps;
 
   if (loading) {
     return (
@@ -119,17 +120,28 @@ export const OrderTrackingScreen: React.FC<OrderTrackingScreenProps> = ({
           <View style={styles.headerTop}>
             <View>
               <Text style={styles.orderNumber}>
-                Order #{order?.id || order?.orderNumber}
+                Order #{order?.orderNumber || order?.id}
               </Text>
-              <Text style={styles.estimatedTime}>Arriving in 12–15 Mins</Text>
+              <Text style={styles.estimatedTime}>
+                {isCancelled
+                  ? 'This order was cancelled'
+                  : isDelivered
+                    ? 'Delivered'
+                    : order?.deliveryType === 'express' && order?.promisedBy
+                      ? `Express · arriving by ${new Date(order.promisedBy).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}`
+                      : order?.deliverySlot
+                        ? `Delivery slot: ${order.deliverySlot}`
+                        : orderStatusLabel(order?.orderStatus || order?.status)}
+              </Text>
             </View>
-            <Pressable style={styles.refreshBtn} onPress={fetchOrder}>
+            <Pressable style={styles.refreshBtn} onPress={() => fetchOrder()}>
               <RefreshCw size={14} color={theme.colors.textSecondary} />
             </Pressable>
           </View>
         </View>
 
-        {/* 4-DIGIT DELIVERY PIN CARD */}
+        {/* 4-DIGIT DELIVERY PIN CARD (not needed once delivered or cancelled) */}
+        {!isCancelled && !isDelivered && !!deliveryPin && (
         <View style={styles.pinCard}>
           <View style={styles.pinTopRow}>
             <View style={styles.pinKeyCircle}>
@@ -156,6 +168,7 @@ export const OrderTrackingScreen: React.FC<OrderTrackingScreenProps> = ({
             </Text>
           </View>
         </View>
+        )}
 
         {/* DELIVERY PARTNER CARD */}
         <View style={styles.partnerCard}>
@@ -171,7 +184,7 @@ export const OrderTrackingScreen: React.FC<OrderTrackingScreenProps> = ({
           </View>
           <Pressable
             style={styles.callBtn}
-            onPress={() => Linking.openURL('tel:+919741288301')}
+            onPress={() => Linking.openURL(`tel:${order?.assignedRider?.maskedPhone || SUPPORT_PHONE}`).catch(() => {})}
           >
             <Phone size={16} color="#ffffff" />
             <Text style={styles.callBtnText}>Call</Text>

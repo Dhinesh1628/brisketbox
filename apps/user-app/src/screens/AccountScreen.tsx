@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable, TextInput, Alert, ActivityIndicator, Image, RefreshControl } from 'react-native';
-import { orderStatusLabel } from '@brisketbox/shared';
+import { orderStatusLabel, getProductWeightOptions } from '@brisketbox/shared';
 import { theme } from '../theme';
 import { assetUrl } from '../config';
 import { api } from '../services/api';
@@ -35,7 +35,10 @@ export const AccountScreen: React.FC<Props> = ({ section, onBrowse, onTrackOrder
         try {
           const p = await api.getProduct(it.productId);
           if (!p || p.stock <= 0) { skipped++; continue; }
-          addItem(p, it.selectedWeight || it.weight || p.unit, it.selectedCutStyle || it.cutStyle, it.quantity || 1);
+          // Price the pack size the same way the product page and the server do
+          const weight = it.selectedWeight || it.weight || p.unit;
+          const opt = getProductWeightOptions(p).find((o) => o.weight === weight);
+          addItem(p, opt?.weight || weight, it.selectedCutStyle || it.cutStyle, it.quantity || 1, opt?.price, opt?.mrp);
           added++;
         } catch {
           skipped++;
@@ -61,10 +64,11 @@ export const AccountScreen: React.FC<Props> = ({ section, onBrowse, onTrackOrder
   const [saving, setSaving] = useState(false);
 
   const load = useCallback(async () => {
-    if (!user) { setLoading(false); return; }
+    if (!user) return;
     try {
+      const list = await api.getMyOrders();
+      setOrders(list || []);
       setError(null);
-      setOrders((await api.getMyOrders()) || []);
     } catch {
       setError('Could not load your orders. Pull down to retry.');
     } finally {
@@ -73,7 +77,16 @@ export const AccountScreen: React.FC<Props> = ({ section, onBrowse, onTrackOrder
     }
   }, [user]);
 
-  useEffect(() => { load(); }, [load]);
+  // First load (pull-to-refresh uses load); results are ignored once the screen has closed
+  useEffect(() => {
+    if (!user) return;
+    let live = true;
+    api.getMyOrders()
+      .then((list) => { if (live) { setOrders(list || []); setError(null); } })
+      .catch(() => { if (live) setError('Could not load your orders. Pull down to retry.'); })
+      .finally(() => { if (live) setLoading(false); });
+    return () => { live = false; };
+  }, [user]);
 
   if (!user) {
     return (
