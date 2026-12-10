@@ -21,6 +21,7 @@ import { AccountScreen } from './src/screens/AccountScreen';
 import { api } from './src/services/api';
 import { ErrorBoundary } from './src/components/ErrorBoundary';
 import { MenuSheet } from './src/components/MenuSheet';
+import { PassportScreen } from './src/screens/PassportScreen';
 import { ProductDetailScreen } from './src/screens/ProductDetailScreen';
 import type { Product } from '@brisketbox/shared';
 
@@ -35,11 +36,12 @@ function MainApp() {
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
   const [detailProduct, setDetailProduct] = useState<Product | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [passportToken, setPassportToken] = useState<string | null>(null);
   const [categoryRequest, setCategoryRequest] = useState<{ name: string; ts: number } | null>(null);
   const { totalItemCount } = useCart();
   const insets = useSafeAreaInsets();
 
-  // Deep links: brisketbox://product/<id>, cart, wallet, orders, profile, track/<orderId>, group, help
+  // Deep links: brisketbox://product/<id>, passport/<token>, cart, wallet, orders, profile, track/<orderId>, group, help
   useEffect(() => {
     const open = (url?: string | null) => {
       if (!url || !url.startsWith('brisketbox://') || /id_token|error=/.test(url)) return;
@@ -54,6 +56,7 @@ function MainApp() {
         case 'profile': setActiveTab('profile'); break;
         case 'group': setActiveTab('group'); break;
         case 'help': setActiveTab('chat'); break;
+        case 'passport': if (id) setPassportToken(id); break;
         case 'track': setActiveOrderId(id || undefined); setActiveTab('track'); break;
         default: break;
       }
@@ -64,7 +67,7 @@ function MainApp() {
   }, []);
 
   // Choosing a bottom tab leaves the product page
-  useEffect(() => { setDetailProduct(null); }, [activeTab]);
+  useEffect(() => { setDetailProduct(null); setPassportToken(null); }, [activeTab]);
 
   const handleOrderPlaced = (orderId: string) => {
     setActiveOrderId(orderId);
@@ -99,6 +102,7 @@ function MainApp() {
           <OrderTrackingScreen
             orderId={activeOrderId}
             onBackToHome={() => setActiveTab('home')}
+            onOpenPassport={setPassportToken}
           />
         )}
         {activeTab === 'vault' && <WalletScreen onShop={() => setActiveTab('home')} onRequireLogin={() => setIsLoginModalOpen(true)} />}
@@ -126,6 +130,11 @@ function MainApp() {
           />
         </View>
       )}
+        {passportToken && (
+          <View style={StyleSheet.absoluteFill}>
+            <PassportScreen token={passportToken} onBack={() => setPassportToken(null)} />
+          </View>
+        )}
         </ErrorBoundary>
       </View>
 

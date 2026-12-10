@@ -8,7 +8,8 @@ import {
   riderLifecycleSchema,
   partnerOrderStatusSchema,
   coolerActionSchema,
-  validate
+  validate,
+  savedAddressesSchema
 } from './validators/schemas.js';
 import {
   cancelOrder
@@ -809,7 +810,11 @@ app.patch('/api/auth/profile', authenticate, async (req, res) => {
   if (address) updates.address = address;
   if (city) updates.city = city;
   if (upiId) updates.upiId = upiId;
-  if (savedAddresses) updates.savedAddresses = savedAddresses;
+  if (savedAddresses !== undefined) {
+    const parsed = savedAddressesSchema.safeParse(savedAddresses);
+    if (!parsed.success) return res.status(400).json({ error: 'Saved addresses are not valid (up to 10, each under 300 characters).' });
+    updates.savedAddresses = parsed.data;
+  }
 
   const updated = await updateUser(req.user.id, updates);
   if (!updated) {

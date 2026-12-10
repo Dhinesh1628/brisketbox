@@ -20,6 +20,8 @@ export interface RiderProfileChange {
 
 export interface User {
   id: string;
+  /** Saved delivery addresses, kept on the account so the website and the app share them */
+  savedAddresses?: Array<{ id: string; type: 'home' | 'work' | 'other'; text: string; isDefault?: boolean }>;
   name: string;
   email: string;
   role: 'customer' | 'admin' | 'rider' | 'partner' | 'delivery';
