@@ -42,6 +42,16 @@ const userSchema = new mongoose.Schema({
   phone: { type: String, default: '', trim: true },
   city: { type: String, default: 'Bengaluru' },
   address: { type: String, default: '' },
+  // Saved delivery addresses, shared by the website and the mobile app
+  savedAddresses: {
+    type: [new mongoose.Schema({
+      id: { type: String, required: true },
+      type: { type: String, enum: ['home', 'work', 'other'], default: 'home' },
+      text: { type: String, required: true, maxlength: 300 },
+      isDefault: { type: Boolean, default: false }
+    }, { _id: false })],
+    default: []
+  },
   walletBalance: { type: Number, default: 0, min: 0 },
   walletTransactions: [walletTransactionSchema],
   activeCoolersCount: { type: Number, default: 0 },

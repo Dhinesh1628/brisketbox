@@ -24,11 +24,13 @@ import { getOrderDeliveryPin } from '@brisketbox/shared';
 interface OrderTrackingScreenProps {
   orderId?: string;
   onBackToHome: () => void;
+  onOpenPassport?: (token: string) => void;
 }
 
 export const OrderTrackingScreen: React.FC<OrderTrackingScreenProps> = ({
   orderId,
   onBackToHome,
+  onOpenPassport,
 }) => {
   const [order, setOrder] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -217,6 +219,13 @@ export const OrderTrackingScreen: React.FC<OrderTrackingScreenProps> = ({
             </View>
           ))}
         </View>
+
+        {/* Freshness passport: where and when it was cut, its weight and cold chain */}
+        {!!order?.passportToken && !!onOpenPassport && (
+          <Pressable style={[styles.homeBtn, { backgroundColor: '#047857', marginBottom: 10 }]} onPress={() => onOpenPassport(order.passportToken)}>
+            <Text style={styles.homeBtnText}>Open the freshness passport</Text>
+          </Pressable>
+        )}
 
         {/* RETURN HOME BUTTON */}
         <Pressable style={styles.homeBtn} onPress={onBackToHome}>

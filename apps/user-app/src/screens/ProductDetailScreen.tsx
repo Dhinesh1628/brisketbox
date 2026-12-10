@@ -8,6 +8,7 @@ import { assetUrl, config } from '../config';
 import { api } from '../services/api';
 import { useCart } from '../context/CartContext';
 import { CookingGuideCard } from '../components/CookingGuideCard';
+import { RecipePlanner } from '../components/RecipePlanner';
 
 interface Props {
   product: Product;
@@ -134,6 +135,7 @@ export const ProductDetailScreen: React.FC<Props> = ({ product: initial, onBack,
             </View>
           )}
 
+          {product.stock > 0 && <RecipePlanner product={product} />}
           <CookingGuideCard product={product} />
         </View>
       </ScrollView>

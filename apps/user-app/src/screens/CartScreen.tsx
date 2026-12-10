@@ -127,11 +127,20 @@ export const CartScreen: React.FC<CartScreenProps> = ({
   const walletUsed = useWallet && walletBalance > 0 ? Math.min(walletBalance, payable) : 0;
   const toPay = Math.max(0, payable - walletUsed);
 
-  const tipsList = [20, 30, 50];
+  const tipsList = [0, 20, 30, 50];
+  const [customTip, setCustomTip] = useState('');
   const instructionsList = ['Leave at door', 'Do not ring bell', 'Call upon arrival'];
 
-  const handlePlaceOrder = async () => {
+  const handlePlaceOrder = async (tipConfirmed = false) => {
     if (items.length === 0) return;
+    // Like the website: a tip above ₹100 is confirmed before ordering
+    if (tip > 100 && tipConfirmed !== true) {
+      Alert.alert('Confirm your tip', `Tip ₹${tip} to your delivery partner?`, [
+        { text: 'Change', style: 'cancel' },
+        { text: `Yes, tip ₹${tip}`, onPress: () => handlePlaceOrder(true) },
+      ]);
+      return;
+    }
 
     // Orders need a real customer: the server uses the signed-in account for the name, phone and receipt.
     if (!user) {
@@ -349,17 +358,31 @@ export const CartScreen: React.FC<CartScreenProps> = ({
           <Text style={styles.tipSubtext}>100% of the tip goes directly to your delivery partner.</Text>
           <View style={styles.tipRow}>
             {tipsList.map((amt) => {
-              const active = tip === amt;
+              const active = tip === amt && !customTip;
               return (
                 <Pressable
                   key={amt}
                   style={[styles.tipChip, active && styles.tipChipActive]}
-                  onPress={() => setTip(active ? 0 : amt)}
+                  onPress={() => { setCustomTip(''); setTip(amt); }}
                 >
                   <Text style={[styles.tipChipText, active && styles.tipChipTextActive]}>₹{amt}</Text>
                 </Pressable>
               );
             })}
+            <TextInput
+              style={[styles.tipChip, styles.tipCustom, !!customTip && styles.tipChipActive, !!customTip && styles.tipChipTextActive]}
+              value={customTip}
+              onChangeText={(v) => {
+                const digits = v.replace(/[^0-9]/g, '');
+                const n = Math.min(200, parseInt(digits || '0', 10));
+                setCustomTip(digits ? String(n) : '');
+                setTip(digits ? n : 0);
+              }}
+              placeholder="Custom"
+              placeholderTextColor={theme.colors.textMuted}
+              keyboardType="number-pad"
+              maxLength={3}
+            />
           </View>
         </View>
 
@@ -535,7 +558,7 @@ export const CartScreen: React.FC<CartScreenProps> = ({
         </View>
         <Pressable
           style={[styles.checkoutBtn, isPlacingOrder && styles.checkoutBtnDisabled]}
-          onPress={handlePlaceOrder}
+          onPress={() => handlePlaceOrder()}
           disabled={isPlacingOrder}
         >
           {isPlacingOrder ? (
@@ -935,6 +958,7 @@ const styles = StyleSheet.create({
   savedChip: { maxWidth: 220, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, borderWidth: 1, borderColor: theme.colors.border, backgroundColor: theme.colors.surfaceSubtle },
   savedChipText: { fontSize: 12, fontWeight: '800', color: theme.colors.navy },
   savedChipSub: { fontSize: 11, color: theme.colors.textSecondary, marginTop: 1 },
+  tipCustom: { minWidth: 76, textAlign: 'center', fontSize: 14, fontWeight: '800', color: theme.colors.navy, paddingVertical: 0 },
   emptyTitle: {
     fontSize: 18,
     fontWeight: theme.typography.weightBold,

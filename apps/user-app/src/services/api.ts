@@ -4,6 +4,28 @@ import { config } from '../config';
 
 const TOKEN_KEY = 'brisketbox_token';
 
+export interface RecipePlan {
+  recipe: { id: string; title: string; gramsPerPerson: number };
+  people: number;
+  gramsNeeded: number;
+  gramsPacked: number;
+  items: Array<{ productId: string; name: string; selectedWeight: string; quantity: number; unitPrice: number; lineTotal: number }>;
+  total: number;
+}
+
+export interface Passport {
+  orderRef: string;
+  stage: 'packed' | 'on_the_way' | 'delivered' | 'cancelled';
+  sealTag: string | null;
+  batchLotId: string | null;
+  shop: { name: string; butcher: string | null; city: string | null; record: { orders: number; fullWeightPercent: number } | null };
+  timeline: { orderedAt: string | null; cuttingStartedAt: string | null; packedAt: string | null; pickedUpAt: string | null; deliveredAt: string | null };
+  items: Array<{ name: string; cutStyle: string | null; packSize: string | null; quantity: number; orderedGrams: number | null; packedGrams: number | null; weightStatus: 'full' | 'under' | 'unweighed' | null; refund: number }>;
+  weight: { allFull: boolean; totalRefund: number } | null;
+  coldChain: { readings: Array<{ at: string | null; time: string | null; temp: number; source: string }>; count: number; min: number | null; max: number | null; safeMaxC: number; allSafe: boolean };
+  packPhotoUrl: string | null;
+}
+
 export interface DeliverySlot {
   id: string;
   label: string;
@@ -221,6 +243,19 @@ class ApiService {
 
   async getProduct(id: string) {
     return this.request<any>(`/products/${encodeURIComponent(id)}`);
+  }
+
+  // Recipe planner: recipes for a product and the cheapest mix of packs for N people
+  async getRecipes(productId: string) {
+    return this.request<Array<{ id: string; title: string; productId: string; gramsPerPerson: number }>>(`/recipes?productId=${encodeURIComponent(productId)}`);
+  }
+  async getRecipePlan(recipeId: string, people: number) {
+    return this.request<RecipePlan>(`/recipes/${encodeURIComponent(recipeId)}/plan?people=${people}`);
+  }
+
+  // Public freshness passport of an order (from the QR code on the seal label)
+  async getPassport(token: string) {
+    return this.request<Passport>(`/passport/${encodeURIComponent(token)}`);
   }
 
   // Building group orders

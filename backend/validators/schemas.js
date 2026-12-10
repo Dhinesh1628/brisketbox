@@ -15,13 +15,20 @@ export const registerSchema = z.object({
   upiId: z.string().optional()
 });
 
+export const savedAddressesSchema = z.array(z.object({
+  id: z.string().min(1).max(60),
+  type: z.enum(['home', 'work', 'other']),
+  text: z.string().trim().min(1).max(300),
+  isDefault: z.boolean().optional()
+})).max(10);
+
 export const profileUpdateSchema = z.object({
   name: z.string().min(2).max(100).optional(),
   phone: z.string().max(20).optional(),
   address: z.string().max(300).optional(),
   city: z.string().max(100).optional(),
   upiId: z.string().max(100).optional(),
-  savedAddresses: z.array(z.any()).optional()
+  savedAddresses: savedAddressesSchema.optional()
 }).strict();
 
 export const riderRegisterSchema = z.object({

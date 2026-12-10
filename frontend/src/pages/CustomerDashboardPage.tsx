@@ -107,6 +107,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
 
   // Saved Addresses State
   const [savedAddresses, setSavedAddresses] = useState<Array<{ id: string; type: 'home' | 'work' | 'other'; text: string; isDefault?: boolean }>>(() => {
+    if (user?.savedAddresses?.length) return user.savedAddresses;
     try {
       const saved = localStorage.getItem('brisketbox_saved_addresses');
       if (saved) return JSON.parse(saved);
@@ -237,6 +238,16 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
     localStorage.setItem('brisketbox_wishlist', JSON.stringify(updated));
   };
 
+  // The account's list is the shared one (the mobile app uses it too); this browser's copy is a fallback.
+  const persistAddresses = (list: typeof savedAddresses) => {
+    setSavedAddresses(list);
+    localStorage.setItem('brisketbox_saved_addresses', JSON.stringify(list));
+    api.updateProfile({ savedAddresses: list }).then(() => refreshUser()).catch(() => {});
+  };
+  useEffect(() => {
+    if (user?.savedAddresses?.length) setSavedAddresses(user.savedAddresses);
+  }, [user?.savedAddresses]);
+
   const handleAddAddress = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newAddressText.trim()) return;
@@ -246,17 +257,15 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
       text: newAddressText.trim(),
       isDefault: savedAddresses.length === 0
     };
-    const updated = [...savedAddresses, newAddr];
-    setSavedAddresses(updated);
-    localStorage.setItem('brisketbox_saved_addresses', JSON.stringify(updated));
+    persistAddresses([...savedAddresses, newAddr]);
     setNewAddressText('');
     setIsAddingAddress(false);
   };
 
   const handleDeleteAddress = (id: string) => {
     const updated = savedAddresses.filter(a => a.id !== id);
-    setSavedAddresses(updated);
-    localStorage.setItem('brisketbox_saved_addresses', JSON.stringify(updated));
+    if (updated.length && !updated.some(a => a.isDefault)) updated[0] = { ...updated[0], isDefault: true };
+    persistAddresses(updated);
   };
 
   return (
