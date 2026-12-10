@@ -15,10 +15,7 @@ const CookMode: React.FC<{ name: string; steps: CookStep[]; onClose: () => void 
   const [running, setRunning] = useState(false);
   const tick = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  useEffect(() => {
-    setLeft(steps[i].seconds ?? null);
-    setRunning(false);
-  }, [i, steps]);
+  const goStep = (n: number) => { setI(n); setLeft(steps[n].seconds ?? null); setRunning(false); };
 
   useEffect(() => {
     if (!running) return;
@@ -57,10 +54,10 @@ const CookMode: React.FC<{ name: string; steps: CookStep[]; onClose: () => void 
           )}
         </View>
         <View style={styles.cookNav}>
-          <Pressable style={[styles.navBtn, i === 0 && { opacity: 0.4 }]} disabled={i === 0} onPress={() => setI(i - 1)}>
+          <Pressable style={[styles.navBtn, i === 0 && { opacity: 0.4 }]} disabled={i === 0} onPress={() => goStep(i - 1)}>
             <Text style={styles.navText}>Back</Text>
           </Pressable>
-          <Pressable style={[styles.navBtn, styles.navPrimary]} onPress={() => (last ? onClose() : setI(i + 1))}>
+          <Pressable style={[styles.navBtn, styles.navPrimary]} onPress={() => (last ? onClose() : goStep(i + 1))}>
             <Text style={styles.navText}>{last ? 'Done' : 'Next step'}</Text>
           </Pressable>
         </View>

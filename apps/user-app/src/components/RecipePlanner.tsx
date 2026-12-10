@@ -11,13 +11,17 @@ const PEOPLE = [2, 4, 6, 8, 10];
 // "Cooking for a crowd?": the server picks the cheapest mix of packs for a recipe; one tap adds them all.
 export const RecipePlanner: React.FC<{ product: Product; onAdded?: () => void }> = ({ product, onAdded }) => {
   const { addItem } = useCart();
-  const [recipes, setRecipes] = useState<Array<{ id: string; title: string }>>([]);
+  const [recipes, setRecipes] = useState<{ id: string; title: string }[]>([]);
   const [recipeId, setRecipeId] = useState('');
   const [people, setPeople] = useState(4);
-  const [plan, setPlan] = useState<RecipePlan | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [added, setAdded] = useState(false);
+  // Each answer remembers which recipe and party size it is for, so a stale one is never shown
+  const [result, setResult] = useState<{ key: string; plan: RecipePlan | null; error: string | null } | null>(null);
+  const [addedKey, setAddedKey] = useState<string | null>(null);
+  const key = `${recipeId}:${people}`;
+  const loading = !!recipeId && result?.key !== key;
+  const plan = result?.key === key ? result.plan : null;
+  const error = result?.key === key ? result.error : null;
+  const added = addedKey === key;
 
   useEffect(() => {
     let cancelled = false;
@@ -30,13 +34,10 @@ export const RecipePlanner: React.FC<{ product: Product; onAdded?: () => void }>
   useEffect(() => {
     if (!recipeId) return;
     let cancelled = false;
-    setLoading(true);
-    setError(null);
-    setAdded(false);
+    const k = `${recipeId}:${people}`;
     api.getRecipePlan(recipeId, people)
-      .then((p) => { if (!cancelled) setPlan(p); })
-      .catch((e) => { if (!cancelled) { setPlan(null); setError(e?.message || 'Could not work out the packs.'); } })
-      .finally(() => { if (!cancelled) setLoading(false); });
+      .then((p) => { if (!cancelled) setResult({ key: k, plan: p, error: null }); })
+      .catch((e) => { if (!cancelled) setResult({ key: k, plan: null, error: e?.message || 'Could not work out the packs.' }); });
     return () => { cancelled = true; };
   }, [recipeId, people]);
 
@@ -45,7 +46,7 @@ export const RecipePlanner: React.FC<{ product: Product; onAdded?: () => void }>
   const addAll = () => {
     if (!plan) return;
     for (const it of plan.items) addItem(product, it.selectedWeight, product.cutStyle, it.quantity, it.unitPrice);
-    setAdded(true);
+    setAddedKey(key);
     onAdded?.();
   };
 

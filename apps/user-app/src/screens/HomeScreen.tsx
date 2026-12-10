@@ -80,13 +80,16 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigateToCart, onOpen
   // Only scrollTo is used, so the ref is typed for just that (RN 0.88 does not export the ScrollView instance type)
   const scrollRef = React.useRef<{ scrollTo: (o: { y: number; animated?: boolean }) => void } | null>(null);
 
-  // A category chosen from the menu
-  useEffect(() => {
-    if (!categoryRequest) return;
+  // A category chosen from the menu: applied while rendering (React's pattern for reacting to a new prop)
+  const [seenRequest, setSeenRequest] = useState(categoryRequest);
+  if (categoryRequest && categoryRequest !== seenRequest) {
+    setSeenRequest(categoryRequest);
     setSelectedCategory(categoryRequest.name);
     setCutStyle('All'); setPriceBudget('all'); setInStockOnly(false); setSortBy('featured'); setCravingId(null);
     setSearchQuery(''); setDebouncedQuery('');
-    scrollRef.current?.scrollTo({ y: 0, animated: true });
+  }
+  useEffect(() => {
+    if (categoryRequest) scrollRef.current?.scrollTo({ y: 0, animated: true });
   }, [categoryRequest]);
 
   const placeholders = useMemo(() => [
@@ -117,10 +120,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigateToCart, onOpen
 
   const fetchProducts = useCallback(async () => {
     try {
-      setError(null);
       // Load the whole catalogue once; category, search and filters run on the phone, same as the website.
       const data = await api.getProducts();
       setProducts(data || []);
+      setError(null);
     } catch (err: any) {
       console.log('Error fetching products:', err);
       setError('Unable to load catalog. Pull down to retry.');
@@ -130,10 +133,15 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigateToCart, onOpen
     }
   }, []);
 
+  // First load (pull-to-refresh and Retry use fetchProducts)
   useEffect(() => {
-    setLoading(true);
-    fetchProducts();
-  }, [fetchProducts]);
+    let live = true;
+    api.getProducts()
+      .then((data) => { if (live) { setProducts(data || []); setError(null); } })
+      .catch((err) => { console.log('Error fetching products:', err); if (live) setError('Unable to load catalog. Pull down to retry.'); })
+      .finally(() => { if (live) setLoading(false); });
+    return () => { live = false; };
+  }, []);
 
   const visible = useMemo(() => {
     const typoIds = debouncedQuery

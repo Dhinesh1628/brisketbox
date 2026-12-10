@@ -69,19 +69,20 @@ export const CartScreen: React.FC<CartScreenProps> = ({
   const saved = user?.savedAddresses || [];
 
   // Fill the form from a saved address: the pincode and city are picked out of its text
-  const useSaved = (text: string) => {
+  const applySaved = (text: string) => {
     const pin = text.match(/\b\d{6}\b/);
     const cityMatch = text.match(/\b(Bengaluru|Bangalore|Kolkata|Mumbai)\b/i);
     setPincode(pin ? pin[0] : '');
     if (cityMatch) setCity(cityMatch[0].toLowerCase() === 'bangalore' ? 'Bengaluru' : cityMatch[0][0].toUpperCase() + cityMatch[0].slice(1).toLowerCase());
     setAddress(text.replace(/\b\d{6}\b/, '').replace(/[,\s]+$/, '').trim());
   };
-  // Start from the default saved address when one exists and nothing was typed yet
-  useEffect(() => {
-    const def = (user?.savedAddresses || []).find((a) => a.isDefault);
-    if (def && !address.trim()) useSaved(def.text);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.savedAddresses]);
+  // Start from the default saved address when one exists and nothing was typed yet (applied while rendering)
+  const [defaultFrom, setDefaultFrom] = useState<unknown>(null);
+  if (user?.savedAddresses && user.savedAddresses !== defaultFrom) {
+    setDefaultFrom(user.savedAddresses);
+    const def = user.savedAddresses.find((a) => a.isDefault);
+    if (def && !address.trim()) applySaved(def.text);
+  }
   const [selectedInstruction, setSelectedInstruction] = useState<string>('Leave at door');
   const [isPlacingOrder, setIsPlacingOrder] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<'cod' | 'online'>('cod');
@@ -107,17 +108,23 @@ export const CartScreen: React.FC<CartScreenProps> = ({
   const chosenSlot = slots.find((x) => x.id === slotId);
 
   // Express delivery, offered when the shops and riders near the pincode can promise it
-  const [express, setExpress] = useState<{ available: boolean; fee: number; minutes: number; reason: string | null } | null>(null);
-  const [mode, setMode] = useState<'scheduled' | 'express'>('scheduled');
+  // The answer and the customer's choice are both tied to the pincode they were for
+  type ExpressInfo = { available: boolean; fee: number; minutes: number; reason: string | null };
+  const [expressResult, setExpressResult] = useState<{ pin: string; info: ExpressInfo | null } | null>(null);
+  const [expressChosenFor, setExpressChosenFor] = useState<string | null>(null);
+  const pin = pincode.trim();
+  const pinValid = /^[0-9]{6}$/.test(pin);
+  const express = pinValid && expressResult?.pin === pin ? expressResult.info : null;
   useEffect(() => {
-    if (!/^[0-9]{6}$/.test(pincode.trim())) { setExpress(null); setMode('scheduled'); return; }
+    if (!pinValid) return;
     let live = true;
-    api.getExpress(pincode.trim())
-      .then((e) => { if (!live) return; setExpress(e); if (!e?.available) setMode('scheduled'); })
-      .catch(() => { if (live) { setExpress(null); setMode('scheduled'); } });
+    api.getExpress(pin)
+      .then((e) => { if (live) setExpressResult({ pin, info: e }); })
+      .catch(() => { if (live) setExpressResult({ pin, info: null }); });
     return () => { live = false; };
-  }, [pincode]);
-  const isExpress = !group && mode === 'express' && !!express?.available;
+  }, [pin, pinValid]);
+  const setMode = (m: 'scheduled' | 'express') => setExpressChosenFor(m === 'express' ? pin : null);
+  const isExpress = !group && expressChosenFor === pin && !!express?.available;
   const expressFee = isExpress ? Number(express?.fee || 0) : 0;
 
   // Wallet money is used first, same as the website; what is left is paid by the chosen method.
@@ -475,7 +482,7 @@ export const CartScreen: React.FC<CartScreenProps> = ({
           {saved.length > 0 && (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
               {saved.map((a) => (
-                <Pressable key={a.id} style={styles.savedChip} onPress={() => useSaved(a.text)}>
+                <Pressable key={a.id} style={styles.savedChip} onPress={() => applySaved(a.text)}>
                   <Text style={styles.savedChipText}>{a.type[0].toUpperCase() + a.type.slice(1)}{a.isDefault ? ' · Default' : ''}</Text>
                   <Text style={styles.savedChipSub} numberOfLines={1}>{a.text}</Text>
                 </Pressable>

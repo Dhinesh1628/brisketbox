@@ -20,7 +20,8 @@ export const GroupOrderScreen: React.FC<Props> = ({ onBrowse, onRequireLogin }) 
   const { user } = useAuth();
   const active = useActiveGroup();
   const [group, setGroup] = useState<GroupView | null>(null);
-  const [mine, setMine] = useState<GroupView[]>([]);
+  const [mineAll, setMine] = useState<GroupView[]>([]);
+  const mine = user ? mineAll : [];
   const [slots, setSlots] = useState<DeliverySlot[]>([]);
   const [building, setBuilding] = useState('');
   const [pincode, setPincode] = useState('');
@@ -30,7 +31,7 @@ export const GroupOrderScreen: React.FC<Props> = ({ onBrowse, onRequireLogin }) 
   const [error, setError] = useState<string | null>(null);
 
   const loadMine = useCallback(() => {
-    if (!user) { setMine([]); return; }
+    if (!user) return;
     api.getMyGroups().then(setMine).catch(() => setMine([]));
   }, [user]);
   useEffect(loadMine, [loadMine, group?.code]);

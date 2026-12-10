@@ -43,7 +43,7 @@ export const PassportScreen: React.FC<{ token: string; onBack: () => void }> = (
   }
   if (!p) return <View style={styles.center}><ActivityIndicator color={theme.colors.primary} size="large" /><Text style={styles.muted}>Loading freshness passport…</Text></View>;
 
-  const steps: Array<[string, string | null]> = [
+  const steps: [string, string | null][] = [
     ['Ordered', p.timeline.orderedAt],
     ['Cutting started', p.timeline.cuttingStartedAt],
     ['Packed and sealed', p.timeline.packedAt],

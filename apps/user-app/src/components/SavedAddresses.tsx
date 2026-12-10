@@ -6,7 +6,7 @@ import { theme } from '../theme';
 import { api } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 
-const TYPES: Array<SavedAddress['type']> = ['home', 'work', 'other'];
+const TYPES: SavedAddress['type'][] = ['home', 'work', 'other'];
 const label = (t: SavedAddress['type']) => t[0].toUpperCase() + t.slice(1);
 
 // Saved delivery addresses, kept on the account so they follow the customer to any phone.

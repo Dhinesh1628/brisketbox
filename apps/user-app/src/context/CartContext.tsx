@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useMemo, useEffect } from 'react';
 import type { Product, CartItem } from '@brisketbox/shared';
+import { getProductWeightOptions } from '@brisketbox/shared';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { config } from '../config';
 import { api } from '../services/api';
@@ -63,7 +64,26 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       .then((raw) => {
         if (!raw) return;
         const saved = JSON.parse(raw);
-        if (Array.isArray(saved.items)) setItems((cur) => (cur.length ? cur : saved.items));
+        if (Array.isArray(saved.items) && saved.items.length) {
+          setItems((cur) => (cur.length ? cur : saved.items));
+          // A saved cart can hold old prices: re-price it from the live catalogue, and drop
+          // anything no longer sold, so the cart shows what checkout will charge.
+          api.getProducts()
+            .then((live: Product[]) => {
+              if (!Array.isArray(live) || live.length === 0) return;
+              const byId = new Map(live.map((p) => [p.id, p]));
+              setItems((cur) =>
+                cur.flatMap((it) => {
+                  const p = byId.get(it.product.id);
+                  if (!p) return [];
+                  const opt = getProductWeightOptions(p).find((o) => o.weight === it.selectedWeight);
+                  if (!opt) return [];
+                  return [{ ...it, product: p, unitPrice: opt.price, unitMrp: opt.mrp }];
+                })
+              );
+            })
+            .catch(() => {});
+        }
         if (typeof saved.appliedCoupon === 'string') setAppliedCoupon(saved.appliedCoupon);
         if (typeof saved.tip === 'number') setTip(saved.tip);
       })

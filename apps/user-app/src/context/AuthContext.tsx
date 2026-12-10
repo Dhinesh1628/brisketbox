@@ -21,7 +21,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [token, setToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  const initAuth = async () => {
+  useEffect(() => {
+    (async () => {
     try {
       const storedToken = await api.initToken();
       if (storedToken) {
@@ -36,10 +37,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } finally {
       setIsLoading(false);
     }
-  };
-
-  useEffect(() => {
-    initAuth();
+    })();
   }, []);
 
   // A saved login the server no longer accepts: sign out instead of leaving a half-working session.
