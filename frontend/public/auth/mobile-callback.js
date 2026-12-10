@@ -27,7 +27,15 @@
     ['id_token', 'error', 'state'].forEach(function (k) {
       if (params.get(k)) out.push(k + '=' + encodeURIComponent(params.get(k)));
     });
-    window.location.replace(back + (back.indexOf('?') > -1 ? '&' : '?') + out.join('&'));
+    var target = back + (back.indexOf('?') > -1 ? '&' : '?') + out.join('&');
+    // Some Android browsers only open an app from a tap, so also offer a button
+    var link = document.createElement('a');
+    link.href = target;
+    link.textContent = 'Return to BrisketBox';
+    link.setAttribute('style', 'display:inline-block;margin-top:16px;padding:12px 20px;border-radius:12px;background:#d11243;color:#fff;font-weight:700;text-decoration:none');
+    msg.appendChild(document.createElement('br'));
+    msg.appendChild(link);
+    window.location.replace(target);
   } catch (e) {
     fail('no sign-in result was received from Google');
   }
