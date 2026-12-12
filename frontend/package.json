@@ -18,7 +18,7 @@
     "framer-motion": "^14.9.0",
     "jsqr": "^1.4.0",
     "leaflet": "^1.9.4",
-    "lucide-react": "^1.65.0",
+    "lucide-react": "^1.84.0",
     "postcss": "^8.5.32",
     "qrcode": "^1.5.4",
     "react": "^19.3.1",
