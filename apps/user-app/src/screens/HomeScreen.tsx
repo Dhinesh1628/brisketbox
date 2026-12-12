@@ -518,7 +518,8 @@ const styles = StyleSheet.create({
   cravingRow: { backgroundColor: theme.colors.surface, paddingBottom: 8, gap: 8 },
   filterBtn: {
     alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6,
-    marginLeft: theme.spacing.lg, backgroundColor: theme.colors.navy,
+    marginLeft: theme.spacing.lg, backgroundColor: theme.colors.surfaceSubtle,
+    borderWidth: 1, borderColor: theme.colors.borderStrong,
     paddingHorizontal: 14, height: 40, borderRadius: theme.radius.md,
   },
   filterBtnText: { color: '#ffffff', fontSize: 12, fontWeight: '700' },

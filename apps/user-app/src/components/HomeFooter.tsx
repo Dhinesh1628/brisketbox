@@ -92,7 +92,7 @@ const styles = StyleSheet.create({
   wrap: { paddingHorizontal: 16, paddingTop: 24 },
   h2: { fontSize: 20, fontWeight: '900', color: theme.colors.navy },
   sub: { fontSize: 13, color: theme.colors.textSecondary, marginTop: 2, lineHeight: 19 },
-  ask: { fontSize: 13, fontWeight: '800', color: '#047857', textDecorationLine: 'underline', paddingVertical: 6 },
+  ask: { fontSize: 13, fontWeight: '800', color: theme.colors.primary, textDecorationLine: 'underline', paddingVertical: 6 },
   why: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 12, paddingVertical: 12, borderTopWidth: 1, borderBottomWidth: 1, borderColor: theme.colors.border },
   whyItem: { width: '50%', paddingRight: 12, paddingVertical: 8, gap: 2 },
   whyIcon: { fontSize: 20 },
