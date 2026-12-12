@@ -249,11 +249,11 @@ export const AuthFlow: React.FC<Props> = ({ initial = 'choice', onDone, allowGue
             {step === 'choice' ? (
               <View style={styles.choice}>
                 <Animated.View style={{ alignItems: 'center', opacity: enter, transform: [{ translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }] }}>
-                  <Logo width={200} onDark />
+                  <Logo width={200} stacked />
                   <Text style={styles.heroCenter} accessibilityRole="header">
-                    Welcome <Text style={{ color: ob.redText }}>back!</Text>
+                    Welcome to{'\n'}<Text style={{ color: ob.redText }}>BrisketBox</Text>
                   </Text>
-                  <Text style={styles.heroSubCenter}>Your favourite cuts are just a few steps away.</Text>
+                  <Text style={styles.heroSubCenter}>Your favourite cuts, delivered fresh.</Text>
                 </Animated.View>
                 <View style={{ height: 28 }} />
                 {otpEnabled ? (
@@ -436,9 +436,9 @@ const styles = StyleSheet.create({
     borderColor: ob.border,
   },
   input: { flex: 1, color: ob.text, fontSize: 16, fontFamily: font.medium, paddingVertical: 16 },
-  primary: { backgroundColor: ob.red, borderRadius: 14, paddingVertical: 16, alignItems: 'center', justifyContent: 'center', minHeight: 56 },
-  primaryText: { color: '#ffffff', fontSize: 17, fontFamily: font.bold },
-  secondary: { borderRadius: 14, paddingVertical: 15, alignItems: 'center', justifyContent: 'center', minHeight: 54, borderWidth: 1.5, borderColor: ob.border, marginTop: 12 },
+  primary: { backgroundColor: ob.red, borderRadius: 999, paddingVertical: 16, alignItems: 'center', justifyContent: 'center', minHeight: 54 },
+  primaryText: { color: '#ffffff', fontSize: 16, fontFamily: font.bold },
+  secondary: { borderRadius: 999, paddingVertical: 15, alignItems: 'center', justifyContent: 'center', minHeight: 52, borderWidth: 1.5, borderColor: ob.red, marginTop: 12 },
   secondaryText: { color: ob.text, fontSize: 16, fontFamily: font.semibold },
   guestBtn: { alignItems: 'center', justifyContent: 'center', minHeight: 52, marginTop: 8 },
   guest: { color: ob.muted, fontSize: 15, fontFamily: font.semibold },

@@ -26,7 +26,7 @@ export const Splash: React.FC = () => {
         <View style={StyleSheet.absoluteFill}>
           {Array.from({ length: 28 }).map((_, i) => {
             const t = i / 27;
-            return <View key={i} style={{ flex: 1, backgroundColor: `rgba(22,24,27,${(1 - t) ** 1.6 })` }} />;
+            return <View key={i} style={{ flex: 1, backgroundColor: `rgba(13,14,17,${(1 - t) ** 1.6})` }} />;
           })}
         </View>
       </View>
@@ -43,7 +43,7 @@ export const Splash: React.FC = () => {
           ],
         }}
       >
-        <Logo width={240} onDark />
+        <Logo width={230} stacked subtitle="Freshness. Delivered." />
       </Animated.View>
       <View style={styles.track} accessibilityLabel="Loading" accessible>
         <Animated.View style={[styles.fill, { width: bar.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }]} />

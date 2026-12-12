@@ -6,8 +6,8 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "brisketbox",
-    "userInterfaceStyle": "light",
-    "primaryColor": "#d11243",
+    "userInterfaceStyle": "dark",
+    "primaryColor": "#F26B1D",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.brisketbox.user"
@@ -38,7 +38,7 @@
         {
           "image": "./assets/splash-icon.png",
           "imageWidth": 160,
-          "backgroundColor": "#16181b"
+          "backgroundColor": "#0D0E11"
         }
       ],
       [
@@ -49,6 +49,6 @@
       ],
       "expo-font"
     ],
-    "backgroundColor": "#16181b"
+    "backgroundColor": "#0D0E11"
   }
 }

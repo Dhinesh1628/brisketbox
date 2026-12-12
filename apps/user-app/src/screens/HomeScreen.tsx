@@ -9,9 +9,11 @@ import {
   ActivityIndicator,
   RefreshControl,
   Modal,
+  Image,
 } from 'react-native';
 import { Search, X, Sparkles, Filter, RotateCcw } from 'lucide-react-native';
 import { theme } from '../theme';
+import { assetUrl } from '../config';
 import { api } from '../services/api';
 import { ProductCard } from '../components/ProductCard';
 import { FloatingCartBar } from '../components/FloatingCartBar';
@@ -51,6 +53,13 @@ const POPULAR_SEARCHES = [
   'Pomfret',
   'Fish Tikka',
   'Feast Combo',
+];
+
+const HERO_CATEGORIES = [
+  { label: 'Chicken', category: 'Chicken', photo: '/images/products/sc_chicken_curry_small.webp' },
+  { label: 'Mutton', category: 'Mutton', photo: '/images/products/sc_mutton_boneless.webp' },
+  { label: 'Fish', category: 'Seafood', photo: '/images/products/sc_fish_rohu.webp' },
+  { label: 'Eggs', category: 'Eggs', photo: '/images/products/sc_eggs_classic_6.webp' },
 ];
 
 interface HomeScreenProps {
@@ -241,7 +250,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigateToCart, onOpen
             contentContainerStyle={styles.quickSearchScroll}
           >
             <View style={styles.trendingTag}>
-              <Sparkles size={11} color="#b45309" />
+              <Sparkles size={11} color={theme.colors.primary} />
               <Text style={styles.trendingText}>Trending:</Text>
             </View>
             {POPULAR_SEARCHES.map((chip, idx) => (
@@ -266,6 +275,50 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigateToCart, onOpen
           </ScrollView>
         </View>
 
+
+        {/* 4 Photo Category Cards + Promo Banner (matching dark showcase) */}
+        {!searchQuery && selectedCategory === 'All' && (
+          <View style={styles.showcaseSection}>
+            <View style={styles.heroCatRow}>
+              {HERO_CATEGORIES.map((hc) => (
+                <Pressable
+                  key={hc.label}
+                  style={styles.heroCatCard}
+                  onPress={() => setSelectedCategory(hc.category)}
+                  accessibilityRole="button"
+                  accessibilityLabel={hc.label}
+                >
+                  <Image
+                    source={{ uri: assetUrl(hc.photo) }}
+                    style={styles.heroCatImg}
+                    resizeMode="cover"
+                  />
+                  <View style={styles.heroCatLabelBar}>
+                    <Text style={styles.heroCatLabel}>{hc.label}</Text>
+                  </View>
+                </Pressable>
+              ))}
+            </View>
+
+            <Pressable
+              style={styles.promoBanner}
+              onPress={() => setSelectedCategory('Mutton')}
+              accessibilityRole="button"
+            >
+              <View style={styles.promoCopy}>
+                <Text style={styles.promoTitle}>Premium Quality{'\n'}Freshly Delivered</Text>
+                <View style={styles.promoBtn}>
+                  <Text style={styles.promoBtnText}>Shop Now</Text>
+                </View>
+              </View>
+              <Image
+                source={require('../../assets/onboarding/splash-meat.webp') as number}
+                style={styles.promoImg}
+                resizeMode="cover"
+              />
+            </Pressable>
+          </View>
+        )}
 
         {/* Category Horizontal Filter Pills */}
         <View style={styles.categoryContainer}>
@@ -529,7 +582,7 @@ const styles = StyleSheet.create({
   clearBtn: {
     padding: 6,
     borderRadius: 12,
-    backgroundColor: '#e2e8f0',
+    backgroundColor: theme.colors.surfaceSubtle,
   },
   quickSearchScroll: {
     flexDirection: 'row',
@@ -546,8 +599,78 @@ const styles = StyleSheet.create({
   },
   trendingText: {
     fontSize: 11,
-    color: '#b45309',
+    color: theme.colors.primary,
     fontWeight: theme.typography.weightBold,
+  },
+  showcaseSection: {
+    paddingHorizontal: theme.spacing.lg,
+    paddingTop: theme.spacing.md,
+    gap: 12,
+  },
+  heroCatRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  heroCatCard: {
+    flex: 1,
+    borderRadius: 12,
+    overflow: 'hidden',
+    backgroundColor: theme.colors.surface,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+  },
+  heroCatImg: {
+    width: '100%',
+    height: 64,
+    backgroundColor: theme.colors.surfaceSubtle,
+  },
+  heroCatLabelBar: {
+    paddingVertical: 6,
+    alignItems: 'center',
+    backgroundColor: theme.colors.surface,
+  },
+  heroCatLabel: {
+    fontSize: 11,
+    fontWeight: theme.typography.weightBold,
+    color: theme.colors.text,
+  },
+  promoBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: theme.colors.surface,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    overflow: 'hidden',
+    minHeight: 108,
+  },
+  promoCopy: {
+    flex: 1,
+    padding: 14,
+    gap: 10,
+    alignItems: 'flex-start',
+  },
+  promoTitle: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: theme.colors.text,
+    lineHeight: 20,
+  },
+  promoBtn: {
+    backgroundColor: theme.colors.primary,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 999,
+  },
+  promoBtnText: {
+    color: '#ffffff',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  promoImg: {
+    width: 132,
+    height: 108,
   },
   quickChip: {
     paddingHorizontal: 10,

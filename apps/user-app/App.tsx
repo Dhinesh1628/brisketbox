@@ -82,7 +82,7 @@ function MainApp() {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
-      <StatusBar style="dark" />
+      <StatusBar style="light" />
       
       {/* Top Header */}
       {!detailProduct && <Header
@@ -342,7 +342,7 @@ export default function App() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#ffffff',
+    backgroundColor: '#0D0E11',
   },
   screenContainer: {
     flex: 1,
@@ -350,7 +350,7 @@ const styles = StyleSheet.create({
   },
   tabBar: {
     flexDirection: 'row',
-    backgroundColor: theme.colors.surface,
+    backgroundColor: '#111216',
     borderTopWidth: 1,
     borderTopColor: theme.colors.border,
     paddingVertical: 8,

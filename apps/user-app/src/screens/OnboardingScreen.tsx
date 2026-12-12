@@ -45,7 +45,7 @@ const Hero: React.FC<{ source: ImageSourcePropType; width: number; height: numbe
     <View style={styles.fade} pointerEvents="none">
       {Array.from({ length: 28 }).map((_, i) => {
         const t = i / 27;
-        return <View key={i} style={{ flex: 1, backgroundColor: `rgba(22,24,27,${(t ** 1.6).toFixed(3)})` }} />;
+        return <View key={i} style={{ flex: 1, backgroundColor: `rgba(13,14,17,${(t ** 1.6).toFixed(3)})` }} />;
       })}
     </View>
   </View>
@@ -100,19 +100,11 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onDone }) =>
                 <ChevronLeft size={22} color={ob.text} />
               </Pressable>
             ) : (
-              <Logo width={132} onDark />
+              <View />
             )}
-            {!last && (
-              <Pressable onPress={onDone} accessibilityRole="button" accessibilityLabel="Skip introduction" style={styles.skipBtn} hitSlop={6}>
-                <Text style={styles.skip}>Skip</Text>
-              </Pressable>
-            )}
-          </View>
-
-          <View style={styles.progress} accessible accessibilityLabel={`Step ${index + 1} of ${SLIDES.length}`}>
-            {SLIDES.map((s, i) => (
-              <View key={s.key} style={[styles.segment, i <= index && styles.segmentOn]} />
-            ))}
+            <Pressable onPress={onDone} accessibilityRole="button" accessibilityLabel="Skip introduction" style={styles.skipBtn} hitSlop={6}>
+              <Text style={styles.skip}>Skip</Text>
+            </Pressable>
           </View>
 
           <FlatList
@@ -150,9 +142,13 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onDone }) =>
           />
 
           <View style={styles.bottom}>
-            <Text style={styles.stepText}>Step {index + 1} of {SLIDES.length}</Text>
+            <View style={styles.dots} accessible accessibilityLabel={`Step ${index + 1} of ${SLIDES.length}`}>
+              {SLIDES.map((s, i) => (
+                <View key={s.key} style={[styles.dot, i === index && styles.dotActive]} />
+              ))}
+            </View>
             <Pressable style={({ pressed }) => [styles.cta, pressed && { opacity: 0.88 }]} onPress={next} accessibilityRole="button">
-              <Text style={styles.ctaText}>{last ? 'Get started' : 'Continue'}</Text>
+              <Text style={styles.ctaText}>{last ? 'Get Started' : 'Continue'}</Text>
             </Pressable>
           </View>
         </View>
@@ -177,6 +173,9 @@ const styles = StyleSheet.create({
   body: { color: ob.muted, fontSize: 16, fontFamily: font.regular, lineHeight: 24, marginTop: 10 },
   bottom: { paddingHorizontal: 24, paddingBottom: 18, paddingTop: 10, gap: 12 },
   stepText: { color: ob.faint, fontSize: 13, fontFamily: font.medium },
-  cta: { backgroundColor: ob.red, borderRadius: 14, minHeight: 56, alignItems: 'center', justifyContent: 'center' },
+  dots: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 4 },
+  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: ob.border },
+  dotActive: { width: 22, backgroundColor: ob.red },
+  cta: { backgroundColor: ob.red, borderRadius: 999, minHeight: 56, alignItems: 'center', justifyContent: 'center' },
   ctaText: { color: '#ffffff', fontSize: 17, fontFamily: font.bold },
 });

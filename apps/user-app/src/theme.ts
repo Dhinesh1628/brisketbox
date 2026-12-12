@@ -1,34 +1,34 @@
 export const theme = {
   colors: {
-    primary: '#d11243',       // BrisketBox Crimson
-    primaryHover: '#b80f3b',
-    primaryLight: '#fff1f2',
-    primaryMuted: '#ffe4e6',
+    primary: '#F26B1D',       // BrisketBox Burnt Orange
+    primaryHover: '#D95A12',
+    primaryLight: '#2B1910',
+    primaryMuted: '#3B2214',
     
-    navy: '#0f172a',          // Cold Navy
-    navyMuted: '#334155',
+    navy: '#FFFFFF',          // Primary Headings on Dark Obsidian
+    navyMuted: '#CBD5E1',
     
     emerald: '#10b981',       // Fresh Quality Green / Safe Temp
-    emeraldLight: '#ecfdf5',
+    emeraldLight: '#06281E',
     
     amber: '#f59e0b',         // Warning / Transit
-    amberLight: '#fffbeb',
+    amberLight: '#2A1E08',
     
-    sky: '#0284c7',           // ThermalVault Cold Chain Blue
-    skyLight: '#f0f9ff',
+    sky: '#38bdf8',           // ThermalVault Cold Chain Blue
+    skyLight: '#0C2336',
     
-    bg: '#f8fafc',
-    surface: '#ffffff',
-    surfaceSubtle: '#f1f5f9',
+    bg: '#0D0E11',            // Deep Obsidian Background
+    surface: '#1A1B20',       // Card & Input Surface
+    surfaceSubtle: '#22242A',
     
-    text: '#0f172a',
-    textSecondary: '#475569',
-    textMuted: '#94a3b8',
+    text: '#FFFFFF',
+    textSecondary: '#A8ACB3',
+    textMuted: '#7E838C',
     
-    border: '#e2e8f0',
-    borderStrong: '#cbd5e1',
+    border: '#2A2C32',
+    borderStrong: '#3A3D45',
     
-    danger: '#ef4444',
+    danger: '#f87171',
   },
   typography: {
     brand: 'Inter_400Regular',
