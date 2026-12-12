@@ -31,7 +31,12 @@ export const theme = {
     danger: '#ef4444',
   },
   typography: {
-    brand: 'System',
+    brand: 'Inter_400Regular',
+    fontRegular: 'Inter_400Regular',
+    fontMedium: 'Inter_500Medium',
+    fontSemi: 'Inter_600SemiBold',
+    fontBold: 'Inter_700Bold',
+    fontExtra: 'Inter_800ExtraBold',
     weightBold: '700' as const,
     weightSemi: '600' as const,
     weightMedium: '500' as const,

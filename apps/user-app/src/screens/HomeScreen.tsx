@@ -536,6 +536,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     paddingVertical: 2,
+    paddingRight: 20,
   },
   trendingTag: {
     flexDirection: 'row',
