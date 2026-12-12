@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -8,7 +8,7 @@ import {
   Pressable,
   Image,
   ActivityIndicator,
-  KeyboardAvoidingView,
+  Keyboard,
   Platform,
 } from 'react-native';
 import { Send, Plus } from 'lucide-react-native';
@@ -54,6 +54,24 @@ export const ChatScreen: React.FC<{ onOpenCart: () => void }> = ({ onOpenCart })
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
   const scrollDown = () => setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 50);
+
+  // Keep the typing bar above the keyboard. Android draws the app edge to edge, so the screen is not
+  // resized when the keyboard opens: measure how much of this screen the keyboard covers and lift
+  // the content by exactly that much.
+  const containerRef = useRef<React.ComponentRef<typeof View>>(null);
+  const [keyboardInset, setKeyboardInset] = useState(0);
+  useEffect(() => {
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const show = Keyboard.addListener(showEvent, (e) => {
+      containerRef.current?.measureInWindow((_x: number, y: number, _w: number, h: number) => {
+        setKeyboardInset(Math.max(0, y + h - e.endCoordinates.screenY));
+        setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 50);
+      });
+    });
+    const hide = Keyboard.addListener(hideEvent, () => setKeyboardInset(0));
+    return () => { show.remove(); hide.remove(); };
+  }, []);
 
   // Runs what the assistant asked for, and reports only what really happened.
   const runAction = (action: any, products?: BotProduct[]): string | undefined => {
@@ -109,7 +127,7 @@ export const ChatScreen: React.FC<{ onOpenCart: () => void }> = ({ onOpenCart })
   };
 
   return (
-    <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={90}>
+    <View ref={containerRef} style={[styles.container, { paddingBottom: keyboardInset }]}>
       <ScrollView ref={scrollRef} contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled" onContentSizeChange={scrollDown}>
         {messages.map((m) => (
           <View key={m.id} style={m.sender === 'user' ? styles.rowUser : styles.rowBot}>
@@ -173,7 +191,7 @@ export const ChatScreen: React.FC<{ onOpenCart: () => void }> = ({ onOpenCart })
           <Send size={18} color="#ffffff" />
         </Pressable>
       </View>
-    </KeyboardAvoidingView>
+    </View>
   );
 };
 

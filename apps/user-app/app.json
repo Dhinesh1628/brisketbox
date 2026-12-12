@@ -15,7 +15,8 @@
     "android": {
       "adaptiveIcon": {
         "backgroundColor": "#ffffff",
-        "foregroundImage": "./assets/android-icon-foreground.png"
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "package": "com.brisketbox.user",
       "predictiveBackGestureEnabled": false
@@ -31,7 +32,23 @@
     "owner": "dineshkandukuris-team",
     "plugins": [
       "expo-status-bar",
-      "expo-web-browser"
-    ]
+      "expo-web-browser",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 160,
+          "backgroundColor": "#16181b"
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "BrisketBox uses your location to check that we deliver to you and to fill in your delivery pincode."
+        }
+      ],
+      "expo-font"
+    ],
+    "backgroundColor": "#16181b"
   }
 }

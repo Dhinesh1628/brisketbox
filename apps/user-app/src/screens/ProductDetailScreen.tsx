@@ -1,14 +1,16 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable, Image, BackHandler } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Pressable, BackHandler } from 'react-native';
 import { ArrowLeft, Plus, Minus, Check, Truck, Snowflake } from 'lucide-react-native';
 import { getProductWeightOptions } from '@brisketbox/shared';
 import type { Product } from '@brisketbox/shared';
 import { theme } from '../theme';
-import { assetUrl, config } from '../config';
+import { config } from '../config';
 import { api } from '../services/api';
 import { useCart } from '../context/CartContext';
 import { CookingGuideCard } from '../components/CookingGuideCard';
 import { RecipePlanner } from '../components/RecipePlanner';
+import { ImageCarousel } from '../components/ImageCarousel';
+import { productPhotos } from '../config/productPhotos';
 
 interface Props {
   product: Product;
@@ -45,7 +47,7 @@ export const ProductDetailScreen: React.FC<Props> = ({ product: initial, onBack,
   const inCartQty = inCart?.quantity || 0;
   const soldOut = typeof product.stock === 'number' && product.stock <= 0;
   const isEggs = (product.category || '').toLowerCase() === 'eggs';
-  const img = assetUrl(product.image || product.imageUrl || `/images/products/${product.id}.webp`);
+  const photos = productPhotos(product.id, product.image || product.imageUrl || `/images/products/${product.id}.webp`);
 
   const facts = ([
     ['Cut type', product.cutStyle],
@@ -72,7 +74,7 @@ export const ProductDetailScreen: React.FC<Props> = ({ product: initial, onBack,
       </View>
 
       <ScrollView contentContainerStyle={{ paddingBottom: 120 }} showsVerticalScrollIndicator={false}>
-        {!!img && <Image source={{ uri: img }} style={styles.image} resizeMode="cover" />}
+        <ImageCarousel photos={photos} />
 
         <View style={styles.body}>
           <Text style={styles.category}>{product.category}</Text>
@@ -183,7 +185,6 @@ const styles = StyleSheet.create({
   topBar: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, height: 52, backgroundColor: theme.colors.surface, borderBottomWidth: 1, borderBottomColor: theme.colors.border },
   back: { width: 36, height: 36, borderRadius: 18, backgroundColor: theme.colors.surfaceSubtle, alignItems: 'center', justifyContent: 'center' },
   topTitle: { flex: 1, fontSize: 15, fontWeight: '700', color: theme.colors.navy },
-  image: { width: '100%', height: 280, backgroundColor: theme.colors.surfaceSubtle },
   body: { padding: 16 },
   category: { fontSize: 11, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', color: '#047857' },
   name: { fontSize: 26, fontWeight: '900', color: theme.colors.navy, marginTop: 4, lineHeight: 31 },

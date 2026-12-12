@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable, TextInput, Alert, ActivityIndicator, Image, RefreshControl } from 'react-native';
 import { orderStatusLabel, getProductWeightOptions } from '@brisketbox/shared';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { theme } from '../theme';
 import { assetUrl } from '../config';
 import { api } from '../services/api';
@@ -24,6 +25,7 @@ export const AccountScreen: React.FC<Props> = ({ section, onBrowse, onTrackOrder
   const { user, logout, refreshUser } = useAuth();
   const { addItem } = useCart();
   const [reordering, setReordering] = useState<string | null>(null);
+  const [confirmLogout, setConfirmLogout] = useState(false);
 
   // Put the items of a past order back in the cart at today's prices, skipping anything sold out.
   const reorder = async (o: any) => {
@@ -238,7 +240,16 @@ export const AccountScreen: React.FC<Props> = ({ section, onBrowse, onTrackOrder
             <Text style={styles.label}>BrisketBox Wallet</Text>
             <Text style={styles.total}>₹{Number(user.walletBalance || 0)}</Text>
           </Pressable>
-          <Pressable style={styles.ghostWide} onPress={logout}><Text style={[styles.ghostText, { color: '#b91c1c' }]}>Log out</Text></Pressable>
+          <Pressable style={styles.ghostWide} onPress={() => setConfirmLogout(true)}><Text style={[styles.ghostText, { color: '#b91c1c' }]}>Log out</Text></Pressable>
+          <ConfirmDialog
+            visible={confirmLogout}
+            title="Log out?"
+            message="You will need to log in again to order, track deliveries or use your wallet."
+            confirmLabel="Log out"
+            destructive
+            onCancel={() => setConfirmLogout(false)}
+            onConfirm={() => { setConfirmLogout(false); logout(); }}
+          />
         </ScrollView>
       )}
     </View>

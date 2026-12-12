@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, Pressable, Linking } from 'react-native';
-import { ChevronDown } from 'lucide-react-native';
+import { ChevronDown, Scissors, Package, Clock, KeyRound } from 'lucide-react-native';
 import { theme } from '../theme';
 import { FAQ, WHY, PAGES, SITE_URL, LEGAL_NAME, GSTIN, SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY } from '../config/support';
 
@@ -24,7 +24,7 @@ export const HomeFooter: React.FC<Props> = ({ onOpenGroups, onOpenChat }) => {
       <View style={styles.why}>
         {WHY.map((w) => (
           <View key={w.title} style={styles.whyItem}>
-            <Text style={styles.whyIcon}>{w.icon}</Text>
+            <WhyIcon name={w.icon} />
             <Text style={styles.whyTitle}>{w.title}</Text>
             <Text style={styles.whyText}>{w.text}</Text>
           </View>
@@ -79,6 +79,14 @@ export const HomeFooter: React.FC<Props> = ({ onOpenGroups, onOpenChat }) => {
     </View>
   );
 };
+
+function WhyIcon({ name }: { name: string }) {
+  const props = { size: 22, color: theme.colors.primary };
+  if (name === 'cut') return <Scissors {...props} />;
+  if (name === 'box') return <Package {...props} />;
+  if (name === 'time') return <Clock {...props} />;
+  return <KeyRound {...props} />;
+}
 
 const styles = StyleSheet.create({
   wrap: { paddingHorizontal: 16, paddingTop: 24 },

@@ -20,10 +20,10 @@ export const PAGES = {
 
 // Same wording as the website's "Before you order" section
 export const WHY = [
-  { icon: '✂️', title: 'Cut for your order', text: 'Prepared for the delivery window you pick.' },
-  { icon: '📦', title: 'Cold box', text: 'Your order is packed in a cold box.' },
-  { icon: '🕒', title: 'You pick the time', text: 'Choose a delivery slot at checkout.' },
-  { icon: '🔑', title: 'Handed to you', text: 'You confirm delivery with your own PIN.' },
+  { icon: 'cut', title: 'Cut for your order', text: 'Prepared for the delivery window you pick.' },
+  { icon: 'box', title: 'Cold box', text: 'Your order is packed in a cold box.' },
+  { icon: 'time', title: 'You pick the time', text: 'Choose a delivery slot at checkout.' },
+  { icon: 'pin', title: 'Handed to you', text: 'You confirm delivery with your own PIN.' },
 ];
 
 export const FAQ = [

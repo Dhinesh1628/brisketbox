@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, TextInput, Pressable, StyleSheet, ActivityIndicator } from 'react-native';
-import { theme } from '../theme';
+import { ob, font } from '../config/onboardingTheme';
 
 interface Props {
   length?: number;
@@ -76,7 +76,7 @@ export const VerificationCode: React.FC<Props> = ({ length = 6, sentTo, loading,
         onPress={() => { setWait(RESEND_SECONDS); setCode(''); onResend(); }}
         style={{ alignItems: 'center', paddingVertical: 14 }}
       >
-        <Text style={[styles.resend, wait > 0 && { color: '#64748b' }]}>
+        <Text style={[styles.resend, wait > 0 && { color: ob.faint }]}>
           {wait > 0 ? `Send the code again in ${wait}s` : 'Send the code again'}
         </Text>
       </Pressable>
@@ -85,25 +85,25 @@ export const VerificationCode: React.FC<Props> = ({ length = 6, sentTo, loading,
 };
 
 const styles = StyleSheet.create({
-  sentTo: { color: '#94a3b8', fontSize: 15, lineHeight: 22, marginBottom: 22 },
-  sentToStrong: { color: '#ffffff', fontWeight: '700' },
+  sentTo: { color: ob.muted, fontFamily: font.regular, fontSize: 15, lineHeight: 22, marginBottom: 22 },
+  sentToStrong: { color: ob.text, fontFamily: font.bold },
   boxes: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
   box: {
     flex: 1,
     height: 58,
     borderRadius: 12,
-    backgroundColor: '#1e293b',
+    backgroundColor: ob.surface,
     borderWidth: 1.5,
-    borderColor: '#334155',
+    borderColor: ob.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  boxFilled: { borderColor: '#64748b' },
-  boxActive: { borderColor: theme.colors.primary },
-  digit: { color: '#ffffff', fontSize: 24, fontWeight: '800' },
+  boxFilled: { borderColor: ob.faint },
+  boxActive: { borderColor: ob.red },
+  digit: { color: ob.text, fontSize: 24, fontFamily: font.extrabold },
   hidden: { position: 'absolute', opacity: 0, width: '100%', height: '100%' },
-  error: { color: '#fca5a5', fontSize: 14, marginTop: 14 },
-  verifyBtn: { marginTop: 22, backgroundColor: theme.colors.primary, borderRadius: 14, paddingVertical: 16, alignItems: 'center' },
-  verifyText: { color: '#ffffff', fontSize: 17, fontWeight: '700' },
-  resend: { color: '#f87171', fontSize: 15, fontWeight: '600' },
+  error: { color: ob.error, fontFamily: font.medium, fontSize: 14, marginTop: 14 },
+  verifyBtn: { marginTop: 22, backgroundColor: ob.red, borderRadius: 14, minHeight: 56, justifyContent: 'center', alignItems: 'center' },
+  verifyText: { color: '#ffffff', fontSize: 17, fontFamily: font.bold },
+  resend: { color: ob.redText, fontSize: 15, fontFamily: font.semibold },
 });
