@@ -1,9 +1,9 @@
 export const theme = {
   colors: {
-    primary: '#F26B1D',       // BrisketBox Burnt Orange
-    primaryHover: '#D95A12',
-    primaryLight: '#2B1910',
-    primaryMuted: '#3B2214',
+    primary: '#d11243',       // BrisketBox Crimson
+    primaryHover: '#b80f3b',
+    primaryLight: '#2b0f16',
+    primaryMuted: '#3d1420',
     
     navy: '#FFFFFF',          // Primary Headings on Dark Obsidian
     navyMuted: '#CBD5E1',

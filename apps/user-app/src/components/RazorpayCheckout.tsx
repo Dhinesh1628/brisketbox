@@ -42,7 +42,7 @@ window.onload=function(){
     name:'BrisketBox',
     description:'Your order',
     prefill:${JSON.stringify({ name: p.customer.name || '', email: p.customer.email || '', contact: p.customer.contact || '' })},
-    theme:{color:'#F26B1D'},
+    theme:{color:'#d11243'},
     handler:function(r){send({type:'success',payload:r});},
     modal:{ondismiss:function(){send({type:'dismiss'});}}
   });

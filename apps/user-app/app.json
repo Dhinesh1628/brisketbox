@@ -7,7 +7,7 @@
     "icon": "./assets/icon.png",
     "scheme": "brisketbox",
     "userInterfaceStyle": "dark",
-    "primaryColor": "#F26B1D",
+    "primaryColor": "#d11243",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.brisketbox.user"

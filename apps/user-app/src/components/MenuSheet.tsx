@@ -81,7 +81,7 @@ export const MenuSheet: React.FC<Props> = ({ visible, onClose, onGo, onCategory,
         <Animated.View style={{ width: panelWidth, height: '100%', transform: [{ translateX }] }}>
         <SafeAreaView style={styles.sheet} edges={['top', 'bottom', 'left']}>
           <View style={styles.top}>
-            <Logo width={160} />
+            <Logo width={160} onDark />
             <Pressable onPress={onClose} hitSlop={12} accessibilityLabel="Close menu"><X size={22} color={theme.colors.navy} /></Pressable>
           </View>
 

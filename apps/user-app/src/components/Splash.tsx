@@ -43,7 +43,7 @@ export const Splash: React.FC = () => {
           ],
         }}
       >
-        <Logo width={230} stacked subtitle="Freshness. Delivered." />
+        <Logo width={240} onDark />
       </Animated.View>
       <View style={styles.track} accessibilityLabel="Loading" accessible>
         <Animated.View style={[styles.fill, { width: bar.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }]} />

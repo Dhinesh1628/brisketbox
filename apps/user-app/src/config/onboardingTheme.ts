@@ -10,8 +10,8 @@ export const ob = {
   text: '#FFFFFF',
   muted: '#A8ACB3',
   faint: '#7E838C',
-  red: theme.colors.primary, // #F26B1D burnt orange accent
-  redText: '#F26B1D',
+  red: theme.colors.primary, // #d11243 BrisketBox red
+  redText: '#ff6b85',
   ok: '#6ee7a8',
   error: '#ff9a9a',
   /** Widest the content gets on tablets and big screens. */

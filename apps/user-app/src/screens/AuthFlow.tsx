@@ -20,6 +20,7 @@ import { VerificationCode } from '../components/VerificationCode';
 import { signInWithGoogle } from '../services/googleSignIn';
 import { ob, font } from '../config/onboardingTheme';
 import { PAGES, SITE_URL } from '../config/support';
+import { config } from '../config';
 import { useKeyboardInset } from '../hooks/useKeyboardInset';
 
 const cleanPhone = (v: string) => v.replace(/\D/g, '').slice(-10);
@@ -248,11 +249,12 @@ export const AuthFlow: React.FC<Props> = ({ initial = 'choice', onDone, allowGue
             {step === 'choice' ? (
               <View style={styles.choice}>
                 <Animated.View style={{ alignItems: 'center', opacity: enter, transform: [{ translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }] }}>
-                  <Logo width={200} stacked />
+                  <Logo width={200} onDark />
+                  <Text style={styles.tagline}>{config.tagline}</Text>
                   <Text style={styles.heroCenter} accessibilityRole="header">
-                    Fresh cuts,{'\n'}<Text style={{ color: ob.redText }}>delivered daily.</Text>
+                    Welcome <Text style={{ color: ob.redText }}>back!</Text>
                   </Text>
-                  <Text style={styles.heroSubCenter}>Your favourite cuts, delivered fresh.</Text>
+                  <Text style={styles.heroSubCenter}>Your favourite cuts are just a few steps away.</Text>
                 </Animated.View>
                 <View style={{ height: 28 }} />
                 {otpEnabled ? (

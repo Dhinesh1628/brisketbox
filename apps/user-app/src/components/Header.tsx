@@ -31,7 +31,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenLogin, onOpenAccount, onOp
           </Pressable>
         )}
         <View style={styles.brandContainer}>
-          <Logo width={170} />
+          <Logo width={170} onDark />
         </View>
 
         <View style={styles.actionsContainer}>
