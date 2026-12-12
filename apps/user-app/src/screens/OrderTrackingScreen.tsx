@@ -16,11 +16,14 @@ import {
   Clock,
   Truck,
   RefreshCw,
+  MapPin,
+  Navigation,
 } from 'lucide-react-native';
 import { theme } from '../theme';
 import { api } from '../services/api';
 import { getOrderDeliveryPin, orderStatusLabel } from '@brisketbox/shared';
 import { SUPPORT_PHONE } from '../config/support';
+import { RiderTrackingMap } from '../components/RiderTrackingMap';
 
 interface OrderTrackingScreenProps {
   orderId?: string;
@@ -190,6 +193,22 @@ export const OrderTrackingScreen: React.FC<OrderTrackingScreenProps> = ({
             <Text style={styles.callBtnText}>Call</Text>
           </Pressable>
         </View>
+
+        {/* LIVE RIDER TRACKING MAP */}
+        {(isOutForDelivery || isPacked) && order?.deliveryAddress && (
+          <RiderTrackingMap
+            riderLocation={order?.assignedRider?.location ? {
+              latitude: order.assignedRider.location.latitude,
+              longitude: order.assignedRider.location.longitude,
+            } : undefined}
+            deliveryLocation={order?.deliveryLocation || { latitude: 12.9716, longitude: 77.5946 }} // Default to Bengaluru
+            storeLocation={order?.storeLocation}
+            orderStatus={order?.orderStatus || order?.status}
+            onPressTrack={() => {
+              // Could open full screen map
+            }}
+          />
+        )}
 
         {/* 5-STAGE ORDER TIMELINE */}
         <View style={styles.timelineCard}>

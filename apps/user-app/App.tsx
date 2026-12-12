@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { StyleSheet, View, Text, Pressable, Linking, Modal, BackHandler, Platform } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
@@ -28,6 +28,8 @@ import { MenuSheet } from './src/components/MenuSheet';
 import { PassportScreen } from './src/screens/PassportScreen';
 import { ProductDetailScreen } from './src/screens/ProductDetailScreen';
 import type { Product } from '@brisketbox/shared';
+import { QueryProvider } from './src/providers/QueryProvider';
+import { registerForPushNotificationsAsync, setupNotificationListeners, setupNotificationCategories } from './src/services/notifications';
 
 const ONBOARDED_KEY = 'brisketbox_onboarded';
 const AUTH_PROMPTED_KEY = 'brisketbox_auth_prompted';
@@ -47,7 +49,37 @@ function MainApp() {
   const setActiveTab = (t: Tab) => { setTab(t); setDetailProduct(null); setPassportToken(null); };
   const [categoryRequest, setCategoryRequest] = useState<{ name: string; ts: number } | null>(null);
   const { totalItemCount } = useCart();
+  const { user } = useAuth();
   const insets = useSafeAreaInsets();
+
+  // Initialize push notifications
+  useEffect(() => {
+    const initNotifications = async () => {
+      await setupNotificationCategories();
+      const token = await registerForPushNotificationsAsync();
+      if (token) {
+        console.log('Push token registered:', token);
+      }
+    };
+    
+    if (user) {
+      initNotifications();
+      
+      // Set up listeners
+      const cleanup = setupNotificationListeners(
+        (notification) => {
+          console.log('Notification received:', notification);
+          // Could update badge count or show in-app banner
+        },
+        (response) => {
+          console.log('Notification response:', response);
+          // Handle deep linking from notification
+        }
+      );
+      
+      return cleanup;
+    }
+  }, [user]);
 
   // Deep links: brisketbox://product/<id>, passport/<token>, cart, wallet, orders, profile, track/<orderId>, group, help
   useEffect(() => {
@@ -345,11 +377,13 @@ function Root() {
 export default function App() {
   return (
     <SafeAreaProvider>
-      <AuthProvider>
-        <CartProvider>
-          <Root />
-        </CartProvider>
-      </AuthProvider>
+      <QueryProvider>
+        <AuthProvider>
+          <CartProvider>
+            <Root />
+          </CartProvider>
+        </AuthProvider>
+      </QueryProvider>
     </SafeAreaProvider>
   );
 }

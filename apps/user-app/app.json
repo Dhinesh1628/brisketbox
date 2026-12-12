@@ -10,7 +10,13 @@
     "primaryColor": "#d11243",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.brisketbox.user"
+      "bundleIdentifier": "com.brisketbox.user",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "BrisketBox uses your location to check that we deliver to you and to fill in your delivery pincode.",
+        "NSMicrophoneUsageDescription": "BrisketBox uses microphone for voice search.",
+        "UIBackgroundModes": ["remote-notification"]
+      },
+      "associatedDomains": ["applinks:brisketbox.app"]
     },
     "android": {
       "adaptiveIcon": {
@@ -19,7 +25,13 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "package": "com.brisketbox.user",
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": true,
+      "permissions": [
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -47,7 +59,16 @@
           "locationWhenInUsePermission": "BrisketBox uses your location to check that we deliver to you and to fill in your delivery pincode."
         }
       ],
-      "expo-font"
+      "expo-font",
+      "expo-image",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#d11243",
+          "defaultChannel": "default"
+        }
+      ]
     ],
     "backgroundColor": "#0D0E11"
   }

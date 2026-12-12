@@ -31,6 +31,7 @@ import { api, type DeliverySlot } from '../services/api';
 import { getDeliveryLocation } from '../services/deliveryLocation';
 import { useActiveGroup, clearActiveGroup, groupShippingFee } from '../services/group';
 import { RazorpayCheckout, RazorpayResult, isTestKey } from '../components/RazorpayCheckout';
+import { haptics } from '../hooks';
 
 interface CartScreenProps {
   onOrderPlaced: (orderId: string) => void;
@@ -320,7 +321,7 @@ export const CartScreen: React.FC<CartScreenProps> = ({
                 <View style={styles.stepperContainer}>
                   <Pressable
                     style={styles.stepperBtn}
-                    onPress={() => updateQuantity(it.product.id, it.selectedWeight || '', -1)}
+                    onPress={() => { updateQuantity(it.product.id, it.selectedWeight || '', -1); haptics.buttonPress(); }}
                   >
                     {it.quantity === 1 ? (
                       <Trash2 size={13} color={theme.colors.danger} />
@@ -331,7 +332,7 @@ export const CartScreen: React.FC<CartScreenProps> = ({
                   <Text style={styles.stepperQty}>{it.quantity}</Text>
                   <Pressable
                     style={styles.stepperBtn}
-                    onPress={() => updateQuantity(it.product.id, it.selectedWeight || '', 1)}
+                    onPress={() => { updateQuantity(it.product.id, it.selectedWeight || '', 1); haptics.buttonPress(); }}
                   >
                     <Plus size={13} color={theme.colors.primary} strokeWidth={2.5} />
                   </Pressable>
@@ -357,6 +358,7 @@ export const CartScreen: React.FC<CartScreenProps> = ({
                   key={c.code}
                   style={[styles.couponChip, active && styles.couponChipActive, !eligible && !active && { opacity: 0.5 }]}
                   onPress={() => {
+                    haptics.buttonPress();
                     if (active) removeCoupon();
                     else if (!applyCoupon(c.code)) Alert.alert('Offer not available yet', c.description);
                   }}
@@ -383,7 +385,7 @@ export const CartScreen: React.FC<CartScreenProps> = ({
                 <Pressable
                   key={amt}
                   style={[styles.tipChip, active && styles.tipChipActive]}
-                  onPress={() => { setCustomTip(''); setTip(amt); }}
+                  onPress={() => { haptics.buttonPress(); setCustomTip(''); setTip(amt); }}
                 >
                   <Text style={[styles.tipChipText, active && styles.tipChipTextActive]}>₹{amt}</Text>
                 </Pressable>
@@ -578,7 +580,7 @@ export const CartScreen: React.FC<CartScreenProps> = ({
         </View>
         <Pressable
           style={[styles.checkoutBtn, isPlacingOrder && styles.checkoutBtnDisabled]}
-          onPress={() => handlePlaceOrder()}
+          onPress={() => { haptics.buttonPressHeavy(); handlePlaceOrder(); }}
           disabled={isPlacingOrder}
         >
           {isPlacingOrder ? (

@@ -14,6 +14,8 @@ export const ob = {
   redText: '#ff6b85',
   ok: '#6ee7a8',
   error: '#ff9a9a',
+  sky: theme.colors.sky,
+  emerald: theme.colors.emerald,
   /** Widest the content gets on tablets and big screens. */
   maxWidth: 520,
 };

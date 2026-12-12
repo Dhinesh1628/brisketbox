@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import type { NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
-import { View, Text, Image, FlatList, StyleSheet, useWindowDimensions } from 'react-native';
+import { View, Text, FlatList, StyleSheet, useWindowDimensions } from 'react-native';
+import { Image } from 'expo-image';
 import { theme } from '../theme';
 import { assetUrl } from '../config';
 import type { ProductPhoto } from '../config/productPhotos';
@@ -28,7 +29,14 @@ export const ImageCarousel: React.FC<{ photos: ProductPhoto[]; height?: number }
         scrollEnabled={photos.length > 1}
         renderItem={({ item }) => (
           <View style={{ width, height }}>
-            <Image source={{ uri: assetUrl(item.path) }} style={{ width, height }} resizeMode="cover" />
+            <Image
+              source={assetUrl(item.path)}
+              style={{ width, height }}
+              contentFit="cover"
+              transition={200}
+              placeholder={theme.colors.surfaceSubtle}
+              placeholderContentFit="scale-down"
+            />
             {!!item.caption && (
               <View style={styles.caption}>
                 <Text style={styles.captionText} numberOfLines={1}>{item.caption}</Text>

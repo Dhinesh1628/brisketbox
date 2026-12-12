@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, Image, Pressable } from 'react-native';
+import { View, Text, StyleSheet, Pressable } from 'react-native';
+import { Image } from 'expo-image';
 import { Plus, Minus, Snowflake, Sparkles } from 'lucide-react-native';
 import { theme } from '../theme';
 import { assetUrl } from '../config';
@@ -49,13 +50,18 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onOpen, inGri
   };
 
   const imageUrl = assetUrl(product.imageUrl || product.image);
-  const imageSource = imageUrl ? { uri: imageUrl } : (require('../../assets/onboarding/splash-meat.webp') as number);
 
   return (
     <View style={[styles.card, inGrid && styles.cardInGrid]}>
       <Pressable onPress={() => onOpen?.(product)} accessibilityRole="button" accessibilityLabel={`Open ${product.name}`}>
       <View style={styles.imageContainer}>
-        <Image source={imageSource} style={styles.image} resizeMode="cover" />
+        <Image
+          source={imageUrl}
+          style={styles.image}
+          contentFit="cover"
+          transition={200}
+          placeholder={theme.colors.surfaceSubtle}
+        />
         {discountPct > 0 && (
           <View style={styles.discountBadge}>
             <Sparkles size={10} color="#ffffff" />
@@ -167,15 +173,9 @@ const styles = StyleSheet.create({
     width: '100%',
     aspectRatio: 1.4,
     backgroundColor: theme.colors.surfaceSubtle,
-    position: 'relative',
     overflow: 'hidden',
   },
   image: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
     width: '100%',
     height: '100%',
   },

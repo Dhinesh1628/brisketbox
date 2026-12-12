@@ -11,6 +11,7 @@ import { CookingGuideCard } from '../components/CookingGuideCard';
 import { RecipePlanner } from '../components/RecipePlanner';
 import { ImageCarousel } from '../components/ImageCarousel';
 import { productPhotos } from '../config/productPhotos';
+import { haptics } from '../hooks';
 
 interface Props {
   product: Product;
@@ -98,7 +99,7 @@ export const ProductDetailScreen: React.FC<Props> = ({ product: initial, onBack,
                 {options.map((o) => {
                   const active = o.weight === (option?.weight || weight);
                   return (
-                    <Pressable key={o.weight} style={[styles.pack, active && styles.packActive]} onPress={() => setWeight(o.weight)}>
+                    <Pressable key={o.weight} style={[styles.pack, active && styles.packActive]} onPress={() => { setWeight(o.weight); haptics.buttonPress(); }}>
                       <Text style={styles.packWeight}>{o.weight}</Text>
                       <Text style={styles.packSub}>₹{o.price}{o.netWeight ? ` · ${o.netWeight}` : ''}</Text>
                     </Pressable>
@@ -150,11 +151,11 @@ export const ProductDetailScreen: React.FC<Props> = ({ product: initial, onBack,
         ) : inCartQty > 0 ? (
           <>
             <View style={styles.stepper}>
-              <Pressable style={styles.stepBtn} onPress={() => updateQuantity(product.id, option?.weight || weight, -1)}><Minus size={16} color={theme.colors.primary} /></Pressable>
+              <Pressable style={styles.stepBtn} onPress={() => { updateQuantity(product.id, option?.weight || weight, -1); haptics.buttonPress(); }}><Minus size={16} color={theme.colors.primary} /></Pressable>
               <Text style={styles.stepQty}>{inCartQty}</Text>
-              <Pressable style={styles.stepBtn} onPress={() => updateQuantity(product.id, option?.weight || weight, 1)}><Plus size={16} color={theme.colors.primary} /></Pressable>
+              <Pressable style={styles.stepBtn} onPress={() => { updateQuantity(product.id, option?.weight || weight, 1); haptics.buttonPress(); }}><Plus size={16} color={theme.colors.primary} /></Pressable>
             </View>
-            <Pressable style={[styles.addBtn, { backgroundColor: theme.colors.primary }]} onPress={onOpenCart}>
+            <Pressable style={[styles.addBtn, { backgroundColor: theme.colors.primary }]} onPress={() => { haptics.buttonPress(); onOpenCart(); }}>
               <Text style={styles.addText}>View cart</Text>
             </Pressable>
           </>
@@ -165,11 +166,11 @@ export const ProductDetailScreen: React.FC<Props> = ({ product: initial, onBack,
         ) : (
           <>
             <View style={styles.stepper}>
-              <Pressable style={styles.stepBtn} onPress={() => setQuantity((q) => Math.max(1, q - 1))}><Minus size={16} color={theme.colors.primary} /></Pressable>
+              <Pressable style={styles.stepBtn} onPress={() => { setQuantity((q) => Math.max(1, q - 1)); haptics.buttonPress(); }}><Minus size={16} color={theme.colors.primary} /></Pressable>
               <Text style={styles.stepQty}>{quantity}</Text>
-              <Pressable style={styles.stepBtn} onPress={() => setQuantity((q) => Math.min(20, q + 1))}><Plus size={16} color={theme.colors.primary} /></Pressable>
+              <Pressable style={styles.stepBtn} onPress={() => { setQuantity((q) => Math.min(20, q + 1)); haptics.buttonPress(); }}><Plus size={16} color={theme.colors.primary} /></Pressable>
             </View>
-            <Pressable style={styles.addBtn} onPress={add}>
+            <Pressable style={styles.addBtn} onPress={() => { haptics.addToCart(); add(); }}>
               {justAdded ? <Check size={18} color="#ffffff" /> : <Plus size={18} color="#ffffff" />}
               <Text style={styles.addText}>{justAdded ? 'Added' : `Add to Cart · ₹${price * quantity}`}</Text>
             </Pressable>

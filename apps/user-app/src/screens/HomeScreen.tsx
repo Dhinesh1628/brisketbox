@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   View,
   Text,
@@ -10,8 +10,18 @@ import {
   Modal,
   Image,
   useWindowDimensions,
+  Platform,
 } from 'react-native';
-import { Search, X, Sparkles, Filter, RotateCcw } from 'lucide-react-native';
+import { FlashList } from '@shopify/flash-list';
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  withSpring,
+  withTiming,
+  interpolate,
+  runOnJS,
+} from 'react-native-reanimated';
+import { Search, X, Sparkles, Filter, RotateCcw, Mic } from 'lucide-react-native';
 import { theme } from '../theme';
 import { assetUrl } from '../config';
 import { api } from '../services/api';
@@ -20,6 +30,9 @@ import { FloatingCartBar } from '../components/FloatingCartBar';
 import { HomeFooter } from '../components/HomeFooter';
 import { CRAVINGS, groupIntoAisles, searchProductsWithTypoTolerance } from '@brisketbox/shared';
 import type { Product } from '@brisketbox/shared';
+import { haptics } from '../hooks';
+import { useVoiceSearch } from '../hooks/useVoiceSearch';
+import { useSearchHistory } from '../hooks/useSearchHistory';
 
 // Same lists as the website catalogue
 const CATEGORIES = ['All', 'Chicken', 'Mutton', 'Seafood', 'Eggs', 'Ready to Cook', 'Combos'];
@@ -88,8 +101,28 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigateToCart, onOpen
   const [sortBy, setSortBy] = useState<'featured' | 'price-asc' | 'price-desc'>('featured');
   const [cravingId, setCravingId] = useState<string | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
   // Only scrollTo is used, so the ref is typed for just that (RN 0.88 does not export the ScrollView instance type)
   const scrollRef = React.useRef<{ scrollTo: (o: { y: number; animated?: boolean }) => void } | null>(null);
+  const flashListRef = React.useRef<any>(null);
+
+  // Reanimated shared values for animations
+  const filterSheetTranslate = useSharedValue(0);
+  const searchBarScale = useSharedValue(1);
+  const heroCategoriesOpacity = useSharedValue(1);
+  const heroCategoriesTranslate = useSharedValue(0);
+  
+  // Search history hook
+  const searchHistory = useSearchHistory();
+
+  // Voice search hook
+  const handleVoiceResult = useCallback((text: string) => {
+    setSearchQuery(text);
+    searchHistory.addToHistory(text);
+    haptics.buttonPress();
+  }, [searchHistory]);
+  
+  const { isListening: voiceListening, startListening, stopListening, cancelListening } = useVoiceSearch(handleVoiceResult);
 
   // A category chosen from the menu: applied while rendering (React's pattern for reacting to a new prop)
   const [seenRequest, setSeenRequest] = useState(categoryRequest);
@@ -128,6 +161,26 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigateToCart, onOpen
     }, 250);
     return () => clearTimeout(handler);
   }, [searchQuery]);
+
+  // Animate filter sheet
+  useEffect(() => {
+    filterSheetTranslate.value = withSpring(filtersOpen ? 0 : 1, { damping: 25, stiffness: 300 });
+  }, [filtersOpen]);
+
+  // Animate search bar on focus
+  const onSearchFocus = () => {
+    searchBarScale.value = withSpring(1.02, { damping: 20, stiffness: 200 });
+    heroCategoriesOpacity.value = withTiming(0, { duration: 200 });
+    heroCategoriesTranslate.value = withTiming(-20, { duration: 200 });
+    setShowHistory(true);
+  };
+
+  const onSearchBlur = () => {
+    searchBarScale.value = withSpring(1, { damping: 20, stiffness: 200 });
+    heroCategoriesOpacity.value = withTiming(1, { duration: 300 });
+    heroCategoriesTranslate.value = withTiming(0, { duration: 300 });
+    setTimeout(() => setShowHistory(false), 300);
+  };
 
   const fetchProducts = useCallback(async () => {
     try {
@@ -199,34 +252,96 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigateToCart, onOpen
     setCravingId(null);
     setSearchQuery('');
     setDebouncedQuery('');
+    haptics.buttonPress();
   };
 
   const onRefresh = () => {
     setRefreshing(true);
     fetchProducts();
+    haptics.refresh();
   };
 
   const handleQuickSearch = (term: string) => {
     // Strip leading emoji if present
     const cleanTerm = term.replace(/^[^\w]+/, '').trim();
     setSearchQuery(cleanTerm);
+    searchHistory.addToHistory(cleanTerm);
+    haptics.buttonPress();
   };
 
   const handleClearSearch = () => {
     setSearchQuery('');
     setDebouncedQuery('');
+    haptics.buttonPress();
   };
+
+  const handleCategoryPress = (category: string) => {
+    setSelectedCategory(category);
+    haptics.buttonPress();
+  };
+
+  const handleCravingPress = (id: string) => {
+    setCravingId(prev => prev === id ? null : id);
+    haptics.buttonPress();
+  };
+
+  const handleFilterPress = () => {
+    setFiltersOpen(true);
+    haptics.buttonPress();
+  };
+
+  const handleSortChange = (value: 'featured' | 'price-asc' | 'price-desc') => {
+    setSortBy(value);
+    haptics.buttonPress();
+  };
+
+  const handleCutStyleChange = (value: string) => {
+    setCutStyle(value);
+    haptics.buttonPress();
+  };
+
+  const handlePriceChange = (value: string) => {
+    setPriceBudget(value);
+    haptics.buttonPress();
+  };
+
+  const handleInStockToggle = () => {
+    setInStockOnly(prev => !prev);
+    haptics.toggleOn();
+  };
+
+  const renderProductCard = useCallback(({ item }: { item: Product }) => (
+    <View key={item.id} style={numCols === 2 ? styles.gridItem2 : styles.gridItem1}>
+      <ProductCard product={item} onOpen={onOpenProduct} inGrid />
+    </View>
+  ), [numCols, onOpenProduct]);
+
+  const filterSheetStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: interpolate(filterSheetTranslate.value, [0, 1], [0, 300]) }],
+  }));
+
+  const searchBarAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: searchBarScale.value }],
+  }));
+
+  const heroCategoriesAnimatedStyle = useAnimatedStyle(() => ({
+    opacity: heroCategoriesOpacity.value,
+    maxHeight: interpolate(heroCategoriesOpacity.value, [0, 1], [0, 360]),
+    overflow: 'hidden' as const,
+    transform: [{ translateY: heroCategoriesTranslate.value }],
+  }));
 
   return (
     <View style={styles.container}>
-      <ScrollView
+      <Animated.ScrollView
         ref={scrollRef as React.Ref<any>}
         contentContainerStyle={styles.scrollContent}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[theme.colors.primary]} />}
         showsVerticalScrollIndicator={false}
+        scrollEventThrottle={16}
       >
         {/* INTERACTIVE SEARCH BAR (SWIGGY/ZEPTO GRADE) */}
-        <View style={styles.searchSection}>
+        <Animated.View style={[styles.searchSection, searchBarAnimatedStyle]}>
           <View style={styles.searchBarWrapper}>
             <Search size={18} color={theme.colors.primary} />
             <TextInput
@@ -235,15 +350,60 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigateToCart, onOpen
               placeholderTextColor={theme.colors.textMuted}
               value={searchQuery}
               onChangeText={setSearchQuery}
+              onFocus={onSearchFocus}
+              onBlur={onSearchBlur}
               returnKeyType="search"
               autoCorrect={false}
             />
-            {searchQuery.length > 0 && (
+            {searchQuery.length > 0 ? (
               <Pressable style={styles.clearBtn} onPress={handleClearSearch}>
                 <X size={15} color={theme.colors.textMuted} />
               </Pressable>
+            ) : (
+              <Pressable
+                style={styles.micBtn}
+                onPressIn={voiceListening ? cancelListening : startListening}
+                onPressOut={voiceListening ? stopListening : undefined}
+                accessibilityLabel={voiceListening ? 'Stop voice search' : 'Start voice search'}
+              >
+                <Mic size={18} color={voiceListening ? theme.colors.primary : theme.colors.textMuted} />
+              </Pressable>
             )}
           </View>
+
+          {/* Search History Dropdown */}
+          {showHistory && searchHistory.history.length > 0 && !searchQuery && (
+            <View style={styles.historyDropdown}>
+              <View style={styles.historyHeader}>
+                <Text style={styles.historyTitle}>Recent searches</Text>
+                <Pressable onPress={searchHistory.clearHistory}>
+                  <Text style={styles.historyClear}>Clear all</Text>
+                </Pressable>
+              </View>
+              {searchHistory.history.map((item, idx) => (
+                <Pressable
+                  key={idx}
+                  style={styles.historyItem}
+                  onPress={() => {
+                    setSearchQuery(item);
+                    searchHistory.addToHistory(item);
+                    haptics.buttonPress();
+                  }}
+                >
+                  <Text style={styles.historyItemText}>{item}</Text>
+                  <Pressable
+                    style={styles.historyDeleteBtn}
+                    onPress={(e) => {
+                      e.stopPropagation();
+                      searchHistory.removeFromHistory(item);
+                    }}
+                  >
+                    <X size={14} color={theme.colors.textMuted} />
+                  </Pressable>
+                </Pressable>
+              ))}
+            </View>
+          )}
 
           {/* Quick Search Keyword Chips */}
           <ScrollView
@@ -275,52 +435,54 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigateToCart, onOpen
               </Pressable>
             ))}
           </ScrollView>
-        </View>
+        </Animated.View>
 
 
         {/* 4 Photo Category Cards + Promo Banner (matching dark showcase) */}
-        {!searchQuery && selectedCategory === 'All' && (
-          <View style={styles.showcaseSection}>
-            <View style={styles.heroCatRow}>
-              {HERO_CATEGORIES.map((hc) => (
-                <Pressable
-                  key={hc.label}
-                  style={styles.heroCatCard}
-                  onPress={() => setSelectedCategory(hc.category)}
-                  accessibilityRole="button"
-                  accessibilityLabel={hc.label}
-                >
-                  <Image
-                    source={{ uri: assetUrl(hc.photo) }}
-                    style={styles.heroCatImg}
-                    resizeMode="cover"
-                  />
-                  <View style={styles.heroCatLabelBar}>
-                    <Text style={styles.heroCatLabel}>{hc.label}</Text>
-                  </View>
-                </Pressable>
-              ))}
-            </View>
-
-            <Pressable
-              style={styles.promoBanner}
-              onPress={() => setSelectedCategory('Mutton')}
-              accessibilityRole="button"
-            >
-              <View style={styles.promoCopy}>
-                <Text style={styles.promoTitle}>Premium Quality{'\n'}Freshly Delivered</Text>
-                <View style={styles.promoBtn}>
-                  <Text style={styles.promoBtnText}>Shop Now</Text>
-                </View>
+        <Animated.View style={[styles.showcaseSection, heroCategoriesAnimatedStyle]}>
+          {!searchQuery && selectedCategory === 'All' && (
+            <>
+              <View style={styles.heroCatRow}>
+                {HERO_CATEGORIES.map((hc) => (
+                  <Pressable
+                    key={hc.label}
+                    style={styles.heroCatCard}
+                    onPress={() => handleCategoryPress(hc.category)}
+                    accessibilityRole="button"
+                    accessibilityLabel={hc.label}
+                  >
+                    <Image
+                      source={{ uri: assetUrl(hc.photo) }}
+                      style={styles.heroCatImg}
+                      resizeMode="cover"
+                    />
+                    <View style={styles.heroCatLabelBar}>
+                      <Text style={styles.heroCatLabel}>{hc.label}</Text>
+                    </View>
+                  </Pressable>
+                ))}
               </View>
-              <Image
-                source={require('../../assets/onboarding/splash-meat.webp') as number}
-                style={styles.promoImg}
-                resizeMode="cover"
-              />
-            </Pressable>
-          </View>
-        )}
+
+              <Pressable
+                style={styles.promoBanner}
+                onPress={() => handleCategoryPress('Mutton')}
+                accessibilityRole="button"
+              >
+                <View style={styles.promoCopy}>
+                  <Text style={styles.promoTitle}>Premium Quality{'\n'}Freshly Delivered</Text>
+                  <View style={styles.promoBtn}>
+                    <Text style={styles.promoBtnText}>Shop Now</Text>
+                  </View>
+                </View>
+                <Image
+                  source={require('../../assets/onboarding/splash-meat.webp') as number}
+                  style={styles.promoImg}
+                  resizeMode="cover"
+                />
+              </Pressable>
+            </>
+          )}
+        </Animated.View>
 
         {/* Category Horizontal Filter Pills */}
         <View style={styles.categoryContainer}>
@@ -331,7 +493,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigateToCart, onOpen
                 <Pressable
                   key={cat}
                   style={[styles.categoryPill, active && styles.categoryPillActive]}
-                  onPress={() => setSelectedCategory(cat)}
+                  onPress={() => handleCategoryPress(cat)}
                 >
                   <Text style={[styles.categoryText, active && styles.categoryTextActive]}>{cat}</Text>
                 </Pressable>
@@ -349,14 +511,14 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigateToCart, onOpen
                 <Pressable
                   key={c.id}
                   style={[styles.categoryPill, active && styles.categoryPillActive]}
-                  onPress={() => setCravingId(active ? null : c.id)}
+                  onPress={() => handleCravingPress(c.id)}
                 >
                   <Text style={[styles.categoryText, active && styles.categoryTextActive]}>{c.label}</Text>
                 </Pressable>
               );
             })}
           </ScrollView>
-          <Pressable style={styles.filterBtn} onPress={() => setFiltersOpen(true)}>
+          <Pressable style={styles.filterBtn} onPress={handleFilterPress}>
             <Filter size={14} color="#ffffff" />
             <Text style={styles.filterBtnText}>Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}</Text>
           </Pressable>
@@ -435,7 +597,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigateToCart, onOpen
             )}
           </View>
         ) : (
-          /* Product Cards */
+          /* Product Cards - FlashList for 60fps performance */
           aisles.map((aisle) => (
             <View key={aisle.category}>
               {!!aisle.title && (
@@ -446,31 +608,42 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigateToCart, onOpen
                   <Text style={styles.seeAll} onPress={() => { setSelectedCategory(AISLE_TO_CATEGORY[aisle.category] || 'All'); scrollRef.current?.scrollTo({ y: 0, animated: true }); }}>See all</Text>
                 </View>
               )}
-              <View style={styles.aisleGrid}>
-                {aisle.products.map((product) => (
-                  <View key={product.id} style={numCols === 2 ? styles.gridItem2 : styles.gridItem1}>
-                    <ProductCard product={product} onOpen={onOpenProduct} inGrid />
-                  </View>
-                ))}
-              </View>
+              <FlashList
+                ref={flashListRef}
+                data={aisle.products}
+                renderItem={renderProductCard}
+                keyExtractor={(item) => item.id}
+                numColumns={numCols}
+                showsVerticalScrollIndicator={false}
+                contentContainerStyle={styles.flashListContent}
+                removeClippedSubviews
+              />
             </View>
           ))
         )}
         <HomeFooter onOpenGroups={() => onOpenGroups?.()} onOpenChat={() => onOpenChat?.()} />
-      </ScrollView>
+      </Animated.ScrollView>
 
-      <Modal visible={filtersOpen} transparent animationType="slide" onRequestClose={() => setFiltersOpen(false)}>
-        <View style={styles.sheetBackdrop}>
-          <View style={styles.sheet}>
+      {/* Animated Filter Bottom Sheet */}
+      <Modal
+        visible={filtersOpen}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setFiltersOpen(false)}
+        presentationStyle="pageSheet"
+      >
+        <Animated.View style={[styles.sheetBackdrop, filterSheetStyle]}>
+          <Pressable onPress={() => setFiltersOpen(false)} style={styles.sheetBackdrop} hitSlop={{ top: 100 }} />
+          <Animated.View style={[styles.sheet, filterSheetStyle]}>
             <View style={styles.sheetHeader}>
               <Text style={styles.sheetTitle}>Filter & Sort Cuts</Text>
-              <Pressable onPress={() => setFiltersOpen(false)} hitSlop={12}><X size={20} color={theme.colors.textSecondary} /></Pressable>
+              <Pressable onPress={() => { haptics.buttonPress(); setFiltersOpen(false); }} hitSlop={12}><X size={20} color={theme.colors.textSecondary} /></Pressable>
             </View>
             <ScrollView contentContainerStyle={{ padding: theme.spacing.lg, gap: 14 }}>
               <Text style={styles.sheetLabel}>Cut style</Text>
               <View style={styles.optionWrap}>
                 {CUT_STYLES.map(v => (
-                  <Pressable key={v} style={[styles.option, cutStyle === v && styles.optionActive]} onPress={() => setCutStyle(v)}>
+                  <Pressable key={v} style={[styles.option, cutStyle === v && styles.optionActive]} onPress={() => handleCutStyleChange(v)}>
                     <Text style={[styles.optionText, cutStyle === v && styles.optionTextActive]}>{v}</Text>
                   </Pressable>
                 ))}
@@ -478,7 +651,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigateToCart, onOpen
               <Text style={styles.sheetLabel}>Price</Text>
               <View style={styles.optionWrap}>
                 {PRICE_FILTERS.map(v => (
-                  <Pressable key={v.value} style={[styles.option, priceBudget === v.value && styles.optionActive]} onPress={() => setPriceBudget(v.value)}>
+                  <Pressable key={v.value} style={[styles.option, priceBudget === v.value && styles.optionActive]} onPress={() => handlePriceChange(v.value)}>
                     <Text style={[styles.optionText, priceBudget === v.value && styles.optionTextActive]}>{v.label}</Text>
                   </Pressable>
                 ))}
@@ -486,14 +659,14 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigateToCart, onOpen
               <Text style={styles.sheetLabel}>Sort by</Text>
               <View style={styles.optionWrap}>
                 {SORTS.map(v => (
-                  <Pressable key={v.value} style={[styles.option, sortBy === v.value && styles.optionActive]} onPress={() => setSortBy(v.value)}>
+                  <Pressable key={v.value} style={[styles.option, sortBy === v.value && styles.optionActive]} onPress={() => handleSortChange(v.value)}>
                     <Text style={[styles.optionText, sortBy === v.value && styles.optionTextActive]}>{v.label}</Text>
                   </Pressable>
                 ))}
               </View>
               <Pressable
                 style={[styles.option, inStockOnly && styles.optionActive, { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', width: '100%' }]}
-                onPress={() => setInStockOnly(!inStockOnly)}
+                onPress={handleInStockToggle}
                 accessibilityRole="switch"
                 accessibilityState={{ checked: inStockOnly }}
               >
@@ -507,12 +680,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigateToCart, onOpen
             </ScrollView>
             <View style={styles.sheetFooter}>
               <Pressable style={styles.sheetReset} onPress={resetFilters}><Text style={styles.sheetResetText}>Reset</Text></Pressable>
-              <Pressable style={styles.sheetApply} onPress={() => setFiltersOpen(false)}>
+              <Pressable style={styles.sheetApply} onPress={() => { haptics.buttonPress(); setFiltersOpen(false); }}>
                 <Text style={styles.sheetApplyText}>Show {visible.length} items</Text>
               </Pressable>
             </View>
-          </View>
-        </View>
+          </Animated.View>
+        </Animated.View>
       </Modal>
 
       {/* Floating Bottom Cart Bar */}
@@ -894,5 +1067,56 @@ const styles = StyleSheet.create({
     color: '#ffffff',
     fontSize: 13,
     fontWeight: theme.typography.weightBold,
+  },
+  micBtn: {
+    padding: 6,
+    borderRadius: 12,
+    backgroundColor: theme.colors.surfaceSubtle,
+  },
+  historyDropdown: {
+    backgroundColor: theme.colors.surface,
+    borderRadius: theme.radius.md,
+    marginTop: 8,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    overflow: 'hidden',
+  },
+  historyHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: theme.spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: theme.colors.border,
+  },
+  historyTitle: {
+    fontSize: 13,
+    fontWeight: theme.typography.weightBold,
+    color: theme.colors.navy,
+  },
+  historyClear: {
+    fontSize: 12,
+    fontWeight: theme.typography.weightSemi,
+    color: theme.colors.primary,
+  },
+  historyItem: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: theme.spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: theme.colors.border,
+  },
+  historyItemText: {
+    fontSize: 13,
+    color: theme.colors.navy,
+    flex: 1,
+  },
+  historyDeleteBtn: {
+    padding: 4,
+  },
+  flashListContent: {
+    paddingHorizontal: theme.spacing.lg,
+    paddingBottom: theme.spacing.md,
   },
 });
