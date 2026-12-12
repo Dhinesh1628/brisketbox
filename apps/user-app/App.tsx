@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { StyleSheet, View, Text, Pressable, Linking } from 'react-native';
+import { StyleSheet, View, Text, Pressable, Linking, Modal } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Home, ShoppingBag, Truck, Wallet as WalletIcon, MessageCircle } from 'lucide-react-native';
@@ -15,6 +15,10 @@ import { OrderTrackingScreen } from './src/screens/OrderTrackingScreen';
 import { WalletScreen } from './src/screens/WalletScreen';
 import { AuthFlow } from './src/screens/AuthFlow';
 import { OnboardingScreen } from './src/screens/OnboardingScreen';
+import { LocationScreen } from './src/screens/LocationScreen';
+import { Splash } from './src/components/Splash';
+import { ob } from './src/config/onboardingTheme';
+import { useFonts, Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, Inter_800ExtraBold } from '@expo-google-fonts/inter';
 import { ChatScreen } from './src/screens/ChatScreen';
 import { GroupOrderScreen } from './src/screens/GroupOrderScreen';
 import { AccountScreen } from './src/screens/AccountScreen';
@@ -27,6 +31,7 @@ import type { Product } from '@brisketbox/shared';
 
 const ONBOARDED_KEY = 'brisketbox_onboarded';
 const AUTH_PROMPTED_KEY = 'brisketbox_auth_prompted';
+const LOCATION_PROMPTED_KEY = 'brisketbox_location_prompted';
 
 type Tab = 'home' | 'cart' | 'track' | 'vault' | 'chat' | 'account' | 'profile' | 'group';
 
@@ -34,6 +39,7 @@ function MainApp() {
   const [activeTab, setTab] = useState<Tab>('home');
   const [activeOrderId, setActiveOrderId] = useState<string | undefined>(undefined);
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
+  const [isLocationModalOpen, setIsLocationModalOpen] = useState(false);
   const [detailProduct, setDetailProduct] = useState<Product | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [passportToken, setPassportToken] = useState<string | null>(null);
@@ -83,6 +89,7 @@ function MainApp() {
         onOpenLogin={() => setIsLoginModalOpen(true)}
         onOpenAccount={() => setActiveTab('profile')}
         onOpenMenu={() => setMenuOpen(true)}
+        onOpenLocation={() => setIsLocationModalOpen(true)}
       />}
 
       {/* Screen Container */}
@@ -248,44 +255,72 @@ function MainApp() {
       {isLoginModalOpen && (
         <AuthFlow initial="login" onDone={() => setIsLoginModalOpen(false)} />
       )}
+
+      {/* Delivery location picker, opened from the header location pill */}
+      <Modal
+        visible={isLocationModalOpen}
+        animationType="slide"
+        onRequestClose={() => setIsLocationModalOpen(false)}
+      >
+        <View style={{ flex: 1, backgroundColor: ob.bg }}>
+          <LocationScreen onDone={() => setIsLocationModalOpen(false)} />
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
 
-// First launch: the welcome screens, then Sign up / Login (with "Continue as guest"). Both show once.
+// First launch: splash, the three welcome screens, sign-in (with "Explore as guest"), then the delivery
+// location. Each shows once, and a signed-in person never sees the welcome screens or sign-in.
 function Root() {
   const { user, isLoading } = useAuth();
   const [onboarded, setOnboarded] = useState<boolean | null>(null);
   const [authPrompted, setAuthPrompted] = useState<boolean | null>(null);
+  const [locationPrompted, setLocationPrompted] = useState<boolean | null>(null);
+  const [minSplash, setMinSplash] = useState(false);
+  const [fontWait, setFontWait] = useState(false);
+  const [fontsLoaded, fontError] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, Inter_800ExtraBold });
 
   useEffect(() => {
     AsyncStorage.getItem(ONBOARDED_KEY).then((v) => setOnboarded(v === 'true')).catch(() => setOnboarded(true));
     AsyncStorage.getItem(AUTH_PROMPTED_KEY).then((v) => setAuthPrompted(v === 'true')).catch(() => setAuthPrompted(true));
+    AsyncStorage.getItem(LOCATION_PROMPTED_KEY).then((v) => setLocationPrompted(v === 'true')).catch(() => setLocationPrompted(true));
+    // The logo shows for at least a moment; the app never waits more than a few seconds for the font.
+    const t1 = setTimeout(() => setMinSplash(true), 1200);
+    const t2 = setTimeout(() => setFontWait(true), 4000);
+    return () => { clearTimeout(t1); clearTimeout(t2); };
   }, []);
 
-  const finishIntro = () => {
-    setOnboarded(true);
-    AsyncStorage.setItem(ONBOARDED_KEY, 'true').catch(() => {});
-  };
-  const finishAuth = () => {
-    setAuthPrompted(true);
-    AsyncStorage.setItem(AUTH_PROMPTED_KEY, 'true').catch(() => {});
+  const finish = (key: string, set: (v: boolean) => void) => {
+    set(true);
+    AsyncStorage.setItem(key, 'true').catch(() => {});
   };
 
-  if (onboarded === null || authPrompted === null || isLoading) return <View style={{ flex: 1, backgroundColor: '#0b1220' }} />;
-  if (!onboarded) {
+  const ready = onboarded !== null && authPrompted !== null && locationPrompted !== null && !isLoading
+    && minSplash && (fontsLoaded || !!fontError || fontWait);
+  if (!ready) return <Splash />;
+
+  if (!user && !onboarded) {
     return (
-      <View style={{ flex: 1, backgroundColor: '#0b1220' }}>
+      <View style={{ flex: 1, backgroundColor: ob.bg }}>
         <StatusBar style="light" />
-        <OnboardingScreen onDone={finishIntro} />
+        <OnboardingScreen onDone={() => finish(ONBOARDED_KEY, setOnboarded)} />
       </View>
     );
   }
   if (!user && !authPrompted) {
     return (
-      <View style={{ flex: 1, backgroundColor: '#0b1220' }}>
+      <View style={{ flex: 1, backgroundColor: ob.bg }}>
         <StatusBar style="light" />
-        <AuthFlow initial="choice" allowGuest onDone={finishAuth} />
+        <AuthFlow initial="choice" allowGuest onDone={() => finish(AUTH_PROMPTED_KEY, setAuthPrompted)} />
+      </View>
+    );
+  }
+  if (!locationPrompted) {
+    return (
+      <View style={{ flex: 1, backgroundColor: ob.bg }}>
+        <StatusBar style="light" />
+        <LocationScreen onDone={() => finish(LOCATION_PROMPTED_KEY, setLocationPrompted)} />
       </View>
     );
   }

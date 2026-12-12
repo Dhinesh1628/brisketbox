@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
-import { MapPin, User as UserIcon, LogOut, Menu } from 'lucide-react-native';
+import { MapPin, User as UserIcon, Menu } from 'lucide-react-native';
 import { theme } from '../theme';
+import Logo from './Logo';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
 import { SERVICE_CITIES } from '../config/support';
@@ -11,10 +12,11 @@ interface HeaderProps {
   onOpenWallet?: () => void;
   onOpenAccount?: () => void;
   onOpenMenu?: () => void;
+  onOpenLocation?: () => void;
 }
 
-export const Header: React.FC<HeaderProps> = ({ onOpenLogin, onOpenAccount, onOpenMenu }) => {
-  const { user, logout } = useAuth();
+export const Header: React.FC<HeaderProps> = ({ onOpenLogin, onOpenAccount, onOpenMenu, onOpenLocation }) => {
+  const { user } = useAuth();
   const [nextSlot, setNextSlot] = useState<string | null>(null);
   useEffect(() => {
     api.getDeliverySlots().then((d) => setNextSlot(d?.nextAvailableSlot?.label || null)).catch(() => {});
@@ -29,10 +31,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenLogin, onOpenAccount, onOp
           </Pressable>
         )}
         <View style={styles.brandContainer}>
-          <Text style={styles.brandTitle}>
-            Brisket<Text style={styles.brandAccent}>Box</Text>
-          </Text>
-          <Text style={styles.tagline}>Freshness, Sealed with Flavour</Text>
+          <Logo width={170} />
         </View>
 
         <View style={styles.actionsContainer}>
@@ -46,9 +45,6 @@ export const Header: React.FC<HeaderProps> = ({ onOpenLogin, onOpenAccount, onOp
                   {user.name.split(' ')[0]}
                 </Text>
               </Pressable>
-              <Pressable style={styles.logoutBtn} onPress={logout}>
-                <LogOut size={16} color={theme.colors.textMuted} />
-              </Pressable>
             </View>
           ) : (
             <Pressable style={styles.loginBtn} onPress={onOpenLogin}>
@@ -59,7 +55,12 @@ export const Header: React.FC<HeaderProps> = ({ onOpenLogin, onOpenAccount, onOp
         </View>
       </View>
 
-      <Pressable style={styles.locationPill}>
+      <Pressable
+        style={styles.locationPill}
+        onPress={onOpenLocation}
+        accessibilityRole="button"
+        accessibilityLabel="Change delivery location"
+      >
         <MapPin size={14} color={theme.colors.primary} />
         <Text style={styles.locationAddress} numberOfLines={1}>
           {nextSlot ? `Next slot: ${nextSlot}` : `We deliver in ${SERVICE_CITIES}`}
@@ -87,21 +88,9 @@ const styles = StyleSheet.create({
   menuBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: theme.colors.surfaceSubtle, alignItems: 'center', justifyContent: 'center', marginRight: 10 },
   brandContainer: {
     flex: 1,
-  },
-  brandTitle: {
-    fontSize: 22,
-    fontWeight: theme.typography.weightBold,
-    color: theme.colors.navy,
-    letterSpacing: -0.5,
-  },
-  brandAccent: {
-    color: theme.colors.primary,
-  },
-  tagline: {
-    fontSize: 10,
-    color: theme.colors.textMuted,
-    fontWeight: theme.typography.weightMedium,
-    marginTop: -2,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
   actionsContainer: {
     flexDirection: 'row',
@@ -139,11 +128,6 @@ const styles = StyleSheet.create({
     fontWeight: theme.typography.weightSemi,
     color: theme.colors.navy,
     maxWidth: 80,
-  },
-  logoutBtn: {
-    padding: 6,
-    borderRadius: theme.radius.md,
-    backgroundColor: theme.colors.surfaceSubtle,
   },
   loginBtn: {
     flexDirection: 'row',

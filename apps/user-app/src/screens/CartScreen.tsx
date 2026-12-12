@@ -19,6 +19,7 @@ import {
   Tag,
   CheckCircle2,
   Truck,
+  ShoppingBag,
   ArrowRight,
   Heart,
 } from 'lucide-react-native';
@@ -27,6 +28,7 @@ import { assetUrl } from '../config';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { api, type DeliverySlot } from '../services/api';
+import { getDeliveryLocation } from '../services/deliveryLocation';
 import { useActiveGroup, clearActiveGroup, groupShippingFee } from '../services/group';
 import { RazorpayCheckout, RazorpayResult, isTestKey } from '../components/RazorpayCheckout';
 
@@ -67,6 +69,17 @@ export const CartScreen: React.FC<CartScreenProps> = ({
   const [city, setCity] = useState<string>(user?.city || '');
   const [pincode, setPincode] = useState<string>('');
   const saved = user?.savedAddresses || [];
+
+  // The city and pincode picked in the welcome flow fill the form, unless the person already has them
+  useEffect(() => {
+    let cancelled = false;
+    getDeliveryLocation().then((loc) => {
+      if (cancelled || !loc?.serviceable) return;
+      setCity((c) => c || loc.city || '');
+      setPincode((p) => p || loc.pincode);
+    });
+    return () => { cancelled = true; };
+  }, []);
 
   // Fill the form from a saved address: the pincode and city are picked out of its text
   const applySaved = (text: string) => {
@@ -242,7 +255,7 @@ export const CartScreen: React.FC<CartScreenProps> = ({
     return (
       <View style={styles.emptyContainer}>
         <View style={styles.emptyIconCircle}>
-          <Truck size={42} color={theme.colors.textMuted} />
+          <ShoppingBag size={42} color={theme.colors.textMuted} />
         </View>
         <Text style={styles.emptyTitle}>Your Cart is Empty</Text>
         <Text style={styles.emptySubtitle}>
@@ -264,7 +277,7 @@ export const CartScreen: React.FC<CartScreenProps> = ({
             <Truck size={16} color={deliveryFee === 0 ? theme.colors.emerald : theme.colors.primary} />
             <Text style={styles.progressText}>
               {deliveryFee === 0
-                ? '🎉 Congratulations! You have unlocked FREE Delivery.'
+                ? 'You have unlocked FREE delivery.'
                 : `Add ₹${amountNeededForFreeDelivery} more for FREE Delivery`}
             </Text>
           </View>
@@ -436,7 +449,7 @@ export const CartScreen: React.FC<CartScreenProps> = ({
             {express?.available && (
               <View style={[styles.instructionRow, { marginTop: 8 }]}>
                 <Pressable style={[styles.instructionChip, isExpress && styles.instructionChipActive]} onPress={() => setMode('express')}>
-                  <Text style={[styles.instructionText, isExpress && styles.instructionTextActive]}>⚡ Express · {express.minutes} min · +₹{express.fee}</Text>
+                  <Text style={[styles.instructionText, isExpress && styles.instructionTextActive]}>Express · {express.minutes} min · +₹{express.fee}</Text>
                 </Pressable>
                 <Pressable style={[styles.instructionChip, !isExpress && styles.instructionChipActive]} onPress={() => setMode('scheduled')}>
                   <Text style={[styles.instructionText, !isExpress && styles.instructionTextActive]}>Scheduled</Text>

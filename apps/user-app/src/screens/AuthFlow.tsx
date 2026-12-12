@@ -6,17 +6,26 @@ import {
   TextInput,
   Pressable,
   ScrollView,
-  KeyboardAvoidingView,
-  Platform,
+  Linking,
   ActivityIndicator,
+  Animated,
+  Easing,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ArrowLeft, X, Mail, Lock, User as UserIcon, Phone } from 'lucide-react-native';
-import { theme } from '../theme';
+import Logo from '../components/Logo';
 import { api } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { VerificationCode } from '../components/VerificationCode';
 import { signInWithGoogle } from '../services/googleSignIn';
+import { ob, font } from '../config/onboardingTheme';
+import { PAGES, SITE_URL } from '../config/support';
+import { config } from '../config';
+import { useKeyboardInset } from '../hooks/useKeyboardInset';
+
+const cleanPhone = (v: string) => v.replace(/\D/g, '').slice(-10);
+// Indian mobile numbers are 10 digits and start with 6, 7, 8 or 9.
+const validMobile = (v: string) => /^[6-9][0-9]{9}$/.test(cleanPhone(v));
 
 type Step = 'choice' | 'login' | 'signup' | 'phone' | 'code' | 'forgot' | 'reset';
 
@@ -32,6 +41,7 @@ const EMAIL = /^\S+@\S+\.\S+$/;
 
 export const AuthFlow: React.FC<Props> = ({ initial = 'choice', onDone, allowGuest = false }) => {
   const { login, register, loginWithOtp, loginWithGoogle } = useAuth();
+  const keyboard = useKeyboardInset();
   const [step, setStep] = useState<Step>(initial);
   const [codeFor, setCodeFor] = useState<'email' | 'phone'>('email');
   const [loading, setLoading] = useState(false);
@@ -42,6 +52,11 @@ export const AuthFlow: React.FC<Props> = ({ initial = 'choice', onDone, allowGue
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
+  const [phoneFocus, setPhoneFocus] = useState(false);
+  const [enter] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    Animated.timing(enter, { toValue: 1, duration: 320, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+  }, [enter]);
   const [resetCode, setResetCode] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
@@ -56,8 +71,9 @@ export const AuthFlow: React.FC<Props> = ({ initial = 'choice', onDone, allowGue
 
   const go = (next: Step) => { setError(null); setNotice(null); setStep(next); };
   const back = () => {
-    if (step === 'code') return go(codeFor === 'phone' ? 'phone' : 'signup');
-    if (step === 'phone' || step === 'forgot') return go('login');
+    if (step === 'code') return go(codeFor === 'phone' ? (initial === 'choice' ? 'choice' : 'phone') : 'signup');
+    if (step === 'phone') return go(initial === 'choice' ? 'choice' : 'login');
+    if (step === 'forgot') return go('login');
     if (step === 'reset') return go('forgot');
     if (initial === 'choice' || step === 'choice') return go('choice');
     onDone();
@@ -115,6 +131,15 @@ export const AuthFlow: React.FC<Props> = ({ initial = 'choice', onDone, allowGue
     </Pressable>
   );
   const orDivider = <Text style={styles.or}>or</Text>;
+  const openPage = (path: string) => { Linking.openURL(SITE_URL + path).catch(() => {}); };
+  const legal = (
+    <Text style={styles.legal}>
+      By continuing you agree to our{' '}
+      <Text style={styles.legalLink} onPress={() => openPage(PAGES.terms)} accessibilityRole="link">Terms of Service</Text>
+      {' '}and{' '}
+      <Text style={styles.legalLink} onPress={() => openPage(PAGES.privacy)} accessibilityRole="link">Privacy Policy</Text>.
+    </Text>
+  );
 
   const sendEmailCode = () =>
     run(async () => {
@@ -135,7 +160,7 @@ export const AuthFlow: React.FC<Props> = ({ initial = 'choice', onDone, allowGue
   };
 
   const sendPhoneCode = () => {
-    if (!/^[0-9]{10}$/.test(phone.replace(/\D/g, '').slice(-10))) return setError('Enter your 10-digit mobile number');
+    if (!validMobile(phone)) return setError('Enter a valid 10-digit Indian mobile number (starts with 6, 7, 8 or 9)');
     run(async () => {
       await api.sendOtp(phone.replace(/\D/g, '').slice(-10));
       setCodeFor('phone');
@@ -164,10 +189,32 @@ export const AuthFlow: React.FC<Props> = ({ initial = 'choice', onDone, allowGue
   const field = (icon: React.ReactNode, props: React.ComponentProps<typeof TextInput>) => (
     <View style={styles.inputWrap}>
       {icon}
-      <TextInput style={styles.input} placeholderTextColor="#64748b" selectionColor={theme.colors.primary} {...props} />
+      <TextInput style={styles.input} placeholderTextColor={ob.faint} selectionColor={ob.red} {...props} />
     </View>
   );
-  const ic = (I: typeof Mail) => <I size={18} color="#94a3b8" />;
+  const phoneField = (placeholder: string) => (
+    <View style={[styles.inputWrap, phoneFocus && { borderColor: ob.red }]}>
+      <View style={styles.cc} accessibilityLabel="Country code plus 91, India">
+        <Text style={styles.ccText}>+91</Text>
+      </View>
+      <TextInput
+        style={styles.input}
+        placeholderTextColor={ob.faint}
+        selectionColor={ob.red}
+        value={phone}
+        onChangeText={(t) => { setPhone(t.replace(/[^0-9]/g, '').slice(0, 10)); if (error) setError(''); }}
+        onFocus={() => setPhoneFocus(true)}
+        onBlur={() => setPhoneFocus(false)}
+        placeholder={placeholder}
+        keyboardType="number-pad"
+        maxLength={10}
+        autoComplete="tel"
+        textContentType="telephoneNumber"
+        accessibilityLabel="Mobile number"
+      />
+    </View>
+  );
+  const ic = (I: typeof Mail) => <I size={18} color={ob.faint} />;
 
   const titles: Record<Step, [string, string]> = {
     choice: ['', ''],
@@ -182,7 +229,7 @@ export const AuthFlow: React.FC<Props> = ({ initial = 'choice', onDone, allowGue
   return (
     <View style={styles.overlay}>
       <SafeAreaView style={{ flex: 1 }} edges={['top', 'bottom', 'left', 'right']}>
-        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <View style={{ flex: 1, paddingBottom: keyboard }}>
           <View style={styles.topBar}>
             {step !== 'choice' ? (
               <Pressable onPress={back} style={styles.round} accessibilityLabel="Back" hitSlop={8}>
@@ -201,23 +248,58 @@ export const AuthFlow: React.FC<Props> = ({ initial = 'choice', onDone, allowGue
           <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
             {step === 'choice' ? (
               <View style={styles.choice}>
-                <Text style={styles.brand}>
-                  Brisket<Text style={{ color: theme.colors.primary }}>Box</Text>
-                </Text>
-                <Text style={styles.hero}>Fresh meat, fish and eggs at your door.</Text>
-                <Text style={styles.heroSub}>Create an account or login to order, pay and track your delivery.</Text>
-                <View style={{ flex: 1 }} />
-                <Pressable style={styles.primary} onPress={() => go('signup')}>
-                  <Text style={styles.primaryText}>Sign up</Text>
-                </Pressable>
-                <Pressable style={styles.secondary} onPress={() => go('login')}>
-                  <Text style={styles.secondaryText}>Login</Text>
-                </Pressable>
-                {allowGuest && (
-                  <Pressable onPress={onDone} style={{ alignItems: 'center', paddingVertical: 16 }}>
-                    <Text style={styles.guest}>Continue as guest</Text>
-                  </Pressable>
+                <Animated.View style={{ alignItems: 'center', opacity: enter, transform: [{ translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }] }}>
+                  <Logo width={200} onDark />
+                  <Text style={styles.heroCenter} accessibilityRole="header">
+                    Welcome <Text style={{ color: ob.redText }}>back!</Text>
+                  </Text>
+                  <Text style={styles.heroSubCenter}>Your favourite cuts are just a few steps away.</Text>
+                </Animated.View>
+                <View style={{ height: 28 }} />
+                {otpEnabled ? (
+                  <View style={{ gap: 14 }}>
+                    {phoneField('Enter mobile number')}
+                    {!!error && <Text style={styles.error}>{error}</Text>}
+                    <Pressable
+                      style={({ pressed }) => [styles.primary, (!validMobile(phone) || loading) && { opacity: 0.45 }, pressed && { transform: [{ scale: 0.98 }] }]}
+                      onPress={sendPhoneCode}
+                      disabled={!validMobile(phone) || loading}
+                      accessibilityRole="button"
+                      accessibilityState={{ disabled: !validMobile(phone) || loading }}
+                    >
+                      {loading ? <ActivityIndicator color="#ffffff" /> : <Text style={styles.primaryText}>Continue with OTP  {'\u2192'}</Text>}
+                    </Pressable>
+                    {orDivider}
+                    {googleButton}
+                    <Pressable onPress={() => go('login')} style={styles.guestBtn} accessibilityRole="button">
+                      <Text style={styles.switchLink}>Use email instead</Text>
+                    </Pressable>
+                  </View>
+                ) : (
+                  <View>
+                    <Pressable style={styles.primary} onPress={() => go('signup')} accessibilityRole="button">
+                      <Text style={styles.primaryText}>Sign up</Text>
+                    </Pressable>
+                    <Pressable style={styles.secondary} onPress={() => go('login')} accessibilityRole="button">
+                      <Text style={styles.secondaryText}>Login</Text>
+                    </Pressable>
+                    <View style={{ marginTop: 12 }}>{googleButton}</View>
+                  </View>
                 )}
+                <View style={{ flex: 1, minHeight: 20 }} />
+                {allowGuest && (
+                  <View style={{ alignItems: 'center', marginTop: 8 }}>
+                    <Text style={styles.looking}>Just looking around?</Text>
+                    <Pressable style={[styles.secondary, { marginTop: 10, alignSelf: 'stretch' }]} onPress={onDone} accessibilityRole="button">
+                      <Text style={styles.secondaryText}>Explore Products as Guest</Text>
+                    </Pressable>
+                  </View>
+                )}
+                <Text style={styles.footer}>
+                  <Text style={styles.footerLink} onPress={() => openPage(PAGES.terms)} accessibilityRole="link">Terms of Service</Text>
+                  {'   |   '}
+                  <Text style={styles.footerLink} onPress={() => openPage(PAGES.privacy)} accessibilityRole="link">Privacy Policy</Text>
+                </Text>
               </View>
             ) : (
               <View>
@@ -264,16 +346,18 @@ export const AuthFlow: React.FC<Props> = ({ initial = 'choice', onDone, allowGue
                     <Pressable onPress={() => go('login')} style={{ alignItems: 'center', paddingVertical: 8 }}>
                       <Text style={styles.switch}>Already have an account? <Text style={styles.switchLink}>Login</Text></Text>
                     </Pressable>
+                    {legal}
                   </View>
                 )}
 
                 {step === 'phone' && (
                   <View style={{ gap: 14, marginTop: 24 }}>
-                    {field(ic(Phone), { value: phone, onChangeText: setPhone, placeholder: '10-digit mobile number', keyboardType: 'phone-pad', maxLength: 14 })}
+                    {phoneField('10-digit mobile number')}
                     {!!error && <Text style={styles.error}>{error}</Text>}
                     <Pressable style={[styles.primary, loading && { opacity: 0.6 }]} onPress={sendPhoneCode} disabled={loading}>
                       {loading ? <ActivityIndicator color="#ffffff" /> : <Text style={styles.primaryText}>Send me the code</Text>}
                     </Pressable>
+                    {legal}
                   </View>
                 )}
 
@@ -315,48 +399,58 @@ export const AuthFlow: React.FC<Props> = ({ initial = 'choice', onDone, allowGue
               </View>
             )}
           </ScrollView>
-        </KeyboardAvoidingView>
+        </View>
       </SafeAreaView>
     </View>
   );
 };
 
 const styles = StyleSheet.create({
-  notice: { color: '#34d399', fontSize: 13, fontWeight: '700' },
-  or: { color: '#64748b', textAlign: 'center', fontSize: 13 },
+  notice: { color: ob.ok, fontSize: 13.5, fontFamily: font.bold },
+  or: { color: ob.faint, textAlign: 'center', fontSize: 13, fontFamily: font.regular },
   google: {
-    height: 52, borderRadius: 14, backgroundColor: '#ffffff', flexDirection: 'row',
+    minHeight: 54, borderRadius: 14, backgroundColor: '#ffffff', flexDirection: 'row',
     alignItems: 'center', justifyContent: 'center', gap: 10,
   },
-  googleG: { fontSize: 20, fontWeight: '900', color: '#4285F4' },
-  googleText: { fontSize: 16, fontWeight: '700', color: '#0f172a' },
-  overlay: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, backgroundColor: '#0b1220', zIndex: 1000 },
+  googleG: { fontSize: 20, fontFamily: font.extrabold, color: '#4285F4' },
+  googleText: { fontSize: 16, fontFamily: font.bold, color: '#16181b' },
+  overlay: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, backgroundColor: ob.bg, zIndex: 1000 },
   topBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingTop: 8, height: 56 },
-  round: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#1e293b', alignItems: 'center', justifyContent: 'center' },
-  scroll: { flexGrow: 1, paddingHorizontal: 24, paddingBottom: 28 },
+  round: { width: 44, height: 44, borderRadius: 22, backgroundColor: ob.surface, alignItems: 'center', justifyContent: 'center' },
+  scroll: { flexGrow: 1, paddingHorizontal: 24, paddingBottom: 28, width: '100%', maxWidth: ob.maxWidth, alignSelf: 'center' },
   choice: { flex: 1, paddingTop: 24 },
-  brand: { color: '#ffffff', fontSize: 26, fontWeight: '800' },
-  hero: { color: '#ffffff', fontSize: 34, fontWeight: '800', lineHeight: 40, marginTop: 40 },
-  heroSub: { color: '#94a3b8', fontSize: 16, lineHeight: 24, marginTop: 14 },
-  title: { color: '#ffffff', fontSize: 30, fontWeight: '800', marginTop: 12 },
-  subtitle: { color: '#94a3b8', fontSize: 15, lineHeight: 22, marginTop: 8 },
+  heroCenter: { color: ob.text, fontSize: 28, fontFamily: font.extrabold, lineHeight: 34, marginTop: 22, textAlign: 'center', letterSpacing: -0.3 },
+  heroSubCenter: { color: ob.muted, fontSize: 16, fontFamily: font.regular, lineHeight: 24, marginTop: 8, textAlign: 'center' },
+  hero: { color: ob.text, fontSize: 32, fontFamily: font.extrabold, lineHeight: 38, marginTop: 36, letterSpacing: -0.4 },
+  heroSub: { color: ob.muted, fontSize: 16, fontFamily: font.regular, lineHeight: 24, marginTop: 12 },
+  title: { color: ob.text, fontSize: 30, fontFamily: font.extrabold, marginTop: 12, letterSpacing: -0.3 },
+  subtitle: { color: ob.muted, fontSize: 15, fontFamily: font.regular, lineHeight: 22, marginTop: 8 },
   inputWrap: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    backgroundColor: '#1e293b',
+    backgroundColor: ob.surface,
     borderRadius: 14,
     paddingHorizontal: 16,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: ob.border,
   },
-  input: { flex: 1, color: '#ffffff', fontSize: 16, paddingVertical: 16 },
-  primary: { backgroundColor: theme.colors.primary, borderRadius: 14, paddingVertical: 16, alignItems: 'center', justifyContent: 'center', minHeight: 54 },
-  primaryText: { color: '#ffffff', fontSize: 17, fontWeight: '700' },
-  secondary: { borderRadius: 14, paddingVertical: 15, alignItems: 'center', borderWidth: 1.5, borderColor: '#475569', marginTop: 12 },
-  secondaryText: { color: '#ffffff', fontSize: 16, fontWeight: '700' },
-  guest: { color: '#94a3b8', fontSize: 15, fontWeight: '600' },
-  error: { color: '#fca5a5', fontSize: 14, lineHeight: 20 },
-  switch: { color: '#94a3b8', fontSize: 15 },
-  switchLink: { color: '#f87171', fontWeight: '700' },
+  input: { flex: 1, color: ob.text, fontSize: 16, fontFamily: font.medium, paddingVertical: 16 },
+  primary: { backgroundColor: ob.red, borderRadius: 14, paddingVertical: 16, alignItems: 'center', justifyContent: 'center', minHeight: 56 },
+  primaryText: { color: '#ffffff', fontSize: 17, fontFamily: font.bold },
+  secondary: { borderRadius: 14, paddingVertical: 15, alignItems: 'center', justifyContent: 'center', minHeight: 54, borderWidth: 1.5, borderColor: ob.border, marginTop: 12 },
+  secondaryText: { color: ob.text, fontSize: 16, fontFamily: font.semibold },
+  guestBtn: { alignItems: 'center', justifyContent: 'center', minHeight: 52, marginTop: 8 },
+  guest: { color: ob.muted, fontSize: 15, fontFamily: font.semibold },
+  cc: { paddingRight: 12, marginRight: 12, borderRightWidth: 1, borderRightColor: ob.border, justifyContent: 'center' },
+  ccText: { color: ob.text, fontSize: 16, fontFamily: font.semibold },
+  tagline: { color: ob.redText, fontSize: 12, fontFamily: font.semibold, letterSpacing: 1.2, textTransform: 'uppercase', marginTop: 10 },
+  looking: { color: ob.muted, fontSize: 14, fontFamily: font.regular },
+  footer: { color: ob.faint, fontSize: 12.5, fontFamily: font.regular, textAlign: 'center', marginTop: 18 },
+  footerLink: { color: ob.muted, fontFamily: font.medium },
+  legal: { color: ob.faint, fontSize: 12.5, fontFamily: font.regular, lineHeight: 19, textAlign: 'center', marginTop: 10 },
+  legalLink: { color: ob.redText, fontFamily: font.semibold, textDecorationLine: 'underline' },
+  error: { color: ob.error, fontSize: 14, fontFamily: font.medium, lineHeight: 20 },
+  switch: { color: ob.muted, fontSize: 15, fontFamily: font.regular },
+  switchLink: { color: ob.redText, fontFamily: font.bold },
 });

@@ -43,14 +43,14 @@ const SORTS = [
 ] as const;
 
 const POPULAR_SEARCHES = [
-  '🍗 Curry Cut',
-  '🥩 Biryani Cut',
-  '🐟 Surmai Fish',
-  '🍗 Boneless',
-  '🦐 Jumbo Prawns',
-  '🐟 Pomfret',
-  '🍢 Fish Tikka',
-  '🎁 Feast Combo',
+  'Curry Cut',
+  'Biryani Cut',
+  'Surmai Fish',
+  'Boneless',
+  'Jumbo Prawns',
+  'Pomfret',
+  'Fish Tikka',
+  'Feast Combo',
 ];
 
 interface HomeScreenProps {
@@ -296,7 +296,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigateToCart, onOpen
                   style={[styles.categoryPill, active && styles.categoryPillActive]}
                   onPress={() => setCravingId(active ? null : c.id)}
                 >
-                  <Text style={[styles.categoryText, active && styles.categoryTextActive]}>{c.emoji} {c.label}</Text>
+                  <Text style={[styles.categoryText, active && styles.categoryTextActive]}>{c.label}</Text>
                 </Pressable>
               );
             })}
@@ -377,7 +377,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigateToCart, onOpen
             <View key={aisle.category}>
               {!!aisle.title && (
                 <View style={styles.aisleHeader}>
-                  <Text style={styles.aisleTitle}>{aisle.emoji} {aisle.title}</Text>
+                  <Text style={styles.aisleTitle}>{aisle.title}</Text>
                   <Text style={styles.aisleCount}>{aisle.products.length}</Text>
                   <View style={{ flex: 1 }} />
                   <Text style={styles.seeAll} onPress={() => { setSelectedCategory(AISLE_TO_CATEGORY[aisle.category] || 'All'); scrollRef.current?.scrollTo({ y: 0, animated: true }); }}>See all</Text>
@@ -424,8 +424,18 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigateToCart, onOpen
                   </Pressable>
                 ))}
               </View>
-              <Pressable style={[styles.option, inStockOnly && styles.optionActive]} onPress={() => setInStockOnly(!inStockOnly)}>
+              <Pressable
+                style={[styles.option, inStockOnly && styles.optionActive, { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', width: '100%' }]}
+                onPress={() => setInStockOnly(!inStockOnly)}
+                accessibilityRole="switch"
+                accessibilityState={{ checked: inStockOnly }}
+              >
                 <Text style={[styles.optionText, inStockOnly && styles.optionTextActive]}>In stock only</Text>
+                <View style={{ paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: inStockOnly ? theme.colors.primary : theme.colors.border }}>
+                  <Text style={{ fontSize: 10, fontWeight: '800', color: inStockOnly ? '#ffffff' : theme.colors.textSecondary }}>
+                    {inStockOnly ? 'ON' : 'OFF'}
+                  </Text>
+                </View>
               </Pressable>
             </ScrollView>
             <View style={styles.sheetFooter}>

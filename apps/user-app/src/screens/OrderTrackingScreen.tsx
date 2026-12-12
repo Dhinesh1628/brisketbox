@@ -105,8 +105,8 @@ export const OrderTrackingScreen: React.FC<OrderTrackingScreenProps> = ({
         <Text style={styles.loadingText}>
           No active order to track. Place an order, or log in if you already have one.
         </Text>
-        <Pressable style={styles.refreshBtn} onPress={onBackToHome}>
-          <Text style={styles.loadingText}>Back to Fresh Cuts</Text>
+        <Pressable style={[styles.homeBtn, { marginTop: 16, paddingHorizontal: 20 }]} onPress={onBackToHome}>
+          <Text style={styles.homeBtnText}>Back to Fresh Cuts</Text>
         </Pressable>
       </View>
     );

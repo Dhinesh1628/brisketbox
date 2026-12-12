@@ -1,8 +1,10 @@
-import React from 'react';
-import { View, Text, StyleSheet, Pressable, Modal, ScrollView, Linking } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { View, Text, StyleSheet, Pressable, Modal, ScrollView, Linking, Animated, Easing, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { X, User as UserIcon, ShoppingBag, Wallet, Users, Truck, MessageCircle, Phone, LogIn, LogOut, ChevronRight } from 'lucide-react-native';
 import { theme } from '../theme';
+import Logo from './Logo';
+import { ConfirmDialog } from './ConfirmDialog';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { PAGES, SITE_URL, SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY, LEGAL_NAME, GSTIN } from '../config/support';
@@ -21,7 +23,7 @@ interface Props {
 const CATEGORIES: [string, string, string][] = [
   ['🍗', 'Chicken', 'Chicken'],
   ['🍖', 'Mutton', 'Mutton'],
-  ['🐟', 'Fish', 'Seafood'],
+  ['🐟', 'Seafood', 'Seafood'],
   ['🥚', 'Eggs', 'Eggs'],
   ['🧺', 'Ready to Cook', 'Ready to Cook'],
   ['🎁', 'Combos', 'Combos'],
@@ -45,13 +47,41 @@ export const MenuSheet: React.FC<Props> = ({ visible, onClose, onGo, onCategory,
   const { user, logout } = useAuth();
   const { totalItemCount } = useCart();
   const go = (t: MenuTarget) => { onClose(); onGo(t); };
+  const [confirmSignOut, setConfirmSignOut] = useState(false);
+
+  // The menu slides in from the left edge and back out to the left, with the dimmed backdrop fading.
+  const { width } = useWindowDimensions();
+  const panelWidth = Math.min(width * 0.84, 360);
+  const [progress] = useState(() => new Animated.Value(0));
+  // Stay on screen while the closing slide plays, then unmount.
+  const [prevVisible, setPrevVisible] = useState(visible);
+  const [closing, setClosing] = useState(false);
+  if (visible !== prevVisible) {
+    setPrevVisible(visible);
+    setClosing(!visible);
+  }
+  useEffect(() => {
+    Animated.timing(progress, {
+      toValue: visible ? 1 : 0,
+      duration: visible ? 260 : 200,
+      easing: visible ? Easing.out(Easing.cubic) : Easing.in(Easing.cubic),
+      useNativeDriver: true,
+    }).start(({ finished }) => {
+      if (finished && !visible) setClosing(false);
+    });
+  }, [visible, progress]);
+  const translateX = progress.interpolate({ inputRange: [0, 1], outputRange: [-panelWidth, 0] });
 
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+    <Modal visible={visible || closing} animationType="none" transparent onRequestClose={onClose} statusBarTranslucent>
       <View style={styles.backdrop}>
+        <Animated.View style={[StyleSheet.absoluteFill, styles.dim, { opacity: progress }]}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close menu" />
+        </Animated.View>
+        <Animated.View style={{ width: panelWidth, height: '100%', transform: [{ translateX }] }}>
         <SafeAreaView style={styles.sheet} edges={['top', 'bottom', 'left']}>
           <View style={styles.top}>
-            <Text style={styles.brand}>Brisket<Text style={{ color: theme.colors.primary }}>Box</Text></Text>
+            <Logo width={160} />
             <Pressable onPress={onClose} hitSlop={12} accessibilityLabel="Close menu"><X size={22} color={theme.colors.navy} /></Pressable>
           </View>
 
@@ -91,9 +121,8 @@ export const MenuSheet: React.FC<Props> = ({ visible, onClose, onGo, onCategory,
 
             <Text style={styles.section}>Categories</Text>
             <View style={styles.cats}>
-              {CATEGORIES.map(([emoji, label, cat]) => (
+              {CATEGORIES.map(([, label, cat]) => (
                 <Pressable key={label} style={styles.cat} onPress={() => { onClose(); onCategory(cat); }}>
-                  <Text style={styles.catEmoji}>{emoji}</Text>
                   <Text style={styles.catLabel}>{label}</Text>
                 </Pressable>
               ))}
@@ -115,25 +144,33 @@ export const MenuSheet: React.FC<Props> = ({ visible, onClose, onGo, onCategory,
             <Text style={styles.link} onPress={() => web(PAGES.partner)}>Butcher partners</Text>
 
             {user && (
-              <Pressable style={styles.signOut} onPress={() => { onClose(); logout(); }}>
+              <Pressable style={styles.signOut} onPress={() => setConfirmSignOut(true)}>
                 <LogOut size={16} color="#b91c1c" /><Text style={styles.signOutText}>Sign Out</Text>
               </Pressable>
             )}
             <Text style={styles.legal}>© 2026 BrisketBox. Operated by {LEGAL_NAME}. · GSTIN: {GSTIN}</Text>
           </ScrollView>
         </SafeAreaView>
-        <Pressable style={styles.scrim} onPress={onClose} accessibilityLabel="Close menu" />
+        </Animated.View>
       </View>
+      <ConfirmDialog
+        visible={confirmSignOut}
+        title="Sign out?"
+        message="You will need to log in again to order, track deliveries or use your wallet."
+        confirmLabel="Sign out"
+        destructive
+        onCancel={() => setConfirmSignOut(false)}
+        onConfirm={() => { setConfirmSignOut(false); onClose(); logout(); }}
+      />
     </Modal>
   );
 };
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, flexDirection: 'row', backgroundColor: 'rgba(0,0,0,0.45)' },
-  sheet: { width: '84%', maxWidth: 360, backgroundColor: theme.colors.surface },
-  scrim: { flex: 1 },
+  backdrop: { flex: 1, flexDirection: 'row' },
+  dim: { backgroundColor: 'rgba(0,0,0,0.45)' },
+  sheet: { flex: 1, backgroundColor: theme.colors.surface },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, height: 52, borderBottomWidth: 1, borderBottomColor: theme.colors.border },
-  brand: { fontSize: 22, fontWeight: '900', color: theme.colors.navy },
   account: { margin: 16, padding: 16, borderRadius: 16, backgroundColor: theme.colors.surfaceSubtle, gap: 4 },
   avatar: { width: 48, height: 48, borderRadius: 24, backgroundColor: theme.colors.primary, alignItems: 'center', justifyContent: 'center', marginBottom: 6 },
   avatarText: { color: '#ffffff', fontSize: 20, fontWeight: '900' },
