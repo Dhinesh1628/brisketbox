@@ -10,6 +10,7 @@ import {
   RefreshControl,
   Modal,
   Image,
+  useWindowDimensions,
 } from 'react-native';
 import { Search, X, Sparkles, Filter, RotateCcw } from 'lucide-react-native';
 import { theme } from '../theme';
@@ -72,6 +73,8 @@ interface HomeScreenProps {
 }
 
 export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigateToCart, onOpenProduct, categoryRequest, onOpenGroups, onOpenChat }) => {
+  const { width } = useWindowDimensions();
+  const numCols = width >= 520 ? 2 : 1;
   const [products, setProducts] = useState<Product[]>([]);
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
@@ -436,9 +439,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigateToCart, onOpen
                   <Text style={styles.seeAll} onPress={() => { setSelectedCategory(AISLE_TO_CATEGORY[aisle.category] || 'All'); scrollRef.current?.scrollTo({ y: 0, animated: true }); }}>See all</Text>
                 </View>
               )}
-              {aisle.products.map((product) => (
-                <ProductCard key={product.id} product={product} onOpen={onOpenProduct} />
-              ))}
+              <View style={styles.aisleGrid}>
+                {aisle.products.map((product) => (
+                  <View key={product.id} style={numCols === 2 ? styles.gridItem2 : styles.gridItem1}>
+                    <ProductCard product={product} onOpen={onOpenProduct} inGrid />
+                  </View>
+                ))}
+              </View>
             </View>
           ))
         )}
@@ -579,6 +586,19 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: theme.colors.navy,
     paddingVertical: 0,
+  },
+  aisleGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    paddingHorizontal: theme.spacing.lg,
+    gap: 12,
+    marginBottom: theme.spacing.md,
+  },
+  gridItem1: {
+    width: '100%',
+  },
+  gridItem2: {
+    width: '48.5%',
   },
   clearBtn: {
     padding: 6,

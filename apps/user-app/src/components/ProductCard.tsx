@@ -10,9 +10,10 @@ interface ProductCardProps {
   product: Product;
   /** Opens the product page */
   onOpen?: (product: Product) => void;
+  inGrid?: boolean;
 }
 
-export const ProductCard: React.FC<ProductCardProps> = ({ product, onOpen }) => {
+export const ProductCard: React.FC<ProductCardProps> = ({ product, onOpen, inGrid = false }) => {
   const { items, addItem, updateQuantity } = useCart();
 
   // If product has weight options, select the first one by default
@@ -50,7 +51,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onOpen }) => 
   const imageUrl = assetUrl(product.imageUrl || product.image) || 'https://images.unsplash.com/photo-1604503468506-a8da13d82791?auto=format&fit=crop&w=400&q=80';
 
   return (
-    <View style={styles.card}>
+    <View style={[styles.card, inGrid && styles.cardInGrid]}>
       <Pressable onPress={() => onOpen?.(product)} accessibilityRole="button" accessibilityLabel={`Open ${product.name}`}>
       <View style={styles.imageContainer}>
         <Image source={{ uri: imageUrl }} style={styles.image} resizeMode="cover" />
@@ -154,9 +155,14 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     ...theme.shadow.card,
   },
+  cardInGrid: {
+    marginHorizontal: 0,
+    marginBottom: 0,
+    flex: 1,
+  },
   imageContainer: {
-    height: 180,
     width: '100%',
+    aspectRatio: 1.4,
     backgroundColor: theme.colors.surfaceSubtle,
     position: 'relative',
     overflow: 'hidden',
