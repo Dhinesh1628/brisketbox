@@ -622,8 +622,9 @@ const styles = StyleSheet.create({
   },
   heroCatImg: {
     width: '100%',
-    height: 64,
+    aspectRatio: 1.35,
     backgroundColor: theme.colors.surfaceSubtle,
+    overflow: 'hidden',
   },
   heroCatLabelBar: {
     paddingVertical: 6,
