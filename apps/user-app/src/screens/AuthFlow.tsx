@@ -20,7 +20,6 @@ import { VerificationCode } from '../components/VerificationCode';
 import { signInWithGoogle } from '../services/googleSignIn';
 import { ob, font } from '../config/onboardingTheme';
 import { PAGES, SITE_URL } from '../config/support';
-import { config } from '../config';
 import { useKeyboardInset } from '../hooks/useKeyboardInset';
 
 const cleanPhone = (v: string) => v.replace(/\D/g, '').slice(-10);
@@ -251,7 +250,7 @@ export const AuthFlow: React.FC<Props> = ({ initial = 'choice', onDone, allowGue
                 <Animated.View style={{ alignItems: 'center', opacity: enter, transform: [{ translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }] }}>
                   <Logo width={200} stacked />
                   <Text style={styles.heroCenter} accessibilityRole="header">
-                    Welcome to{'\n'}<Text style={{ color: ob.redText }}>BrisketBox</Text>
+                    Fresh cuts,{'\n'}<Text style={{ color: ob.redText }}>delivered daily.</Text>
                   </Text>
                   <Text style={styles.heroSubCenter}>Your favourite cuts, delivered fresh.</Text>
                 </Animated.View>

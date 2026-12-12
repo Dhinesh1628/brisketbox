@@ -6,7 +6,6 @@ import {
   ScrollView,
   Pressable,
   TextInput,
-  ActivityIndicator,
   RefreshControl,
   Modal,
   Image,
@@ -392,9 +391,17 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigateToCart, onOpen
 
         {/* Loading / Error / Empty States */}
         {loading && !refreshing ? (
-          <View style={styles.centerContainer}>
-            <ActivityIndicator size="large" color={theme.colors.primary} />
-            <Text style={styles.loadingText}>Searching fresh cuts...</Text>
+          <View style={styles.aisleGrid} accessibilityLabel="Loading fresh cuts">
+            {[0, 1, 2, 3].map((idx) => (
+              <View key={idx} style={[numCols === 2 ? styles.gridItem2 : styles.gridItem1, styles.skeletonCard]}>
+                <View style={styles.skeletonImg} />
+                <View style={styles.skeletonBody}>
+                  <View style={[styles.skeletonLine, { width: '42%' }]} />
+                  <View style={[styles.skeletonLine, { width: '78%', height: 14 }]} />
+                  <View style={[styles.skeletonLine, { width: '55%' }]} />
+                </View>
+              </View>
+            ))}
           </View>
         ) : error ? (
           <View style={styles.centerContainer}>
@@ -599,6 +606,27 @@ const styles = StyleSheet.create({
   },
   gridItem2: {
     width: '48.5%',
+  },
+  skeletonCard: {
+    backgroundColor: theme.colors.surface,
+    borderRadius: theme.radius.lg,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    overflow: 'hidden',
+  },
+  skeletonImg: {
+    width: '100%',
+    aspectRatio: 1.4,
+    backgroundColor: theme.colors.surfaceSubtle,
+  },
+  skeletonBody: {
+    padding: theme.spacing.md,
+    gap: 8,
+  },
+  skeletonLine: {
+    height: 10,
+    borderRadius: 6,
+    backgroundColor: theme.colors.surfaceSubtle,
   },
   clearBtn: {
     padding: 6,

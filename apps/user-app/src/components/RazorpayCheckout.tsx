@@ -27,7 +27,7 @@ export const isTestKey = (keyId: string) => /^rzp_test_/i.test(keyId || '');
 // React Native bridge (phone), and never sees anything but the order that the server created.
 const checkoutHtml = (p: Pick<Props, 'keyId' | 'razorpayOrderId' | 'amountInPaise' | 'customer'>) => `<!doctype html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<style>body{margin:0;font-family:system-ui,sans-serif;background:#f8fafc;display:flex;align-items:center;justify-content:center;height:100vh;color:#475569}</style>
+<style>body{margin:0;font-family:system-ui,sans-serif;background:#0D0E11;display:flex;align-items:center;justify-content:center;height:100vh;color:#A8ACB3}</style>
 </head><body><div id="m">Opening secure checkout...</div>
 <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
 <script>
@@ -42,7 +42,7 @@ window.onload=function(){
     name:'BrisketBox',
     description:'Your order',
     prefill:${JSON.stringify({ name: p.customer.name || '', email: p.customer.email || '', contact: p.customer.contact || '' })},
-    theme:{color:'#d11243'},
+    theme:{color:'#F26B1D'},
     handler:function(r){send({type:'success',payload:r});},
     modal:{ondismiss:function(){send({type:'dismiss'});}}
   });

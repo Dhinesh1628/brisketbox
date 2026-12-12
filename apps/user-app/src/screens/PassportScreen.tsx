@@ -139,7 +139,7 @@ const styles = StyleSheet.create({
   backText: { fontSize: 14, fontWeight: '800', color: theme.colors.navy },
   card: { backgroundColor: theme.colors.surface, borderRadius: 16, borderWidth: 1, borderColor: theme.colors.border, padding: 16, gap: 8 },
   kicker: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  kickerText: { fontSize: 11, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', color: '#047857' },
+  kickerText: { fontSize: 11, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', color: '#34d399' },
   h1: { fontSize: 20, fontWeight: '900', color: theme.colors.navy },
   h2: { fontSize: 14, fontWeight: '900', color: theme.colors.navy },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
@@ -149,6 +149,6 @@ const styles = StyleSheet.create({
   strong: { fontSize: 14, fontWeight: '800', color: theme.colors.navy },
   body: { fontSize: 14, color: theme.colors.navy },
   muted: { fontSize: 12, color: theme.colors.textSecondary },
-  good: { fontSize: 12, color: '#065f46', backgroundColor: '#ecfdf5', padding: 10, borderRadius: 10, overflow: 'hidden' },
+  good: { fontSize: 12, color: '#34d399', backgroundColor: theme.colors.emeraldLight, padding: 10, borderRadius: 10, overflow: 'hidden' },
   dot: { width: 10, height: 10, borderRadius: 5 },
 });

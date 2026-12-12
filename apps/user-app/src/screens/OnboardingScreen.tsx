@@ -4,7 +4,6 @@ import { View, Text, StyleSheet, Pressable, Animated, FlatList, ScrollView, Imag
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ChevronLeft } from 'lucide-react-native';
 import { assetUrl } from '../config';
-import Logo from '../components/Logo';
 import { ob, font } from '../config/onboardingTheme';
 
 // Three welcome screens, shown the first time the app opens: one large BrisketBox product photo, a
@@ -42,6 +41,12 @@ type Slide = (typeof SLIDES)[number];
 const Hero: React.FC<{ source: ImageSourcePropType; width: number; height: number }> = ({ source, width, height }) => (
   <View style={{ width, height, backgroundColor: ob.surface }}>
     <Image source={source} style={{ width, height }} resizeMode="cover" accessible={false} />
+    <View style={styles.topFade} pointerEvents="none">
+      {Array.from({ length: 14 }).map((_, i) => {
+        const t = 1 - i / 13;
+        return <View key={i} style={{ flex: 1, backgroundColor: `rgba(13,14,17,${(t ** 1.8).toFixed(3)})` }} />;
+      })}
+    </View>
     <View style={styles.fade} pointerEvents="none">
       {Array.from({ length: 28 }).map((_, i) => {
         const t = i / 27;
@@ -167,6 +172,7 @@ const styles = StyleSheet.create({
   segment: { flex: 1, height: 4, borderRadius: 2, backgroundColor: ob.border },
   segmentOn: { backgroundColor: ob.red },
   slide: { paddingTop: 14, paddingBottom: 8 },
+  topFade: { position: 'absolute', left: 0, right: 0, top: 0, height: 48 },
   fade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 90 },
   copy: { paddingHorizontal: 24, marginTop: -6 },
   title: { color: ob.text, fontSize: 32, fontFamily: font.extrabold, lineHeight: 38, letterSpacing: -0.4 },

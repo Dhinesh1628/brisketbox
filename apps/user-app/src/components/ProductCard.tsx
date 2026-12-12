@@ -48,13 +48,14 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onOpen, inGri
     updateQuantity(product.id, selectedWeight, -1);
   };
 
-  const imageUrl = assetUrl(product.imageUrl || product.image) || 'https://images.unsplash.com/photo-1604503468506-a8da13d82791?auto=format&fit=crop&w=400&q=80';
+  const imageUrl = assetUrl(product.imageUrl || product.image);
+  const imageSource = imageUrl ? { uri: imageUrl } : (require('../../assets/onboarding/splash-meat.webp') as number);
 
   return (
     <View style={[styles.card, inGrid && styles.cardInGrid]}>
       <Pressable onPress={() => onOpen?.(product)} accessibilityRole="button" accessibilityLabel={`Open ${product.name}`}>
       <View style={styles.imageContainer}>
-        <Image source={{ uri: imageUrl }} style={styles.image} resizeMode="cover" />
+        <Image source={imageSource} style={styles.image} resizeMode="cover" />
         {discountPct > 0 && (
           <View style={styles.discountBadge}>
             <Sparkles size={10} color="#ffffff" />
