@@ -234,7 +234,9 @@ const defaultOrigins = [
   'https://brisketbox.vercel.app',
   'http://localhost:5173',
   'http://localhost:3000',
-  'http://localhost:5000'
+  'http://localhost:5000',
+  'http://localhost:8081',
+  'http://127.0.0.1:8081'
 ];
 const envOrigins = (process.env.ALLOWED_ORIGINS || '').split(',').map(o => o.trim()).filter(Boolean);
 const allowedOrigins = envOrigins.length > 0 ? envOrigins : defaultOrigins;
@@ -242,7 +244,7 @@ const allowedOrigins = envOrigins.length > 0 ? envOrigins : defaultOrigins;
 app.use(cors({
   origin: (origin, callback) => {
     if (!origin) return callback(null, true);
-    if (allowedOrigins.includes(origin)) {
+    if (allowedOrigins.includes(origin) || /^http:\/\/(localhost|127\.0\.0\.1):(8081|19006)$/.test(origin)) {
       return callback(null, true);
     }
     const isVercelPreview = /^https:\/\/.*brisketbox.*\.vercel\.app$/.test(origin);
