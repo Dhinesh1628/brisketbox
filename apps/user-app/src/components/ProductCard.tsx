@@ -70,40 +70,42 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onOpen, inGri
       </Pressable>
 
       <View style={styles.details}>
-        <View style={styles.categoryRow}>
-          <Text style={styles.categoryBadge}>{product.category.toUpperCase()}</Text>
-          {product.origin ? (
-            <Text style={styles.originText}>• {product.origin}</Text>
-          ) : null}
-        </View>
-
-        <Text style={styles.productName} numberOfLines={2} onPress={() => onOpen?.(product)}>
-          {product.name}
-        </Text>
-
-        <Text style={styles.productMeta} numberOfLines={1}>
-          {product.netWeight || selectedWeight} {product.serves ? `• ${/^serves/i.test(product.serves) ? product.serves : `Serves ${product.serves}`}` : ''} {product.pieces ? `• ${product.pieces}` : ''}
-        </Text>
-
-        {/* Weight Selector Pills */}
-        {availableWeights.length > 1 && (
-          <View style={styles.weightSelector}>
-            {availableWeights.map((w) => {
-              const isSelected = w === selectedWeight;
-              return (
-                <Pressable
-                  key={w}
-                  onPress={() => setSelectedWeight(w)}
-                  style={[styles.weightPill, isSelected && styles.weightPillActive]}
-                >
-                  <Text style={[styles.weightPillText, isSelected && styles.weightPillTextActive]}>
-                    {w}
-                  </Text>
-                </Pressable>
-              );
-            })}
+        <View>
+          <View style={styles.categoryRow}>
+            <Text style={styles.categoryBadge}>{product.category.toUpperCase()}</Text>
+            {product.origin ? (
+              <Text style={styles.originText} numberOfLines={1}>• {product.origin}</Text>
+            ) : null}
           </View>
-        )}
+
+          <Text style={styles.productName} numberOfLines={2} onPress={() => onOpen?.(product)}>
+            {product.name}
+          </Text>
+
+          <Text style={styles.productMeta} numberOfLines={1}>
+            {product.netWeight || selectedWeight} {product.serves ? `• ${/^serves/i.test(product.serves) ? product.serves : `Serves ${product.serves}`}` : ''} {product.pieces ? `• ${product.pieces}` : ''}
+          </Text>
+
+          {/* Weight Selector Pills */}
+          {availableWeights.length > 1 && (
+            <View style={styles.weightSelector}>
+              {availableWeights.map((w) => {
+                const isSelected = w === selectedWeight;
+                return (
+                  <Pressable
+                    key={w}
+                    onPress={() => setSelectedWeight(w)}
+                    style={[styles.weightPill, isSelected && styles.weightPillActive]}
+                  >
+                    <Text style={[styles.weightPillText, isSelected && styles.weightPillTextActive]}>
+                      {w}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          )}
+        </View>
 
         {/* Pricing and Stepper Row */}
         <View style={styles.bottomRow}>
@@ -215,6 +217,8 @@ const styles = StyleSheet.create({
   },
   details: {
     padding: theme.spacing.md,
+    flex: 1,
+    justifyContent: 'space-between',
   },
   categoryRow: {
     flexDirection: 'row',

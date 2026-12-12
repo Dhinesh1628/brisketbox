@@ -110,7 +110,7 @@ export const ProductDetailScreen: React.FC<Props> = ({ product: initial, onBack,
 
           <View style={styles.infoBox}>
             <View style={styles.infoRow}>
-              <Truck size={20} color="#047857" />
+              <Truck size={20} color={theme.colors.primary} />
               <View style={{ flex: 1 }}>
                 <Text style={styles.infoTitle}>Delivery</Text>
                 <Text style={styles.infoText}>{nextSlot ? `Next slot: ${nextSlot}.` : 'Choose your delivery slot at checkout.'}</Text>
@@ -118,7 +118,7 @@ export const ProductDetailScreen: React.FC<Props> = ({ product: initial, onBack,
               </View>
             </View>
             <View style={[styles.infoRow, styles.infoDivider]}>
-              <Snowflake size={20} color="#047857" />
+              <Snowflake size={20} color={theme.colors.sky} />
               <View style={{ flex: 1 }}>
                 <Text style={styles.infoTitle}>Storage and preparation</Text>
                 <Text style={styles.infoText}>{isEggs ? 'Keep eggs refrigerated and cook thoroughly.' : 'Keep refrigerated, cook within 2 days and cook thoroughly before eating.'}</Text>
@@ -154,7 +154,7 @@ export const ProductDetailScreen: React.FC<Props> = ({ product: initial, onBack,
               <Text style={styles.stepQty}>{inCartQty}</Text>
               <Pressable style={styles.stepBtn} onPress={() => updateQuantity(product.id, option?.weight || weight, 1)}><Plus size={16} color={theme.colors.primary} /></Pressable>
             </View>
-            <Pressable style={[styles.addBtn, { backgroundColor: theme.colors.navy }]} onPress={onOpenCart}>
+            <Pressable style={[styles.addBtn, { backgroundColor: theme.colors.primary }]} onPress={onOpenCart}>
               <Text style={styles.addText}>View cart</Text>
             </Pressable>
           </>

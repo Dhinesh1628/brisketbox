@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { StyleSheet, View, Text, Pressable, Linking, Modal } from 'react-native';
+import { StyleSheet, View, Text, Pressable, Linking, Modal, BackHandler, Platform } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Home, ShoppingBag, Truck, Wallet as WalletIcon, MessageCircle } from 'lucide-react-native';
@@ -73,6 +73,21 @@ function MainApp() {
     const sub = Linking.addEventListener('url', (e) => open(e.url));
     return () => sub.remove();
   }, []);
+
+  // Android hardware Back button: close overlays/details or return to Home before exiting
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (menuOpen) { setMenuOpen(false); return true; }
+      if (isLocationModalOpen) { setIsLocationModalOpen(false); return true; }
+      if (isLoginModalOpen) { setIsLoginModalOpen(false); return true; }
+      if (passportToken) { setPassportToken(null); return true; }
+      if (detailProduct) { setDetailProduct(null); return true; }
+      if (activeTab !== 'home') { setActiveTab('home'); return true; }
+      return false;
+    });
+    return () => sub.remove();
+  }, [menuOpen, isLocationModalOpen, isLoginModalOpen, passportToken, detailProduct, activeTab]);
 
 
   const handleOrderPlaced = (orderId: string) => {
