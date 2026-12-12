@@ -15,7 +15,7 @@
     "@tailwindcss/vite": "^4.3.3",
     "@types/leaflet": "^1.9.23",
     "autoprefixer": "^10.6.2",
-    "framer-motion": "^14.9.0",
+    "framer-motion": "^14.14.0",
     "jsqr": "^1.4.0",
     "leaflet": "^1.9.4",
     "lucide-react": "^1.65.0",
