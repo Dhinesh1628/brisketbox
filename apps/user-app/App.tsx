@@ -3,7 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { StyleSheet, View, Text, Pressable, Linking, Modal, BackHandler, Platform } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Home, ShoppingBag, Truck, Package, User, MessageCircle, Grid } from 'lucide-react-native';
+import { Home, ShoppingBag, Truck, Package, User, MessageCircle, Headphones, HelpCircle } from 'lucide-react-native';
 
 import { theme } from './src/theme';
 import { AuthProvider, useAuth } from './src/context/AuthContext';
@@ -22,6 +22,7 @@ import { useFonts, Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_7
 import { ChatScreen } from './src/screens/ChatScreen';
 import { GroupOrderScreen } from './src/screens/GroupOrderScreen';
 import { AccountScreen } from './src/screens/AccountScreen';
+import { SupportScreen } from './src/screens/SupportScreen';
 import { api } from './src/services/api';
 import { ErrorBoundary } from './src/components/ErrorBoundary';
 import { MenuSheet } from './src/components/MenuSheet';
@@ -35,8 +36,8 @@ const ONBOARDED_KEY = 'brisketbox_onboarded';
 const AUTH_PROMPTED_KEY = 'brisketbox_auth_prompted';
 const LOCATION_PROMPTED_KEY = 'brisketbox_location_prompted';
 
-// New tab structure: Home, Categories, Cart, Orders, Account
-type Tab = 'home' | 'categories' | 'cart' | 'orders' | 'account' | 'profile' | 'track' | 'group' | 'chat' | 'vault';
+// New tab structure: Home, Cart, Orders, Account, Support
+type Tab = 'home' | 'cart' | 'orders' | 'account' | 'support' | 'profile' | 'track' | 'group' | 'chat' | 'vault';
 
 function MainApp() {
   const [activeTab, setTab] = useState<Tab>('home');
@@ -82,7 +83,7 @@ function MainApp() {
     }
   }, [user]);
 
-  // Deep links: brisketbox://product/<id>, passport/<token>, cart, wallet, orders, profile, track/<orderId>, group, help
+  // Deep links: brisketbox://product/<id>, passport/<token>, cart, wallet, orders, profile, track/<orderId>, group, help, support
   useEffect(() => {
     const open = (url?: string | null) => {
       if (!url || !url.startsWith('brisketbox://') || /id_token|error=/.test(url)) return;
@@ -92,14 +93,14 @@ function MainApp() {
           if (id) api.getProduct(id).then((p) => { setActiveTab('home'); setDetailProduct(p); }).catch(() => {});
           break;
         case 'cart': setActiveTab('cart'); break;
-        case 'wallet': setActiveTab('account'); break; // Wallet moved to Account
+        case 'wallet': setActiveTab('account'); break;
         case 'orders': setActiveTab('orders'); break;
         case 'profile': setActiveTab('profile'); break;
         case 'group': setActiveTab('group'); break;
-        case 'help': setChatOpen(true); break; // Ask assistant opens as modal
+        case 'help': setChatOpen(true); break;
+        case 'support': setActiveTab('support'); break;
         case 'passport': if (id) setPassportToken(id); break;
         case 'track': setActiveOrderId(id || undefined); setActiveTab('track'); break;
-        case 'categories': setActiveTab('categories'); break;
         default: break;
       }
     };
@@ -153,16 +154,6 @@ function MainApp() {
             onOpenChat={() => setChatOpen(true)}
           />
         )}
-        {activeTab === 'categories' && (
-          <HomeScreen
-            focusedCategories
-            onNavigateToCart={() => setActiveTab('cart')}
-            onOpenProduct={setDetailProduct}
-            categoryRequest={categoryRequest}
-            onOpenGroups={() => setActiveTab('group')}
-            onOpenChat={() => setChatOpen(true)}
-          />
-        )}
         {activeTab === 'cart' && (
           <CartScreen
             onOrderPlaced={handleOrderPlaced}
@@ -204,6 +195,13 @@ function MainApp() {
         {activeTab === 'group' && (
           <GroupOrderScreen onBrowse={() => setActiveTab('home')} onRequireLogin={() => setIsLoginModalOpen(true)} />
         )}
+        {activeTab === 'support' && (
+          <SupportScreen
+            onOpenCart={() => setActiveTab('cart')}
+            onOpenChat={() => setChatOpen(true)}
+            onRequireLogin={() => setIsLoginModalOpen(true)}
+          />
+        )}
         {detailProduct && (
         <View style={StyleSheet.absoluteFill}>
           <ProductDetailScreen
@@ -238,6 +236,12 @@ function MainApp() {
           onRequestClose={() => setChatOpen(false)}
         >
           <View style={{ flex: 1, backgroundColor: theme.colors.bg }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: theme.colors.border, backgroundColor: theme.colors.surface }}>
+              <Text style={{ fontSize: 16, fontWeight: '800', color: theme.colors.textPrimary }}>BrisketBox Assistant</Text>
+              <Pressable onPress={() => setChatOpen(false)} style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: theme.colors.surfaceSubtle }}>
+                <Text style={{ fontSize: 13, fontWeight: '700', color: theme.colors.textPrimary }}>Close</Text>
+              </Pressable>
+            </View>
             <ChatScreen 
               onOpenCart={() => { setChatOpen(false); setActiveTab('cart'); }} 
             />
@@ -255,16 +259,6 @@ function MainApp() {
             strokeWidth={activeTab === 'home' ? 2.5 : 2}
           />
           <Text style={[styles.tabLabel, activeTab === 'home' && styles.tabLabelActive]}>Home</Text>
-        </Pressable>
-
-        {/* Categories */}
-        <Pressable style={styles.tabBtn} onPress={() => setActiveTab('categories')}>
-          <Grid
-            size={24}
-            color={activeTab === 'categories' ? theme.colors.primary : theme.colors.textTertiary}
-            strokeWidth={activeTab === 'categories' ? 2.5 : 2}
-          />
-          <Text style={[styles.tabLabel, activeTab === 'categories' && styles.tabLabelActive]}>Categories</Text>
         </Pressable>
 
         {/* Cart */}
@@ -302,6 +296,16 @@ function MainApp() {
             strokeWidth={activeTab === 'account' ? 2.5 : 2}
           />
           <Text style={[styles.tabLabel, activeTab === 'account' && styles.tabLabelActive]}>Account</Text>
+        </Pressable>
+
+        {/* Support */}
+        <Pressable style={styles.tabBtn} onPress={() => setActiveTab('support')}>
+          <HelpCircle
+            size={24}
+            color={activeTab === 'support' ? theme.colors.primary : theme.colors.textTertiary}
+            strokeWidth={activeTab === 'support' ? 2.5 : 2}
+          />
+          <Text style={[styles.tabLabel, activeTab === 'support' && styles.tabLabelActive]}>Support</Text>
         </Pressable>
       </View>
 
