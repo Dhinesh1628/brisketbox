@@ -11,6 +11,7 @@ import {
   Animated,
   Easing,
   Keyboard,
+  Image,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
@@ -380,33 +381,43 @@ export const AuthFlow: React.FC<Props> = ({ initial = 'choice', onDone, allowGue
     <View style={styles.overlay}>
       <SafeAreaView style={{ flex: 1 }} edges={['top', 'bottom', 'left', 'right']}>
         <View style={{ flex: 1, paddingBottom: keyboard }}>
-          <View style={styles.topBar}>
-            {step !== 'choice' ? (
-              <Pressable onPress={back} style={styles.round} accessibilityLabel="Back" accessibilityRole="button" hitSlop={8}>
-                <ArrowLeft size={20} color={ob.text} />
-              </Pressable>
-            ) : (
-              <View style={{ width: 44 }} />
-            )}
-            {!allowGuest && (
-              <Pressable onPress={onDone} style={styles.round} accessibilityLabel="Close" accessibilityRole="button" hitSlop={8}>
-                <X size={20} color={ob.text} />
-              </Pressable>
-            )}
-          </View>
-
           <ScrollView
-            contentContainerStyle={styles.scroll}
+            contentContainerStyle={styles.scrollOuter}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
             contentInsetAdjustmentBehavior="automatic"
           >
-            {/* Top Brand Section */}
-            <View style={styles.brandSection}>
-              <Logo width={180} />
-              <Text style={styles.brandSlogan}>Freshness Sealed with Flavour.</Text>
-              <View style={styles.brandAccentBar} />
+            {/* Top Food-Photography Hero Header */}
+            <View style={styles.heroHeader}>
+              <Image
+                source={require('../../assets/onboarding/splash-meat.webp')}
+                style={styles.heroPhoto}
+                resizeMode="cover"
+              />
+              <View style={styles.heroScrim} />
+              <View style={styles.topBar}>
+                {step !== 'choice' ? (
+                  <Pressable onPress={back} style={styles.round} accessibilityLabel="Back" accessibilityRole="button" hitSlop={8}>
+                    <ArrowLeft size={20} color={ob.text} />
+                  </Pressable>
+                ) : (
+                  <View style={{ width: 40 }} />
+                )}
+                {!allowGuest && (
+                  <Pressable onPress={onDone} style={styles.round} accessibilityLabel="Close" accessibilityRole="button" hitSlop={8}>
+                    <X size={20} color={ob.text} />
+                  </Pressable>
+                )}
+              </View>
+
+              <View style={styles.brandOverlayCard}>
+                <Logo width={160} />
+                <Text style={styles.brandSlogan}>Freshness Sealed with Flavour.</Text>
+                <View style={styles.brandAccentBar} />
+              </View>
             </View>
+
+            <View style={styles.sheetBody}>
 
             {step === 'choice' ? (
               <Animated.View style={{ opacity: enterAnim, transform: [{ translateY: enterAnim.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }] }}>
@@ -797,6 +808,7 @@ export const AuthFlow: React.FC<Props> = ({ initial = 'choice', onDone, allowGue
                 )}
               </Animated.View>
             )}
+            </View>
           </ScrollView>
         </View>
       </SafeAreaView>
@@ -806,47 +818,86 @@ export const AuthFlow: React.FC<Props> = ({ initial = 'choice', onDone, allowGue
 
 const styles = StyleSheet.create({
   overlay: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, backgroundColor: ob.bg, zIndex: 1000 },
-  topBar: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingTop: 8,
-    height: 52,
-  },
-  round: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: ob.surface,
-    borderWidth: 1,
-    borderColor: ob.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  scroll: {
+  scrollOuter: {
     flexGrow: 1,
-    paddingHorizontal: 24,
     paddingBottom: 32,
     width: '100%',
     maxWidth: ob.maxWidth,
     alignSelf: 'center',
   },
-  brandSection: {
+  heroHeader: {
+    height: 184,
+    width: '100%',
+    position: 'relative',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    paddingBottom: 28,
+    overflow: 'hidden',
+    backgroundColor: '#151515',
+  },
+  heroPhoto: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    width: '100%',
+    height: '100%',
+  },
+  heroScrim: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(255, 255, 255, 0.28)',
+  },
+  topBar: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center',
-    paddingTop: 4,
-    paddingBottom: 16,
+    zIndex: 2,
+  },
+  round: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(255, 255, 255, 0.92)',
+    borderWidth: 1,
+    borderColor: ob.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  brandOverlayCard: {
+    alignSelf: 'flex-start',
+    backgroundColor: 'rgba(255, 255, 255, 0.94)',
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderWidth: 1,
+    borderColor: 'rgba(230, 232, 237, 0.9)',
+    zIndex: 2,
+  },
+  sheetBody: {
+    flex: 1,
+    backgroundColor: ob.bg,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    marginTop: -18,
+    paddingHorizontal: 24,
+    paddingTop: 20,
   },
   brandSlogan: {
-    marginTop: 6,
-    fontSize: 12,
-    lineHeight: 16,
+    marginTop: 4,
+    fontSize: 11.5,
+    lineHeight: 15,
     fontFamily: font.semibold,
-    color: ob.muted,
-    letterSpacing: 0.2,
+    color: ob.text,
+    letterSpacing: 0.1,
   },
   brandAccentBar: {
-    marginTop: 8,
+    marginTop: 6,
     width: 36,
     height: 3,
     borderRadius: 2,
