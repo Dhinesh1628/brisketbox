@@ -10,19 +10,16 @@ import {
   Modal,
   Image,
   useWindowDimensions,
-  Platform,
+  Animated,
+  Easing,
+  Keyboard,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { FlashList } from '@shopify/flash-list';
-import Animated, {
-  useSharedValue,
-  useAnimatedStyle,
-  withSpring,
-  withTiming,
-  interpolate,
-  runOnJS,
-} from 'react-native-reanimated';
-import { Search, X, Sparkles, Filter, RotateCcw, Mic } from 'lucide-react-native';
-import { theme } from '../theme';
+import {
+  Search, X, Sparkles, Filter, RotateCcw, Mic, Truck, Snowflake, Heart, Plus, Minus,
+  ChevronLeft, ChevronRight, MapPin, User, ShoppingBag, Bell, Menu, Grid, List, Tag, Star,
+} from 'lucide-react-native';
 import { assetUrl } from '../config';
 import { api } from '../services/api';
 import { ProductCard } from '../components/ProductCard';
@@ -33,8 +30,12 @@ import type { Product } from '@brisketbox/shared';
 import { haptics } from '../hooks';
 import { useVoiceSearch } from '../hooks/useVoiceSearch';
 import { useSearchHistory } from '../hooks/useSearchHistory';
+import { theme } from '../theme';
 
-// Same lists as the website catalogue
+// ============================================================================
+// CONSTANTS & CONFIG
+// ============================================================================
+
 const CATEGORIES = ['All', 'Chicken', 'Mutton', 'Seafood', 'Eggs', 'Ready to Cook', 'Combos'];
 const CUT_STYLES = ['All', 'Curry Cut', 'Steaks', 'Boneless Fillet', 'Whole Cleaned', 'Assorted Cuts'];
 const PRICE_FILTERS = [
@@ -42,15 +43,7 @@ const PRICE_FILTERS = [
   { label: 'Under ₹300', value: 'under300' },
   { label: '₹300 - ₹600', value: '300to600' },
   { label: 'Above ₹600', value: 'above600' },
-];
-// Aisle -> catalogue category for "See all"
-const AISLE_TO_CATEGORY: Record<string, string> = {
-  'Fresh Chicken': 'Chicken',
-  'Tender Mutton': 'Mutton',
-  'Fish & Seafood': 'Seafood',
-  Eggs: 'Eggs',
-  All: 'Ready to Cook',
-};
+] as const;
 const SORTS = [
   { label: 'Featured', value: 'featured' },
   { label: 'Price: Low to High', value: 'price-asc' },
@@ -58,35 +51,78 @@ const SORTS = [
 ] as const;
 
 const POPULAR_SEARCHES = [
-  'Curry Cut',
-  'Biryani Cut',
-  'Surmai Fish',
-  'Boneless',
-  'Jumbo Prawns',
-  'Pomfret',
-  'Fish Tikka',
-  'Feast Combo',
+  'Curry Cut', 'Biryani Cut', 'Surmai Fish', 'Boneless',
+  'Jumbo Prawns', 'Pomfret', 'Fish Tikka', 'Feast Combo',
 ];
 
-const HERO_CATEGORIES = [
-  { label: 'Chicken', category: 'Chicken', photo: '/images/products/sc_chicken_curry_small.webp' },
-  { label: 'Mutton', category: 'Mutton', photo: '/images/products/sc_mutton_boneless.webp' },
-  { label: 'Fish', category: 'Seafood', photo: '/images/products/sc_fish_rohu.webp' },
-  { label: 'Eggs', category: 'Eggs', photo: '/images/products/sc_eggs_classic_6.webp' },
+// Hero section with proper imagery
+const HERO_DATA = {
+  headline: 'Fresh cuts.\nChilled delivery.',
+  subtext: 'Premium-quality meat and seafood, prepared fresh and delivered chilled.',
+  ctaText: 'Shop Now',
+  // Using a local asset or remote image for hero
+  image: require('../../assets/onboarding/splash-meat.webp'),
+};
+
+// Category grid for the 2-column layout
+const CATEGORY_GRID = [
+  { id: 'chicken', label: 'Chicken', icon: '🍗', image: '/images/products/sc_chicken_curry_small.webp', color: '#FFF1F3' },
+  { id: 'mutton', label: 'Mutton', icon: '🥩', image: '/images/products/sc_mutton_boneless.webp', color: '#FFF1F3' },
+  { id: 'seafood', label: 'Fish', icon: '🐟', image: '/images/products/sc_fish_rohu.webp', color: '#FFF1F3' },
+  { id: 'eggs', label: 'Eggs', icon: '🥚', image: '/images/products/sc_eggs_classic_6.webp', color: '#FFF1F3' },
 ];
+
+const PLACEHOLDERS = [
+  'Search chicken, mutton, prawns, fish...',
+  'Search "mutton biryani cut"...',
+  'Search "surmai fish steaks"...',
+  'Search "chicken curry cut"...',
+  'Search "jumbo sea prawns"...',
+  'Search "boneless chicken fillets"...',
+];
+
+// Product section titles for aisles
+const SECTION_TITLES: Record<string, string> = {
+  'Fresh Chicken': 'Fresh Cuts',
+  'Tender Mutton': 'Mutton Specials',
+  'Fish & Seafood': 'Seafood Specials',
+  'Eggs': 'Eggs & More',
+  'Ready to Cook': 'Ready to Cook',
+  'Combos': 'Combos & Feasts',
+};
+
+// ============================================================================
+// ANIMATED COMPONENTS
+// ============================================================================
+
+const AnimatedScrollView = Animated.createAnimatedComponent(ScrollView);
+const AnimatedView = Animated.createAnimatedComponent(View);
+const AnimatedText = Animated.createAnimatedComponent(Text);
+const AnimatedImage = Animated.createAnimatedComponent(Image);
+
+// ============================================================================
+// HOME SCREEN
+// ============================================================================
 
 interface HomeScreenProps {
   onNavigateToCart: () => void;
   onOpenProduct?: (product: Product) => void;
-  /** Set by the menu: show this category (ts changes on every request) */
   categoryRequest?: { name: string; ts: number } | null;
   onOpenGroups?: () => void;
   onOpenChat?: () => void;
 }
 
-export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigateToCart, onOpenProduct, categoryRequest, onOpenGroups, onOpenChat }) => {
+export const HomeScreen: React.FC<HomeScreenProps> = ({
+  onNavigateToCart,
+  onOpenProduct,
+  categoryRequest,
+  onOpenGroups,
+  onOpenChat,
+}) => {
   const { width } = useWindowDimensions();
-  const numCols = width >= 520 ? 2 : 1;
+  const numCols = width >= 520 ? 2 : 2; // Always 2 columns on mobile
+
+  // State
   const [products, setProducts] = useState<Product[]>([]);
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
@@ -102,29 +138,39 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigateToCart, onOpen
   const [cravingId, setCravingId] = useState<string | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
-  // Only scrollTo is used, so the ref is typed for just that (RN 0.88 does not export the ScrollView instance type)
-  const scrollRef = React.useRef<{ scrollTo: (o: { y: number; animated?: boolean }) => void } | null>(null);
-  const flashListRef = React.useRef<any>(null);
+  const [searchFocused, setSearchFocused] = useState(false);
 
-  // Reanimated shared values for animations
-  const filterSheetTranslate = useSharedValue(0);
-  const searchBarScale = useSharedValue(1);
-  const heroCategoriesOpacity = useSharedValue(1);
-  const heroCategoriesTranslate = useSharedValue(0);
-  
-  // Search history hook
+  // Refs
+  const scrollRef = useRef<{ scrollTo: (o: { y: number; animated?: boolean }) => void } | null>(null);
+  const flashListRef = useRef<any>(null);
+  const catalogY = useRef(0);
+
+  const handleShopNow = () => {
+    haptics.buttonPress();
+    setSelectedCategory('All');
+    setCravingId(null);
+    setSearchQuery('');
+    setDebouncedQuery('');
+    scrollRef.current?.scrollTo({ y: catalogY.current, animated: true });
+  };
+
+  // Animations
+  const filterSheetTranslate = useRef(new Animated.Value(1)).current;
+  const searchBarScale = useRef(new Animated.Value(1)).current;
+  const heroCategoriesOpacity = useRef(new Animated.Value(1)).current;
+  const heroCategoriesTranslate = useRef(new Animated.Value(0)).current;
+
+  // Hooks
   const searchHistory = useSearchHistory();
-
-  // Voice search hook
   const handleVoiceResult = useCallback((text: string) => {
     setSearchQuery(text);
     searchHistory.addToHistory(text);
     haptics.buttonPress();
   }, [searchHistory]);
-  
+
   const { isListening: voiceListening, startListening, stopListening, cancelListening } = useVoiceSearch(handleVoiceResult);
 
-  // A category chosen from the menu: applied while rendering (React's pattern for reacting to a new prop)
+  // Category from menu
   const [seenRequest, setSeenRequest] = useState(categoryRequest);
   if (categoryRequest && categoryRequest !== seenRequest) {
     setSeenRequest(categoryRequest);
@@ -132,63 +178,53 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigateToCart, onOpen
     setCutStyle('All'); setPriceBudget('all'); setInStockOnly(false); setSortBy('featured'); setCravingId(null);
     setSearchQuery(''); setDebouncedQuery('');
   }
-  useEffect(() => {
-    if (categoryRequest) scrollRef.current?.scrollTo({ y: 0, animated: true });
-  }, [categoryRequest]);
+  useEffect(() => { if (categoryRequest) scrollRef.current?.scrollTo({ y: 0, animated: true }); }, [categoryRequest]);
 
-  const placeholders = useMemo(() => [
-    'Search chicken, mutton, prawns, fish...',
-    'Search "mutton biryani cut"...',
-    'Search "surmai fish steaks"...',
-    'Search "chicken curry cut"...',
-    'Search "jumbo sea prawns"...',
-    'Search "boneless chicken fillets"...',
-  ], []);
-
-  // Cycling placeholder text (Swiggy mobile pattern)
+  // Placeholder cycling
   useEffect(() => {
     if (searchQuery.trim()) return;
-    const id = setInterval(() => {
-      setPlaceholderIdx(prev => (prev + 1) % placeholders.length);
-    }, 2800);
+    const id = setInterval(() => setPlaceholderIdx(prev => (prev + 1) % PLACEHOLDERS.length), 2800);
     return () => clearInterval(id);
-  }, [searchQuery, placeholders.length]);
+  }, [searchQuery, PLACEHOLDERS.length]);
 
-  // Debounce search query to prevent excessive queries while typing
+  // Debounce search
   useEffect(() => {
-    const handler = setTimeout(() => {
-      setDebouncedQuery(searchQuery.trim());
-    }, 250);
+    const handler = setTimeout(() => setDebouncedQuery(searchQuery.trim()), 250);
     return () => clearTimeout(handler);
   }, [searchQuery]);
 
   // Animate filter sheet
   useEffect(() => {
-    filterSheetTranslate.value = withSpring(filtersOpen ? 0 : 1, { damping: 25, stiffness: 300 });
+    Animated.spring(filterSheetTranslate, {
+      toValue: filtersOpen ? 0 : 1,
+      ...theme.design.motion.spring.stiff,
+      useNativeDriver: true,
+    }).start();
   }, [filtersOpen]);
 
-  // Animate search bar on focus
+  // Search focus animations
   const onSearchFocus = () => {
-    searchBarScale.value = withSpring(1.02, { damping: 20, stiffness: 200 });
-    heroCategoriesOpacity.value = withTiming(0, { duration: 200 });
-    heroCategoriesTranslate.value = withTiming(-20, { duration: 200 });
+    setSearchFocused(true);
+    Animated.spring(searchBarScale, { toValue: 1.01, ...theme.design.motion.spring.snappy, useNativeDriver: true }).start();
+    Animated.timing(heroCategoriesOpacity, { toValue: 0, duration: 200, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+    Animated.timing(heroCategoriesTranslate, { toValue: -20, duration: 200, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
     setShowHistory(true);
   };
-
   const onSearchBlur = () => {
-    searchBarScale.value = withSpring(1, { damping: 20, stiffness: 200 });
-    heroCategoriesOpacity.value = withTiming(1, { duration: 300 });
-    heroCategoriesTranslate.value = withTiming(0, { duration: 300 });
+    setSearchFocused(false);
+    Animated.spring(searchBarScale, { toValue: 1, ...theme.design.motion.spring.snappy, useNativeDriver: true }).start();
+    Animated.timing(heroCategoriesOpacity, { toValue: 1, duration: 300, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+    Animated.timing(heroCategoriesTranslate, { toValue: 0, duration: 300, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
     setTimeout(() => setShowHistory(false), 300);
   };
 
+  // Fetch products
   const fetchProducts = useCallback(async () => {
     try {
-      // Load the whole catalogue once; category, search and filters run on the phone, same as the website.
       const data = await api.getProducts();
       setProducts(data || []);
       setError(null);
-    } catch (err: any) {
+    } catch (err) {
       console.log('Error fetching products:', err);
       setError('Unable to load catalog. Pull down to retry.');
     } finally {
@@ -197,7 +233,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigateToCart, onOpen
     }
   }, []);
 
-  // First load (pull-to-refresh and Retry use fetchProducts)
   useEffect(() => {
     let live = true;
     api.getProducts()
@@ -207,12 +242,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigateToCart, onOpen
     return () => { live = false; };
   }, []);
 
+  // Filtered products
   const visible = useMemo(() => {
     const typoIds = debouncedQuery
       ? new Set(searchProductsWithTypoTolerance(debouncedQuery, products, 100).products.map((p: Product) => p.id))
       : null;
     const craving = CRAVINGS.find(c => c.id === cravingId);
-    const list = products.filter((p) => {
+    return products.filter((p) => {
       if (typoIds && !typoIds.has(p.id)) return false;
       if (selectedCategory !== 'All') {
         const pCat = (p.category || '').toLowerCase();
@@ -222,93 +258,46 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigateToCart, onOpen
       if (cutStyle !== 'All' && !(p.cutStyle || '').toLowerCase().includes(cutStyle.toLowerCase())) return false;
       if (priceBudget === 'under300' && p.price >= 300) return false;
       if (priceBudget === '300to600' && (p.price < 300 || p.price > 600)) return false;
-      if (priceBudget === 'above600' && p.price <= 600) return false;
       if (craving && !craving.matches(p)) return false;
       if (inStockOnly && typeof p.stock === 'number' && p.stock <= 0) return false;
       return true;
-    });
-    return [...list].sort((a, b) =>
-      sortBy === 'price-asc' ? a.price - b.price : sortBy === 'price-desc' ? b.price - a.price : 0);
+    }).sort((a, b) =>
+      sortBy === 'price-asc' ? a.price - b.price : sortBy === 'price-desc' ? b.price - a.price : 0
+    );
   }, [products, debouncedQuery, selectedCategory, cutStyle, priceBudget, cravingId, inStockOnly, sortBy]);
 
-  // With nothing narrowed down the catalogue reads as aisles, same as the website
   const showAisles = selectedCategory === 'All' && !cravingId && !debouncedQuery && sortBy === 'featured';
-  const aisles = useMemo(
-    () => (showAisles
-      ? groupIntoAisles(visible)
-      : [{ category: 'results', title: '', emoji: '', products: visible }]),
-    [showAisles, visible],
-  );
+  const aisles = useMemo(() => (showAisles
+    ? groupIntoAisles(visible)
+    : [{ category: 'results', title: '', emoji: '', products: visible }]), [showAisles, visible]);
 
   const activeFilterCount =
     (cutStyle !== 'All' ? 1 : 0) + (priceBudget !== 'all' ? 1 : 0) + (inStockOnly ? 1 : 0) + (sortBy !== 'featured' ? 1 : 0);
 
   const resetFilters = () => {
     setSelectedCategory('All');
-    setCutStyle('All');
-    setPriceBudget('all');
-    setInStockOnly(false);
-    setSortBy('featured');
-    setCravingId(null);
-    setSearchQuery('');
-    setDebouncedQuery('');
+    setCutStyle('All'); setPriceBudget('all'); setInStockOnly(false); setSortBy('featured'); setCravingId(null);
+    setSearchQuery(''); setDebouncedQuery('');
     haptics.buttonPress();
   };
 
-  const onRefresh = () => {
-    setRefreshing(true);
-    fetchProducts();
-    haptics.refresh();
-  };
+  const onRefresh = () => { setRefreshing(true); fetchProducts(); haptics.refresh(); };
 
   const handleQuickSearch = (term: string) => {
-    // Strip leading emoji if present
     const cleanTerm = term.replace(/^[^\w]+/, '').trim();
     setSearchQuery(cleanTerm);
     searchHistory.addToHistory(cleanTerm);
     haptics.buttonPress();
   };
 
-  const handleClearSearch = () => {
-    setSearchQuery('');
-    setDebouncedQuery('');
-    haptics.buttonPress();
-  };
-
-  const handleCategoryPress = (category: string) => {
-    setSelectedCategory(category);
-    haptics.buttonPress();
-  };
-
-  const handleCravingPress = (id: string) => {
-    setCravingId(prev => prev === id ? null : id);
-    haptics.buttonPress();
-  };
-
-  const handleFilterPress = () => {
-    setFiltersOpen(true);
-    haptics.buttonPress();
-  };
-
-  const handleSortChange = (value: 'featured' | 'price-asc' | 'price-desc') => {
-    setSortBy(value);
-    haptics.buttonPress();
-  };
-
-  const handleCutStyleChange = (value: string) => {
-    setCutStyle(value);
-    haptics.buttonPress();
-  };
-
-  const handlePriceChange = (value: string) => {
-    setPriceBudget(value);
-    haptics.buttonPress();
-  };
-
-  const handleInStockToggle = () => {
-    setInStockOnly(prev => !prev);
-    haptics.toggleOn();
-  };
+  const handleClearSearch = () => { setSearchQuery(''); setDebouncedQuery(''); haptics.buttonPress(); };
+  const handleCategoryPress = (category: string) => { setSelectedCategory(category); haptics.buttonPress(); };
+  const handleCravingPress = (id: string) => { setCravingId(prev => prev === id ? null : id); haptics.buttonPress(); };
+  const handleFilterPress = () => { setFiltersOpen(true); haptics.buttonPress(); };
+  const handleSortChange = (value: 'featured' | 'price-asc' | 'price-desc') => { setSortBy(value); haptics.buttonPress(); };
+  const handleCutStyleChange = (value: string) => { setCutStyle(value); haptics.buttonPress(); };
+  const handlePriceChange = (value: string) => { setPriceBudget(value); haptics.buttonPress(); };
+  const handleInStockToggle = () => { setInStockOnly(prev => !prev); haptics.toggleOn(); };
 
   const renderProductCard = useCallback(({ item }: { item: Product }) => (
     <View key={item.id} style={numCols === 2 ? styles.flashItem2 : styles.flashItem1}>
@@ -316,38 +305,40 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigateToCart, onOpen
     </View>
   ), [numCols, onOpenProduct]);
 
-  const filterSheetStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: interpolate(filterSheetTranslate.value, [0, 1], [0, 300]) }],
-  }));
-
-  const searchBarAnimatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: searchBarScale.value }],
-  }));
-
-  const heroCategoriesAnimatedStyle = useAnimatedStyle(() => ({
-    opacity: heroCategoriesOpacity.value,
-    maxHeight: interpolate(heroCategoriesOpacity.value, [0, 1], [0, 360]),
-    overflow: 'hidden' as const,
-    transform: [{ translateY: heroCategoriesTranslate.value }],
-  }));
+  // Animated styles
+  const filterSheetStyle = { transform: [{ translateY: filterSheetTranslate.interpolate({ inputRange: [0, 1], outputRange: [0, 300] }) }] };
+  const searchBarAnimatedStyle = { transform: [{ scale: searchBarScale }] };
+  const heroCategoriesAnimatedStyle = {
+    opacity: heroCategoriesOpacity,
+    maxHeight: heroCategoriesOpacity.interpolate({ inputRange: [0, 1], outputRange: [0, 360] }),
+    transform: [{ translateY: heroCategoriesTranslate }],
+  };
 
   return (
-    <View style={styles.container}>
-      <Animated.ScrollView
+    <SafeAreaView style={styles.container}>
+      {/* Main Scroll */}
+      <AnimatedScrollView
         ref={scrollRef as React.Ref<any>}
         contentContainerStyle={styles.scrollContent}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[theme.colors.primary]} />}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            colors={[theme.colors.primary]}
+            progressBackgroundColor={theme.colors.surface}
+          />
+        }
         showsVerticalScrollIndicator={false}
         scrollEventThrottle={16}
       >
-        {/* INTERACTIVE SEARCH BAR (SWIGGY/ZEPTO GRADE) */}
-        <Animated.View style={[styles.searchSection, searchBarAnimatedStyle]}>
+        {/* Search Bar */}
+        <AnimatedView style={[styles.searchSection, searchBarAnimatedStyle]}>
           <View style={styles.searchBarWrapper}>
-            <Search size={18} color={theme.colors.primary} />
+            <Search size={22} color={theme.colors.primary} style={styles.searchIcon} />
             <TextInput
               style={styles.searchInput}
-              placeholder={placeholders[placeholderIdx]}
-              placeholderTextColor={theme.colors.textMuted}
+              placeholder={PLACEHOLDERS[placeholderIdx]}
+              placeholderTextColor={theme.colors.textTertiary}
               value={searchQuery}
               onChangeText={setSearchQuery}
               onFocus={onSearchFocus}
@@ -356,8 +347,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigateToCart, onOpen
               autoCorrect={false}
             />
             {searchQuery.length > 0 ? (
-              <Pressable style={styles.clearBtn} onPress={handleClearSearch}>
-                <X size={15} color={theme.colors.textMuted} />
+              <Pressable style={styles.clearBtn} onPress={handleClearSearch} hitSlop={8}>
+                <X size={18} color={theme.colors.textTertiary} />
               </Pressable>
             ) : (
               <Pressable
@@ -365,161 +356,115 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigateToCart, onOpen
                 onPressIn={voiceListening ? cancelListening : startListening}
                 onPressOut={voiceListening ? stopListening : undefined}
                 accessibilityLabel={voiceListening ? 'Stop voice search' : 'Start voice search'}
+                hitSlop={8}
               >
-                <Mic size={18} color={voiceListening ? theme.colors.primary : theme.colors.textMuted} />
+                <Mic size={22} color={voiceListening ? theme.colors.primary : theme.colors.textTertiary} />
               </Pressable>
             )}
           </View>
 
           {/* Search History Dropdown */}
           {showHistory && searchHistory.history.length > 0 && !searchQuery && (
-            <View style={styles.historyDropdown}>
+            <View style={styles.historyCard}>
               <View style={styles.historyHeader}>
                 <Text style={styles.historyTitle}>Recent searches</Text>
-                <Pressable onPress={searchHistory.clearHistory}>
+                <Pressable onPress={searchHistory.clearHistory} hitSlop={8}>
                   <Text style={styles.historyClear}>Clear all</Text>
                 </Pressable>
               </View>
-              {searchHistory.history.map((item, idx) => (
-                <Pressable
-                  key={idx}
-                  style={styles.historyItem}
-                  onPress={() => {
-                    setSearchQuery(item);
-                    searchHistory.addToHistory(item);
-                    haptics.buttonPress();
-                  }}
-                >
+              {searchHistory.history.slice(0, 5).map((item, idx) => (
+                <Pressable key={idx} style={styles.historyItem} onPress={() => { setSearchQuery(item); searchHistory.addToHistory(item); haptics.buttonPress(); }} hitSlop={8}>
                   <Text style={styles.historyItemText}>{item}</Text>
-                  <Pressable
-                    style={styles.historyDeleteBtn}
-                    onPress={(e) => {
-                      e.stopPropagation();
-                      searchHistory.removeFromHistory(item);
-                    }}
-                  >
-                    <X size={14} color={theme.colors.textMuted} />
+                  <Pressable onPress={(e) => { e.stopPropagation(); searchHistory.removeFromHistory(item); }} hitSlop={8}>
+                    <X size={14} color={theme.colors.textTertiary} />
                   </Pressable>
                 </Pressable>
               ))}
             </View>
           )}
 
-          {/* Quick Search Keyword Chips */}
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.quickSearchScroll}
-          >
+          {/* Quick Search Chips */}
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.quickSearchScroll}>
             <View style={styles.trendingTag}>
-              <Sparkles size={11} color={theme.colors.primary} />
-              <Text style={styles.trendingText}>Trending:</Text>
+              <Sparkles size={14} color={theme.colors.primary} />
+              <Text style={styles.trendingText}>Trending</Text>
             </View>
-            {POPULAR_SEARCHES.map((chip, idx) => (
-              <Pressable
-                key={idx}
-                style={[
-                  styles.quickChip,
-                  searchQuery.toLowerCase() === chip.replace(/^[^\w]+/, '').trim().toLowerCase() && styles.quickChipActive,
-                ]}
-                onPress={() => handleQuickSearch(chip)}
-              >
-                <Text
-                  style={[
-                    styles.quickChipText,
-                    searchQuery.toLowerCase() === chip.replace(/^[^\w]+/, '').trim().toLowerCase() && styles.quickChipTextActive,
-                  ]}
-                >
-                  {chip}
-                </Text>
+            {POPULAR_SEARCHES.map((chip, idx) => {
+              const active = searchQuery.toLowerCase() === chip.replace(/^[^\w]+/, '').trim().toLowerCase();
+              return (
+                <Pressable key={idx} style={[styles.quickChip, active && styles.quickChipActive]} onPress={() => handleQuickSearch(chip)} hitSlop={8}>
+                  <Text style={[styles.quickChipText, active && styles.quickChipTextActive]}>{chip}</Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        </AnimatedView>
+
+        {/* Hero Section */}
+        <AnimatedView style={[styles.heroSection, heroCategoriesAnimatedStyle]}>
+          <Pressable style={styles.heroCard} onPress={handleShopNow} hitSlop={8}>
+            <Image source={HERO_DATA.image} style={styles.heroImage} resizeMode="cover" />
+            <View style={styles.heroOverlay}>
+              <View style={styles.heroContent}>
+                <Text style={styles.heroHeadline}>{'Fresh cuts.\nChilled delivery.'}</Text>
+                <Text style={styles.heroSubtext}>Premium-quality meat and seafood, prepared fresh and delivered chilled.</Text>
+                <Pressable style={styles.heroCta} onPress={handleShopNow} accessibilityRole="button" accessibilityLabel="Shop Now">
+                  <Text style={styles.heroCtaText}>Shop Now</Text>
+                  <ChevronRight size={16} color={theme.colors.textOnPrimary} strokeWidth={2.5} />
+                </Pressable>
+              </View>
+            </View>
+          </Pressable>
+        </AnimatedView>
+
+        {/* Category Grid - 2 Column */}
+        <View style={styles.categoryGridSection}>
+          <View style={styles.categoryGridHeader}>
+            <Text style={styles.sectionTitle}>Shop by Category</Text>
+          </View>
+          <View style={styles.categoryGrid}>
+            {CATEGORY_GRID.map((cat) => (
+              <Pressable key={cat.id} style={styles.categoryGridCard} onPress={() => handleCategoryPress(cat.label)} hitSlop={8}>
+                <View style={[styles.categoryGridImageWrapper, { backgroundColor: cat.color }]}>
+                  <Image source={{ uri: assetUrl(cat.image) }} style={styles.categoryGridImage} resizeMode="cover" />
+                </View>
+                <View style={styles.categoryGridLabel}>
+                  <Text style={styles.categoryGridIcon}>{cat.icon}</Text>
+                  <Text style={styles.categoryGridText}>{cat.label}</Text>
+                </View>
               </Pressable>
             ))}
-          </ScrollView>
-        </Animated.View>
+          </View>
+        </View>
 
-
-        {/* 4 Photo Category Cards + Promo Banner (matching dark showcase) */}
-        <Animated.View style={[styles.showcaseSection, heroCategoriesAnimatedStyle]}>
-          {!searchQuery && selectedCategory === 'All' && (
-            <>
-              <View style={styles.heroCatRow}>
-                {HERO_CATEGORIES.map((hc) => (
-                  <Pressable
-                    key={hc.label}
-                    style={styles.heroCatCard}
-                    onPress={() => handleCategoryPress(hc.category)}
-                    accessibilityRole="button"
-                    accessibilityLabel={hc.label}
-                  >
-                    <Image
-                      source={{ uri: assetUrl(hc.photo) }}
-                      style={styles.heroCatImg}
-                      resizeMode="cover"
-                    />
-                    <View style={styles.heroCatLabelBar}>
-                      <Text style={styles.heroCatLabel}>{hc.label}</Text>
-                    </View>
-                  </Pressable>
-                ))}
-              </View>
-
-              <Pressable
-                style={styles.promoBanner}
-                onPress={() => handleCategoryPress('Mutton')}
-                accessibilityRole="button"
-              >
-                <View style={styles.promoCopy}>
-                  <Text style={styles.promoTitle}>Premium Quality{'\n'}Freshly Delivered</Text>
-                  <View style={styles.promoBtn}>
-                    <Text style={styles.promoBtnText}>Shop Now</Text>
-                  </View>
-                </View>
-                <Image
-                  source={require('../../assets/onboarding/splash-meat.webp') as number}
-                  style={styles.promoImg}
-                  resizeMode="cover"
-                />
-              </Pressable>
-            </>
-          )}
-        </Animated.View>
-
-        {/* Category Horizontal Filter Pills */}
-        <View style={styles.categoryContainer}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.categoryScroll}>
+        {/* Category Pills (Horizontal Scroll) */}
+        <View style={styles.categoryPillsSection} onLayout={(e) => { catalogY.current = e.nativeEvent.layout.y; }}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.categoryPillsScroll}>
             {CATEGORIES.map((cat) => {
               const active = cat === selectedCategory;
               return (
-                <Pressable
-                  key={cat}
-                  style={[styles.categoryPill, active && styles.categoryPillActive]}
-                  onPress={() => handleCategoryPress(cat)}
-                >
-                  <Text style={[styles.categoryText, active && styles.categoryTextActive]}>{cat}</Text>
+                <Pressable key={cat} style={[styles.categoryPill, active && styles.categoryPillActive]} onPress={() => handleCategoryPress(cat)} hitSlop={8}>
+                  <Text style={[styles.categoryPillText, active && styles.categoryPillTextActive]}>{cat}</Text>
                 </Pressable>
               );
             })}
           </ScrollView>
         </View>
 
-        {/* What are you cooking? + Filters (same picks as the website) */}
+        {/* Cravings + Filters */}
         <View style={styles.cravingRow}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.categoryScroll}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.categoryPillsScroll}>
             {CRAVINGS.map((c) => {
               const active = c.id === cravingId;
               return (
-                <Pressable
-                  key={c.id}
-                  style={[styles.categoryPill, active && styles.categoryPillActive]}
-                  onPress={() => handleCravingPress(c.id)}
-                >
-                  <Text style={[styles.categoryText, active && styles.categoryTextActive]}>{c.label}</Text>
+                <Pressable key={c.id} style={[styles.categoryPill, active && styles.categoryPillActive]} onPress={() => handleCravingPress(c.id)} hitSlop={8}>
+                  <Text style={[styles.categoryPillText, active && styles.categoryPillTextActive]}>{c.label}</Text>
                 </Pressable>
               );
             })}
           </ScrollView>
-          <Pressable style={styles.filterBtn} onPress={handleFilterPress}>
-            <Filter size={14} color="#ffffff" />
+          <Pressable style={styles.filterBtn} onPress={handleFilterPress} hitSlop={8}>
+            <Filter size={16} color={theme.colors.textPrimary} strokeWidth={2} />
             <Text style={styles.filterBtnText}>Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}</Text>
           </Pressable>
         </View>
@@ -527,16 +472,15 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigateToCart, onOpen
         {/* Active Search Results Indicator */}
         {debouncedQuery.length > 0 && (
           <View style={styles.searchActiveBanner}>
-            <View style={styles.searchActiveTextRow}>
+            <View style={styles.searchActiveText}>
               <Text style={styles.searchActiveTitle}>
                 Showing results for <Text style={styles.searchActiveQuery}>&ldquo;{debouncedQuery}&rdquo;</Text>
               </Text>
-              <Text style={styles.searchActiveSub}>
-                {visible.length} {visible.length === 1 ? 'cut' : 'cuts'} found
-              </Text>
+              <Text style={styles.searchActiveSub}>{visible.length} {visible.length === 1 ? 'cut' : 'cuts'} found</Text>
             </View>
-            <Pressable style={styles.searchActiveClearBtn} onPress={handleClearSearch}>
-              <Text style={styles.searchActiveClearText}>Clear ✕</Text>
+            <Pressable style={styles.searchActiveClearBtn} onPress={handleClearSearch} hitSlop={8}>
+              <RotateCcw size={14} color={theme.colors.textOnPrimary} strokeWidth={2} />
+              <Text style={styles.searchActiveClearText}>Clear</Text>
             </Pressable>
           </View>
         )}
@@ -544,68 +488,62 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigateToCart, onOpen
         {/* Section Header */}
         {debouncedQuery.length === 0 && !showAisles && (
           <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>
-              {selectedCategory === 'All' ? 'All Cuts' : `${selectedCategory} Cuts`}
-            </Text>
+            <Text style={styles.sectionTitle}>{selectedCategory === 'All' ? 'All Cuts' : `${selectedCategory} Cuts`}</Text>
             <Text style={styles.productCount}>{visible.length} Items</Text>
           </View>
         )}
 
-        {/* Loading / Error / Empty States */}
+        {/* Content */}
         {loading && !refreshing ? (
-          <View style={styles.aisleGrid} accessibilityLabel="Loading fresh cuts">
+          <View style={styles.skeletonGrid}>
             {[0, 1, 2, 3].map((idx) => (
-              <View key={idx} style={[numCols === 2 ? styles.gridItem2 : styles.gridItem1, styles.skeletonCard]}>
+              <View key={idx} style={[styles.skeletonCard]}>
                 <View style={styles.skeletonImg} />
                 <View style={styles.skeletonBody}>
-                  <View style={[styles.skeletonLine, { width: '42%' }]} />
-                  <View style={[styles.skeletonLine, { width: '78%', height: 14 }]} />
-                  <View style={[styles.skeletonLine, { width: '55%' }]} />
+                  <View style={styles.skeletonLine} />
+                  <View style={[styles.skeletonLine, { width: '70%' }]} />
+                  <View style={[styles.skeletonLine, { width: '50%' }]} />
                 </View>
               </View>
             ))}
           </View>
         ) : error ? (
-          <View style={styles.centerContainer}>
+          <View style={styles.emptyState}>
             <Text style={styles.errorText}>{error}</Text>
-            <Pressable style={styles.retryBtn} onPress={fetchProducts}>
+            <Pressable style={styles.retryBtn} onPress={fetchProducts} hitSlop={8}>
               <Text style={styles.retryBtnText}>Retry</Text>
             </Pressable>
           </View>
         ) : visible.length === 0 ? (
-          /* NO RESULTS FOUND FOR SEARCH */
-          <View style={styles.centerContainer}>
-            <View style={styles.emptyIconCircle}>
-              <Search size={32} color={theme.colors.textMuted} />
+          <View style={styles.emptyState}>
+            <View style={styles.emptyIcon}>
+              <Search size={40} color={theme.colors.textTertiary} />
             </View>
             <Text style={styles.emptyTitle}>
-              {debouncedQuery.length > 0
-                ? `No cuts found for "${debouncedQuery}"`
-                : 'No cuts available right now'}
+              {debouncedQuery.length > 0 ? `No cuts found for "${debouncedQuery}"` : 'No cuts available right now'}
             </Text>
             <Text style={styles.emptySubtitle}>
               {debouncedQuery.length > 0
-                ? 'Try searching with simpler terms like "chicken", "biryani", "mutton", or "fish".'
+                ? 'Try simpler terms like "chicken", "biryani", "mutton", or "fish".'
                 : 'Check back shortly for incoming fresh morning catch.'}
             </Text>
-
             {(debouncedQuery.length > 0 || activeFilterCount > 0 || cravingId || selectedCategory !== 'All') && (
-              <Pressable style={styles.viewAllBtn} onPress={resetFilters}>
-                <RotateCcw size={14} color="#ffffff" />
+              <Pressable style={styles.viewAllBtn} onPress={resetFilters} hitSlop={8}>
+                <RotateCcw size={16} color={theme.colors.textOnPrimary} strokeWidth={2} />
                 <Text style={styles.viewAllBtnText}>Reset filters</Text>
               </Pressable>
             )}
           </View>
         ) : (
-          /* Product Cards - FlashList for 60fps performance */
           aisles.map((aisle) => (
             <View key={aisle.category}>
               {!!aisle.title && (
                 <View style={styles.aisleHeader}>
-                  <Text style={styles.aisleTitle}>{aisle.title}</Text>
-                  <Text style={styles.aisleCount}>{aisle.products.length}</Text>
+                  <Text style={styles.aisleTitle}>{SECTION_TITLES[aisle.title] || aisle.title}</Text>
                   <View style={{ flex: 1 }} />
-                  <Text style={styles.seeAll} onPress={() => { setSelectedCategory(AISLE_TO_CATEGORY[aisle.category] || 'All'); scrollRef.current?.scrollTo({ y: 0, animated: true }); }}>See all</Text>
+                  <Pressable onPress={() => { setSelectedCategory(SECTION_TITLES[aisle.category] || 'All'); scrollRef.current?.scrollTo({ y: 0, animated: true }); }} hitSlop={8} accessibilityLabel={`View all ${aisle.title}`}>
+                    <Text style={styles.seeAll}>See all <ChevronRight size={14} color={theme.colors.primary} strokeWidth={2} /></Text>
+                  </Pressable>
                 </View>
               )}
               <FlashList
@@ -621,10 +559,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigateToCart, onOpen
             </View>
           ))
         )}
-        <HomeFooter onOpenGroups={() => onOpenGroups?.()} onOpenChat={() => onOpenChat?.()} />
-      </Animated.ScrollView>
 
-      {/* Animated Filter Bottom Sheet */}
+        <HomeFooter onOpenGroups={() => onOpenGroups?.()} onOpenChat={() => onOpenChat?.()} />
+      </AnimatedScrollView>
+
+      {/* Filter Bottom Sheet */}
       <Modal
         visible={filtersOpen}
         transparent
@@ -632,451 +571,184 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigateToCart, onOpen
         onRequestClose={() => setFiltersOpen(false)}
         presentationStyle="pageSheet"
       >
-        <Animated.View style={[styles.sheetBackdrop, filterSheetStyle]}>
+        <AnimatedView style={[styles.sheetBackdrop, filterSheetStyle]}>
           <Pressable onPress={() => setFiltersOpen(false)} style={styles.sheetBackdrop} hitSlop={{ top: 100 }} />
-          <Animated.View style={[styles.sheet, filterSheetStyle]}>
+          <AnimatedView style={[styles.sheet, filterSheetStyle]}>
             <View style={styles.sheetHeader}>
-              <Text style={styles.sheetTitle}>Filter & Sort Cuts</Text>
-              <Pressable onPress={() => { haptics.buttonPress(); setFiltersOpen(false); }} hitSlop={12}><X size={20} color={theme.colors.textSecondary} /></Pressable>
+              <Text style={styles.sheetTitle}>Filter &amp; Sort</Text>
+              <Pressable onPress={() => { haptics.buttonPress(); setFiltersOpen(false); }} hitSlop={12}>
+                <X size={22} color={theme.colors.textSecondary} strokeWidth={2} />
+              </Pressable>
             </View>
-            <ScrollView contentContainerStyle={{ padding: theme.spacing.lg, gap: 14 }}>
-              <Text style={styles.sheetLabel}>Cut style</Text>
-              <View style={styles.optionWrap}>
-                {CUT_STYLES.map(v => (
-                  <Pressable key={v} style={[styles.option, cutStyle === v && styles.optionActive]} onPress={() => handleCutStyleChange(v)}>
-                    <Text style={[styles.optionText, cutStyle === v && styles.optionTextActive]}>{v}</Text>
-                  </Pressable>
-                ))}
+            <ScrollView contentContainerStyle={{ padding: 16, gap: 20 }}>
+              <View style={styles.sheetSection}>
+                <Text style={styles.sheetLabel}>Cut Style</Text>
+                <View style={styles.optionWrap}>
+                  {CUT_STYLES.map(v => (
+                    <Pressable key={v} style={[styles.option, cutStyle === v && styles.optionActive]} onPress={() => handleCutStyleChange(v)} hitSlop={8}>
+                      <Text style={[styles.optionText, cutStyle === v && styles.optionTextActive]}>{v}</Text>
+                    </Pressable>
+                  ))}
+                </View>
               </View>
-              <Text style={styles.sheetLabel}>Price</Text>
-              <View style={styles.optionWrap}>
-                {PRICE_FILTERS.map(v => (
-                  <Pressable key={v.value} style={[styles.option, priceBudget === v.value && styles.optionActive]} onPress={() => handlePriceChange(v.value)}>
-                    <Text style={[styles.optionText, priceBudget === v.value && styles.optionTextActive]}>{v.label}</Text>
-                  </Pressable>
-                ))}
+
+              <View style={styles.sheetSection}>
+                <Text style={styles.sheetLabel}>Price Range</Text>
+                <View style={styles.optionWrap}>
+                  {PRICE_FILTERS.map(v => (
+                    <Pressable key={v.value} style={[styles.option, priceBudget === v.value && styles.optionActive]} onPress={() => handlePriceChange(v.value)} hitSlop={8}>
+                      <Text style={[styles.optionText, priceBudget === v.value && styles.optionTextActive]}>{v.label}</Text>
+                    </Pressable>
+                  ))}
+                </View>
               </View>
-              <Text style={styles.sheetLabel}>Sort by</Text>
-              <View style={styles.optionWrap}>
-                {SORTS.map(v => (
-                  <Pressable key={v.value} style={[styles.option, sortBy === v.value && styles.optionActive]} onPress={() => handleSortChange(v.value)}>
-                    <Text style={[styles.optionText, sortBy === v.value && styles.optionTextActive]}>{v.label}</Text>
-                  </Pressable>
-                ))}
+
+              <View style={styles.sheetSection}>
+                <Text style={styles.sheetLabel}>Sort By</Text>
+                <View style={styles.optionWrap}>
+                  {SORTS.map(v => (
+                    <Pressable key={v.value} style={[styles.option, sortBy === v.value && styles.optionActive]} onPress={() => handleSortChange(v.value)} hitSlop={8}>
+                      <Text style={[styles.optionText, sortBy === v.value && styles.optionTextActive]}>{v.label}</Text>
+                    </Pressable>
+                  ))}
+                </View>
               </View>
-              <Pressable
-                style={[styles.option, inStockOnly && styles.optionActive, { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', width: '100%' }]}
-                onPress={handleInStockToggle}
-                accessibilityRole="switch"
-                accessibilityState={{ checked: inStockOnly }}
-              >
+
+              <Pressable style={[styles.option, inStockOnly && styles.optionActive, { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', width: '100%' }]} onPress={handleInStockToggle} hitSlop={8} accessibilityRole="switch" accessibilityState={{ checked: inStockOnly }}>
                 <Text style={[styles.optionText, inStockOnly && styles.optionTextActive]}>In stock only</Text>
-                <View style={{ paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: inStockOnly ? theme.colors.primary : theme.colors.border }}>
-                  <Text style={{ fontSize: 10, fontWeight: '800', color: inStockOnly ? '#ffffff' : theme.colors.textSecondary }}>
+                <View style={[{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: inStockOnly ? theme.colors.primary : theme.colors.border }]}>
+                  <Text style={{ fontSize: 10, fontWeight: '800', color: inStockOnly ? theme.colors.textOnPrimary : theme.colors.textTertiary }}>
                     {inStockOnly ? 'ON' : 'OFF'}
                   </Text>
                 </View>
               </Pressable>
             </ScrollView>
             <View style={styles.sheetFooter}>
-              <Pressable style={styles.sheetReset} onPress={resetFilters}><Text style={styles.sheetResetText}>Reset</Text></Pressable>
-              <Pressable style={styles.sheetApply} onPress={() => { haptics.buttonPress(); setFiltersOpen(false); }}>
+              <Pressable style={styles.sheetReset} onPress={resetFilters} hitSlop={8}>
+                <Text style={styles.sheetResetText}>Reset</Text>
+              </Pressable>
+              <Pressable style={styles.sheetApply} onPress={() => { haptics.buttonPress(); setFiltersOpen(false); }} hitSlop={8}>
                 <Text style={styles.sheetApplyText}>Show {visible.length} items</Text>
               </Pressable>
             </View>
-          </Animated.View>
-        </Animated.View>
+          </AnimatedView>
+        </AnimatedView>
       </Modal>
 
       {/* Floating Bottom Cart Bar */}
       <FloatingCartBar onPress={onNavigateToCart} />
-    </View>
+    </SafeAreaView>
   );
 };
 
+// ============================================================================
+// STYLES
+// ============================================================================
+
 const styles = StyleSheet.create({
-  aisleHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: theme.spacing.lg, marginTop: 6, marginBottom: 10 },
-  aisleTitle: { fontSize: 16, fontWeight: '900', color: theme.colors.navy },
-  seeAll: { fontSize: 12, fontWeight: '800', color: theme.colors.primary },
-  aisleCount: {
-    fontSize: 11, fontWeight: '800', color: theme.colors.navyMuted, backgroundColor: theme.colors.surfaceSubtle,
-    paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, overflow: 'hidden',
-  },
-  cravingRow: { backgroundColor: theme.colors.surface, paddingBottom: 8, gap: 8 },
-  filterBtn: {
-    alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6,
-    marginLeft: theme.spacing.lg, backgroundColor: theme.colors.surfaceSubtle,
-    borderWidth: 1, borderColor: theme.colors.borderStrong,
-    paddingHorizontal: 14, height: 40, borderRadius: theme.radius.md,
-  },
-  filterBtnText: { color: '#ffffff', fontSize: 12, fontWeight: '700' },
-  sheetBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' },
-  sheet: { maxHeight: '85%', backgroundColor: theme.colors.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24 },
-  sheetHeader: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    padding: theme.spacing.lg, borderBottomWidth: 1, borderBottomColor: theme.colors.border,
-  },
-  sheetTitle: { fontSize: 16, fontWeight: '900', color: theme.colors.navy },
-  sheetLabel: { fontSize: 11, fontWeight: '700', letterSpacing: 0.8, textTransform: 'uppercase', color: theme.colors.navyMuted },
-  optionWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  option: {
-    minHeight: 44, paddingHorizontal: 14, justifyContent: 'center', borderRadius: theme.radius.md,
-    borderWidth: 1, borderColor: theme.colors.border, backgroundColor: theme.colors.surface,
-  },
-  optionActive: { backgroundColor: theme.colors.navy, borderColor: theme.colors.navy },
-  optionText: { fontSize: 12, fontWeight: '700', color: theme.colors.navyMuted },
-  optionTextActive: { color: '#ffffff' },
-  sheetFooter: { flexDirection: 'row', gap: 10, padding: theme.spacing.lg, borderTopWidth: 1, borderTopColor: theme.colors.border },
-  sheetReset: {
-    height: 48, paddingHorizontal: 18, justifyContent: 'center', borderRadius: theme.radius.md,
-    borderWidth: 1, borderColor: theme.colors.border,
-  },
-  sheetResetText: { fontSize: 13, fontWeight: '700', color: theme.colors.navyMuted },
-  sheetApply: { flex: 1, height: 48, alignItems: 'center', justifyContent: 'center', borderRadius: theme.radius.md, backgroundColor: theme.colors.primary },
-  sheetApplyText: { color: '#ffffff', fontSize: 13, fontWeight: '800' },
   container: {
     flex: 1,
     backgroundColor: theme.colors.bg,
   },
-  scrollContent: {
-    paddingBottom: 90, // room for floating cart bar
-  },
-  searchSection: {
+  headerWrapper: {
     backgroundColor: theme.colors.surface,
-    paddingHorizontal: theme.spacing.lg,
-    paddingTop: theme.spacing.sm,
-    paddingBottom: theme.spacing.sm,
     borderBottomWidth: 1,
     borderBottomColor: theme.colors.border,
+  },
+  header: {
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    paddingBottom: 8,
+  },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+  },
+  menuBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: theme.colors.surfaceSubtle,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  brandContainer: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  logo: {
+    width: 120,
+    height: 32,
+  },
+  actionsContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 8,
+  },
+  iconBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: theme.colors.surfaceSubtle,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  locationPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: theme.colors.bgElevated,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 12,
+    gap: 6,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+  },
+  locationText: {
+    fontSize: 12,
+    fontWeight: theme.typography.weight.medium,
+    color: theme.colors.textSecondary,
+    flex: 1,
+  },
+
+  scrollContent: {
+    paddingBottom: 110,
+  },
+
+  searchSection: {
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    gap: 10,
+    backgroundColor: theme.colors.surface,
   },
   searchBarWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: theme.colors.surfaceSubtle,
-    borderRadius: theme.radius.md,
-    paddingHorizontal: 12,
-    height: 44,
+    backgroundColor: theme.colors.bgElevated,
+    borderRadius: theme.radius.lg,
+    paddingHorizontal: 14,
+    height: 48,
     borderWidth: 1,
-    borderColor: theme.colors.borderStrong,
-    gap: 8,
+    borderColor: theme.colors.border,
+    gap: 10,
   },
+  searchIcon: { marginLeft: 2 },
   searchInput: {
     flex: 1,
-    fontSize: 13,
-    color: theme.colors.navy,
-    paddingVertical: 0,
-  },
-  aisleGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    paddingHorizontal: theme.spacing.lg,
-    gap: 12,
-    marginBottom: theme.spacing.md,
-  },
-  gridItem1: {
-    width: '100%',
-  },
-  gridItem2: {
-    width: '48.5%',
-  },
-  skeletonCard: {
-    backgroundColor: theme.colors.surface,
-    borderRadius: theme.radius.lg,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    overflow: 'hidden',
-  },
-  skeletonImg: {
-    width: '100%',
-    aspectRatio: 1.4,
-    backgroundColor: theme.colors.surfaceSubtle,
-  },
-  skeletonBody: {
-    padding: theme.spacing.md,
-    gap: 8,
-  },
-  skeletonLine: {
-    height: 10,
-    borderRadius: 6,
-    backgroundColor: theme.colors.surfaceSubtle,
-  },
-  clearBtn: {
-    padding: 6,
-    borderRadius: 12,
-    backgroundColor: theme.colors.surfaceSubtle,
-  },
-  quickSearchScroll: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingVertical: 2,
-    paddingRight: 20,
-  },
-  trendingTag: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    marginRight: 2,
-  },
-  trendingText: {
-    fontSize: 11,
-    color: theme.colors.primary,
-    fontWeight: theme.typography.weightBold,
-  },
-  showcaseSection: {
-    paddingHorizontal: theme.spacing.lg,
-    paddingTop: theme.spacing.md,
-    gap: 12,
-  },
-  heroCatRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  heroCatCard: {
-    flex: 1,
-    borderRadius: 12,
-    overflow: 'hidden',
-    backgroundColor: theme.colors.surface,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-  },
-  heroCatImg: {
-    width: '100%',
-    aspectRatio: 1.35,
-    backgroundColor: theme.colors.surfaceSubtle,
-    overflow: 'hidden',
-  },
-  heroCatLabelBar: {
-    paddingVertical: 6,
-    alignItems: 'center',
-    backgroundColor: theme.colors.surface,
-  },
-  heroCatLabel: {
-    fontSize: 11,
-    fontWeight: theme.typography.weightBold,
-    color: theme.colors.text,
-  },
-  promoBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: theme.colors.surface,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    overflow: 'hidden',
-    minHeight: 108,
-  },
-  promoCopy: {
-    flex: 1,
-    padding: 14,
-    gap: 10,
-    alignItems: 'flex-start',
-  },
-  promoTitle: {
     fontSize: 15,
-    fontWeight: '800',
-    color: theme.colors.text,
-    lineHeight: 20,
+    color: theme.colors.textPrimary,
+    paddingVertical: 0,
+    fontFamily: theme.typography.fontFamily.regular,
   },
-  promoBtn: {
-    backgroundColor: theme.colors.primary,
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: 999,
-  },
-  promoBtnText: {
-    color: '#ffffff',
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  promoImg: {
-    width: 132,
-    height: 108,
-  },
-  quickChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: theme.radius.full,
-    backgroundColor: theme.colors.surfaceSubtle,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-  },
-  quickChipActive: {
-    backgroundColor: theme.colors.primaryLight,
-    borderColor: theme.colors.primary,
-  },
-  quickChipText: {
-    fontSize: 11,
-    color: theme.colors.textSecondary,
-    fontWeight: theme.typography.weightMedium,
-  },
-  quickChipTextActive: {
-    color: theme.colors.primary,
-    fontWeight: theme.typography.weightBold,
-  },
-  categoryContainer: {
-    marginVertical: theme.spacing.xs,
-  },
-  categoryScroll: {
-    paddingHorizontal: theme.spacing.lg,
-    gap: 8,
-  },
-  categoryPill: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: theme.radius.full,
+  clearBtn: { padding: 6, borderRadius: 12, backgroundColor: theme.colors.surfaceSubtle },
+  micBtn: { padding: 6, borderRadius: 12, backgroundColor: theme.colors.surfaceSubtle },
+
+  historyCard: {
+    marginTop: 4,
+    borderRadius: theme.radius.md,
     backgroundColor: theme.colors.surface,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-  },
-  categoryPillActive: {
-    backgroundColor: theme.colors.primary,
-    borderColor: theme.colors.primary,
-  },
-  categoryText: {
-    fontSize: 13,
-    fontWeight: theme.typography.weightSemi,
-    color: theme.colors.textSecondary,
-  },
-  categoryTextActive: {
-    color: '#ffffff',
-  },
-  searchActiveBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: theme.colors.primaryLight,
-    borderWidth: 1,
-    borderColor: theme.colors.primary,
-    paddingHorizontal: theme.spacing.lg,
-    paddingVertical: 8,
-    marginHorizontal: theme.spacing.lg,
-    marginTop: theme.spacing.xs,
-    marginBottom: theme.spacing.xs,
-    borderRadius: theme.radius.md,
-  },
-  searchActiveTextRow: {
-    flex: 1,
-  },
-  searchActiveTitle: {
-    fontSize: 12,
-    color: theme.colors.navy,
-  },
-  searchActiveQuery: {
-    fontWeight: theme.typography.weightBold,
-    color: theme.colors.primary,
-  },
-  searchActiveSub: {
-    fontSize: 10,
-    color: theme.colors.textMuted,
-    marginTop: 1,
-  },
-  searchActiveClearBtn: {
-    backgroundColor: theme.colors.primary,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: theme.radius.sm,
-  },
-  searchActiveClearText: {
-    color: '#ffffff',
-    fontSize: 11,
-    fontWeight: theme.typography.weightBold,
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: theme.spacing.lg,
-    marginTop: theme.spacing.xs,
-    marginBottom: theme.spacing.sm,
-  },
-  sectionTitle: {
-    fontSize: 17,
-    fontWeight: theme.typography.weightBold,
-    color: theme.colors.navy,
-  },
-  productCount: {
-    fontSize: 12,
-    color: theme.colors.textMuted,
-    fontWeight: theme.typography.weightMedium,
-  },
-  centerContainer: {
-    paddingVertical: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: theme.spacing.lg,
-  },
-  emptyIconCircle: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: theme.colors.surfaceSubtle,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 12,
-  },
-  loadingText: {
-    marginTop: 12,
-    fontSize: 13,
-    color: theme.colors.textSecondary,
-  },
-  errorText: {
-    fontSize: 14,
-    color: theme.colors.danger,
-    textAlign: 'center',
-    marginBottom: 12,
-  },
-  retryBtn: {
-    backgroundColor: theme.colors.primary,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: theme.radius.md,
-  },
-  retryBtnText: {
-    color: '#ffffff',
-    fontWeight: theme.typography.weightBold,
-    fontSize: 13,
-  },
-  emptyTitle: {
-    fontSize: 16,
-    fontWeight: theme.typography.weightBold,
-    color: theme.colors.navy,
-    marginBottom: 4,
-    textAlign: 'center',
-  },
-  emptySubtitle: {
-    fontSize: 12,
-    color: theme.colors.textMuted,
-    textAlign: 'center',
-    lineHeight: 18,
-    marginBottom: 16,
-    paddingHorizontal: 16,
-  },
-  viewAllBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: theme.colors.primary,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: theme.radius.md,
-  },
-  viewAllBtnText: {
-    color: '#ffffff',
-    fontSize: 13,
-    fontWeight: theme.typography.weightBold,
-  },
-  micBtn: {
-    padding: 6,
-    borderRadius: 12,
-    backgroundColor: theme.colors.surfaceSubtle,
-  },
-  historyDropdown: {
-    backgroundColor: theme.colors.surface,
-    borderRadius: theme.radius.md,
-    marginTop: 8,
     borderWidth: 1,
     borderColor: theme.colors.border,
     overflow: 'hidden',
@@ -1085,47 +757,320 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    padding: theme.spacing.md,
+    padding: 14,
     borderBottomWidth: 1,
     borderBottomColor: theme.colors.border,
   },
-  historyTitle: {
-    fontSize: 13,
-    fontWeight: theme.typography.weightBold,
-    color: theme.colors.navy,
-  },
-  historyClear: {
-    fontSize: 12,
-    fontWeight: theme.typography.weightSemi,
-    color: theme.colors.primary,
-  },
+  historyTitle: { fontSize: 13, fontWeight: theme.typography.weight.bold, color: theme.colors.textPrimary },
+  historyClear: { fontSize: 12, fontWeight: theme.typography.weight.semiBold, color: theme.colors.primary },
   historyItem: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    padding: theme.spacing.md,
+    padding: 14,
     borderBottomWidth: 1,
     borderBottomColor: theme.colors.border,
   },
-  historyItemText: {
-    fontSize: 13,
-    color: theme.colors.navy,
-    flex: 1,
+  historyItemText: { fontSize: 14, color: theme.colors.textPrimary, flex: 1 },
+
+  quickSearchScroll: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4, paddingRight: 20 },
+  trendingTag: { flexDirection: 'row', alignItems: 'center', gap: 5, marginRight: 4 },
+  trendingText: { fontSize: 11, fontWeight: theme.typography.weight.bold, color: theme.colors.primary, letterSpacing: 0.5 },
+  quickChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: theme.radius.full,
+    backgroundColor: theme.colors.surface,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
   },
-  historyDeleteBtn: {
-    padding: 4,
+  quickChipActive: { backgroundColor: theme.colors.primaryLight, borderColor: theme.colors.primary },
+  quickChipText: { fontSize: 12, fontWeight: theme.typography.weight.medium, color: theme.colors.textSecondary },
+  quickChipTextActive: { color: theme.colors.primary, fontWeight: theme.typography.weight.bold },
+
+  // Hero Section
+  heroSection: {
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    marginBottom: 8,
   },
-  flashItem1: {
+  heroCard: {
+    position: 'relative',
+    minHeight: 220,
+    borderRadius: theme.radius.xl,
+    overflow: 'hidden',
+    backgroundColor: theme.colors.surface,
+  },
+  heroImage: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
     width: '100%',
+    height: '100%',
+    backgroundColor: theme.colors.surfaceSubtle,
+  },
+  heroOverlay: {
+    position: 'relative',
+    minHeight: 220,
+    backgroundColor: 'rgba(15, 23, 42, 0.56)',
+    paddingHorizontal: 20,
+    paddingVertical: 24,
+    justifyContent: 'center',
+  },
+  heroContent: { maxWidth: 280 },
+  heroHeadline: {
+    fontSize: 26,
+    fontWeight: '800',
+    color: theme.colors.textOnPrimary,
+    lineHeight: 32,
+    letterSpacing: -0.3,
+    marginBottom: 8,
+  },
+  heroSubtext: {
+    fontSize: 14,
+    color: 'rgba(255, 255, 255, 0.9)',
+    lineHeight: 21,
+    marginBottom: 16,
+  },
+  heroCta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: theme.colors.primary,
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    borderRadius: theme.radius.full,
+    alignSelf: 'flex-start',
+  },
+  heroCtaText: {
+    color: theme.colors.textOnPrimary,
+    fontSize: 13,
+    fontWeight: theme.typography.weight.semiBold,
+  },
+
+  // Category Grid
+  categoryGridSection: {
+    paddingHorizontal: 16,
+    paddingTop: 4,
+    paddingBottom: 12,
+    backgroundColor: theme.colors.surface,
+    borderBottomWidth: 1,
+    borderBottomColor: theme.colors.border,
+  },
+  categoryGridHeader: {
     marginBottom: 12,
   },
-  flashItem2: {
-    flex: 1,
-    paddingHorizontal: 5,
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: theme.colors.textPrimary,
+    letterSpacing: -0.2,
+  },
+  categoryGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+    justifyContent: 'space-between',
+  },
+  categoryGridCard: {
+    width: '48.5%',
+    borderRadius: theme.radius.lg,
+    overflow: 'hidden',
+    backgroundColor: theme.colors.surface,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+  },
+  categoryGridImageWrapper: {
+    aspectRatio: 1,
+    overflow: 'hidden',
+  },
+  categoryGridImage: {
+    width: '100%',
+    height: '100%',
+  },
+  categoryGridLabel: {
+    padding: 12,
+    alignItems: 'center',
+    gap: 4,
+  },
+  categoryGridIcon: { fontSize: 20 },
+  categoryGridText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: theme.colors.textPrimary,
+  },
+
+  // Category Pills
+  categoryPillsSection: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    backgroundColor: theme.colors.surface,
+    borderBottomWidth: 1,
+    borderBottomColor: theme.colors.border,
+  },
+  categoryPillsScroll: { gap: 8 },
+  categoryPill: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: theme.radius.full,
+    backgroundColor: theme.colors.surface,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+  },
+  categoryPillActive: { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary },
+  categoryPillText: { fontSize: 13, fontWeight: theme.typography.weight.semiBold, color: theme.colors.textSecondary, letterSpacing: 0.1 },
+  categoryPillTextActive: { color: theme.colors.textOnPrimary },
+
+  // Craving Row + Filters
+  cravingRow: {
+    backgroundColor: theme.colors.surface,
+    paddingBottom: 10,
+    paddingHorizontal: 16,
+    gap: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: theme.colors.border,
+  },
+  filterBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: theme.colors.surface,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    paddingHorizontal: 14,
+    height: 40,
+    borderRadius: theme.radius.md,
+  },
+  filterBtnText: { color: theme.colors.textPrimary, fontSize: 12, fontWeight: theme.typography.weight.semiBold },
+
+  // Search Active Banner
+  searchActiveBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: theme.colors.primaryLight,
+    borderWidth: 1,
+    borderColor: theme.colors.primary,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    marginHorizontal: 16,
+    marginTop: 8,
+    marginBottom: 8,
+    borderRadius: theme.radius.md,
+  },
+  searchActiveText: { flex: 1 },
+  searchActiveTitle: { fontSize: 12, color: theme.colors.textPrimary },
+  searchActiveQuery: { fontWeight: theme.typography.weight.bold, color: theme.colors.primary },
+  searchActiveSub: { fontSize: 11, color: theme.colors.textTertiary, marginTop: 1 },
+  searchActiveClearBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: theme.colors.primary,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: theme.radius.sm,
+  },
+  searchActiveClearText: { color: theme.colors.textOnPrimary, fontSize: 11, fontWeight: theme.typography.weight.semiBold },
+
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    marginTop: 8,
     marginBottom: 12,
   },
-  flashListContent: {
-    paddingHorizontal: theme.spacing.lg - 5,
-    paddingBottom: theme.spacing.md,
+  productCount: { fontSize: 12, fontWeight: theme.typography.weight.medium, color: theme.colors.textTertiary },
+
+  skeletonGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    paddingHorizontal: 16,
+    gap: 12,
+    marginBottom: 12,
   },
+  skeletonCard: {
+    width: '48.5%',
+    backgroundColor: theme.colors.surface,
+    borderRadius: theme.radius.lg,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    overflow: 'hidden',
+  },
+  skeletonImg: { width: '100%', aspectRatio: 1, backgroundColor: theme.colors.surfaceSubtle },
+  skeletonBody: { padding: 14, gap: 8 },
+  skeletonLine: { height: 12, borderRadius: 6, backgroundColor: theme.colors.surfaceSubtle },
+
+  emptyState: {
+    paddingVertical: 60,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+  },
+  emptyIcon: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    backgroundColor: theme.colors.surfaceSubtle,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 16,
+  },
+  errorText: { fontSize: 14, color: theme.colors.error, textAlign: 'center', marginBottom: 12 },
+  emptyTitle: { fontSize: 17, fontWeight: '700', color: theme.colors.textPrimary, marginBottom: 6, textAlign: 'center' },
+  emptySubtitle: { fontSize: 13, color: theme.colors.textTertiary, textAlign: 'center', lineHeight: 20, marginBottom: 20, paddingHorizontal: 16 },
+  viewAllBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: theme.colors.primary,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    borderRadius: theme.radius.md,
+  },
+  viewAllBtnText: { color: theme.colors.textOnPrimary, fontSize: 13, fontWeight: theme.typography.weight.semiBold },
+  retryBtn: { backgroundColor: theme.colors.primary, paddingHorizontal: 20, paddingVertical: 12, borderRadius: theme.radius.md },
+  retryBtnText: { color: theme.colors.textOnPrimary, fontWeight: theme.typography.weight.bold, fontSize: 13 },
+
+  aisleHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 16,
+    marginTop: 4,
+    marginBottom: 10,
+  },
+  aisleTitle: { fontSize: 16, fontWeight: '800', color: theme.colors.textPrimary },
+  seeAll: { fontSize: 12, fontWeight: '700', color: theme.colors.primary, flexDirection: 'row', alignItems: 'center', gap: 4 },
+
+  flashItem1: { width: '100%', marginBottom: 12 },
+  flashItem2: { flex: 1, paddingHorizontal: 5, marginBottom: 12 },
+  flashListContent: { paddingHorizontal: 11, paddingBottom: 12 },
+
+  // Filter Sheet
+  sheetBackdrop: { flex: 1, backgroundColor: theme.colors.overlay, justifyContent: 'flex-end' },
+  sheet: { maxHeight: '85%', backgroundColor: theme.colors.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24 },
+  sheetHeader: {
+    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
+    padding: 16, borderBottomWidth: 1, borderBottomColor: theme.colors.border,
+  },
+  sheetTitle: { fontSize: 18, fontWeight: '800', color: theme.colors.textPrimary, letterSpacing: -0.2 },
+  sheetSection: { gap: 10 },
+  sheetLabel: { fontSize: 11, fontWeight: '700', letterSpacing: 1, textTransform: 'uppercase', color: theme.colors.textTertiary },
+  optionWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  option: {
+    minHeight: 44, paddingHorizontal: 14, justifyContent: 'center', borderRadius: theme.radius.md,
+    borderWidth: 1, borderColor: theme.colors.border, backgroundColor: theme.colors.surface,
+  },
+  optionActive: { backgroundColor: theme.colors.textPrimary, borderColor: theme.colors.textPrimary },
+  optionText: { fontSize: 12, fontWeight: '700', color: theme.colors.textSecondary, letterSpacing: 0.2 },
+  optionTextActive: { color: theme.colors.textOnPrimary },
+  sheetFooter: { flexDirection: 'row', gap: 10, marginTop: 16, paddingTop: 16, borderTopWidth: 1, borderTopColor: theme.colors.border },
+  sheetReset: { flex: 1, height: 48, alignItems: 'center', justifyContent: 'center', borderRadius: theme.radius.md, borderWidth: 1, borderColor: theme.colors.border },
+  sheetResetText: { fontSize: 13, fontWeight: '700', color: theme.colors.textSecondary },
+  sheetApply: { flex: 1, height: 48, alignItems: 'center', justifyContent: 'center', borderRadius: theme.radius.md, backgroundColor: theme.colors.primary },
+  sheetApplyText: { color: theme.colors.textOnPrimary, fontSize: 13, fontWeight: '800' },
 });
