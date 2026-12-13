@@ -24,7 +24,9 @@ import {
   requireRole,
   requireApproved,
   setAuthCookie,
-  clearAuthCookie
+  clearAuthCookie,
+  getAuthTokenFromReq,
+  verifyToken
 } from './services/auth.js';
 import { buildSitemapXml } from './services/sitemap.js';
 import { renderPreviewHtml, productPreview, pagePreview, loadIndexHtml, SITE_URL } from './services/linkPreview.js';
@@ -72,6 +74,7 @@ import { CashDeposit } from './models/CashDeposit.js';
 import { getRefundQueue, processOrderRefund, checkRefundStatus } from './services/refundService.js';
 import { debitWallet, creditWallet } from './services/walletService.js';
 import { reserveDeliverySlot, releaseDeliverySlot, getAvailableDeliverySlots, getISTComponents } from './services/deliverySlotService.js';
+import { MAX_OPEN_COD_PREORDERS } from './config/deliverySlots.js';
 import { createBackup } from './scripts/backup.js';
 import { isValidDocumentDataUri } from './services/documentUpload.js';
 import { scheduleDocumentVerification, verifyDocumentWithGemini, isDocumentVerificationEnabled } from './services/documentVerificationService.js';
@@ -247,7 +250,7 @@ app.use(cors({
     if (allowedOrigins.includes(origin) || /^http:\/\/(localhost|127\.0\.0\.1):(8081|19006)$/.test(origin)) {
       return callback(null, true);
     }
-    const isVercelPreview = /^https:\/\/.*brisketbox.*\.vercel\.app$/.test(origin);
+    const isVercelPreview = /^https:\/\/brisketbox(-[a-z0-9-]+)?\.vercel\.app$/.test(origin);
     if (isVercelPreview) {
       return callback(null, true);
     }
@@ -776,6 +779,13 @@ app.post('/api/auth/login', authLimiter, async (req, res) => {
       return res.status(401).json({ error: 'Invalid credentials. Please verify your email/phone and password.' });
     }
 
+    if (user.approvalStatus === 'suspended' || user.approvalStatus === 'rejected') {
+      return res.status(403).json({ error: `Account is ${user.approvalStatus}. Please contact support.` });
+    }
+    if ((user.role === 'partner' || user.role === 'rider') && user.approvalStatus !== 'approved') {
+      return res.status(403).json({ error: `Account is not approved for login (status: ${user.approvalStatus || 'pending'})` });
+    }
+
     const token = createToken(user);
     setAuthCookie(res, token);
     const { password: _, ...userWithoutPw } = user;
@@ -785,7 +795,21 @@ app.post('/api/auth/login', authLimiter, async (req, res) => {
   }
 });
 
-app.post('/api/auth/logout', (req, res) => {
+app.post('/api/auth/logout', async (req, res) => {
+  const token = getAuthTokenFromReq(req);
+  if (token) {
+    try {
+      const decoded = verifyToken(token);
+      if (decoded?.id) {
+        const user = await findUserById(decoded.id);
+        if (user) {
+          await updateUser(user.id, { tokenVersion: (user.tokenVersion || 0) + 1 });
+        }
+      }
+    } catch (_) {
+      // Ignore invalid/expired tokens during logout
+    }
+  }
   clearAuthCookie(res);
   res.json({ success: true, message: 'Logged out successfully' });
 });
@@ -956,6 +980,13 @@ app.post('/api/orders', authenticate, async (req, res) => {
   } = req.body;
   const isExpress = req.body?.deliveryType === 'express';
 
+  const normalizedPaymentMethod = typeof paymentMethod === 'string' ? paymentMethod.trim().toLowerCase() : '';
+  if (!['cash', 'cod'].includes(normalizedPaymentMethod)) {
+    return res.status(400).json({
+      error: 'Only Cash on Delivery (cash/cod) is supported on /api/orders. Please use /api/payments/create-order for online or wallet payments.'
+    });
+  }
+
   // Delivery area: refused before any pricing, stock or slot work.
   const area = checkServiceArea({ addressDetails: req.body?.addressDetails, deliveryAddress, city });
   if (!area.ok) {
@@ -1030,6 +1061,18 @@ app.post('/api/orders', authenticate, async (req, res) => {
     }
   } catch (slotErr) {
     return res.status(400).json({ error: slotErr.message });
+  }
+
+  if (reservedSlot?.isPreorder && isCod) {
+    const open = (await findOrders({ userId: req.user.id, isPreorder: true }))
+      .filter(o => /cash|\bcod\b/i.test(String(o.paymentMethod || '')) &&
+        !['DELIVERED', 'CANCELLED', 'FAILED', 'EXPIRED', 'RETURNED_TO_HUB', 'REFUNDED'].includes(String(o.orderStatus || '').toUpperCase()));
+    if (open.length >= MAX_OPEN_COD_PREORDERS) {
+      await releaseDeliverySlot({ slotId: reservedSlot.id, orderId: orderNumber, isConfirmed: true });
+      return res.status(400).json({
+        error: `You already have ${open.length} cash-on-delivery pre-orders open. Pay online for this one, or wait until one is delivered.`
+      });
+    }
   }
 
   const assignedDeliverySlot = isExpress
@@ -1151,6 +1194,8 @@ app.post('/api/orders', authenticate, async (req, res) => {
     deliverySlotId: assignedDeliverySlotId,
     deliverySlot: assignedDeliverySlot,
     holdExpiresAt: assignedHoldExpiresAt,
+    isPreorder: Boolean(reservedSlot?.isPreorder),
+    specialDayName: reservedSlot?.event || null,
     deliveryType: isExpress ? 'express' : 'scheduled',
     expressFee: pricing.expressFee || 0,
     promisedBy: isExpress ? express.promisedBy : null,
@@ -2036,6 +2081,12 @@ app.post('/api/rider/cooler-check', authenticate, requireRole('rider'), requireA
   }
 
   const order = orderId ? await findOrderById(orderId) : null;
+  if (orderId && !order) {
+    return res.status(404).json({ error: 'Order not found' });
+  }
+  if (order && req.user.role !== 'admin' && order.riderId !== req.user.id) {
+    return res.status(403).json({ error: 'Access denied: You are not assigned to this order.' });
+  }
   const logs = order?.tempLog || order?.temperatureLog || [];
   
   const outOfRange = logs.filter(r => typeof r.temp === 'number' && (r.temp < 0.0 || r.temp > 4.0));
@@ -2361,10 +2412,18 @@ app.get('/api/partner/stats', authenticate, requireRole('partner'), requireAppro
   }
 });
 
+const partnerPayoutLocks = new Map();
+function withPartnerPayoutLock(partnerId, fn) {
+  const prev = partnerPayoutLocks.get(partnerId) || Promise.resolve();
+  const next = prev.then(fn, fn);
+  partnerPayoutLocks.set(partnerId, next.catch(() => {}));
+  return next;
+}
+
 app.post('/api/partner/payout-requests', authenticate, requireRole('partner'), requireApproved, async (req, res) => {
   const { amount, bankName, bankAccountNumber, bankIfsc, upiId } = req.body || {};
   const numAmount = Number(amount);
-  if (!numAmount || numAmount <= 0) {
+  if (!Number.isFinite(numAmount) || numAmount <= 0) {
     return res.status(400).json({ error: 'Valid payout amount is required' });
   }
 
@@ -2378,40 +2437,52 @@ app.post('/api/partner/payout-requests', authenticate, requireRole('partner'), r
     return res.status(400).json({ error: 'Add a payout account first' });
   }
 
-  // Available balance: shop share of delivered orders minus payout requests already pending/paid
-  const partnerId = req.user.shopId || req.user.id;
-  const { availableBalance } = await computePartnerBalance(req.user);
-
-  if (numAmount > availableBalance) {
-    return res.status(400).json({
-      error: `Requested payout amount ₹${numAmount} exceeds available balance ₹${availableBalance.toFixed(2)}`,
-      availableBalance
-    });
-  }
-
   // Mask bank account number - never store or return full account number
   const maskedAcct = effectiveAccountNumber ? (effectiveAccountNumber.startsWith('****') ? effectiveAccountNumber : `****${String(effectiveAccountNumber).slice(-4)}`) : '';
 
-  const payoutReq = await createPayoutRequest({
-    id: `PAYOUT-${Date.now()}-${crypto.randomInt(100, 1000)}`,
-    partnerId,
-    partnerName: req.user.shopName || req.user.name,
-    amount: numAmount,
-    currency: 'INR',
-    bankName: effectiveBankName,
-    bankAccountNumber: maskedAcct,
-    bankIfsc: effectiveIfsc,
-    upiId: effectiveUpi,
-    status: 'PENDING',
-    createdAt: new Date().toISOString()
+  // Available balance: shop share of delivered orders minus payout requests already pending/paid
+  const partnerId = req.user.shopId || req.user.id;
+  const result = await withPartnerPayoutLock(partnerId, async () => {
+    const { availableBalance } = await computePartnerBalance(req.user);
+
+    if (numAmount > availableBalance) {
+      return {
+        ok: false,
+        status: 400,
+        body: {
+          error: `Requested payout amount ₹${numAmount} exceeds available balance ₹${availableBalance.toFixed(2)}`,
+          availableBalance
+        }
+      };
+    }
+
+    const payoutReq = await createPayoutRequest({
+      id: `PAYOUT-${Date.now()}-${crypto.randomInt(100, 1000)}`,
+      partnerId,
+      partnerName: req.user.shopName || req.user.name,
+      amount: numAmount,
+      currency: 'INR',
+      bankName: effectiveBankName,
+      bankAccountNumber: maskedAcct,
+      bankIfsc: effectiveIfsc,
+      upiId: effectiveUpi,
+      status: 'PENDING',
+      createdAt: new Date().toISOString()
+    });
+
+    return {
+      ok: true,
+      status: 201,
+      body: {
+        success: true,
+        message: 'Instant payout request submitted and pending processing',
+        payoutRequest: payoutReq,
+        availableBalance: Math.max(0, Math.round((availableBalance - numAmount) * 100) / 100)
+      }
+    };
   });
 
-  res.status(201).json({
-    success: true,
-    message: 'Instant payout request submitted and pending processing',
-    payoutRequest: payoutReq,
-    availableBalance: Math.max(0, Math.round((availableBalance - numAmount) * 100) / 100)
-  });
+  res.status(result.status).json(result.body);
 });
 
 app.get('/api/partner/payout-requests', authenticate, requireRole('partner'), async (req, res) => {
@@ -2425,8 +2496,12 @@ app.get('/api/partner/payout-requests', authenticate, requireRole('partner'), as
 
 app.get('/api/partner/products', authenticate, requireRole('partner'), requireApproved, async (req, res) => {
   const allProds = await findProducts();
-  const partnerProds = allProds.filter(p => p.partnerId === req.user.shopId || (!p.partnerId && req.user.role === 'admin'));
-  res.json(partnerProds.length > 0 ? partnerProds : allProds);
+  if (req.user.role === 'admin') {
+    return res.json(allProds);
+  }
+  const ownShopIds = [req.user.shopId, req.user.id].filter(Boolean);
+  const partnerProds = allProds.filter(p => p.partnerId && ownShopIds.includes(p.partnerId));
+  res.json(partnerProds);
 });
 
 app.post('/api/partner/products', authenticate, requireRole('partner'), requireApproved, async (req, res) => {
@@ -2468,9 +2543,9 @@ app.patch('/api/partner/products/:id/stock', authenticate, requireRole('partner'
   const { stock, inStock } = req.body;
   const prod = await findProductById(req.params.id);
   if (!prod) return res.status(404).json({ error: 'Product not found' });
-  // A shop may manage its own listings and the shared central catalog, never another shop's.
+  // A shop may only manage its own listings, never another shop's or unowned central catalog items.
   const ownShopIds = [req.user.shopId, req.user.id].filter(Boolean);
-  if (req.user.role !== 'admin' && prod.partnerId && !ownShopIds.includes(prod.partnerId)) {
+  if (req.user.role !== 'admin' && (!prod.partnerId || !ownShopIds.includes(prod.partnerId))) {
     return res.status(403).json({ error: 'You can only update stock for your own shop\'s products' });
   }
 
@@ -4052,6 +4127,18 @@ app.post('/api/orders/:id/reschedule', authenticate, async (req, res) => {
   } catch (slotErr) {
     return res.status(400).json({ error: slotErr.message });
   }
+
+  if (reservedSlot?.isPreorder && isCod) {
+    const open = (await findOrders({ userId: req.user.id, isPreorder: true }))
+      .filter(o => /cash|\bcod\b/i.test(String(o.paymentMethod || '')) &&
+        !['DELIVERED', 'CANCELLED', 'FAILED', 'EXPIRED', 'RETURNED_TO_HUB', 'REFUNDED'].includes(String(o.orderStatus || '').toUpperCase()));
+    if (open.length >= MAX_OPEN_COD_PREORDERS) {
+      await releaseDeliverySlot({ slotId: reservedSlot.id, orderId: orderNumber, isConfirmed: true });
+      return res.status(400).json({
+        error: `You already have ${open.length} cash-on-delivery pre-orders open. Pay online for this one, or wait until one is delivered.`
+      });
+    }
+  }
   if (order.deliverySlotId) {
     await releaseDeliverySlot({ slotId: order.deliverySlotId, orderId: ref, isConfirmed: true }).catch(() => {});
   }
@@ -4112,11 +4199,10 @@ app.post('/api/orders/:id/temperature', authenticate, async (req, res) => {
   }
 
   const isAdmin = req.user.role === 'admin';
-  // A shop may log temperatures on its own orders (or ones no shop holds yet, like the rider rule
-  // below), never on an order another shop is preparing.
   const isApprovedPartner = req.user.role === 'partner' && req.user.approvalStatus === 'approved' &&
-    (!order.partnerId || order.partnerId === req.user.shopId || order.partnerId === req.user.id);
-  const isAssignedRider = req.user.role === 'rider' && req.user.approvalStatus === 'approved' && (order.riderId === req.user.id || !order.riderId);
+    Boolean(order.partnerId && (order.partnerId === req.user.shopId || order.partnerId === req.user.id));
+  const isAssignedRider = req.user.role === 'rider' && req.user.approvalStatus === 'approved' &&
+    Boolean(order.riderId && order.riderId === req.user.id);
 
   if (!isAdmin && !isApprovedPartner && !isAssignedRider) {
     return res.status(403).json({ error: 'Access denied: Only authorized staff or assigned fleet riders can record temperature checks' });

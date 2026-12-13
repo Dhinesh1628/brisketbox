@@ -40,7 +40,7 @@ export function buildInvoiceHtml(order: Order, ctx: InvoiceContext): string {
     <html lang="en">
     <head>
       <meta charset="UTF-8">
-      <title>BrisketBox Tax Invoice #${order.orderNumber || order.id}</title>
+      <title>BrisketBox Tax Invoice #${escapeHtml(order.orderNumber || order.id)}</title>
       <style>
         body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; margin: 0; padding: 30px; color: #1e293b; background: #fff; }
         .invoice-box { max-width: 800px; margin: auto; border: 1px solid #e2e8f0; padding: 30px; border-radius: 12px; }
@@ -79,10 +79,10 @@ export function buildInvoiceHtml(order: Order, ctx: InvoiceContext): string {
           </div>
           <div class="invoice-title">
             <h2>Tax Invoice</h2>
-            <p><strong>Order #:</strong> ${order.orderNumber || order.id}</p>
-            <p><strong>Handover PIN:</strong> <span style="font-family: monospace; font-size: 13px; font-weight: 900; color: #d11243; background: #fff1f2; padding: 2px 6px; border-radius: 4px; border: 1px solid #fecdd3;">${ctx.pin}</span></p>
-            <p><strong>Date:</strong> ${orderDate}</p>
-            <p><strong>Status:</strong> ${order.paymentStatus || 'PAID'}</p>
+            <p><strong>Order #:</strong> ${escapeHtml(order.orderNumber || order.id)}</p>
+            <p><strong>Handover PIN:</strong> <span style="font-family: monospace; font-size: 13px; font-weight: 900; color: #d11243; background: #fff1f2; padding: 2px 6px; border-radius: 4px; border: 1px solid #fecdd3;">${escapeHtml(ctx.pin)}</span></p>
+            <p><strong>Date:</strong> ${escapeHtml(orderDate)}</p>
+            <p><strong>Status:</strong> ${escapeHtml(order.paymentStatus || 'PAID')}</p>
           </div>
         </div>
 
@@ -103,10 +103,10 @@ export function buildInvoiceHtml(order: Order, ctx: InvoiceContext): string {
           </div>
           <div class="party">
             <h4>Billed To:</h4>
-            <strong>${order.customerName || 'Customer'}</strong><br>
-            ${order.customerPhone ? `Phone: ${order.customerPhone}<br>` : ''}
-            ${order.customerEmail ? `Email: ${order.customerEmail}<br>` : ''}
-            ${order.deliveryAddress}
+            <strong>${escapeHtml(order.customerName || 'Customer')}</strong><br>
+            ${order.customerPhone ? `Phone: ${escapeHtml(order.customerPhone)}<br>` : ''}
+            ${order.customerEmail ? `Email: ${escapeHtml(order.customerEmail)}<br>` : ''}
+            ${escapeHtml(order.deliveryAddress)}
           </div>
         </div>
 
@@ -125,11 +125,11 @@ export function buildInvoiceHtml(order: Order, ctx: InvoiceContext): string {
             ${order.items.map((it, idx) => `
               <tr>
                 <td>${idx + 1}</td>
-                <td><strong>${it.name}</strong><br><span style="font-size: 10px; color: #64748b;">${it.unit} (${it.netWeight || '450g net'})</span></td>
-                <td class="text-center">${it.cutStyle || 'Standard'}</td>
-                <td class="text-center">${it.quantity}</td>
-                <td class="text-right">₹${it.price}</td>
-                <td class="text-right">₹${it.price * it.quantity}</td>
+                <td><strong>${escapeHtml(it.name)}</strong><br><span style="font-size: 10px; color: #64748b;">${escapeHtml(it.unit)} (${escapeHtml(it.netWeight || '450g net')})</span></td>
+                <td class="text-center">${escapeHtml(it.cutStyle || 'Standard')}</td>
+                <td class="text-center">${escapeHtml(it.quantity)}</td>
+                <td class="text-right">₹${escapeHtml(it.price)}</td>
+                <td class="text-right">₹${escapeHtml(it.price * it.quantity)}</td>
               </tr>
             `).join('')}
           </tbody>
@@ -139,25 +139,25 @@ export function buildInvoiceHtml(order: Order, ctx: InvoiceContext): string {
           <div class="totals-table">
             <div style="display: flex; justify-content: space-between;">
               <span>Subtotal:</span>
-              <strong>₹${order.subtotal}</strong>
+              <strong>₹${escapeHtml(order.subtotal)}</strong>
             </div>
             ${order.discountAmount ? `
             <div style="display: flex; justify-content: space-between; color: #16a34a;">
-              <span>Promo Discount (${order.couponCode || 'PROMO'}):</span>
-              <strong>-₹${order.discountAmount}</strong>
+              <span>Promo Discount (${escapeHtml(order.couponCode || 'PROMO')}):</span>
+              <strong>-₹${escapeHtml(order.discountAmount)}</strong>
             </div>
             ` : ''}
             <div style="display: flex; justify-content: space-between;">
               <span>Delivery Fee:</span>
-              <span>${order.shippingFee === 0 ? 'FREE' : `₹${order.shippingFee}`}</span>
+              <span>${order.shippingFee === 0 ? 'FREE' : `₹${escapeHtml(order.shippingFee)}`}</span>
             </div>
             <div class="total-row" style="display: flex; justify-content: space-between;">
               <span>Total Paid:</span>
-              <span>₹${order.total || order.totalAmount}</span>
+              <span>₹${escapeHtml(order.total || order.totalAmount)}</span>
             </div>
             <div style="font-size: 10px; color: #64748b; margin-top: 4px;">
-              Payment Method: <strong>${order.paymentMethod || 'Not recorded'}</strong><br>
-              ${order.razorpayPaymentId ? `Razorpay Payment ID: <strong>${order.razorpayPaymentId}</strong>` : ''}
+              Payment Method: <strong>${escapeHtml(order.paymentMethod || 'Not recorded')}</strong><br>
+              ${order.razorpayPaymentId ? `Razorpay Payment ID: <strong>${escapeHtml(order.razorpayPaymentId)}</strong>` : ''}
             </div>
           </div>
         </div>

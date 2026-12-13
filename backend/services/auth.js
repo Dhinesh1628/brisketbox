@@ -37,7 +37,12 @@ export function parseCookies(cookieHeader) {
   return cookieHeader.split(';').reduce((acc, cookie) => {
     const [name, ...val] = cookie.trim().split('=');
     if (!name) return acc;
-    acc[name] = decodeURIComponent(val.join('='));
+    const rawVal = val.join('=');
+    try {
+      acc[name] = decodeURIComponent(rawVal);
+    } catch {
+      acc[name] = rawVal;
+    }
     return acc;
   }, {});
 }
@@ -90,7 +95,8 @@ export function createToken(user, options = {}) {
     email: user.email,
     role: user.role,
     name: user.name,
-    shopId: user.shopId
+    shopId: user.shopId,
+    tokenVersion: user.tokenVersion || 0
   };
 
   return jwt.sign(payload, getJwtSecret(), {
@@ -100,6 +106,30 @@ export function createToken(user, options = {}) {
 
 export function verifyToken(token) {
   return jwt.verify(token, getJwtSecret());
+}
+
+function getTokenRejectionReason(user, decoded) {
+  if (!user) return { status: 401, error: 'User account not found' };
+  if (user.approvalStatus === 'suspended' || user.approvalStatus === 'rejected') {
+    return { status: 403, error: `Your account is ${user.approvalStatus}. Please contact operations.` };
+  }
+  if ((user.role === 'partner' || user.role === 'rider') && user.approvalStatus && user.approvalStatus !== 'approved') {
+    return {
+      status: 403,
+      error: 'Your account is pending administrator approval. Please wait for operations verification.',
+      approvalStatus: user.approvalStatus
+    };
+  }
+  if (user.passwordChangedAt && decoded?.iat) {
+    const changedAtSec = Math.floor(new Date(user.passwordChangedAt).getTime() / 1000);
+    if (Number.isFinite(changedAtSec) && decoded.iat < changedAtSec) {
+      return { status: 401, error: 'Session invalidated after password change. Please sign in again.' };
+    }
+  }
+  if (typeof user.tokenVersion === 'number' && (decoded?.tokenVersion ?? 0) !== user.tokenVersion) {
+    return { status: 401, error: 'Session expired or revoked. Please sign in again.' };
+  }
+  return null;
 }
 
 export const authenticate = async (req, res, next) => {
@@ -116,8 +146,12 @@ export const authenticate = async (req, res, next) => {
     } else if (process.env.NODE_ENV !== 'production') {
       user = db.findById('users', decoded.id);
     }
-    if (!user) {
-      return res.status(401).json({ error: 'User account not found' });
+    const rejection = getTokenRejectionReason(user, decoded);
+    if (rejection) {
+      return res.status(rejection.status).json({
+        error: rejection.error,
+        ...(rejection.approvalStatus ? { approvalStatus: rejection.approvalStatus } : {})
+      });
     }
     req.user = user;
     next();
@@ -141,7 +175,8 @@ export const authenticateOptional = async (req, res, next) => {
     } else if (process.env.NODE_ENV !== 'production') {
       user = db.findById('users', decoded.id);
     }
-    req.user = user || null;
+    const rejection = getTokenRejectionReason(user, decoded);
+    req.user = rejection ? null : user;
   } catch (err) {
     req.user = null;
   }

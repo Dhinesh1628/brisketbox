@@ -54,6 +54,22 @@ export async function handleGoogleAuth(req, res, createToken) {
       }
 
       if (user) {
+        if (user.role === 'admin') {
+          return res.status(403).json({ error: 'Admin accounts cannot be linked via Google Sign-In. Please sign in with your admin credentials.' });
+        }
+        if (user.approvalStatus === 'suspended' || user.approvalStatus === 'rejected') {
+          return res.status(403).json({
+            error: `Your account is ${user.approvalStatus}. Please contact operations.`,
+            approvalStatus: user.approvalStatus
+          });
+        }
+        if ((user.role === 'partner' || user.role === 'rider') && user.approvalStatus && user.approvalStatus !== 'approved') {
+          return res.status(403).json({
+            error: 'Your account is pending administrator approval. Please wait for operations verification.',
+            approvalStatus: user.approvalStatus
+          });
+        }
+
         console.log(`[Google Auth] Securely linking existing user account (${cleanEmail}) with Google ID: ${googleId}`);
         const updates = {
           googleId,
@@ -71,6 +87,19 @@ export async function handleGoogleAuth(req, res, createToken) {
         }
       }
     } else {
+      if (user.approvalStatus === 'suspended' || user.approvalStatus === 'rejected') {
+        return res.status(403).json({
+          error: `Your account is ${user.approvalStatus}. Please contact operations.`,
+          approvalStatus: user.approvalStatus
+        });
+      }
+      if ((user.role === 'partner' || user.role === 'rider') && user.approvalStatus && user.approvalStatus !== 'approved') {
+        return res.status(403).json({
+          error: 'Your account is pending administrator approval. Please wait for operations verification.',
+          approvalStatus: user.approvalStatus
+        });
+      }
+
       // Existing Google user login: update last login timestamp and avatar if available
       const updates = {
         lastLogin: new Date().toISOString()

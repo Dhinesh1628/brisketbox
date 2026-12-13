@@ -1,4 +1,5 @@
 import express from 'express';
+import rateLimit from 'express-rate-limit';
 import { assignFleetRiderForOrder, assignPartnerForOrder } from '../dispatch.js';
 import { notifyOrderDispatched } from '../services/pushService.js';
 import crypto from 'crypto';
@@ -60,10 +61,21 @@ if (RAZORPAY_KEY_ID && RAZORPAY_KEY_SECRET) {
 const isServerSimulationEnabled = !isProd && process.env.ENABLE_PAYMENT_SIMULATION === 'true';
 const isDemoKey = !isProd && (RAZORPAY_KEY_ID.includes('placeholder') || RAZORPAY_KEY_ID.includes('DemoKey'));
 
+const isTest = process.env.NODE_ENV === 'test';
+const guestCreateOrderLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: isTest ? 50000 : 20,
+  skip: (req) => isTest || Boolean(getAuthTokenFromReq(req)),
+  standardHeaders: true,
+  legacyHeaders: false,
+  validate: { xForwardedForHeader: false, default: false },
+  message: { error: 'Too many guest checkout attempts. Please sign in or wait 15 minutes before trying again.' }
+});
+
 // ==========================================
 // 1. POST /api/payments/create-order
 // ==========================================
-router.post('/create-order', async (req, res) => {
+router.post('/create-order', guestCreateOrderLimiter, async (req, res) => {
   try {
     const { 
       items, 
@@ -612,13 +624,13 @@ router.post('/verify', authenticateOptional, async (req, res) => {
     if (isMongo) {
       order = await Order.findOne({
         $or: [
-          { razorpayOrderId: razorpay_order_id },
+          { razorpayOrderId },
           { id: orderId },
           { orderNumber: orderId }
         ]
       }).lean();
     } else {
-      order = (db.get('orders') || []).find(o => o.razorpayOrderId === razorpay_order_id || o.id === orderId || o.orderNumber === orderId);
+      order = (db.get('orders') || []).find(o => o.razorpayOrderId === razorpayOrderId || o.id === orderId || o.orderNumber === orderId);
     }
 
     if (!order) {
@@ -658,18 +670,18 @@ router.post('/verify', authenticateOptional, async (req, res) => {
     if (isServerSimulationEnabled || isDemoKey) {
       isSignatureValid = true;
     } else {
-      if (!razorpay_signature) {
+      if (!razorpaySignature) {
         return res.status(400).json({ error: 'Missing razorpay_signature for payment verification' });
       }
 
-      const body = razorpay_order_id + '|' + razorpay_payment_id;
+      const body = razorpayOrderId + '|' + razorpayPaymentId;
       const expectedSignature = crypto
         .createHmac('sha256', RAZORPAY_KEY_SECRET)
         .update(body.toString())
         .digest('hex');
 
       try {
-        const sigBuf = Buffer.from(razorpay_signature, 'utf8');
+        const sigBuf = Buffer.from(razorpaySignature, 'utf8');
         const expectedBuf = Buffer.from(expectedSignature, 'utf8');
         isSignatureValid = sigBuf.length === expectedBuf.length && crypto.timingSafeEqual(sigBuf, expectedBuf);
       } catch (err) {
@@ -678,7 +690,7 @@ router.post('/verify', authenticateOptional, async (req, res) => {
 
       if (isSignatureValid && razorpayInstance) {
         try {
-          const paymentDetails = await razorpayInstance.payments.fetch(razorpay_payment_id);
+          const paymentDetails = await razorpayInstance.payments.fetch(razorpayPaymentId);
           
           if (!['captured', 'authorized'].includes(paymentDetails.status)) {
             return res.status(400).json({ 
@@ -708,7 +720,7 @@ router.post('/verify', authenticateOptional, async (req, res) => {
     }
 
     if (!isSignatureValid) {
-      console.warn('[Payments] Invalid payment signature detected for order:', razorpay_order_id);
+      console.warn('[Payments] Invalid payment signature detected for order:', razorpayOrderId);
       return res.status(400).json({ error: 'Invalid payment signature. Verification failed.' });
     }
 

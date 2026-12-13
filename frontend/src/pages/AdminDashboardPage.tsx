@@ -54,6 +54,7 @@ import AdminBackupPanel from '../components/AdminBackupPanel';
 import { SwipeConfirmModal } from '../components/SwipeConfirmModal';
 import { PortalRoleLogo } from '../components/PortalRoleLogo';
 import { SERVICE_CITIES, serviceCityFromName, orderCityOf, staffCityOf } from '../utils/serviceArea';
+import { escapeHtml } from '../utils/invoiceHtml';
 
 const DEG = '°C';
 
@@ -651,24 +652,24 @@ export const AdminDashboardPage: React.FC = () => {
           </div>
           <div style="text-align: right;">
             <div class="badge">PACKING SLIP & TAX INVOICE</div>
-            <div style="font-size: 16px; font-weight: bold; margin-top: 6px;">#${order.orderNumber || order.id}</div>
-            <div style="font-size: 11px; color: #64748b;">${new Date(order.createdAt).toLocaleString('en-IN')}</div>
+            <div style="font-size: 16px; font-weight: bold; margin-top: 6px;">#${escapeHtml(order.orderNumber || order.id)}</div>
+            <div style="font-size: 11px; color: #64748b;">${escapeHtml(new Date(order.createdAt).toLocaleString('en-IN'))}</div>
           </div>
         </div>
 
         <div class="grid section">
           <div>
             <strong style="font-size: 12px; text-transform: uppercase; color: #64748b;">Customer Delivery Details:</strong>
-            <div style="font-size: 13px; font-weight: bold; margin-top: 4px;">${order.customerName}</div>
-            <div style="font-size: 12px; color: #475569;">Phone: ${order.customerPhone}</div>
-            <div style="font-size: 12px; color: #475569; margin-top: 4px;">Address: ${formatAddress(order.deliveryAddress)}</div>
-            ${order.deliveryNotes ? `<div style="font-size: 11px; color: #b45309; margin-top: 4px;">Note: "${order.deliveryNotes}"</div>` : ''}
+            <div style="font-size: 13px; font-weight: bold; margin-top: 4px;">${escapeHtml(order.customerName)}</div>
+            <div style="font-size: 12px; color: #475569;">Phone: ${escapeHtml(order.customerPhone)}</div>
+            <div style="font-size: 12px; color: #475569; margin-top: 4px;">Address: ${escapeHtml(formatAddress(order.deliveryAddress))}</div>
+            ${order.deliveryNotes ? `<div style="font-size: 11px; color: #b45309; margin-top: 4px;">Note: "${escapeHtml(order.deliveryNotes)}"</div>` : ''}
           </div>
           <div>
             <strong style="font-size: 12px; text-transform: uppercase; color: #64748b;">Cold Chain Dispatch Asset:</strong>
-            <div style="font-size: 13px; font-weight: bold; margin-top: 4px;">ThermalVault™ Tag: ${order.coolerId}</div>
-            <div style="font-size: 12px; color: #475569;">Assigned Partner: ${order.deliveryExecutive || 'Depot Dispatch Fleet'}</div>
-            <div style="font-size: 12px; color: #16a34a; font-weight: bold;">Chamber Readout: ${order.liveTemp != null ? order.liveTemp + '°C' : 'Chilled'}</div>
+            <div style="font-size: 13px; font-weight: bold; margin-top: 4px;">ThermalVault™ Tag: ${escapeHtml(order.coolerId)}</div>
+            <div style="font-size: 12px; color: #475569;">Assigned Partner: ${escapeHtml(order.deliveryExecutive || 'Depot Dispatch Fleet')}</div>
+            <div style="font-size: 12px; color: #16a34a; font-weight: bold;">Chamber Readout: ${order.liveTemp != null ? escapeHtml(order.liveTemp) + '°C' : 'Chilled'}</div>
             <div style="font-size: 11px; color: #16a34a; margin-top: 4px;">Packaging: Free Insulated Box</div>
           </div>
         </div>
@@ -687,11 +688,11 @@ export const AdminDashboardPage: React.FC = () => {
             <tbody>
               ${order.items.map(it => `
                 <tr>
-                  <td><strong>${it.name}</strong></td>
-                  <td>${it.cutStyle || 'Standard Clean Cut'}</td>
-                  <td>${it.quantity}</td>
-                  <td>₹${it.price}</td>
-                  <td style="text-align: right;">₹${it.price * it.quantity}</td>
+                  <td><strong>${escapeHtml(it.name)}</strong></td>
+                  <td>${escapeHtml(it.cutStyle || 'Standard Clean Cut')}</td>
+                  <td>${escapeHtml(it.quantity)}</td>
+                  <td>₹${escapeHtml(it.price)}</td>
+                  <td style="text-align: right;">₹${escapeHtml(it.price * it.quantity)}</td>
                 </tr>
               `).join('')}
             </tbody>
@@ -699,11 +700,11 @@ export const AdminDashboardPage: React.FC = () => {
         </div>
 
         <div class="total-box">
-          <div>Subtotal: <strong>₹${order.subtotal || order.total}</strong></div>
+          <div>Subtotal: <strong>₹${escapeHtml(order.subtotal || order.total)}</strong></div>
           <div>Packaging & Cold Box: <strong>Free</strong></div>
-          <div>Delivery Fee: <strong>${order.shippingFee === 0 ? '₹0 (Free)' : `₹${order.shippingFee || 0}`}</strong></div>
-          <div class="grand">Grand Total: ₹${order.total}</div>
-          <div style="font-size: 11px; color: #16a34a; margin-top: 4px;">Payment: ${order.paymentMethod || 'Razorpay Online'} • Verified (${order.paymentStatus || 'PAID'})</div>
+          <div>Delivery Fee: <strong>${order.shippingFee === 0 ? '₹0 (Free)' : `₹${escapeHtml(order.shippingFee || 0)}`}</strong></div>
+          <div class="grand">Grand Total: ₹${escapeHtml(order.total)}</div>
+          <div style="font-size: 11px; color: #16a34a; margin-top: 4px;">Payment: ${escapeHtml(order.paymentMethod || 'Razorpay Online')} • Verified (${escapeHtml(order.paymentStatus || 'PAID')})</div>
         </div>
 
         <div class="cert">
