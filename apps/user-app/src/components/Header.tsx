@@ -43,8 +43,8 @@ export const Header: React.FC<HeaderProps> = ({ onOpenLogin, onOpenAccount, onOp
         )}
 
         {/* Logo */}
-        <View style={styles.brandContainer}>
-          <Logo width={205} />
+        <View style={styles.brandContainer} pointerEvents="none">
+          <Logo width={185} />
         </View>
 
         {/* Right Actions */}
@@ -102,9 +102,11 @@ const styles = StyleSheet.create({
     borderBottomColor: theme.colors.border,
   },
   topRow: {
+    position: 'relative',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    minHeight: 42,
     marginBottom: 8,
   },
   menuBtn: {
@@ -114,18 +116,22 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.surfaceSubtle,
     alignItems: 'center',
     justifyContent: 'center',
+    zIndex: 1,
   },
   brandContainer: {
-    flex: 1,
-    alignItems: 'flex-start',
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 0,
+    bottom: 0,
+    alignItems: 'center',
     justifyContent: 'center',
-    marginLeft: 10,
-    marginRight: 8,
   },
   actionsContainer: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+    zIndex: 1,
   },
   userSection: {
     flexDirection: 'row',
