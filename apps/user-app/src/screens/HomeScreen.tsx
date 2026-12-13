@@ -311,7 +311,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigateToCart, onOpen
   };
 
   const renderProductCard = useCallback(({ item }: { item: Product }) => (
-    <View key={item.id} style={numCols === 2 ? styles.gridItem2 : styles.gridItem1}>
+    <View key={item.id} style={numCols === 2 ? styles.flashItem2 : styles.flashItem1}>
       <ProductCard product={item} onOpen={onOpenProduct} inGrid />
     </View>
   ), [numCols, onOpenProduct]);
@@ -1115,8 +1115,17 @@ const styles = StyleSheet.create({
   historyDeleteBtn: {
     padding: 4,
   },
+  flashItem1: {
+    width: '100%',
+    marginBottom: 12,
+  },
+  flashItem2: {
+    flex: 1,
+    paddingHorizontal: 5,
+    marginBottom: 12,
+  },
   flashListContent: {
-    paddingHorizontal: theme.spacing.lg,
+    paddingHorizontal: theme.spacing.lg - 5,
     paddingBottom: theme.spacing.md,
   },
 });

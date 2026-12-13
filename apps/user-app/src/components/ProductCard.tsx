@@ -282,11 +282,14 @@ const styles = StyleSheet.create({
   },
   priceContainer: {
     flex: 1,
+    minWidth: 0,
+    marginRight: 6,
   },
   priceRow: {
     flexDirection: 'row',
     alignItems: 'baseline',
-    gap: 6,
+    flexWrap: 'wrap',
+    gap: 4,
   },
   currentPrice: {
     fontSize: 17,
@@ -308,10 +311,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 16,
+    paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: theme.radius.md,
     gap: 4,
+    flexShrink: 0,
   },
   addBtnText: {
     color: '#ffffff',
