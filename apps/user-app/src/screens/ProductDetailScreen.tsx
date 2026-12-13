@@ -192,7 +192,7 @@ const styles = StyleSheet.create({
   priceRow: { flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', gap: 8, marginTop: 8 },
   price: { fontSize: 30, fontWeight: '900', color: theme.colors.navy },
   mrp: { fontSize: 14, color: theme.colors.textSecondary, textDecorationLine: 'line-through' },
-  off: { fontSize: 12, fontWeight: '800', color: '#34d399' },
+  off: { fontSize: 12, fontWeight: '800', color: theme.colors.emerald },
   net: { fontSize: 14, fontWeight: '600', color: theme.colors.navyMuted },
   desc: { fontSize: 14, lineHeight: 21, color: theme.colors.navyMuted, marginTop: 10 },
   sectionTitle: { fontSize: 14, fontWeight: '800', color: theme.colors.navy, marginBottom: 8 },

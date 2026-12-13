@@ -93,7 +93,7 @@ function MainApp() {
           if (id) api.getProduct(id).then((p) => { setActiveTab('home'); setDetailProduct(p); }).catch(() => {});
           break;
         case 'cart': setActiveTab('cart'); break;
-        case 'wallet': setActiveTab('account'); break;
+        case 'wallet': setActiveTab('vault'); break;
         case 'orders': setActiveTab('orders'); break;
         case 'profile': setActiveTab('profile'); break;
         case 'group': setActiveTab('group'); break;
@@ -173,7 +173,7 @@ function MainApp() {
             section="orders"
             onBrowse={() => setActiveTab('home')}
             onTrackOrder={(id) => { setActiveOrderId(id); setActiveTab('track'); }}
-            onOpenWallet={() => setActiveTab('account')}
+            onOpenWallet={() => setActiveTab('vault')}
             onOpenCart={() => setActiveTab('cart')}
             onRequireLogin={() => setIsLoginModalOpen(true)}
             onOpenGroups={() => setActiveTab('group')}
@@ -222,7 +222,13 @@ function MainApp() {
       <MenuSheet
         visible={menuOpen}
         onClose={() => setMenuOpen(false)}
-        onGo={(t) => setActiveTab(t)}
+        onGo={(t) => {
+          if (t === 'chat') {
+            setChatOpen(true);
+            return;
+          }
+          setActiveTab(t);
+        }}
         onCategory={(name) => { setActiveTab('home'); setCategoryRequest({ name, ts: Date.now() }); }}
         onLogin={() => setIsLoginModalOpen(true)}
       />

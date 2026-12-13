@@ -738,7 +738,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             {/* Location Selector Button (Visible on sm+ screens; on mobile it has a dedicated row below) */}
             <button
               onClick={onOpenLocationModal}
-              className="hidden sm:flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1 min-h-[44px] rounded-xl bg-white dark:bg-slate-800/90 border border-gray-200 dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-700 text-xs transition cursor-pointer text-left group shrink-0 max-w-[230px] xl:max-w-[300px] shadow-2xs"
+              className="hidden sm:flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1 min-h-[44px] rounded-xl bg-white dark:bg-slate-800/90 border border-gray-200 dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-700 text-xs transition cursor-pointer text-left group shrink-0 max-w-[250px] xl:max-w-[340px] shadow-2xs"
               title="Click to enter custom delivery address or detect location"
               type="button"
             >
@@ -749,7 +749,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <span className="block text-xs font-extrabold text-gray-900 dark:text-white line-clamp-1">
                   {place ? `Delivering to ${place}` : 'Select your location'}
                 </span>
-                {deliveryNote && <span className="block text-xs text-emerald-700 dark:text-emerald-400 line-clamp-1">{deliveryNote}</span>}
+                {deliveryNote && <span className="block text-xs text-emerald-700 dark:text-emerald-400 truncate whitespace-nowrap">{deliveryNote}</span>}
               </div>
               <ChevronDown className="w-3.5 h-3.5 text-gray-500 shrink-0" />
             </button>

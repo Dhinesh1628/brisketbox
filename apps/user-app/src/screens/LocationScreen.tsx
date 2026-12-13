@@ -193,7 +193,7 @@ export const LocationScreen: React.FC<Props> = ({ onDone }) => {
             </View>
 
             {/* Error with shake animation */}
-            {error && (
+            {!!error && (
               <Animated.View
                 style={[
                   styles.note,

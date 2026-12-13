@@ -351,7 +351,7 @@ export const AuthFlow: React.FC<Props> = ({ initial = 'choice', onDone, allowGue
               <Animated.View style={{ opacity: enterAnim, transform: [{ translateY: enterAnim.interpolate({ inputRange: [0, 1], outputRange: [20, 0] }) }] }}>
                 <View style={styles.choice}>
                   <View style={{ alignItems: 'center' }}>
-                    <Logo width={200} onDark />
+                    <Logo width={200} />
                     <Text style={styles.tagline}>{config.tagline}</Text>
                     <Text style={styles.heroCenter} accessibilityRole="header">
                       Welcome <Text style={{ color: ob.redText }}>back!</Text>
@@ -523,6 +523,7 @@ const styles = StyleSheet.create({
   google: {
     minHeight: 54, borderRadius: 14, backgroundColor: '#ffffff', flexDirection: 'row',
     alignItems: 'center', justifyContent: 'center', gap: 10,
+    borderWidth: 1, borderColor: ob.border,
   },
   googleG: { fontSize: 20, fontFamily: font.extrabold, color: '#4285F4' },
   googleText: { fontSize: 16, fontFamily: font.bold, color: '#16181b' },

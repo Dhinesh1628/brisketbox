@@ -81,7 +81,7 @@ export const MenuSheet: React.FC<Props> = ({ visible, onClose, onGo, onCategory,
         <Animated.View style={{ width: panelWidth, height: '100%', transform: [{ translateX }] }}>
         <SafeAreaView style={styles.sheet} edges={['top', 'bottom', 'left']}>
           <View style={styles.top}>
-            <Logo width={160} onDark />
+            <Logo width={160} />
             <Pressable onPress={onClose} hitSlop={12} accessibilityLabel="Close menu"><X size={22} color={theme.colors.navy} /></Pressable>
           </View>
 
@@ -177,11 +177,11 @@ const styles = StyleSheet.create({
   name: { fontSize: 17, fontWeight: '900', color: theme.colors.navy },
   email: { fontSize: 12, color: theme.colors.textSecondary },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 },
-  verified: { fontSize: 11, fontWeight: '800', color: '#34d399', backgroundColor: theme.colors.emeraldLight, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, overflow: 'hidden' },
+  verified: { fontSize: 11, fontWeight: '800', color: theme.colors.emerald, backgroundColor: theme.colors.emeraldLight, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, overflow: 'hidden' },
   role: { fontSize: 11, fontWeight: '700', color: theme.colors.navyMuted, backgroundColor: theme.colors.surface, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, overflow: 'hidden', textTransform: 'capitalize' },
-  walletChip: { marginTop: 10, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: theme.colors.emeraldLight, padding: 10, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(16, 185, 129, 0.25)' },
-  walletText: { flex: 1, fontSize: 13, fontWeight: '800', color: '#34d399' },
-  walletSub: { fontSize: 11, color: '#6ee7b7' },
+  walletChip: { marginTop: 10, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: theme.colors.emeraldLight, padding: 10, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(13, 148, 136, 0.25)' },
+  walletText: { flex: 1, fontSize: 13, fontWeight: '800', color: theme.colors.emerald },
+  walletSub: { fontSize: 11, color: theme.colors.textSecondary },
   loginBtn: { marginTop: 10, height: 46, borderRadius: 12, backgroundColor: theme.colors.primary, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   loginText: { color: '#ffffff', fontWeight: '800', fontSize: 14 },
   section: { fontSize: 11, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', color: theme.colors.textSecondary, paddingHorizontal: 16, marginTop: 16, marginBottom: 4 },

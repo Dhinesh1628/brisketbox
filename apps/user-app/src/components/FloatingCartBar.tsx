@@ -15,12 +15,12 @@ export const FloatingCartBar: React.FC<FloatingCartBarProps> = ({ onPress }) => 
 
   return (
     <View style={styles.floatingWrapper}>
-      <Pressable style={styles.bar} onPress={onPress}>
+      <Pressable style={styles.bar} onPress={onPress} hitSlop={8} accessibilityLabel={`View cart with ${totalItemCount} items`} accessibilityRole="button">
         <View style={styles.left}>
           <View style={styles.iconBadge}>
-            <ShoppingBag size={18} color="#ffffff" />
+            <ShoppingBag size={20} color={theme.colors.textOnPrimary} strokeWidth={2.5} />
             <View style={styles.countBadge}>
-              <Text style={styles.countText}>{totalItemCount}</Text>
+              <Text style={styles.countText}>{totalItemCount > 99 ? '99+' : totalItemCount}</Text>
             </View>
           </View>
           <View style={styles.textContainer}>
@@ -31,7 +31,7 @@ export const FloatingCartBar: React.FC<FloatingCartBarProps> = ({ onPress }) => 
 
         <View style={styles.right}>
           <Text style={styles.viewCartText}>View Cart</Text>
-          <ArrowRight size={16} color="#ffffff" strokeWidth={2.5} />
+          <ArrowRight size={16} color={theme.colors.textOnPrimary} strokeWidth={2.5} />
         </View>
       </Pressable>
     </View>
@@ -41,10 +41,11 @@ export const FloatingCartBar: React.FC<FloatingCartBarProps> = ({ onPress }) => 
 const styles = StyleSheet.create({
   floatingWrapper: {
     position: 'absolute',
-    bottom: 12,
-    left: theme.spacing.lg,
-    right: theme.spacing.lg,
+    bottom: 90, // Above bottom tab bar
+    left: 16,
+    right: 16,
     zIndex: 999,
+    pointerEvents: 'box-none',
   },
   bar: {
     backgroundColor: theme.colors.primary,
@@ -54,7 +55,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    ...theme.shadow.floating,
+    ...theme.shadow.level4,
   },
   left: {
     flexDirection: 'row',
@@ -63,9 +64,9 @@ const styles = StyleSheet.create({
   },
   iconBadge: {
     position: 'relative',
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     backgroundColor: 'rgba(255, 255, 255, 0.2)',
     alignItems: 'center',
     justifyContent: 'center',
@@ -74,42 +75,45 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: -4,
     right: -4,
-    backgroundColor: theme.colors.emerald,
-    borderRadius: 8,
-    minWidth: 16,
-    height: 16,
+    backgroundColor: theme.colors.success,
+    borderRadius: 10,
+    minWidth: 18,
+    height: 18,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 3,
+    paddingHorizontal: 4,
+    borderWidth: 2,
+    borderColor: theme.colors.primary,
   },
   countText: {
-    color: '#ffffff',
-    fontSize: 9,
-    fontWeight: theme.typography.weightBold,
+    color: theme.colors.textOnPrimary,
+    fontSize: 10,
+    fontWeight: theme.typography.weight.bold,
   },
   textContainer: {},
   itemsLabel: {
-    color: 'rgba(255, 255, 255, 0.85)',
-    fontSize: 11,
-    fontWeight: theme.typography.weightMedium,
+    color: 'rgba(255, 255, 255, 0.9)',
+    fontSize: 12,
+    fontWeight: theme.typography.weight.medium,
   },
   totalPrice: {
-    color: '#ffffff',
-    fontSize: 16,
-    fontWeight: theme.typography.weightBold,
+    color: theme.colors.textOnPrimary,
+    fontSize: 17,
+    fontWeight: theme.typography.weight.extraBold,
+    letterSpacing: -0.2,
   },
   right: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
     backgroundColor: 'rgba(255, 255, 255, 0.15)',
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: theme.radius.md,
   },
   viewCartText: {
-    color: '#ffffff',
+    color: theme.colors.textOnPrimary,
     fontSize: 13,
-    fontWeight: theme.typography.weightBold,
+    fontWeight: theme.typography.weight.semiBold,
   },
 });

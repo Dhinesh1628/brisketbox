@@ -147,7 +147,7 @@ const styles = StyleSheet.create({
     paddingRight: 12,
     fontSize: 13,
     fontWeight: '800',
-    color: '#f87171',
+    color: theme.colors.danger,
   },
   knob: {
     width: KNOB_SIZE,

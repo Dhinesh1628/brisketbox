@@ -10,14 +10,13 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
-  MessageCircle, Headphones, Mail, Phone, Shield, Info, ArrowRight,
-  Star, Truck, RotateCcw, Clock, HelpCircle, Heart, Settings,
+  MessageCircle, Mail, Phone, Shield, Info, ArrowRight,
+  Truck, RotateCcw, Heart,
 } from 'lucide-react-native';
 import { theme } from '../theme';
-import { assetUrl } from '../config';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
-import { SERVICE_CITIES, SUPPORT_PHONE_DISPLAY } from '../config/support';
+import { SERVICE_CITIES } from '../config/support';
 
 interface SupportScreenProps {
   onOpenCart: () => void;
@@ -64,11 +63,14 @@ const FAQ_CATEGORIES = [
   },
 ];
 
+const SUPPORT_PHONE = '+91 80 4719 0000';
+const SUPPORT_PHONE_CLEAN = '918047190000';
+
 const CONTACT_OPTIONS = [
   { title: 'Chat with AI Assistant', subtitle: 'Instant answers 24/7', icon: MessageCircle, action: 'chat' },
-  { title: 'Call Support', subtitle: 'Mon–Sun, 8 AM – 10 PM', icon: Phone, action: 'call', value: SUPPORT_PHONE_DISPLAY },
+  { title: 'Call Support', subtitle: 'Mon–Sun, 8 AM – 10 PM', icon: Phone, action: 'call', value: SUPPORT_PHONE },
   { title: 'Email Us', subtitle: 'Replies within 4 hours', icon: Mail, action: 'email', value: 'brisketbox.official@gmail.com' },
-  { title: 'WhatsApp Support', subtitle: 'Chat on WhatsApp', icon: MessageCircle, action: 'whatsapp', value: SUPPORT_PHONE_DISPLAY },
+  { title: 'WhatsApp Support', subtitle: 'Chat on WhatsApp', icon: MessageCircle, action: 'whatsapp', value: SUPPORT_PHONE_CLEAN },
 ];
 
 export const SupportScreen: React.FC<SupportScreenProps> = ({ onOpenCart, onOpenChat, onRequireLogin }) => {
@@ -156,7 +158,7 @@ export const SupportScreen: React.FC<SupportScreenProps> = ({ onOpenCart, onOpen
               </Pressable>
             ))}
           </View>
-          {contactNotice && (
+          {!!contactNotice && (
             <View style={styles.noticeBanner}>
               <Text style={styles.noticeText}>{contactNotice}</Text>
             </View>
@@ -234,9 +236,6 @@ export const SupportScreen: React.FC<SupportScreenProps> = ({ onOpenCart, onOpen
           </View>
         </View>
       </ScrollView>
-
-      {/* Floating Cart Bar */}
-      {false && <View />} {/* FloatingCartBar handled by App.tsx */}
     </SafeAreaView>
   );
 };

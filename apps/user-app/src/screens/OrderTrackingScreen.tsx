@@ -195,7 +195,7 @@ export const OrderTrackingScreen: React.FC<OrderTrackingScreenProps> = ({
         </View>
 
         {/* LIVE RIDER TRACKING MAP */}
-        {(isOutForDelivery || isPacked) && order?.deliveryAddress && (
+        {(isOutForDelivery || isPacked) && !!order?.deliveryAddress && (
           <RiderTrackingMap
             riderLocation={order?.assignedRider?.location ? {
               latitude: order.assignedRider.location.latitude,

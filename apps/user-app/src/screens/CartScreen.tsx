@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState, useRef } from 'react';
 import {
   View,
   Text,
@@ -11,6 +11,8 @@ import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
+  Animated,
+  Easing,
 } from 'react-native';
 import {
   Trash2,
@@ -22,6 +24,11 @@ import {
   ShoppingBag,
   ArrowRight,
   Heart,
+  MapPin,
+  CreditCard,
+  Wallet as WalletIcon,
+  Clock,
+  Sparkles,
 } from 'lucide-react-native';
 import { theme } from '../theme';
 import { assetUrl } from '../config';
@@ -63,7 +70,6 @@ export const CartScreen: React.FC<CartScreenProps> = ({
   } = useCart();
 
   const { user, refreshUser } = useAuth();
-  // Ordering with a building group: its slot is fixed and its delivery fee applies (no express)
   const group = useActiveGroup();
   const shippingFee = group ? groupShippingFee(group, subtotal) : deliveryFee;
   const [address, setAddress] = useState<string>(user?.address || '');
@@ -71,7 +77,6 @@ export const CartScreen: React.FC<CartScreenProps> = ({
   const [pincode, setPincode] = useState<string>('');
   const saved = user?.savedAddresses || [];
 
-  // The city and pincode picked in the welcome flow fill the form, unless the person already has them
   useEffect(() => {
     let cancelled = false;
     getDeliveryLocation().then((loc) => {
@@ -82,7 +87,6 @@ export const CartScreen: React.FC<CartScreenProps> = ({
     return () => { cancelled = true; };
   }, []);
 
-  // Fill the form from a saved address: the pincode and city are picked out of its text
   const applySaved = (text: string) => {
     const pin = text.match(/\b\d{6}\b/);
     const cityMatch = text.match(/\b(Bengaluru|Bangalore|Kolkata|Mumbai)\b/i);
@@ -90,19 +94,19 @@ export const CartScreen: React.FC<CartScreenProps> = ({
     if (cityMatch) setCity(cityMatch[0].toLowerCase() === 'bangalore' ? 'Bengaluru' : cityMatch[0][0].toUpperCase() + cityMatch[0].slice(1).toLowerCase());
     setAddress(text.replace(/\b\d{6}\b/, '').replace(/[,\s]+$/, '').trim());
   };
-  // Start from the default saved address when one exists and nothing was typed yet (applied while rendering)
+
   const [defaultFrom, setDefaultFrom] = useState<unknown>(null);
   if (user?.savedAddresses && user.savedAddresses !== defaultFrom) {
     setDefaultFrom(user.savedAddresses);
     const def = user.savedAddresses.find((a) => a.isDefault);
     if (def && !address.trim()) applySaved(def.text);
   }
+
   const [selectedInstruction, setSelectedInstruction] = useState<string>('Leave at door');
   const [isPlacingOrder, setIsPlacingOrder] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<'cod' | 'online'>('cod');
   const [paySession, setPaySession] = useState<{ keyId: string; razorpayOrderId: string; amount: number; orderId: string; customer: any } | null>(null);
 
-  // Delivery time: the server lists the slots it will take; the earliest free one is picked to start with.
   const [slots, setSlots] = useState<DeliverySlot[]>([]);
   const [slotId, setSlotId] = useState('');
   const [slotDay, setSlotDay] = useState('');
@@ -121,8 +125,6 @@ export const CartScreen: React.FC<CartScreenProps> = ({
   const slotsForDay = useMemo(() => slots.filter((x) => dayOf(x) === slotDay), [slots, slotDay]);
   const chosenSlot = slots.find((x) => x.id === slotId);
 
-  // Express delivery, offered when the shops and riders near the pincode can promise it
-  // The answer and the customer's choice are both tied to the pincode they were for
   type ExpressInfo = { available: boolean; fee: number; minutes: number; reason: string | null };
   const [expressResult, setExpressResult] = useState<{ pin: string; info: ExpressInfo | null } | null>(null);
   const [expressChosenFor, setExpressChosenFor] = useState<string | null>(null);
@@ -141,7 +143,6 @@ export const CartScreen: React.FC<CartScreenProps> = ({
   const isExpress = !group && expressChosenFor === pin && !!express?.available;
   const expressFee = isExpress ? Number(express?.fee || 0) : 0;
 
-  // Wallet money is used first, same as the website; what is left is paid by the chosen method.
   const [useWallet, setUseWallet] = useState(true);
   const walletBalance = Number(user?.walletBalance || 0);
   const payable = grandTotal - deliveryFee + shippingFee + expressFee;
@@ -152,9 +153,15 @@ export const CartScreen: React.FC<CartScreenProps> = ({
   const [customTip, setCustomTip] = useState('');
   const instructionsList = ['Leave at door', 'Do not ring bell', 'Call upon arrival'];
 
+  // Simple fade-in animation for checkout bar
+  const [showCheckoutBar, setShowCheckoutBar] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setShowCheckoutBar(true), 300);
+    return () => clearTimeout(timer);
+  }, []);
+
   const handlePlaceOrder = async (tipConfirmed = false) => {
     if (items.length === 0) return;
-    // Like the website: a tip above ₹100 is confirmed before ordering
     if (tip > 100 && tipConfirmed !== true) {
       Alert.alert('Confirm your tip', `Tip ₹${tip} to your delivery partner?`, [
         { text: 'Change', style: 'cancel' },
@@ -162,8 +169,6 @@ export const CartScreen: React.FC<CartScreenProps> = ({
       ]);
       return;
     }
-
-    // Orders need a real customer: the server uses the signed-in account for the name, phone and receipt.
     if (!user) {
       Alert.alert('Sign in to order', 'Please sign in or create an account to place your order.');
       onRequireLogin();
@@ -177,7 +182,6 @@ export const CartScreen: React.FC<CartScreenProps> = ({
     setIsPlacingOrder(true);
     try {
       const fullAddress = `${address.trim()}, ${city.trim()} ${pincode.trim()}`;
-      // The server works out every price itself, so only the choices go up, never totals or payment status.
       const orderPayload = {
         items: items.map((it) => ({
           productId: it.product.id,
@@ -201,13 +205,11 @@ export const CartScreen: React.FC<CartScreenProps> = ({
       if (paymentMethod === 'online') {
         const res = await api.createPaymentOrder(orderPayload);
         if (res?.isWalletPaid) {
-          // The wallet covered the whole bill, so there is nothing to pay online.
           clearCart();
           await refreshUser();
           onOrderPlaced(res?.order?.id || res?.orderId);
           return;
         }
-        // A development build (Expo Go) must never move real money: only Razorpay test keys are allowed there.
         if (__DEV__ && !isTestKey(res?.keyId)) {
           Alert.alert('Test builds cannot take live payments', 'The server is using live payment keys. Choose cash on delivery, or switch the server to Razorpay test keys.');
           return;
@@ -234,7 +236,6 @@ export const CartScreen: React.FC<CartScreenProps> = ({
     }
   };
 
-  // Razorpay reported a payment: the server checks the signature and the amount before the order counts as paid.
   const handlePaid = async (r: RazorpayResult) => {
     const session = paySession;
     setPaySession(null);
@@ -256,13 +257,14 @@ export const CartScreen: React.FC<CartScreenProps> = ({
     return (
       <View style={styles.emptyContainer}>
         <View style={styles.emptyIconCircle}>
-          <ShoppingBag size={42} color={theme.colors.textMuted} />
+          <ShoppingBag size={48} color={theme.colors.textTertiary} />
         </View>
         <Text style={styles.emptyTitle}>Your Cart is Empty</Text>
         <Text style={styles.emptySubtitle}>
-          Order meat, seafood and eggs from partner butcher shops.
+          Order fresh meat, seafood and eggs from partner butcher shops.
         </Text>
         <Pressable style={styles.shopNowBtn} onPress={onContinueShopping}>
+          <ShoppingBag size={16} color={theme.colors.textOnPrimary} strokeWidth={2.5} />
           <Text style={styles.shopNowText}>Explore Cuts</Text>
         </Pressable>
       </View>
@@ -275,7 +277,9 @@ export const CartScreen: React.FC<CartScreenProps> = ({
         {/* Free Delivery Milestone Progress */}
         <View style={styles.progressCard}>
           <View style={styles.progressRow}>
-            <Truck size={16} color={deliveryFee === 0 ? theme.colors.emerald : theme.colors.primary} />
+            <View style={[styles.progressIcon, { backgroundColor: deliveryFee === 0 ? theme.colors.successLight : theme.colors.primaryLight }]}>
+              <Truck size={18} color={deliveryFee === 0 ? theme.colors.success : theme.colors.primary} strokeWidth={2.5} />
+            </View>
             <Text style={styles.progressText}>
               {deliveryFee === 0
                 ? 'You have unlocked FREE delivery.'
@@ -288,53 +292,55 @@ export const CartScreen: React.FC<CartScreenProps> = ({
                 styles.progressBarFill,
                 {
                   width: `${Math.round(freeDeliveryProgress * 100)}%`,
-                  backgroundColor: deliveryFee === 0 ? theme.colors.emerald : theme.colors.primary,
+                  backgroundColor: deliveryFee === 0 ? theme.colors.success : theme.colors.primary,
                 },
               ]}
             />
           </View>
         </View>
 
-        {/* Cart Items List */}
+        {/* Cart Items */}
         <View style={styles.card}>
-          <Text style={styles.cardHeader}>Selected Cuts ({items.length})</Text>
+          <View style={styles.cardHeaderRow}>
+            <ShoppingBag size={18} color={theme.colors.primary} strokeWidth={2.5} />
+            <Text style={styles.cardHeader}>Selected Cuts ({items.length})</Text>
+          </View>
           {items.map((it, idx) => {
-            const img = assetUrl(it.product.imageUrl || it.product.image) || 'https://images.unsplash.com/photo-1604503468506-a8da13d82791?auto=format&fit=crop&w=400&q=80';
+            const img = assetUrl(it.product.imageUrl || it.product.image);
             const price = it.unitPrice || it.product.price;
             return (
-              <View
-                key={`${it.product.id}-${it.selectedWeight}-${idx}`}
-                style={[styles.itemRow, idx !== items.length - 1 && styles.itemRowBorder]}
-              >
+              <View key={`${it.product.id}-${it.selectedWeight}-${idx}`} style={[styles.itemRow, idx !== items.length - 1 && styles.itemRowBorder]}>
                 <Image source={{ uri: img }} style={styles.itemImage} resizeMode="cover" />
                 <View style={styles.itemDetails}>
-                  <Text style={styles.itemName} numberOfLines={1}>
-                    {it.product.name}
-                  </Text>
-                  <Text style={styles.itemWeight}>
-                    {it.selectedWeight} • {it.selectedCutStyle}
-                  </Text>
+                  <Text style={styles.itemName} numberOfLines={1}>{it.product.name}</Text>
+                  <View style={styles.itemMetaRow}>
+                    <Text style={styles.itemMeta}>{it.selectedWeight}</Text>
+                    <View style={styles.metaDot} />
+                    <Text style={styles.itemMeta}>{it.selectedCutStyle}</Text>
+                  </View>
                   <Text style={styles.itemPrice}>₹{price * it.quantity}</Text>
                 </View>
 
-                {/* Stepper */}
+                {/* Premium Stepper */}
                 <View style={styles.stepperContainer}>
                   <Pressable
                     style={styles.stepperBtn}
                     onPress={() => { updateQuantity(it.product.id, it.selectedWeight || '', -1); haptics.buttonPress(); }}
+                    hitSlop={8}
                   >
                     {it.quantity === 1 ? (
-                      <Trash2 size={13} color={theme.colors.danger} />
+                      <Trash2 size={16} color={theme.colors.danger} strokeWidth={2.5} />
                     ) : (
-                      <Minus size={13} color={theme.colors.primary} strokeWidth={2.5} />
+                      <Minus size={16} color={theme.colors.primary} strokeWidth={2.5} />
                     )}
                   </Pressable>
                   <Text style={styles.stepperQty}>{it.quantity}</Text>
                   <Pressable
                     style={styles.stepperBtn}
                     onPress={() => { updateQuantity(it.product.id, it.selectedWeight || '', 1); haptics.buttonPress(); }}
+                    hitSlop={8}
                   >
-                    <Plus size={13} color={theme.colors.primary} strokeWidth={2.5} />
+                    <Plus size={16} color={theme.colors.primary} strokeWidth={2.5} />
                   </Pressable>
                 </View>
               </View>
@@ -345,39 +351,46 @@ export const CartScreen: React.FC<CartScreenProps> = ({
         {/* 1-Click Coupons */}
         <View style={styles.card}>
           <View style={styles.cardHeaderRow}>
-            <Tag size={16} color={theme.colors.navy} />
-            <Text style={styles.cardHeader}>Offers & Coupons</Text>
+            <Tag size={18} color={theme.colors.primary} strokeWidth={2.5} />
+            <Text style={styles.cardHeader}>Offers &amp; Coupons</Text>
           </View>
-          <View style={styles.couponRow}>
-            {coupons.length === 0 && <Text style={styles.tipSubtext}>No offers right now.</Text>}
-            {coupons.map((c) => {
-              const active = appliedCoupon === c.code;
-              const eligible = subtotal >= c.minOrderValue;
-              return (
-                <Pressable
-                  key={c.code}
-                  style={[styles.couponChip, active && styles.couponChipActive, !eligible && !active && { opacity: 0.5 }]}
-                  onPress={() => {
-                    haptics.buttonPress();
-                    if (active) removeCoupon();
-                    else if (!applyCoupon(c.code)) Alert.alert('Offer not available yet', c.description);
-                  }}
-                >
-                  <Text style={[styles.couponText, active && styles.couponTextActive]}>{c.code}: {c.description}</Text>
-                  {active && <CheckCircle2 size={14} color="#ffffff" />}
-                </Pressable>
-              );
-            })}
-          </View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.couponRow}>
+            {coupons.length === 0 ? (
+              <Text style={styles.tipSubtext}>No offers available right now.</Text>
+            ) : (
+              coupons.map((c) => {
+                const active = appliedCoupon === c.code;
+                const eligible = subtotal >= c.minOrderValue;
+                return (
+                  <Pressable
+                    key={c.code}
+                    style={[styles.couponChip, active && styles.couponChipActive, !eligible && !active && styles.couponChipDisabled]}
+                    onPress={() => {
+                      haptics.buttonPress();
+                      if (active) removeCoupon();
+                      else if (!applyCoupon(c.code)) Alert.alert('Offer not available yet', c.description);
+                    }}
+                    disabled={!eligible && !active}
+                    hitSlop={8}
+                  >
+                    <Text style={[styles.couponText, active && styles.couponTextActive]}>
+                      {c.code}: {c.description}
+                    </Text>
+                    {active && <View style={styles.checkCircle}><CheckCircle2 size={16} color="#ffffff" strokeWidth={2.5} /></View>}
+                  </Pressable>
+                );
+              })
+            )}
+          </ScrollView>
         </View>
 
-        {/* Delivery Partner Tip */}
+        {/* Tip */}
         <View style={styles.card}>
           <View style={styles.cardHeaderRow}>
-            <Heart size={16} color={theme.colors.primary} />
+            <Heart size={18} color={theme.colors.primary} strokeWidth={2.5} />
             <Text style={styles.cardHeader}>Tip your delivery partner</Text>
           </View>
-          <Text style={styles.tipSubtext}>100% of the tip goes directly to your delivery partner.</Text>
+          <Text style={styles.tipSubtext}>100% goes directly to your delivery partner.</Text>
           <View style={styles.tipRow}>
             {tipsList.map((amt) => {
               const active = tip === amt && !customTip;
@@ -386,13 +399,19 @@ export const CartScreen: React.FC<CartScreenProps> = ({
                   key={amt}
                   style={[styles.tipChip, active && styles.tipChipActive]}
                   onPress={() => { haptics.buttonPress(); setCustomTip(''); setTip(amt); }}
+                  hitSlop={8}
                 >
                   <Text style={[styles.tipChipText, active && styles.tipChipTextActive]}>₹{amt}</Text>
                 </Pressable>
               );
             })}
             <TextInput
-              style={[styles.tipChip, styles.tipCustom, !!customTip && styles.tipChipActive, !!customTip && styles.tipChipTextActive]}
+              style={[
+                styles.tipChip,
+                styles.tipCustom,
+                !!customTip && styles.tipChipActive,
+                { textAlign: 'center' },
+              ]}
               value={customTip}
               onChangeText={(v) => {
                 const digits = v.replace(/[^0-9]/g, '');
@@ -401,7 +420,7 @@ export const CartScreen: React.FC<CartScreenProps> = ({
                 setTip(digits ? n : 0);
               }}
               placeholder="Custom"
-              placeholderTextColor={theme.colors.textMuted}
+              placeholderTextColor={theme.colors.textTertiary}
               keyboardType="number-pad"
               maxLength={3}
             />
@@ -410,7 +429,10 @@ export const CartScreen: React.FC<CartScreenProps> = ({
 
         {/* Delivery Instructions */}
         <View style={styles.card}>
-          <Text style={styles.cardHeader}>Delivery Instructions</Text>
+          <View style={styles.cardHeaderRow}>
+            <MapPin size={18} color={theme.colors.primary} strokeWidth={2.5} />
+            <Text style={styles.cardHeader}>Delivery Instructions</Text>
+          </View>
           <View style={styles.instructionRow}>
             {instructionsList.map((inst) => {
               const active = selectedInstruction === inst;
@@ -419,107 +441,165 @@ export const CartScreen: React.FC<CartScreenProps> = ({
                   key={inst}
                   style={[styles.instructionChip, active && styles.instructionChipActive]}
                   onPress={() => setSelectedInstruction(inst)}
+                  hitSlop={8}
                 >
-                  <Text
-                    style={[
-                      styles.instructionText,
-                      active && styles.instructionTextActive,
-                    ]}
-                  >
-                    {inst}
-                  </Text>
+                  <Text style={[styles.instructionText, active && styles.instructionTextActive]}>{inst}</Text>
                 </Pressable>
               );
             })}
           </View>
         </View>
 
-        {/* Delivery time */}
-        {group && (
-          <View style={styles.card}>
-            <Text style={styles.cardHeader}>Ordering with {group.building}</Text>
-            <Text style={styles.tipSubtext}>Delivery {group.slotLabel}. Group delivery fee: {shippingFee === 0 ? 'FREE' : `₹${shippingFee}`}.</Text>
-            <Pressable onPress={() => clearActiveGroup()} style={{ marginTop: 8 }}>
-              <Text style={{ color: theme.colors.primary, fontWeight: '800', fontSize: 13 }}>Leave this group</Text>
-            </Pressable>
+        {/* Delivery Time */}
+        <View style={styles.card}>
+          <View style={styles.cardHeaderRow}>
+            <Clock size={18} color={theme.colors.primary} strokeWidth={2.5} />
+            <Text style={styles.cardHeader}>{group ? `Group Order: ${group.building}` : 'Delivery Time'}</Text>
           </View>
-        )}
-
-        {!group && (slots.length > 0 || express?.available) && (
-          <View style={styles.card}>
-            <Text style={styles.cardHeader}>Delivery time</Text>
-            {express?.available && (
-              <View style={[styles.instructionRow, { marginTop: 8 }]}>
-                <Pressable style={[styles.instructionChip, isExpress && styles.instructionChipActive]} onPress={() => setMode('express')}>
-                  <Text style={[styles.instructionText, isExpress && styles.instructionTextActive]}>Express · {express.minutes} min · +₹{express.fee}</Text>
-                </Pressable>
-                <Pressable style={[styles.instructionChip, !isExpress && styles.instructionChipActive]} onPress={() => setMode('scheduled')}>
-                  <Text style={[styles.instructionText, !isExpress && styles.instructionTextActive]}>Scheduled</Text>
-                </Pressable>
-              </View>
-            )}
-            {!isExpress && (<>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, marginTop: 8 }}>
-              {days.map((d) => (
-                <Pressable key={d} style={[styles.instructionChip, slotDay === d && styles.instructionChipActive]} onPress={() => { setSlotDay(d); const f = slots.find((x) => dayOf(x) === d); if (f) setSlotId(f.id); }}>
-                  <Text style={[styles.instructionText, slotDay === d && styles.instructionTextActive]}>{d}</Text>
-                </Pressable>
-              ))}
-            </ScrollView>
-            <View style={[styles.instructionRow, { marginTop: 8 }]}>
-              {slotsForDay.map((x) => (
-                <Pressable key={x.id} style={[styles.instructionChip, slotId === x.id && styles.instructionChipActive]} onPress={() => setSlotId(x.id)}>
-                  <Text style={[styles.instructionText, slotId === x.id && styles.instructionTextActive]}>{x.label.replace(/^[^,]+,\s*/, '')}</Text>
-                </Pressable>
-              ))}
-            </View>
-            {chosenSlot?.isPreorder && <Text style={styles.tipSubtext}>This is a pre-order: the shop cuts it fresh on the delivery day.</Text>}
-            </>)}
-            {isExpress && <Text style={styles.tipSubtext}>We aim to deliver within {express?.minutes} minutes of confirming your order.</Text>}
-          </View>
-        )}
+          {group ? (
+            <>
+              <Text style={styles.tipSubtext}>Delivery {group.slotLabel}. Group fee: {shippingFee === 0 ? 'FREE' : `₹${shippingFee}`}.</Text>
+              <Pressable onPress={() => clearActiveGroup()} style={{ marginTop: 8 }} hitSlop={8}>
+                <Text style={{ color: theme.colors.primary, fontWeight: '800', fontSize: 13 }}>Leave this group</Text>
+              </Pressable>
+            </>
+          ) : (
+            <>
+              {express?.available && (
+                <View style={[styles.instructionRow, { marginTop: 8 }]}>
+                  <Pressable
+                    style={[styles.instructionChip, isExpress && styles.instructionChipActive, { flex: 1 }]}
+                    onPress={() => setMode('express')}
+                    hitSlop={8}
+                  >
+                    <Text style={[styles.instructionText, isExpress && styles.instructionTextActive]}>Express · {express.minutes} min · +₹{express.fee}</Text>
+                  </Pressable>
+                  <Pressable
+                    style={[styles.instructionChip, !isExpress && styles.instructionChipActive, { flex: 1 }]}
+                    onPress={() => setMode('scheduled')}
+                    hitSlop={8}
+                  >
+                    <Text style={[styles.instructionText, !isExpress && styles.instructionTextActive]}>Scheduled</Text>
+                  </Pressable>
+                </View>
+              )}
+              {!isExpress && (
+                <>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, marginTop: 8 }}>
+                    {days.map((d) => (
+                      <Pressable
+                        key={d}
+                        style={[styles.instructionChip, slotDay === d && styles.instructionChipActive]}
+                        onPress={() => { setSlotDay(d); const f = slots.find((x) => dayOf(x) === d); if (f) setSlotId(f.id); }}
+                        hitSlop={8}
+                      >
+                        <Text style={[styles.instructionText, slotDay === d && styles.instructionTextActive]}>{d}</Text>
+                      </Pressable>
+                    ))}
+                  </ScrollView>
+                  <View style={[styles.instructionRow, { marginTop: 8 }]}>
+                    {slotsForDay.map((x) => (
+                      <Pressable
+                        key={x.id}
+                        style={[styles.instructionChip, slotId === x.id && styles.instructionChipActive]}
+                        onPress={() => setSlotId(x.id)}
+                        hitSlop={8}
+                      >
+                        <Text style={[styles.instructionText, slotId === x.id && styles.instructionTextActive]}>{x.label.replace(/^[^,]+,\s*/, '')}</Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                  {chosenSlot?.isPreorder && <Text style={styles.tipSubtext}>This is a pre-order: the shop cuts it fresh on the delivery day.</Text>}
+                </>
+              )}
+              {isExpress && <Text style={styles.tipSubtext}>We aim to deliver within {express?.minutes} minutes of confirming your order.</Text>}
+            </>
+          )}
+        </View>
 
         {/* Wallet */}
         {walletBalance > 0 && (
           <View style={styles.card}>
-            <Text style={styles.cardHeader}>BrisketBox Wallet</Text>
-            <Pressable style={[styles.couponChip, useWallet && styles.couponChipActive, { marginTop: 8 }]} onPress={() => setUseWallet(!useWallet)}>
-              <Text style={[styles.couponText, useWallet && styles.couponTextActive]}>
-                {useWallet ? `Using ₹${walletUsed} from your wallet (balance ₹${walletBalance})` : `Use wallet balance ₹${walletBalance}`}
+            <View style={styles.cardHeaderRow}>
+              <WalletIcon size={18} color={theme.colors.primary} strokeWidth={2.5} />
+              <Text style={styles.cardHeader}>BrisketBox Wallet</Text>
+            </View>
+            <Pressable
+              style={[styles.walletToggle, useWallet && styles.walletToggleActive]}
+              onPress={() => setUseWallet(!useWallet)}
+              hitSlop={8}
+            >
+              <Text style={[styles.walletToggleText, useWallet && styles.walletToggleTextActive]}>
+                {useWallet ? `Using ₹${walletUsed} from wallet (balance ₹${walletBalance})` : `Use wallet balance ₹${walletBalance}`}
               </Text>
+              <View style={[styles.walletArrow, { transform: [{ rotate: useWallet ? '180deg' : '0deg' }] }]}>
+                <ArrowRight size={16} color={useWallet ? theme.colors.textOnPrimary : theme.colors.textTertiary} strokeWidth={2.5} />
+              </View>
             </Pressable>
           </View>
         )}
 
-        {/* Delivery address */}
+        {/* Delivery Address */}
         <View style={styles.card}>
-          <Text style={styles.cardHeader}>Delivery address</Text>
+          <View style={styles.cardHeaderRow}>
+            <MapPin size={18} color={theme.colors.primary} strokeWidth={2.5} />
+            <Text style={styles.cardHeader}>Delivery Address</Text>
+          </View>
           {saved.length > 0 && (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
               {saved.map((a) => (
-                <Pressable key={a.id} style={styles.savedChip} onPress={() => applySaved(a.text)}>
+                <Pressable
+                  key={a.id}
+                  style={styles.savedChip}
+                  onPress={() => applySaved(a.text)}
+                  hitSlop={8}
+                >
                   <Text style={styles.savedChipText}>{a.type[0].toUpperCase() + a.type.slice(1)}{a.isDefault ? ' · Default' : ''}</Text>
                   <Text style={styles.savedChipSub} numberOfLines={1}>{a.text}</Text>
                 </Pressable>
               ))}
             </ScrollView>
           )}
-          <TextInput style={styles.input} value={address} onChangeText={setAddress} placeholder="Flat, building and street" placeholderTextColor={theme.colors.textMuted} />
+          <TextInput style={styles.input} value={address} onChangeText={setAddress} placeholder="Flat, building and street" placeholderTextColor={theme.colors.textTertiary} />
           <View style={{ flexDirection: 'row', gap: 8 }}>
-            <TextInput style={[styles.input, { flex: 1 }]} value={city} onChangeText={setCity} placeholder="City" placeholderTextColor={theme.colors.textMuted} />
-            <TextInput style={[styles.input, { flex: 1 }]} value={pincode} onChangeText={setPincode} placeholder="Pincode" keyboardType="number-pad" maxLength={6} placeholderTextColor={theme.colors.textMuted} />
+            <TextInput style={[styles.input, { flex: 1 }]} value={city} onChangeText={setCity} placeholder="City" placeholderTextColor={theme.colors.textTertiary} />
+            <TextInput style={[styles.input, { flex: 1 }]} value={pincode} onChangeText={setPincode} placeholder="Pincode" keyboardType="number-pad" maxLength={6} placeholderTextColor={theme.colors.textTertiary} />
           </View>
           <Text style={styles.tipSubtext}>We deliver in Bengaluru, Kolkata and Mumbai.</Text>
         </View>
 
-        {/* Payment method */}
+        {/* Payment Method */}
         <View style={styles.card}>
-          <Text style={styles.cardHeader}>Payment</Text>
-          <View style={{ gap: 8, marginTop: 8 }}>
-            {([['cod', 'Cash on delivery', 'Pay the rider when your order arrives'], ['online', 'Pay online', 'Card, UPI or net banking through Razorpay']] as const).map(([key, title, sub]) => (
-              <Pressable key={key} style={[styles.couponChip, paymentMethod === key && styles.couponChipActive, { alignItems: 'flex-start', flexDirection: 'column', gap: 2 }]} onPress={() => setPaymentMethod(key)}>
-                <Text style={[styles.couponText, paymentMethod === key && styles.couponTextActive, { fontSize: 14 }]}>{title}</Text>
-                <Text style={[styles.tipSubtext, paymentMethod === key && { color: '#ffffff' }]}>{sub}</Text>
+          <View style={styles.cardHeaderRow}>
+            <CreditCard size={18} color={theme.colors.primary} strokeWidth={2.5} />
+            <Text style={styles.cardHeader}>Payment Method</Text>
+          </View>
+          <View style={{ gap: 10, marginTop: 8 }}>
+            {([
+              ['cod', 'Cash on Delivery', 'Pay the rider when your order arrives'],
+              ['online', 'Pay Online', 'Card, UPI or net banking via Razorpay'],
+            ] as const).map(([key, title, sub]) => (
+              <Pressable
+                key={key}
+                style={[
+                  styles.paymentChip,
+                  paymentMethod === key && styles.paymentChipActive,
+                ]}
+                onPress={() => setPaymentMethod(key)}
+                hitSlop={8}
+              >
+                <View style={styles.paymentChipIcon}>
+                  {key === 'cod' ? (
+                    <ShoppingBag size={20} color={paymentMethod === key ? theme.colors.textOnPrimary : theme.colors.primary} strokeWidth={2.5} />
+                  ) : (
+                    <CreditCard size={20} color={paymentMethod === key ? theme.colors.textOnPrimary : theme.colors.primary} strokeWidth={2.5} />
+                  )}
+                </View>
+                <View style={styles.paymentChipContent}>
+                  <Text style={[styles.paymentChipTitle, paymentMethod === key && styles.paymentChipTitleActive]}>{title}</Text>
+                  <Text style={[styles.paymentChipSub, paymentMethod === key && styles.paymentChipSubActive]}>{sub}</Text>
+                </View>
+                <View style={[styles.paymentChipRadio, paymentMethod === key && styles.paymentChipRadioActive]} />
               </Pressable>
             ))}
           </View>
@@ -527,53 +607,68 @@ export const CartScreen: React.FC<CartScreenProps> = ({
 
         {/* Bill Breakdown */}
         <View style={styles.card}>
-          <Text style={styles.cardHeader}>Bill Details</Text>
-          <View style={styles.billRow}>
-            <Text style={styles.billLabel}>Item Total</Text>
-            <Text style={styles.billValue}>₹{subtotal}</Text>
+          <View style={styles.cardHeaderRow}>
+            <Sparkles size={18} color={theme.colors.primary} strokeWidth={2.5} />
+            <Text style={styles.cardHeader}>Bill Details</Text>
           </View>
-          <View style={styles.billRow}>
-            <Text style={styles.billLabel}>Delivery Partner Fee</Text>
-            <Text style={[styles.billValue, shippingFee === 0 && styles.freeValue]}>
-              {shippingFee === 0 ? 'FREE' : `₹${shippingFee}`}
-            </Text>
-          </View>
-          {discount > 0 && (
+          <View style={styles.billSection}>
             <View style={styles.billRow}>
-              <Text style={[styles.billLabel, styles.discountLabel]}>Coupon Discount ({appliedCoupon})</Text>
-              <Text style={[styles.billValue, styles.discountValue]}>- ₹{discount}</Text>
+              <Text style={styles.billLabel}>Item Total</Text>
+              <Text style={styles.billValue}>₹{subtotal}</Text>
             </View>
-          )}
-          {tip > 0 && (
             <View style={styles.billRow}>
-              <Text style={styles.billLabel}>Delivery Partner Tip</Text>
-              <Text style={styles.billValue}>₹{tip}</Text>
+              <Text style={styles.billLabel}>Delivery Partner Fee</Text>
+              <Text style={[styles.billValue, shippingFee === 0 && styles.freeValue]}>
+                {shippingFee === 0 ? 'FREE' : `₹${shippingFee}`}
+              </Text>
             </View>
-          )}
-          {expressFee > 0 && (
-            <View style={styles.billRow}>
-              <Text style={styles.billLabel}>Express delivery</Text>
-              <Text style={styles.billValue}>₹{expressFee}</Text>
+            {discount > 0 && (
+              <View style={styles.billRow}>
+                <Text style={[styles.billLabel, styles.discountLabel]}>Coupon Discount ({appliedCoupon})</Text>
+                <Text style={[styles.billValue, styles.discountValue]}>- ₹{discount}</Text>
+              </View>
+            )}
+            {tip > 0 && (
+              <View style={styles.billRow}>
+                <Text style={styles.billLabel}>Delivery Partner Tip</Text>
+                <Text style={styles.billValue}>₹{tip}</Text>
+              </View>
+            )}
+            {expressFee > 0 && (
+              <View style={styles.billRow}>
+                <Text style={styles.billLabel}>Express Delivery</Text>
+                <Text style={styles.billValue}>₹{expressFee}</Text>
+              </View>
+            )}
+            {walletUsed > 0 && (
+              <View style={styles.billRow}>
+                <Text style={[styles.billLabel, styles.discountLabel]}>Paid from Wallet</Text>
+                <Text style={[styles.billValue, styles.discountValue]}>- ₹{walletUsed}</Text>
+              </View>
+            )}
+            <View style={[styles.billRow, styles.grandTotalRow]}>
+              <View>
+                <Text style={styles.grandTotalLabel}>To Pay</Text>
+                <Text style={styles.inclTaxesText}>
+                  {toPay === 0 ? 'Fully paid from wallet' : paymentMethod === 'online' ? 'Pay online securely' : 'Pay cash on delivery'}
+                </Text>
+              </View>
+              <Text style={styles.grandTotalValue}>₹{toPay}</Text>
             </View>
-          )}
-          {walletUsed > 0 && (
-            <View style={styles.billRow}>
-              <Text style={[styles.billLabel, styles.discountLabel]}>Paid from wallet</Text>
-              <Text style={[styles.billValue, styles.discountValue]}>- ₹{walletUsed}</Text>
-            </View>
-          )}
-          <View style={[styles.billRow, styles.grandTotalRow]}>
-            <View>
-              <Text style={styles.grandTotalLabel}>To Pay</Text>
-              <Text style={styles.inclTaxesText}>{toPay === 0 ? 'Fully paid from wallet' : paymentMethod === 'online' ? 'Pay online' : 'Pay cash on delivery'}</Text>
-            </View>
-            <Text style={styles.grandTotalValue}>₹{toPay}</Text>
           </View>
         </View>
       </ScrollView>
 
-      {/* Sticky Bottom Checkout Action */}
-      <View style={styles.checkoutBar}>
+      {/* Sticky Bottom Checkout Bar */}
+      <Animated.View
+        style={[
+          styles.checkoutBar,
+          {
+            opacity: showCheckoutBar ? 1 : 0,
+            transform: [{ translateY: showCheckoutBar ? 0 : 50 }],
+          },
+        ]}
+      >
         <View style={styles.checkoutLeft}>
           <Text style={styles.checkoutTotalLabel}>{walletUsed > 0 ? 'To pay' : 'Grand Total'}</Text>
           <Text style={styles.checkoutTotalAmount}>₹{toPay}</Text>
@@ -582,17 +677,18 @@ export const CartScreen: React.FC<CartScreenProps> = ({
           style={[styles.checkoutBtn, isPlacingOrder && styles.checkoutBtnDisabled]}
           onPress={() => { haptics.buttonPressHeavy(); handlePlaceOrder(); }}
           disabled={isPlacingOrder}
+          hitSlop={8}
         >
           {isPlacingOrder ? (
             <ActivityIndicator size="small" color="#ffffff" />
           ) : (
             <>
-              <Text style={styles.checkoutBtnText}>Place order</Text>
-              <ArrowRight size={18} color="#ffffff" strokeWidth={2.5} />
+              <Text style={styles.checkoutBtnText}>Place Order</Text>
+              <ArrowRight size={20} color="#ffffff" strokeWidth={2.5} />
             </>
           )}
         </Pressable>
-      </View>
+      </Animated.View>
 
       {paySession && (
         <RazorpayCheckout
@@ -618,212 +714,203 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.bg,
   },
   scrollContent: {
-    padding: theme.spacing.lg,
-    paddingBottom: 110,
-    gap: theme.spacing.md,
+    padding: 16,
+    paddingBottom: 140,
+    gap: 14,
   },
+  // Progress Card
   progressCard: {
     backgroundColor: theme.colors.surface,
-    padding: theme.spacing.md,
-    borderRadius: theme.radius.md,
+    padding: 16,
+    borderRadius: 16,
     borderWidth: 1,
     borderColor: theme.colors.border,
+    ...theme.shadow.level2,
   },
   progressRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    marginBottom: 8,
+    gap: 10,
+    marginBottom: 10,
+  },
+  progressIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   progressText: {
-    fontSize: 12,
-    fontWeight: theme.typography.weightSemi,
-    color: theme.colors.navy,
+    fontSize: 13,
+    fontWeight: '600',
+    color: theme.colors.textPrimary,
     flex: 1,
   },
   progressBarTrack: {
     height: 6,
     backgroundColor: theme.colors.surfaceSubtle,
-    borderRadius: theme.radius.full,
+    borderRadius: 999,
     overflow: 'hidden',
   },
   progressBarFill: {
     height: '100%',
-    borderRadius: theme.radius.full,
+    borderRadius: 999,
   },
+  // Cards
   card: {
     backgroundColor: theme.colors.surface,
-    borderRadius: theme.radius.lg,
-    padding: theme.spacing.md,
+    borderRadius: 16,
+    padding: 16,
     borderWidth: 1,
     borderColor: theme.colors.border,
-    ...theme.shadow.card,
-  },
-  cardHeader: {
-    fontSize: 14,
-    fontWeight: theme.typography.weightBold,
-    color: theme.colors.navy,
-    marginBottom: 10,
+    ...theme.shadow.level1,
   },
   cardHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    marginBottom: 6,
+    gap: 8,
+    marginBottom: 12,
   },
+  cardHeader: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: theme.colors.textPrimary,
+    letterSpacing: -0.2,
+  },
+  // Items
   itemRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 10,
+    paddingVertical: 12,
   },
   itemRowBorder: {
     borderBottomWidth: 1,
     borderBottomColor: theme.colors.border,
   },
   itemImage: {
-    width: 50,
-    height: 50,
-    borderRadius: theme.radius.md,
-    marginRight: 12,
+    width: 60,
+    height: 60,
+    borderRadius: 12,
+    marginRight: 14,
+    backgroundColor: theme.colors.surfaceSubtle,
   },
   itemDetails: {
     flex: 1,
+    minWidth: 0,
   },
   itemName: {
     fontSize: 14,
-    fontWeight: theme.typography.weightSemi,
-    color: theme.colors.navy,
+    fontWeight: '600',
+    color: theme.colors.textPrimary,
+    marginBottom: 4,
   },
-  itemWeight: {
+  itemMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  itemMeta: {
     fontSize: 12,
-    color: theme.colors.textMuted,
-    marginVertical: 2,
+    color: theme.colors.textTertiary,
+  },
+  metaDot: {
+    width: 3,
+    height: 3,
+    borderRadius: 1.5,
+    backgroundColor: theme.colors.textTertiary,
   },
   itemPrice: {
-    fontSize: 13,
-    fontWeight: theme.typography.weightBold,
-    color: theme.colors.navy,
+    fontSize: 15,
+    fontWeight: '700',
+    color: theme.colors.textPrimary,
   },
+  // Premium Stepper
   stepperContainer: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: theme.colors.primaryLight,
-    borderRadius: theme.radius.md,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: theme.colors.primary,
-    paddingHorizontal: 2,
-    paddingVertical: 2,
+    paddingHorizontal: 4,
+    paddingVertical: 3,
+    minWidth: 100,
+    ...theme.shadow.level1,
   },
   stepperBtn: {
-    padding: 6,
+    padding: 8,
   },
   stepperQty: {
-    paddingHorizontal: 8,
-    fontSize: 13,
-    fontWeight: theme.typography.weightBold,
+    paddingHorizontal: 14,
+    fontSize: 15,
+    fontWeight: '800',
     color: theme.colors.primary,
   },
-  depositCard: {
-    backgroundColor: '#f0f9ff',
-    borderWidth: 1,
-    borderColor: '#bae6fd',
-    borderRadius: theme.radius.lg,
-    padding: theme.spacing.md,
-  },
-  depositTop: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 10,
-  },
-  depositShield: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#e0f2fe',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  depositContent: {
-    flex: 1,
-  },
-  depositTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 4,
-  },
-  depositTitle: {
-    fontSize: 13,
-    fontWeight: theme.typography.weightBold,
-    color: '#0369a1',
-  },
-  safeTag: {
-    backgroundColor: '#dcfce7',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: theme.radius.sm,
-  },
-  safeTagText: {
-    color: '#15803d',
-    fontSize: 9,
-    fontWeight: theme.typography.weightBold,
-  },
-  depositDesc: {
-    fontSize: 11,
-    color: '#0284c7',
-    lineHeight: 16,
-  },
+  // Inputs
   input: {
     borderWidth: 1,
     borderColor: theme.colors.border,
-    borderRadius: theme.radius.md,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
     marginTop: 8,
     fontSize: 14,
-    color: theme.colors.navy,
+    color: theme.colors.textPrimary,
     backgroundColor: theme.colors.surface,
   },
+  // Coupons
   couponRow: {
-    gap: 8,
+    flexDirection: 'row',
+    gap: 10,
+    paddingVertical: 4,
   },
   couponChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: theme.radius.md,
+    gap: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 12,
     backgroundColor: theme.colors.surfaceSubtle,
     borderWidth: 1,
     borderColor: theme.colors.border,
+    minWidth: 160,
   },
   couponChipActive: {
     backgroundColor: theme.colors.primary,
     borderColor: theme.colors.primary,
   },
+  couponChipDisabled: {
+    opacity: 0.5,
+  },
   couponText: {
     flexShrink: 1,
     fontSize: 12,
-    fontWeight: theme.typography.weightSemi,
-    color: theme.colors.navy,
+    fontWeight: '600',
+    color: theme.colors.textSecondary,
   },
   couponTextActive: {
-    color: '#ffffff',
+    color: theme.colors.textOnPrimary,
   },
+  checkCircle: {
+    marginLeft: 4,
+  },
+  // Tip
   tipSubtext: {
     fontSize: 11,
-    color: theme.colors.textMuted,
+    color: theme.colors.textTertiary,
     marginBottom: 8,
+    lineHeight: 16,
   },
   tipRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 10,
   },
   tipChip: {
-    paddingHorizontal: 16,
-    paddingVertical: 6,
-    borderRadius: theme.radius.full,
+    paddingHorizontal: 18,
+    paddingVertical: 8,
+    borderRadius: 999,
     backgroundColor: theme.colors.surfaceSubtle,
     borderWidth: 1,
     borderColor: theme.colors.border,
@@ -834,21 +921,30 @@ const styles = StyleSheet.create({
   },
   tipChipText: {
     fontSize: 13,
-    fontWeight: theme.typography.weightBold,
+    fontWeight: '700',
     color: theme.colors.textSecondary,
   },
   tipChipTextActive: {
     color: theme.colors.primary,
   },
+  tipCustom: {
+    minWidth: 84,
+    textAlign: 'center',
+    fontSize: 14,
+    fontWeight: '800',
+    color: theme.colors.textPrimary,
+    paddingVertical: 0,
+  },
+  // Instructions
   instructionRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
   },
   instructionChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: theme.radius.md,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
     backgroundColor: theme.colors.surfaceSubtle,
     borderWidth: 1,
     borderColor: theme.colors.border,
@@ -858,66 +954,71 @@ const styles = StyleSheet.create({
     borderColor: theme.colors.primary,
   },
   instructionText: {
-    fontSize: 11,
+    fontSize: 12,
     color: theme.colors.textSecondary,
-    fontWeight: theme.typography.weightMedium,
+    fontWeight: '600',
   },
   instructionTextActive: {
     color: theme.colors.primary,
-    fontWeight: theme.typography.weightBold,
+    fontWeight: '700',
+  },
+  // Bill
+  billSection: {
+    gap: 6,
   },
   billRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 8,
+    paddingVertical: 6,
   },
   billLabel: {
     fontSize: 13,
     color: theme.colors.textSecondary,
-  },
-  refundableHint: {
-    fontSize: 11,
-    color: theme.colors.emerald,
-    fontWeight: theme.typography.weightSemi,
+    fontWeight: '500',
   },
   billValue: {
     fontSize: 13,
-    fontWeight: theme.typography.weightSemi,
-    color: theme.colors.navy,
+    fontWeight: '600',
+    color: theme.colors.textPrimary,
   },
   freeValue: {
-    color: theme.colors.emerald,
-    fontWeight: theme.typography.weightBold,
+    color: theme.colors.success,
+    fontWeight: '700',
   },
   discountLabel: {
-    color: theme.colors.emerald,
+    color: theme.colors.success,
   },
   discountValue: {
-    color: theme.colors.emerald,
-    fontWeight: theme.typography.weightBold,
+    color: theme.colors.success,
+    fontWeight: '700',
   },
   grandTotalRow: {
-    marginTop: 8,
+    marginTop: 6,
     paddingTop: 10,
     borderTopWidth: 1,
     borderTopColor: theme.colors.border,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'baseline',
   },
   grandTotalLabel: {
     fontSize: 15,
-    fontWeight: theme.typography.weightBold,
-    color: theme.colors.navy,
+    fontWeight: '700',
+    color: theme.colors.textPrimary,
   },
   inclTaxesText: {
-    fontSize: 10,
-    color: theme.colors.textMuted,
+    fontSize: 11,
+    color: theme.colors.textTertiary,
+    marginTop: 2,
   },
   grandTotalValue: {
-    fontSize: 20,
-    fontWeight: theme.typography.weightBold,
+    fontSize: 22,
+    fontWeight: '800',
     color: theme.colors.primary,
+    letterSpacing: -0.3,
   },
+  // Checkout Bar
   checkoutBar: {
     position: 'absolute',
     bottom: 0,
@@ -926,87 +1027,201 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.surface,
     borderTopWidth: 1,
     borderTopColor: theme.colors.border,
-    paddingHorizontal: theme.spacing.lg,
-    paddingTop: theme.spacing.md,
-    paddingBottom: theme.spacing.xl,
+    paddingHorizontal: 16,
+    paddingTop: 14,
+    paddingBottom: 16,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    ...theme.shadow.floating,
+    ...theme.shadow.level5,
   },
-  checkoutLeft: {},
+  checkoutLeft: {
+    flex: 1,
+  },
   checkoutTotalLabel: {
     fontSize: 11,
-    color: theme.colors.textMuted,
+    color: theme.colors.textTertiary,
+    fontWeight: '600',
+    letterSpacing: 0.5,
+    textTransform: 'uppercase',
   },
   checkoutTotalAmount: {
-    fontSize: 18,
-    fontWeight: theme.typography.weightBold,
-    color: theme.colors.navy,
+    fontSize: 20,
+    fontWeight: '800',
+    color: theme.colors.textPrimary,
+    letterSpacing: -0.3,
+    marginTop: 2,
   },
   checkoutBtn: {
     backgroundColor: theme.colors.primary,
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 8,
-    paddingVertical: 12,
-    paddingHorizontal: 22,
-    borderRadius: theme.radius.lg,
+    paddingVertical: 14,
+    paddingHorizontal: 28,
+    borderRadius: 14,
+    minWidth: 160,
+    ...theme.shadow.primary,
   },
   checkoutBtnDisabled: {
-    opacity: 0.7,
+    opacity: 0.6,
   },
   checkoutBtnText: {
-    color: '#ffffff',
-    fontSize: 14,
-    fontWeight: theme.typography.weightBold,
+    color: theme.colors.textOnPrimary,
+    fontSize: 15,
+    fontWeight: '700',
+    letterSpacing: 0.2,
   },
+  // Empty State
   emptyContainer: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: theme.spacing.xxl,
+    padding: 32,
     backgroundColor: theme.colors.bg,
   },
   emptyIconCircle: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
+    width: 96,
+    height: 96,
+    borderRadius: 48,
     backgroundColor: theme.colors.surfaceSubtle,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 16,
+    marginBottom: 20,
+    ...theme.shadow.level1,
   },
-  savedChip: { maxWidth: 220, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, borderWidth: 1, borderColor: theme.colors.border, backgroundColor: theme.colors.surfaceSubtle },
-  savedChipText: { fontSize: 12, fontWeight: '800', color: theme.colors.navy },
-  savedChipSub: { fontSize: 11, color: theme.colors.textSecondary, marginTop: 1 },
-  tipCustom: { minWidth: 76, textAlign: 'center', fontSize: 14, fontWeight: '800', color: theme.colors.navy, paddingVertical: 0 },
   emptyTitle: {
-    fontSize: 18,
-    fontWeight: theme.typography.weightBold,
-    color: theme.colors.navy,
-    marginBottom: 6,
+    fontSize: 20,
+    fontWeight: '700',
+    color: theme.colors.textPrimary,
+    marginBottom: 8,
+    textAlign: 'center',
   },
   emptySubtitle: {
-    fontSize: 13,
-    color: theme.colors.textMuted,
+    fontSize: 14,
+    color: theme.colors.textTertiary,
     textAlign: 'center',
-    lineHeight: 18,
-    marginBottom: 20,
+    lineHeight: 20,
+    marginBottom: 24,
+    paddingHorizontal: 24,
   },
   shopNowBtn: {
-    backgroundColor: theme.colors.primary,
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    borderRadius: theme.radius.md,
-  },
-  shopNowText: {
-    color: '#ffffff',
-    fontWeight: theme.typography.weightBold,
-    fontSize: 13,
-  },
-  row: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 8,
+    backgroundColor: theme.colors.primary,
+    paddingHorizontal: 24,
+    paddingVertical: 14,
+    borderRadius: 12,
+    ...theme.shadow.primary,
+  },
+  shopNowText: {
+    color: theme.colors.textOnPrimary,
+    fontWeight: '700',
+    fontSize: 14,
+  },
+  // Saved Addresses
+  savedChip: {
+    maxWidth: 240,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    backgroundColor: theme.colors.surfaceSubtle,
+  },
+  savedChipText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: theme.colors.textPrimary,
+  },
+  savedChipSub: {
+    fontSize: 11,
+    color: theme.colors.textTertiary,
+    marginTop: 2,
+  },
+  // Wallet Toggle
+  walletToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 8,
+    padding: 14,
+    backgroundColor: theme.colors.surfaceSubtle,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+  },
+  walletToggleActive: {
+    backgroundColor: theme.colors.primaryLight,
+    borderColor: theme.colors.primary,
+  },
+  walletToggleText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: theme.colors.textSecondary,
+    flex: 1,
+  },
+  walletToggleTextActive: {
+    color: theme.colors.primary,
+  },
+  walletArrow: {
+    marginLeft: 8,
+  },
+  // Payment Chip
+  paymentChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 14,
+    backgroundColor: theme.colors.surfaceSubtle,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+  },
+  paymentChipActive: {
+    backgroundColor: theme.colors.primaryLight,
+    borderColor: theme.colors.primary,
+  },
+  paymentChipIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: theme.colors.primaryLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  paymentChipContent: {
+    flex: 1,
+    gap: 2,
+  },
+  paymentChipTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: theme.colors.textPrimary,
+  },
+  paymentChipTitleActive: {
+    color: theme.colors.primary,
+  },
+  paymentChipSub: {
+    fontSize: 11,
+    color: theme.colors.textTertiary,
+  },
+  paymentChipSubActive: {
+    color: 'rgba(255,255,255,0.9)',
+  },
+  paymentChipRadio: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 2,
+    borderColor: theme.colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  paymentChipRadioActive: {
+    borderColor: theme.colors.primary,
+    backgroundColor: theme.colors.primary,
   },
 });

@@ -66,10 +66,10 @@ const HERO_DATA = {
 
 // Category grid for the 2-column layout
 const CATEGORY_GRID = [
-  { id: 'chicken', label: 'Chicken', icon: '🍗', image: '/images/products/sc_chicken_curry_small.webp', color: '#FFF1F3' },
-  { id: 'mutton', label: 'Mutton', icon: '🥩', image: '/images/products/sc_mutton_boneless.webp', color: '#FFF1F3' },
-  { id: 'seafood', label: 'Fish', icon: '🐟', image: '/images/products/sc_fish_rohu.webp', color: '#FFF1F3' },
-  { id: 'eggs', label: 'Eggs', icon: '🥚', image: '/images/products/sc_eggs_classic_6.webp', color: '#FFF1F3' },
+  { id: 'chicken', label: 'Chicken', category: 'Chicken', icon: '🍗', image: '/images/products/sc_chicken_curry_small.webp', color: '#FFF1F3' },
+  { id: 'mutton', label: 'Mutton', category: 'Mutton', icon: '🥩', image: '/images/products/sc_mutton_boneless.webp', color: '#FFF1F3' },
+  { id: 'seafood', label: 'Fish', category: 'Seafood', icon: '🐟', image: '/images/products/sc_fish_rohu.webp', color: '#FFF1F3' },
+  { id: 'eggs', label: 'Eggs', category: 'Eggs', icon: '🥚', image: '/images/products/sc_eggs_classic_6.webp', color: '#FFF1F3' },
 ];
 
 const PLACEHOLDERS = [
@@ -110,7 +110,6 @@ interface HomeScreenProps {
   categoryRequest?: { name: string; ts: number } | null;
   onOpenGroups?: () => void;
   onOpenChat?: () => void;
-  focusedCategories?: boolean;
 }
 
 export const HomeScreen: React.FC<HomeScreenProps> = ({
@@ -119,7 +118,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   categoryRequest,
   onOpenGroups,
   onOpenChat,
-  focusedCategories = false,
 }) => {
   const { width } = useWindowDimensions();
   const numCols = width >= 520 ? 2 : 2; // Always 2 columns on mobile
@@ -334,8 +332,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         scrollEventThrottle={16}
       >
         {/* Search Bar */}
-        {!focusedCategories && (
-        <>
         <AnimatedView style={[styles.searchSection, searchBarAnimatedStyle]}>
           <View style={styles.searchBarWrapper}>
             <Search size={22} color={theme.colors.primary} style={styles.searchIcon} />
@@ -428,7 +424,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </View>
           <View style={styles.categoryGrid}>
             {CATEGORY_GRID.map((cat) => (
-              <Pressable key={cat.id} style={styles.categoryGridCard} onPress={() => handleCategoryPress(cat.label)} hitSlop={8}>
+              <Pressable key={cat.id} style={styles.categoryGridCard} onPress={() => handleCategoryPress(cat.category)} hitSlop={8}>
                 <View style={[styles.categoryGridImageWrapper, { backgroundColor: cat.color }]}>
                   <Image source={{ uri: assetUrl(cat.image) }} style={styles.categoryGridImage} resizeMode="cover" />
                 </View>
@@ -440,8 +436,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             ))}
           </View>
         </View>
-        </>
-        )}
 
         {/* Category Pills (Horizontal Scroll) */}
         <View style={styles.categoryPillsSection} onLayout={(e) => { catalogY.current = e.nativeEvent.layout.y; }}>
@@ -547,7 +541,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 <View style={styles.aisleHeader}>
                   <Text style={styles.aisleTitle}>{SECTION_TITLES[aisle.title] || aisle.title}</Text>
                   <View style={{ flex: 1 }} />
-                  <Pressable onPress={() => { setSelectedCategory(SECTION_TITLES[aisle.category] || 'All'); scrollRef.current?.scrollTo({ y: 0, animated: true }); }} hitSlop={8} accessibilityLabel={`View all ${aisle.title}`}>
+                  <Pressable onPress={() => { setSelectedCategory(aisle.category || 'All'); scrollRef.current?.scrollTo({ y: catalogY.current, animated: true }); }} hitSlop={8} accessibilityLabel={`View all ${aisle.title}`}>
                     <Text style={styles.seeAll}>See all <ChevronRight size={14} color={theme.colors.primary} strokeWidth={2} /></Text>
                   </Pressable>
                 </View>

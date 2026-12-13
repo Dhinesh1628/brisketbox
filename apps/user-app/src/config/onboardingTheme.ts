@@ -1,19 +1,19 @@
 import { theme } from '../theme';
 
-// Look of the first-run screens (splash, welcome, sign-in, location): deep charcoal, warm white and the
-// BrisketBox red. Red is the only accent colour.
+// Look of the first-run screens (splash, welcome, sign-in, location): crisp white, slate ink and the
+// BrisketBox red.
 export const ob = {
-  bg: '#0D0E11',
-  surface: '#1A1B20',
-  surfaceHigh: '#22242A',
-  border: '#2E3036',
-  text: '#FFFFFF',
-  muted: '#A8ACB3',
-  faint: '#7E838C',
+  bg: '#FFFFFF',
+  surface: '#F8FAFC',
+  surfaceHigh: '#F1F5F9',
+  border: '#E2E8F0',
+  text: '#0F172A',
+  muted: '#475569',
+  faint: '#64748B',
   red: theme.colors.primary, // #d11243 BrisketBox red
-  redText: '#ff6b85',
-  ok: '#6ee7a8',
-  error: '#ff9a9a',
+  redText: '#B80F3B',
+  ok: '#0D9488',
+  error: '#DC2626',
   sky: theme.colors.sky,
   emerald: theme.colors.emerald,
   /** Widest the content gets on tablets and big screens. */
