@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef, useCallback } from 'react';
+import React, { useEffect, useLayoutEffect, useState, useRef, useCallback } from 'react';
 import {
   View,
   Text,
@@ -9,8 +9,10 @@ import {
   Linking,
   ActivityIndicator,
   Animated,
-  Easing,
+  BackHandler,
   Keyboard,
+  Platform,
+  type ScrollViewInstance,
   Image,
   useWindowDimensions,
 } from 'react-native';
@@ -37,6 +39,7 @@ import { signInWithGoogle } from '../services/googleSignIn';
 import { ob, font } from '../config/onboardingTheme';
 import { PAGES, SITE_URL } from '../config/support';
 import { useKeyboardInset } from '../hooks/useKeyboardInset';
+import { IntroContext, Reveal, NAV_MS, easeOut, nativeDriver, useReducedMotion } from '../components/Motion';
 
 const cleanPhone = (v: string) => v.replace(/\D/g, '').slice(-10);
 const validMobile = (v: string) => /^[6-9][0-9]{9}$/.test(cleanPhone(v));
@@ -51,9 +54,11 @@ interface Props {
   onDone: () => void;
   /** Shows "Continue as guest" on the first screen. */
   allowGuest?: boolean;
+  /** 0 = off screen, 1 = open. Pass one to move the screen underneath along with this one. */
+  presence?: Animated.Value;
 }
 
-export const AuthFlow: React.FC<Props> = ({ initial = 'choice', onDone, allowGuest = false }) => {
+export const AuthFlow: React.FC<Props> = ({ initial = 'choice', onDone, allowGuest = false, presence: shared }) => {
   const { login, register, loginWithOtp, loginWithGoogle } = useAuth();
   const keyboard = useKeyboardInset();
   const insets = useSafeAreaInsets();
@@ -88,30 +93,44 @@ export const AuthFlow: React.FC<Props> = ({ initial = 'choice', onDone, allowGue
     api.getOtpConfig().then((c) => setOtpEnabled(!!c?.enabled)).catch(() => {});
   }, []);
 
-  const [enterAnim] = useState(() => new Animated.Value(0));
-  const [slideAnim] = useState(() => new Animated.Value(0));
-  const [fadeAnim] = useState(() => new Animated.Value(1));
+  const still = useReducedMotion();
+  // The first-launch sign-in is already in place; opened over the app, it slides in from the right.
+  const [presence] = useState(() => shared ?? new Animated.Value(allowGuest ? 1 : 0));
+  const [stepAnim] = useState(() => new Animated.Value(1));
+  const [navigated, setNavigated] = useState(false);
+  const [closing, setClosing] = useState(false);
+  const closingRef = useRef(false);
+  const [direction, setDirection] = useState(1);
   const prevStepRef = useRef(step);
+  const scrollRef = useRef<ScrollViewInstance>(null);
 
   useEffect(() => {
-    if (prevStepRef.current !== step) {
-      Animated.sequence([
-        Animated.parallel([
-          Animated.timing(slideAnim, { toValue: 1, duration: 150, easing: Easing.inOut(Easing.cubic), useNativeDriver: true }),
-          Animated.timing(fadeAnim, { toValue: 0, duration: 120, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
-        ]),
-        Animated.parallel([
-          Animated.timing(slideAnim, { toValue: 0, duration: 190, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
-          Animated.timing(fadeAnim, { toValue: 1, duration: 170, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
-        ]),
-      ]).start();
-      prevStepRef.current = step;
-    }
-  }, [step, slideAnim, fadeAnim]);
+    if (still) { presence.setValue(1); return; }
+    const anim = Animated.timing(presence, { toValue: 1, duration: NAV_MS, easing: easeOut, useNativeDriver: nativeDriver });
+    anim.start();
+    return () => anim.stop();
+  }, [presence, still]);
 
-  useEffect(() => {
-    Animated.timing(enterAnim, { toValue: 1, duration: 350, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
-  }, [enterAnim]);
+  /** Slides the screen away, then tells the app to remove it. */
+  const close = useCallback(() => {
+    if (closingRef.current) return;
+    closingRef.current = true;
+    Keyboard.dismiss();
+    if (still) { presence.setValue(0); onDone(); return; }
+    setClosing(true);
+    Animated.timing(presence, { toValue: 0, duration: NAV_MS, easing: easeOut, useNativeDriver: nativeDriver }).start(() => onDone());
+  }, [presence, still, onDone]);
+
+  // Between sign-in steps: the new form comes from the right going forward, from the left going back.
+  // A layout effect, so the new form is never painted in place before it starts moving.
+  useLayoutEffect(() => {
+    if (prevStepRef.current === step) return;
+    prevStepRef.current = step;
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+    if (still) { stepAnim.setValue(1); return; }
+    stepAnim.setValue(0);
+    Animated.timing(stepAnim, { toValue: 1, duration: NAV_MS, easing: easeOut, useNativeDriver: nativeDriver }).start();
+  }, [step, still, stepAnim]);
 
   const clearFeedback = useCallback(() => {
     if (error) setError(null);
@@ -125,8 +144,11 @@ export const AuthFlow: React.FC<Props> = ({ initial = 'choice', onDone, allowGue
     setShowNewPassword(false);
     setFocusedField(null);
     Keyboard.dismiss();
+    // Back to where we came from: the first screen, or "forgot" from "reset".
+    setDirection(next === initial || (next === 'forgot' && step === 'reset') ? -1 : 1);
+    setNavigated(true);
     setStep(next);
-  }, []);
+  }, [initial, step]);
 
   const back = useCallback(() => {
     Keyboard.dismiss();
@@ -135,8 +157,41 @@ export const AuthFlow: React.FC<Props> = ({ initial = 'choice', onDone, allowGue
     if (step === 'forgot') return go('login');
     if (step === 'reset') return go('forgot');
     if (step !== initial) return go(initial);
-    onDone();
-  }, [step, initial, codeFor, go, onDone]);
+    close();
+  }, [step, initial, codeFor, go, close]);
+
+  // Android Back button and browser Back both step back the same way the arrow does.
+  const backRef = useRef(back);
+  useEffect(() => { backRef.current = back; }, [back]);
+  const atStart = step === initial;
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (allowGuest && atStart) return false; // first launch: leave the app as usual
+      backRef.current();
+      return true;
+    });
+    return () => sub.remove();
+  }, [allowGuest, atStart]);
+
+  const trapBack = !allowGuest || !atStart;
+  const atStartRef = useRef(atStart);
+  useEffect(() => { atStartRef.current = atStart; }, [atStart]);
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined' || !trapBack) return;
+    let used = false;
+    window.history.pushState({ bbAuth: true }, '');
+    const onPop = () => {
+      if (atStartRef.current) used = true;
+      else window.history.pushState({ bbAuth: true }, '');
+      backRef.current();
+    };
+    window.addEventListener('popstate', onPop);
+    return () => {
+      window.removeEventListener('popstate', onPop);
+      if (!used && window.history.state?.bbAuth) window.history.back();
+    };
+  }, [trapBack]);
 
   const run = useCallback(async (kind: Exclude<LoadingKind, null>, job: () => Promise<void>, fallback: string) => {
     setLoadingKind(kind);
@@ -158,9 +213,9 @@ export const AuthFlow: React.FC<Props> = ({ initial = 'choice', onDone, allowGue
     if (!password) return setError('Enter your password to sign in.');
     run('form', async () => {
       await login(trimmed, password);
-      onDone();
+      close();
     }, 'Could not sign in. Please check your credentials.');
-  }, [identifier, password, run, login, onDone]);
+  }, [identifier, password, run, login, close]);
 
   const sendResetCode = useCallback(() => {
     const trimmed = identifier.trim();
@@ -191,8 +246,8 @@ export const AuthFlow: React.FC<Props> = ({ initial = 'choice', onDone, allowGue
     run('google', async () => {
       const idToken = await signInWithGoogle();
       await loginWithGoogle(idToken);
-      onDone();
-    }, 'Google sign-in was not completed. Please try again.'), [run, loginWithGoogle, onDone]);
+      close();
+    }, 'Google sign-in was not completed. Please try again.'), [run, loginWithGoogle, close]);
 
   const sendEmailCode = useCallback(() =>
     run('form', async () => {
@@ -215,9 +270,9 @@ export const AuthFlow: React.FC<Props> = ({ initial = 'choice', onDone, allowGue
         password,
         phone: phone.trim() ? cleanPhone(phone) : undefined,
       });
-      onDone();
+      close();
     }, 'Could not create your account. Please try again.');
-  }, [name, email, password, confirmPassword, phone, emailCodeNeeded, sendEmailCode, run, register, onDone]);
+  }, [name, email, password, confirmPassword, phone, emailCodeNeeded, sendEmailCode, run, register, close]);
 
   const sendPhoneCode = useCallback(() => {
     if (!validMobile(phone)) return setError('Enter a valid 10-digit Indian mobile number (starts with 6, 7, 8 or 9).');
@@ -241,8 +296,8 @@ export const AuthFlow: React.FC<Props> = ({ initial = 'choice', onDone, allowGue
           emailCode: code,
         });
       }
-      onDone();
-    }, 'That verification code is invalid or expired. Please try again.'), [codeFor, phone, name, email, password, run, loginWithOtp, register, onDone]);
+      close();
+    }, 'That verification code is invalid or expired. Please try again.'), [codeFor, phone, name, email, password, run, loginWithOtp, register, close]);
 
   const resend = useCallback(() => (codeFor === 'phone' ? sendPhoneCode() : sendEmailCode()), [codeFor, sendPhoneCode, sendEmailCode]);
 
@@ -382,15 +437,19 @@ export const AuthFlow: React.FC<Props> = ({ initial = 'choice', onDone, allowGue
   };
 
   const contentStyle = {
-    opacity: fadeAnim,
-    transform: [{ translateX: slideAnim.interpolate({ inputRange: [0, 1], outputRange: [0, 16] }) }],
+    opacity: stepAnim,
+    transform: [{ translateX: stepAnim.interpolate({ inputRange: [0, 1], outputRange: [direction * 56, 0] }) }],
   };
 
   return (
-    <View style={styles.overlay}>
+    <IntroContext.Provider value={!navigated}>
+    <Animated.View
+      style={[styles.overlay, { pointerEvents: closing ? 'none' : 'auto', transform: [{ translateX: presence.interpolate({ inputRange: [0, 1], outputRange: [windowWidth, 0] }) }] }]}
+    >
       <SafeAreaView style={{ flex: 1 }} edges={['bottom', 'left', 'right']}>
         <View style={{ flex: 1, paddingBottom: keyboard }}>
           <ScrollView
+            ref={scrollRef}
             contentContainerStyle={styles.scrollOuter}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
@@ -406,6 +465,7 @@ export const AuthFlow: React.FC<Props> = ({ initial = 'choice', onDone, allowGue
               />
 
               <View style={[styles.brand, { top: insets.top + (step === initial ? 14 : 50) }]}>
+                <Reveal delay={60} duration={350} fromScale={0.94}>
                 <Image
                   source={require('../../assets/onboarding/logo-stacked.png')}
                   style={step === initial ? styles.brandLogo : styles.brandLogoSmall}
@@ -413,10 +473,13 @@ export const AuthFlow: React.FC<Props> = ({ initial = 'choice', onDone, allowGue
                   accessibilityRole="image"
                   accessibilityLabel="BrisketBox"
                 />
-                <Text style={styles.brandSlogan}>Freshness Sealed with Flavour.</Text>
+                </Reveal>
+                <Reveal delay={150} rise={6} style={{ alignItems: 'center' }}>
+                <Text style={[styles.brandSlogan, windowWidth < 380 && { maxWidth: 112, textAlign: 'center' }]}>Freshness Sealed with Flavour.</Text>
                 <Svg width={92} height={10} viewBox="0 0 92 10">
                   <Path d="M2 9 Q46 -3 90 5 Q46 1 2 9 Z" fill={ob.red} />
                 </Svg>
+                </Reveal>
               </View>
 
               <View style={[styles.topBar, { top: insets.top + 6 }]}>
@@ -428,7 +491,7 @@ export const AuthFlow: React.FC<Props> = ({ initial = 'choice', onDone, allowGue
                   <View style={{ width: 40 }} />
                 )}
                 {!allowGuest && (
-                  <Pressable onPress={onDone} style={styles.round} accessibilityLabel="Close" accessibilityRole="button" hitSlop={8}>
+                  <Pressable onPress={close} style={styles.round} accessibilityLabel="Close" accessibilityRole="button" hitSlop={8}>
                     <X size={20} color={ob.text} />
                   </Pressable>
                 )}
@@ -438,7 +501,7 @@ export const AuthFlow: React.FC<Props> = ({ initial = 'choice', onDone, allowGue
             <View style={styles.sheetBody}>
 
             {step === 'choice' ? (
-              <Animated.View style={{ opacity: enterAnim, transform: [{ translateY: enterAnim.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }] }}>
+              <Reveal delay={180} rise={12}>
                 <View style={styles.choice}>
                   <Text style={styles.heroCenter} accessibilityRole="header">Welcome back!</Text>
                   <Text style={styles.heroSubCenter}>Sign in to discover fresh cuts and track your deliveries.</Text>
@@ -487,21 +550,26 @@ export const AuthFlow: React.FC<Props> = ({ initial = 'choice', onDone, allowGue
                   </View>
 
                   {allowGuest && (
-                    <Pressable style={styles.guestBtn} onPress={onDone} accessibilityRole="button">
+                    <Pressable style={styles.guestBtn} onPress={close} accessibilityRole="button">
                       <Text style={styles.guest}>Explore Fresh Cuts as Guest</Text>
                     </Pressable>
                   )}
                   {brandBanner}
                   {legal}
                 </View>
-              </Animated.View>
+              </Reveal>
             ) : (
               <Animated.View style={contentStyle}>
-                <Text style={styles.title} accessibilityRole="header">{titles[step][0]}</Text>
-                <Text style={styles.subtitle}>{titles[step][1]}</Text>
+                <Reveal delay={180} rise={12}>
+                  <Text style={styles.title} accessibilityRole="header">{titles[step][0]}</Text>
+                </Reveal>
+                <Reveal delay={220}>
+                  <Text style={styles.subtitle}>{titles[step][1]}</Text>
+                </Reveal>
 
                 {step === 'login' && (
                   <View style={styles.formGap}>
+                    <Reveal delay={250} rise={10}>
                     {renderInput(
                       'identifier',
                       'Email or mobile number',
@@ -515,6 +583,8 @@ export const AuthFlow: React.FC<Props> = ({ initial = 'choice', onDone, allowGue
                         autoComplete: 'email',
                       }
                     )}
+                    </Reveal>
+                    <Reveal delay={290} rise={10}>
                     {renderInput(
                       'login_password',
                       'Password',
@@ -533,13 +603,17 @@ export const AuthFlow: React.FC<Props> = ({ initial = 'choice', onDone, allowGue
                         {showPassword ? <EyeOff size={18} color={ob.muted} /> : <Eye size={18} color={ob.muted} />}
                       </Pressable>
                     )}
+                    </Reveal>
 
-                    <Pressable onPress={() => go('forgot')} style={styles.forgotLinkWrap} hitSlop={8}>
+                    <Reveal delay={320} style={styles.forgotLinkWrap}>
+                    <Pressable onPress={() => go('forgot')} hitSlop={8}>
                       <Text style={styles.forgotLink}>Forgot password?</Text>
                     </Pressable>
+                    </Reveal>
 
                     {feedbackBanners}
 
+                    <Reveal delay={350} rise={10}>
                     <Pressable
                       style={({ pressed }) => [styles.primary, loading && styles.disabledBtn, pressed && !loading && styles.pressed]}
                       onPress={doLogin}
@@ -555,9 +629,12 @@ export const AuthFlow: React.FC<Props> = ({ initial = 'choice', onDone, allowGue
                         </View>
                       )}
                     </Pressable>
+                    </Reveal>
 
+                    <Reveal delay={390} style={{ gap: 10 }}>
                     {orDivider}
                     {googleButton}
+                    </Reveal>
 
                     {otpEnabled && (
                       <Pressable style={styles.secondary} onPress={() => go('phone')} accessibilityRole="button">
@@ -565,19 +642,23 @@ export const AuthFlow: React.FC<Props> = ({ initial = 'choice', onDone, allowGue
                       </Pressable>
                     )}
 
+                    <Reveal delay={430}>
                     <Pressable onPress={() => go('signup')} style={styles.switchWrap} accessibilityRole="button">
                       <Text style={styles.switch}>
                         New to BrisketBox? <Text style={styles.switchLink}>Create an account</Text>
                       </Text>
                     </Pressable>
+                    </Reveal>
 
+                    <Reveal delay={460} style={{ gap: 10 }}>
                     {allowGuest && (
-                      <Pressable style={styles.guestBtn} onPress={onDone} accessibilityRole="button">
+                      <Pressable style={styles.guestBtn} onPress={close} accessibilityRole="button">
                         <Text style={styles.guest}>Explore Fresh Cuts as Guest</Text>
                       </Pressable>
                     )}
 
                     {brandBanner}
+                    </Reveal>
                   </View>
                 )}
 
@@ -836,7 +917,8 @@ export const AuthFlow: React.FC<Props> = ({ initial = 'choice', onDone, allowGue
           </ScrollView>
         </View>
       </SafeAreaView>
-    </View>
+    </Animated.View>
+    </IntroContext.Provider>
   );
 };
 
@@ -888,7 +970,7 @@ const styles = StyleSheet.create({
   brandSlogan: {
     marginTop: 6,
     marginBottom: 2,
-    fontSize: 10.5,
+    fontSize: 11,
     lineHeight: 15,
     fontFamily: font.semiboldItalic,
     color: ob.text,

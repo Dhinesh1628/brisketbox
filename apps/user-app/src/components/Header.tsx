@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, Pressable, useWindowDimensions } from 'react-native';
+import { View, Text, StyleSheet, Pressable, useWindowDimensions, Animated } from 'react-native';
+import { nativeDriver, useReducedMotion } from './Motion';
 import { MapPin, User as UserIcon, Menu, LogOut, Clock, ChevronDown } from 'lucide-react-native';
 import { theme } from '../theme';
 import Logo from './Logo';
@@ -21,6 +22,13 @@ export const Header: React.FC<HeaderProps> = ({ onOpenLogin, onOpenAccount, onOp
   useEffect(() => {
     api.getDeliverySlots().then((d) => setNextSlot(d?.nextAvailableSlot?.label || null)).catch(() => {});
   }, []);
+
+  const still = useReducedMotion();
+  const [loginScale] = useState(() => new Animated.Value(1));
+  const pressLogin = (to: number) => {
+    if (still) return;
+    Animated.timing(loginScale, { toValue: to, duration: 90, useNativeDriver: nativeDriver }).start();
+  };
 
   const handleLogout = () => {
     logout();
@@ -68,9 +76,19 @@ export const Header: React.FC<HeaderProps> = ({ onOpenLogin, onOpenAccount, onOp
               </Pressable>
             </View>
           ) : (
-            <Pressable style={styles.loginBtn} onPress={onOpenLogin} hitSlop={8}>
-              <UserIcon size={16} color={theme.colors.textOnPrimary} strokeWidth={2.5} />
-              <Text style={styles.loginBtnText}>Login</Text>
+            <Pressable
+              onPress={onOpenLogin}
+              onPressIn={() => pressLogin(0.97)}
+              onPressOut={() => pressLogin(1)}
+              hitSlop={8}
+              accessibilityRole="button"
+            >
+              {({ pressed }) => (
+                <Animated.View style={[styles.loginBtn, pressed && { opacity: 0.85 }, { transform: [{ scale: loginScale }] }]}>
+                  <UserIcon size={16} color={theme.colors.textOnPrimary} strokeWidth={2.5} />
+                  <Text style={styles.loginBtnText}>Login</Text>
+                </Animated.View>
+              )}
             </Pressable>
           )}
         </View>

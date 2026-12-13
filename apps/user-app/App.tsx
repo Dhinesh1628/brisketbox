@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { StyleSheet, View, Text, Pressable, Linking, Modal, BackHandler, Platform } from 'react-native';
+import { Animated, StyleSheet, View, Text, Pressable, Linking, Modal, BackHandler, Platform } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Home, ShoppingBag, Truck, Package, User, MessageCircle, Headphones, HelpCircle } from 'lucide-react-native';
@@ -109,6 +109,13 @@ function MainApp() {
     return () => sub.remove();
   }, []);
 
+  // Home drifts left and fades while the sign-in screen slides in over it (and back again).
+  const [authPresence] = useState(() => new Animated.Value(0));
+  const behindAuth = {
+    opacity: authPresence.interpolate({ inputRange: [0, 1], outputRange: [1, 0.55] }),
+    transform: [{ translateX: authPresence.interpolate({ inputRange: [0, 1], outputRange: [0, -72] }) }],
+  };
+
   // Android hardware Back button: close overlays/details or return to Home before exiting
   useEffect(() => {
     if (Platform.OS !== 'android') return;
@@ -116,7 +123,7 @@ function MainApp() {
       if (chatOpen) { setChatOpen(false); return true; }
       if (menuOpen) { setMenuOpen(false); return true; }
       if (isLocationModalOpen) { setIsLocationModalOpen(false); return true; }
-      if (isLoginModalOpen) { setIsLoginModalOpen(false); return true; }
+      if (isLoginModalOpen) return false; // the sign-in screen handles Back itself
       if (passportToken) { setPassportToken(null); return true; }
       if (detailProduct) { setDetailProduct(null); return true; }
       if (activeTab !== 'home') { setActiveTab('home'); return true; }
@@ -133,7 +140,8 @@ function MainApp() {
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
       <StatusBar style="dark" />
-      
+      <Animated.View style={[{ flex: 1 }, behindAuth]}>
+
       {/* Top Header */}
       {!detailProduct && <Header
         onOpenLogin={() => setIsLoginModalOpen(true)}
@@ -315,9 +323,11 @@ function MainApp() {
         </Pressable>
       </View>
 
+      </Animated.View>
+
       {/* Login / sign up, opened from the header or when an order needs an account */}
       {isLoginModalOpen && (
-        <AuthFlow initial="login" onDone={() => setIsLoginModalOpen(false)} />
+        <AuthFlow initial="login" presence={authPresence} onDone={() => setIsLoginModalOpen(false)} />
       )}
 
       {/* Delivery location picker, opened from the header location pill */}
