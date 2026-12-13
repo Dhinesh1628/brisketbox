@@ -27,7 +27,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onOpen, inGri
   // Find corresponding weight option
   const activeOption = product.weightOptions?.find((o) => o.weight === selectedWeight);
   const activePrice = activeOption ? activeOption.price : product.price;
-  const activeMrp = activeOption ? activeOption.mrp : (product.mrp || Math.round(product.price * 1.25));
+  const activeMrp = activeOption ? (activeOption.mrp ?? activeOption.price) : (product.mrp ?? product.price);
   const savings = activeMrp > activePrice ? activeMrp - activePrice : 0;
   const discountPct = activeMrp > activePrice ? Math.round(((activeMrp - activePrice) / activeMrp) * 100) : 0;
 
@@ -125,7 +125,6 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onOpen, inGri
         <Text style={styles.productMeta} numberOfLines={1}>
           {product.netWeight || selectedWeight}
           {product.serves ? ` • ${/^serves/i.test(product.serves) ? product.serves : `Serves ${product.serves}`}` : ''}
-          {product.pieces ? ` • ${product.pieces}` : ''}
         </Text>
 
         {/* Weight Selector Pills */}
@@ -417,21 +416,23 @@ const styles = StyleSheet.create({
   stepperContainer: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
     backgroundColor: theme.colors.primaryLight,
-    borderRadius: theme.radius.md,
+    borderRadius: theme.radius.full,
     borderWidth: 1,
     borderColor: theme.colors.primary,
-    paddingHorizontal: 6,
-    paddingVertical: 4,
-    minWidth: 100,
+    paddingHorizontal: 4,
+    paddingVertical: 2,
+    minWidth: 84,
+    height: 36,
   },
   stepperBtn: {
-    padding: 8,
+    padding: 6,
   },
   stepperQuantity: {
-    paddingHorizontal: 14,
-    fontSize: 15,
-    fontWeight: theme.typography.weight.extraBold,
+    paddingHorizontal: 6,
+    fontSize: 13,
+    fontWeight: theme.typography.weight.bold,
     color: theme.colors.primary,
   },
 });

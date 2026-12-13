@@ -92,64 +92,65 @@ export const brand = {
 
 export const colors = {
   // Brand
-  primary: brand.primary[500],           // #E31845
-  primaryHover: brand.primary[600],
-  primaryActive: brand.primary[700],
+  primary: '#E31845',
+  primaryHover: '#BD1038',
+  primaryActive: '#BD1038',
   primaryLight: brand.primary[50],       // #FFF1F3
   primaryMuted: brand.primary[100],      // #FFE3E6
   primaryContainer: brand.primary[50],
+  promoDark: '#151515',
 
   // Surfaces - Light theme
-  bg: brand.white,                       // #FFFFFF
-  bgElevated: brand.neutral[50],         // #F7F8FA
+  bg: '#FFFFFF',
+  bgElevated: '#F7F8FA',
   bgHigher: brand.neutral[100],
-  surface: brand.white,
-  surfaceHover: brand.neutral[50],
+  surface: '#FFFFFF',
+  surfaceHover: '#F7F8FA',
   surfacePressed: brand.neutral[100],
-  surfaceSubtle: brand.neutral[100],
+  surfaceSubtle: '#F7F8FA',
 
   // Borders
-  border: 'rgba(23, 25, 35, 0.08)',      // neutral-990 / 8%
+  border: '#E6E8ED',
   borderStrong: 'rgba(23, 25, 35, 0.14)',
-  borderFocus: brand.primary[500],
-  borderError: brand.primary[500],
+  borderFocus: '#E31845',
+  borderError: '#D92D3E',
 
   // Text
-  text: brand.neutral[990],              // #171923
-  textPrimary: brand.neutral[990],
-  textSecondary: '#687386',              // #687386
-  textTertiary: brand.neutral[500],      // #6E7A8E
-  textInverse: brand.white,
-  textLink: brand.primary[600],
-  textOnPrimary: brand.white,
+  text: '#171923',
+  textPrimary: '#171923',
+  textSecondary: '#687386',
+  textTertiary: '#687386',
+  textInverse: '#FFFFFF',
+  textLink: '#BD1038',
+  textOnPrimary: '#FFFFFF',
 
   // Legacy aliases (for backward compatibility)
   textMuted: '#687386',
-  navy: brand.neutral[990],
+  navy: '#171923',
   navyMuted: '#687386',
-  danger: brand.primary[500],
+  danger: '#D92D3E',
 
   // Status
-  success: brand.success[600],           // #16A34A
+  success: '#168653',
   successLight: brand.success[50],
   successContainer: brand.success[50],
-  warning: brand.warning[600],
+  warning: '#E89A23',
   warningLight: brand.warning[50],
   warningContainer: brand.warning[50],
-  error: brand.primary[500],
+  error: '#D92D3E',
   errorLight: brand.primary[50],
   errorContainer: brand.primary[50],
 
   // Functional
-  emerald: brand.success[600],
+  emerald: '#168653',
   emeraldLight: brand.success[50],
-  amber: brand.warning[600],
+  amber: '#E89A23',
   amberLight: brand.warning[50],
-  sky: brand.info[600],
+  sky: '#087EAF',
   skyLight: brand.info[50],
-  coldChain: brand.info[600],
+  coldChain: '#087EAF',
   coldChainContainer: brand.info[50],
-  fresh: brand.success[600],
+  fresh: '#168653',
 
   // Overlay
   overlay: 'rgba(23, 25, 35, 0.5)',

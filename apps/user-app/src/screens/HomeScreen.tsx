@@ -401,7 +401,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </ScrollView>
         </AnimatedView>
 
-        {/* Hero Section */}
+        {/* Hero Section (auto-hides during search so matches appear above the fold) */}
+        {searchQuery.trim().length === 0 && (
+        <>
         <AnimatedView style={[styles.heroSection, heroCategoriesAnimatedStyle]}>
           <Pressable style={styles.heroCard} onPress={handleShopNow} hitSlop={8}>
             <Image source={HERO_DATA.image} style={styles.heroImage} resizeMode="cover" />
@@ -444,6 +446,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             ))}
           </View>
         </View>
+        </>
+        )}
 
         {/* Category Pills (Horizontal Scroll) */}
         <View style={styles.categoryPillsSection} onLayout={(e) => { catalogY.current = e.nativeEvent.layout.y; }}>
@@ -544,6 +548,27 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </View>
         ) : (
           <>
+          {!debouncedQuery && selectedCategory === 'All' && !cravingId && products.length > 0 && (
+            <View style={styles.bestSellersSection}>
+              <View style={styles.aisleHeader}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <Star size={16} color={theme.colors.primary} fill={theme.colors.primary} />
+                  <Text style={styles.aisleTitle}>BestSellers</Text>
+                </View>
+                <View style={{ flex: 1 }} />
+                <Pressable onPress={handleShopNow} hitSlop={8}>
+                  <Text style={styles.seeAll}>See all <ChevronRight size={14} color={theme.colors.primary} strokeWidth={2} /></Text>
+                </Pressable>
+              </View>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.bestSellersScroll}>
+                {products.filter((p) => (p.stock ?? 1) > 0).slice(0, 6).map((p) => (
+                  <View key={p.id} style={styles.bestSellerItem}>
+                    <ProductCard product={p} onOpen={onOpenProduct} />
+                  </View>
+                ))}
+              </ScrollView>
+            </View>
+          )}
           {!debouncedQuery && (selectedCategory === 'All' || selectedCategory === 'Ready to Cook' || selectedCategory === 'Combos') && (
             <ChefSpotlightCarousel products={products} onOpenProduct={onOpenProduct} />
           )}
@@ -1098,6 +1123,9 @@ const styles = StyleSheet.create({
   aisleTitle: { fontSize: 16, fontWeight: '800', color: theme.colors.textPrimary },
   seeAll: { fontSize: 12, fontWeight: '700', color: theme.colors.primary, flexDirection: 'row', alignItems: 'center', gap: 4 },
 
+  bestSellersSection: { marginBottom: 6 },
+  bestSellersScroll: { paddingHorizontal: 16, gap: 12, paddingBottom: 4 },
+  bestSellerItem: { width: 204 },
   flashItem1: { width: '100%', marginBottom: 12 },
   flashItem2: { flex: 1, paddingHorizontal: 5, marginBottom: 12 },
   flashListContent: { paddingHorizontal: 11, paddingBottom: 12 },

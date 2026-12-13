@@ -259,13 +259,13 @@ export const CartScreen: React.FC<CartScreenProps> = ({
         <View style={styles.emptyIconCircle}>
           <ShoppingBag size={48} color={theme.colors.textTertiary} />
         </View>
-        <Text style={styles.emptyTitle}>Your Cart is Empty</Text>
+        <Text style={styles.emptyTitle}>Your box is waiting.</Text>
         <Text style={styles.emptySubtitle}>
-          Order fresh meat, seafood and eggs from partner butcher shops.
+          Discover fresh cuts and seafood for your next meal.
         </Text>
         <Pressable style={styles.shopNowBtn} onPress={onContinueShopping}>
           <ShoppingBag size={16} color={theme.colors.textOnPrimary} strokeWidth={2.5} />
-          <Text style={styles.shopNowText}>Explore Cuts</Text>
+          <Text style={styles.shopNowText}>Explore Fresh Cuts</Text>
         </Pressable>
       </View>
     );

@@ -7,8 +7,8 @@ const LIVE_API = 'https://brisketbox.vercel.app/api';
 
 export const config = {
   apiBaseUrl: (process.env.EXPO_PUBLIC_API_URL || LIVE_API).replace(/\/+$/, ''),
-  appName: 'BrisketBox',
-  tagline: 'Freshness, Sealed with Flavour',
+  appName: 'BRISKETBOX',
+  tagline: 'Freshness Sealed with Flavour.',
   // The server prices every order. These two only drive the "add Rs X for free delivery" hint, so they
   // match the website: Rs 40 delivery below Rs 499, free from Rs 499.
   freeDeliveryThreshold: 499,

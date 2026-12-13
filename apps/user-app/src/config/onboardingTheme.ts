@@ -4,16 +4,16 @@ import { theme } from '../theme';
 // BrisketBox red.
 export const ob = {
   bg: '#FFFFFF',
-  surface: '#F8FAFC',
+  surface: '#F7F8FA',
   surfaceHigh: '#F1F5F9',
-  border: '#E2E8F0',
-  text: '#0F172A',
-  muted: '#475569',
-  faint: '#64748B',
-  red: theme.colors.primary, // #d11243 BrisketBox red
-  redText: '#B80F3B',
-  ok: '#0D9488',
-  error: '#DC2626',
+  border: '#E6E8ED',
+  text: '#171923',
+  muted: '#687386',
+  faint: '#687386',
+  red: '#E31845',
+  redText: '#BD1038',
+  ok: '#168653',
+  error: '#D92D3E',
   sky: theme.colors.sky,
   emerald: theme.colors.emerald,
   /** Widest the content gets on tablets and big screens. */
