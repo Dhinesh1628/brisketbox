@@ -10,7 +10,6 @@ import { AuthProvider, useAuth } from './src/context/AuthContext';
 import { CartProvider, useCart } from './src/context/CartContext';
 import { Header } from './src/components/Header';
 import { HomeScreen } from './src/screens/HomeScreen';
-import { CategoriesScreen } from './src/screens/CategoriesScreen';
 import { CartScreen } from './src/screens/CartScreen';
 import { OrderTrackingScreen } from './src/screens/OrderTrackingScreen';
 import { WalletScreen } from './src/screens/WalletScreen';
@@ -155,11 +154,13 @@ function MainApp() {
           />
         )}
         {activeTab === 'categories' && (
-          <CategoriesScreen
-            onSelectCategory={(name) => {
-              setCategoryRequest({ name, ts: Date.now() });
-              setActiveTab('home');
-            }}
+          <HomeScreen
+            focusedCategories
+            onNavigateToCart={() => setActiveTab('cart')}
+            onOpenProduct={setDetailProduct}
+            categoryRequest={categoryRequest}
+            onOpenGroups={() => setActiveTab('group')}
+            onOpenChat={() => setChatOpen(true)}
           />
         )}
         {activeTab === 'cart' && (
@@ -197,6 +198,7 @@ function MainApp() {
             onOpenCart={() => setActiveTab('cart')}
             onRequireLogin={() => setIsLoginModalOpen(true)}
             onOpenGroups={() => setActiveTab('group')}
+            onOpenChat={() => setChatOpen(true)}
           />
         )}
         {activeTab === 'group' && (

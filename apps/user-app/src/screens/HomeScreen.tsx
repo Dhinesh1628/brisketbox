@@ -110,6 +110,7 @@ interface HomeScreenProps {
   categoryRequest?: { name: string; ts: number } | null;
   onOpenGroups?: () => void;
   onOpenChat?: () => void;
+  focusedCategories?: boolean;
 }
 
 export const HomeScreen: React.FC<HomeScreenProps> = ({
@@ -118,6 +119,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   categoryRequest,
   onOpenGroups,
   onOpenChat,
+  focusedCategories = false,
 }) => {
   const { width } = useWindowDimensions();
   const numCols = width >= 520 ? 2 : 2; // Always 2 columns on mobile
@@ -332,6 +334,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         scrollEventThrottle={16}
       >
         {/* Search Bar */}
+        {!focusedCategories && (
+        <>
         <AnimatedView style={[styles.searchSection, searchBarAnimatedStyle]}>
           <View style={styles.searchBarWrapper}>
             <Search size={22} color={theme.colors.primary} style={styles.searchIcon} />
@@ -436,6 +440,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             ))}
           </View>
         </View>
+        </>
+        )}
 
         {/* Category Pills (Horizontal Scroll) */}
         <View style={styles.categoryPillsSection} onLayout={(e) => { catalogY.current = e.nativeEvent.layout.y; }}>

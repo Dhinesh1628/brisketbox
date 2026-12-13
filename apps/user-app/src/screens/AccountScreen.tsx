@@ -1,16 +1,19 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable, TextInput, Alert, ActivityIndicator, Image, RefreshControl } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Pressable, TextInput, Alert, ActivityIndicator, Image, RefreshControl, Linking, Switch } from 'react-native';
 import { orderStatusLabel, getProductWeightOptions } from '@brisketbox/shared';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { theme } from '../theme';
-import { assetUrl } from '../config';
+import { assetUrl, config } from '../config';
 import { api } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { SavedAddresses } from '../components/SavedAddresses';
+import { WalletScreen } from './WalletScreen';
+
+export type AccountSegment = 'profile' | 'orders' | 'wallet' | 'pickup' | 'settings';
 
 interface Props {
-  /** Which section to show: they are separate screens, like the website's dashboard sections */
+  /** Which section to show: 'orders' for the Orders tab, 'profile' for the 5-section Account hub */
   section: 'orders' | 'profile';
   onBrowse: () => void;
   onTrackOrder: (orderId: string) => void;
@@ -18,10 +21,21 @@ interface Props {
   onOpenCart: () => void;
   onRequireLogin: () => void;
   onOpenGroups?: () => void;
+  onOpenChat?: () => void;
 }
 
-// The website's customer dashboard for the phone: My Orders and Profile.
-export const AccountScreen: React.FC<Props> = ({ section, onBrowse, onTrackOrder, onOpenWallet, onOpenCart, onRequireLogin, onOpenGroups }) => {
+const ACCOUNT_SEGMENTS: { id: AccountSegment; label: string }[] = [
+  { id: 'profile', label: 'Profile' },
+  { id: 'orders', label: 'Orders' },
+  { id: 'wallet', label: 'Wallet' },
+  { id: 'pickup', label: 'Pickup' },
+  { id: 'settings', label: 'Settings' },
+];
+
+const PICKUP_SLOTS = ['Morning (8 AM – 11 AM)', 'Afternoon (2 PM – 5 PM)', 'Evening (6 PM – 9 PM)'];
+
+// The website's customer dashboard for the phone: Orders tab and 5-section Account hub.
+export const AccountScreen: React.FC<Props> = ({ section, onBrowse, onTrackOrder, onOpenWallet, onOpenCart, onRequireLogin, onOpenGroups, onOpenChat }) => {
   const { user, logout, refreshUser } = useAuth();
   const { addItem } = useCart();
   const [reordering, setReordering] = useState<string | null>(null);
@@ -53,7 +67,11 @@ export const AccountScreen: React.FC<Props> = ({ section, onBrowse, onTrackOrder
     if (skipped > 0) Alert.alert('Reorder', `${added} item(s) added. ${skipped} could not be added because they are unavailable.`, [{ text: 'View cart', onPress: onOpenCart }, { text: 'OK' }]);
     else onOpenCart();
   };
-  const tab = section;
+  const [segment, setSegment] = useState<AccountSegment>('profile');
+  const activeSegment: AccountSegment = section === 'orders' ? 'orders' : segment;
+  const [pickupSlot, setPickupSlot] = useState(PICKUP_SLOTS[0]);
+  const [pickupScheduled, setPickupScheduled] = useState(false);
+  const [notificationsOn, setNotificationsOn] = useState(true);
   const [orders, setOrders] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -90,19 +108,18 @@ export const AccountScreen: React.FC<Props> = ({ section, onBrowse, onTrackOrder
     return () => { live = false; };
   }, [user]);
 
-  if (!user) {
-    return (
-      <View style={styles.center}>
-        <Text style={styles.emptyTitle}>
-          {section === 'orders' ? 'Sign in to view your orders' : 'Your BrisketBox Account'}
-        </Text>
-        <Text style={styles.emptySub}>
-          {section === 'orders'
-            ? 'Track live deliveries, view invoices and reorder past cuts.'
-            : 'Sign in to manage your profile, saved addresses and wallet.'}
-        </Text>
-        <Pressable style={styles.primary} onPress={onRequireLogin}><Text style={styles.primaryText}>Login</Text></Pressable>
-      </View>
+  const renderLoginPrompt = (title: string, subtitle: string) => (
+    <View style={styles.center}>
+      <Text style={styles.emptyTitle}>{title}</Text>
+      <Text style={styles.emptySub}>{subtitle}</Text>
+      <Pressable style={styles.primary} onPress={onRequireLogin}><Text style={styles.primaryText}>Login</Text></Pressable>
+    </View>
+  );
+
+  if (!user && section === 'orders') {
+    return renderLoginPrompt(
+      'Sign in to view your orders',
+      'Track live deliveries, view invoices and reorder past cuts.'
     );
   }
 
@@ -140,13 +157,130 @@ export const AccountScreen: React.FC<Props> = ({ section, onBrowse, onTrackOrder
       : s === 'CANCELLED' || s === 'REFUNDED' ? { bg: '#fef2f2', fg: '#991b1b' }
       : { bg: '#fffbeb', fg: '#92400e' };
 
+  const siteBase = config.apiBaseUrl.replace(/\/api$/, '');
+
   return (
     <View style={styles.container}>
-      <View style={styles.sectionBar}>
-        <Text style={styles.sectionTitle}>{tab === 'orders' ? `My Orders (${orders.length})` : 'Profile'}</Text>
-      </View>
+      {section === 'orders' ? (
+        <View style={styles.sectionBar}>
+          <Text style={styles.sectionTitle}>{`My Orders (${orders.length})`}</Text>
+        </View>
+      ) : (
+        <View style={styles.segmentBar}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.segmentScroll}>
+            {ACCOUNT_SEGMENTS.map((seg) => {
+              const active = activeSegment === seg.id;
+              return (
+                <Pressable
+                  key={seg.id}
+                  style={[styles.segmentPill, active && styles.segmentPillActive]}
+                  onPress={() => setSegment(seg.id)}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: active }}
+                >
+                  <Text style={[styles.segmentText, active && styles.segmentTextActive]}>{seg.label}</Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        </View>
+      )}
 
-      {tab === 'orders' ? (
+      {activeSegment === 'wallet' ? (
+        <WalletScreen onShop={onBrowse} onRequireLogin={onRequireLogin} />
+      ) : activeSegment === 'pickup' ? (
+        !user ? (
+          renderLoginPrompt(
+            'Schedule Cooler Box Pickup',
+            'Sign in to schedule a ₹250 cooler box deposit refund pickup.'
+          )
+        ) : (
+          <ScrollView contentContainerStyle={styles.scroll}>
+            <View style={styles.card}>
+              <Text style={styles.orderNo}>Return Cooler Box · ₹250 Deposit</Text>
+              <Text style={styles.meta}>Our rider collects your insulated BrisketBox cooler and credits ₹250 directly to your wallet.</Text>
+              <Text style={[styles.label, { marginTop: 8 }]}>Choose pickup slot</Text>
+              <View style={{ gap: 8 }}>
+                {PICKUP_SLOTS.map((slot) => {
+                  const selected = pickupSlot === slot;
+                  return (
+                    <Pressable
+                      key={slot}
+                      style={[styles.slotOption, selected && styles.slotOptionActive]}
+                      onPress={() => { setPickupSlot(slot); setPickupScheduled(false); }}
+                    >
+                      <Text style={[styles.slotOptionText, selected && styles.slotOptionTextActive]}>{slot}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+              <Pressable
+                style={[styles.primary, { marginTop: 8 }]}
+                onPress={() => {
+                  setPickupScheduled(true);
+                  Alert.alert('Pickup Scheduled', `Cooler box pickup requested for ${pickupSlot}.`);
+                }}
+              >
+                <Text style={styles.primaryText}>{pickupScheduled ? 'Pickup Requested ✓' : 'Schedule Pickup'}</Text>
+              </Pressable>
+            </View>
+          </ScrollView>
+        )
+      ) : activeSegment === 'settings' ? (
+        <ScrollView contentContainerStyle={styles.scroll}>
+          <View style={styles.card}>
+            <Text style={styles.orderNo}>Preferences</Text>
+            <View style={styles.settingRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.itemName}>Order &amp; Delivery Notifications</Text>
+                <Text style={styles.meta}>Get updates when your cuts are packed and out for delivery</Text>
+              </View>
+              <Switch
+                value={notificationsOn}
+                onValueChange={setNotificationsOn}
+                trackColor={{ false: theme.colors.borderStrong, true: theme.colors.primary }}
+                thumbColor="#ffffff"
+              />
+            </View>
+            <View style={styles.settingRow}>
+              <Text style={styles.itemName}>Theme</Text>
+              <Text style={styles.meta}>Light</Text>
+            </View>
+            <View style={styles.settingRow}>
+              <Text style={styles.itemName}>Language</Text>
+              <Text style={styles.meta}>English</Text>
+            </View>
+            <View style={[styles.settingRow, { borderBottomWidth: 0 }]}>
+              <Text style={styles.itemName}>App Version</Text>
+              <Text style={styles.meta}>v1.0.0</Text>
+            </View>
+          </View>
+
+          <View style={styles.card}>
+            <Text style={styles.orderNo}>Support &amp; Legal</Text>
+            {!!onOpenChat && (
+              <Pressable style={styles.settingRow} onPress={onOpenChat}>
+                <Text style={[styles.itemName, { color: theme.colors.primary }]}>Ask BrisketBox Assistant</Text>
+                <Text style={styles.meta}>Open chat →</Text>
+              </Pressable>
+            )}
+            <Pressable style={styles.settingRow} onPress={() => Linking.openURL(`${siteBase}/terms`).catch(() => {})}>
+              <Text style={styles.itemName}>Terms of Service</Text>
+              <Text style={styles.meta}>View →</Text>
+            </Pressable>
+            <Pressable style={[styles.settingRow, { borderBottomWidth: 0 }]} onPress={() => Linking.openURL(`${siteBase}/privacy`).catch(() => {})}>
+              <Text style={styles.itemName}>Privacy Policy</Text>
+              <Text style={styles.meta}>View →</Text>
+            </Pressable>
+          </View>
+        </ScrollView>
+      ) : activeSegment === 'orders' ? (
+        !user ? (
+          renderLoginPrompt(
+            'Sign in to view your orders',
+            'Track live deliveries, view invoices and reorder past cuts.'
+          )
+        ) : (
         <ScrollView
           contentContainerStyle={styles.scroll}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} colors={[theme.colors.primary]} />}
@@ -216,6 +350,12 @@ export const AccountScreen: React.FC<Props> = ({ section, onBrowse, onTrackOrder
             })
           )}
         </ScrollView>
+        )
+      ) : !user ? (
+        renderLoginPrompt(
+          'Your BrisketBox Profile',
+          'Sign in to manage your name, mobile number and saved addresses.'
+        )
       ) : (
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
           <View style={[styles.card, { flexDirection: 'row', alignItems: 'center', gap: 12 }]}>
@@ -242,7 +382,7 @@ export const AccountScreen: React.FC<Props> = ({ section, onBrowse, onTrackOrder
             </Pressable>
           </View>
           <SavedAddresses />
-          <Pressable style={styles.card} onPress={onOpenWallet}>
+          <Pressable style={styles.card} onPress={() => setSegment('wallet')}>
             <Text style={styles.label}>BrisketBox Wallet</Text>
             <Text style={styles.total}>₹{Number(user.walletBalance || 0)}</Text>
           </Pressable>
@@ -266,6 +406,39 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: theme.colors.bg },
   sectionBar: { paddingHorizontal: 16, paddingVertical: 14, backgroundColor: theme.colors.surface, borderBottomWidth: 1, borderBottomColor: theme.colors.border },
   sectionTitle: { fontSize: 16, fontWeight: '900', color: theme.colors.navy },
+  segmentBar: { backgroundColor: theme.colors.surface, borderBottomWidth: 1, borderBottomColor: theme.colors.border },
+  segmentScroll: { paddingHorizontal: 14, paddingVertical: 10, gap: 8, flexDirection: 'row' },
+  segmentPill: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 999,
+    backgroundColor: theme.colors.surfaceSubtle,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+  },
+  segmentPillActive: { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary },
+  segmentText: { fontSize: 13, fontWeight: '700', color: theme.colors.textSecondary },
+  segmentTextActive: { color: '#ffffff' },
+  slotOption: {
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    backgroundColor: theme.colors.surfaceSubtle,
+  },
+  slotOptionActive: { borderColor: theme.colors.primary, backgroundColor: theme.colors.primaryLight },
+  slotOptionText: { fontSize: 13, fontWeight: '600', color: theme.colors.textPrimary },
+  slotOptionTextActive: { color: theme.colors.primary, fontWeight: '700' },
+  settingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: theme.colors.border,
+    gap: 12,
+  },
   avatar: { width: 46, height: 46, borderRadius: 23, backgroundColor: theme.colors.primary, alignItems: 'center', justifyContent: 'center' },
   avatarText: { color: '#ffffff', fontSize: 19, fontWeight: '900' },
   verified: { marginTop: 4, alignSelf: 'flex-start', fontSize: 11, fontWeight: '800', color: '#047857', backgroundColor: '#ecfdf5', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, overflow: 'hidden' },
