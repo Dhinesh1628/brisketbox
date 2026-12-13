@@ -67,7 +67,7 @@ const FAQ_CATEGORIES = [
 const CONTACT_OPTIONS = [
   { title: 'Chat with AI Assistant', subtitle: 'Instant answers 24/7', icon: MessageCircle, action: 'chat' },
   { title: 'Call Support', subtitle: 'Mon–Sun, 8 AM – 10 PM', icon: Phone, action: 'call', value: SUPPORT_PHONE_DISPLAY },
-  { title: 'Email Us', subtitle: 'Replies within 4 hours', icon: Mail, action: 'email', value: 'brisketbox@gmail.com' },
+  { title: 'Email Us', subtitle: 'Replies within 4 hours', icon: Mail, action: 'email', value: 'brisketbox.official@gmail.com' },
   { title: 'WhatsApp Support', subtitle: 'Chat on WhatsApp', icon: MessageCircle, action: 'whatsapp', value: SUPPORT_PHONE_DISPLAY },
 ];
 
