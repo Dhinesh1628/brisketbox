@@ -45,7 +45,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenLogin, onOpenAccount, onOp
 
         {/* Logo */}
         <View style={styles.brandContainer} pointerEvents="none">
-          <Logo width={width < 420 ? 136 : 185} />
+          <Logo width={width < 420 ? 162 : 235} />
         </View>
 
         {/* Right Actions */}
@@ -116,7 +116,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    minHeight: 42,
+    minHeight: 46,
     marginBottom: 8,
   },
   menuBtn: {
