@@ -51,7 +51,7 @@ export const ChefSpotlightCarousel: React.FC<Props> = ({ products, onOpenProduct
         </div>
         <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-100 dark:bg-sky-900/40 text-sky-800 dark:text-sky-300 text-xs font-bold">
           <Snowflake className="w-3.5 h-3.5" />
-          <span>0–4°C Chilled</span>
+          <span>Chilled</span>
         </div>
       </div>
 
