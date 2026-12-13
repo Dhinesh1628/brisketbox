@@ -17,7 +17,7 @@ import { theme } from '../theme';
 import { assetUrl } from '../config';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
-import { SERVICE_CITIES } from '../config/support';
+import { SERVICE_CITIES, SUPPORT_PHONE_DISPLAY } from '../config/support';
 
 interface SupportScreenProps {
   onOpenCart: () => void;
@@ -66,9 +66,9 @@ const FAQ_CATEGORIES = [
 
 const CONTACT_OPTIONS = [
   { title: 'Chat with AI Assistant', subtitle: 'Instant answers 24/7', icon: MessageCircle, action: 'chat' },
-  { title: 'Call Support', subtitle: 'Mon–Sun, 8 AM – 10 PM', icon: Phone, action: 'call', value: '+91 80 4719 0000' },
-  { title: 'Email Us', subtitle: 'Replies within 4 hours', icon: Mail, action: 'email', value: 'support@brisketbox.in' },
-  { title: 'WhatsApp Support', subtitle: 'Chat on WhatsApp', icon: MessageCircle, action: 'whatsapp', value: '+91 80 4719 0000' },
+  { title: 'Call Support', subtitle: 'Mon–Sun, 8 AM – 10 PM', icon: Phone, action: 'call', value: SUPPORT_PHONE_DISPLAY },
+  { title: 'Email Us', subtitle: 'Replies within 4 hours', icon: Mail, action: 'email', value: 'brisketbox@gmail.com' },
+  { title: 'WhatsApp Support', subtitle: 'Chat on WhatsApp', icon: MessageCircle, action: 'whatsapp', value: SUPPORT_PHONE_DISPLAY },
 ];
 
 export const SupportScreen: React.FC<SupportScreenProps> = ({ onOpenCart, onOpenChat, onRequireLogin }) => {
