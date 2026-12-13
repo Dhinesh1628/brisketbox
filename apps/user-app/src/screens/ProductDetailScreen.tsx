@@ -78,7 +78,15 @@ export const ProductDetailScreen: React.FC<Props> = ({ product: initial, onBack,
         <ImageCarousel photos={photos} />
 
         <View style={styles.body}>
-          <Text style={styles.category}>{product.category}</Text>
+          <View style={styles.badgeStrip}>
+            <Text style={styles.category}>{product.category}</Text>
+            <View style={styles.chilledPill}>
+              <Snowflake size={12} color="#0284c7" />
+              <Text style={styles.chilledText}>
+                0–4°C Chilled{option?.serves ? ` · ${/^serves/i.test(option.serves) ? option.serves : `Serves ${option.serves}`}` : ''}
+              </Text>
+            </View>
+          </View>
           <Text style={styles.name}>{product.name}</Text>
           <View style={styles.priceRow}>
             <Text style={styles.price}>₹{price}</Text>
@@ -151,9 +159,9 @@ export const ProductDetailScreen: React.FC<Props> = ({ product: initial, onBack,
         ) : inCartQty > 0 ? (
           <>
             <View style={styles.stepper}>
-              <Pressable style={styles.stepBtn} onPress={() => { updateQuantity(product.id, option?.weight || weight, -1); haptics.buttonPress(); }}><Minus size={16} color={theme.colors.primary} /></Pressable>
+              <Pressable style={styles.stepBtn} onPress={() => { updateQuantity(product.id, option?.weight || weight, -1); haptics.buttonPress(); }}><Minus size={16} color="#ffffff" /></Pressable>
               <Text style={styles.stepQty}>{inCartQty}</Text>
-              <Pressable style={styles.stepBtn} onPress={() => { updateQuantity(product.id, option?.weight || weight, 1); haptics.buttonPress(); }}><Plus size={16} color={theme.colors.primary} /></Pressable>
+              <Pressable style={styles.stepBtn} onPress={() => { updateQuantity(product.id, option?.weight || weight, 1); haptics.buttonPress(); }}><Plus size={16} color="#ffffff" /></Pressable>
             </View>
             <Pressable style={[styles.addBtn, { backgroundColor: theme.colors.primary }]} onPress={() => { haptics.buttonPress(); onOpenCart(); }}>
               <Text style={styles.addText}>View cart</Text>
@@ -166,9 +174,9 @@ export const ProductDetailScreen: React.FC<Props> = ({ product: initial, onBack,
         ) : (
           <>
             <View style={styles.stepper}>
-              <Pressable style={styles.stepBtn} onPress={() => { setQuantity((q) => Math.max(1, q - 1)); haptics.buttonPress(); }}><Minus size={16} color={theme.colors.primary} /></Pressable>
+              <Pressable style={styles.stepBtn} onPress={() => { setQuantity((q) => Math.max(1, q - 1)); haptics.buttonPress(); }}><Minus size={16} color="#ffffff" /></Pressable>
               <Text style={styles.stepQty}>{quantity}</Text>
-              <Pressable style={styles.stepBtn} onPress={() => { setQuantity((q) => Math.min(20, q + 1)); haptics.buttonPress(); }}><Plus size={16} color={theme.colors.primary} /></Pressable>
+              <Pressable style={styles.stepBtn} onPress={() => { setQuantity((q) => Math.min(20, q + 1)); haptics.buttonPress(); }}><Plus size={16} color="#ffffff" /></Pressable>
             </View>
             <Pressable style={styles.addBtn} onPress={() => { haptics.addToCart(); add(); }}>
               {justAdded ? <Check size={18} color="#ffffff" /> : <Plus size={18} color="#ffffff" />}
@@ -187,6 +195,9 @@ const styles = StyleSheet.create({
   back: { width: 36, height: 36, borderRadius: 18, backgroundColor: theme.colors.surfaceSubtle, alignItems: 'center', justifyContent: 'center' },
   topTitle: { flex: 1, fontSize: 15, fontWeight: '700', color: theme.colors.navy },
   body: { padding: 16 },
+  badgeStrip: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 2 },
+  chilledPill: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#e0f2fe', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
+  chilledText: { fontSize: 11, lineHeight: 14, fontWeight: '700', color: '#0369a1' },
   category: { fontSize: 11, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', color: theme.colors.primary },
   name: { fontSize: 26, fontWeight: '900', color: theme.colors.navy, marginTop: 4, lineHeight: 31 },
   priceRow: { flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', gap: 8, marginTop: 8 },
@@ -210,10 +221,10 @@ const styles = StyleSheet.create({
   fact: { width: '50%', paddingVertical: 8, paddingRight: 8, borderBottomWidth: 1, borderBottomColor: theme.colors.border },
   factKey: { fontSize: 11, color: theme.colors.textSecondary },
   factVal: { fontSize: 14, fontWeight: '800', color: theme.colors.navy },
-  buyBar: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', gap: 10, padding: 12, backgroundColor: theme.colors.surface, borderTopWidth: 1, borderTopColor: theme.colors.border },
-  stepper: { flexDirection: 'row', alignItems: 'center', borderRadius: 12, borderWidth: 1, borderColor: theme.colors.border },
+  buyBar: { position: 'absolute', left: 12, right: 12, bottom: 12, borderRadius: 18, flexDirection: 'row', gap: 10, padding: 10, backgroundColor: '#141312', ...theme.shadow.level4 },
+  stepper: { flexDirection: 'row', alignItems: 'center', borderRadius: 12, borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)', backgroundColor: 'rgba(255,255,255,0.08)' },
   stepBtn: { width: 40, height: 48, alignItems: 'center', justifyContent: 'center' },
-  stepQty: { minWidth: 24, textAlign: 'center', fontSize: 15, fontWeight: '800', color: theme.colors.navy },
+  stepQty: { minWidth: 24, textAlign: 'center', fontSize: 15, fontWeight: '800', color: '#ffffff' },
   addBtn: { flex: 1, minHeight: 48, borderRadius: 12, backgroundColor: theme.colors.primary, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   addText: { color: '#ffffff', fontSize: 14, fontWeight: '800' },
 });

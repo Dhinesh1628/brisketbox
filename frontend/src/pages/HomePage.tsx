@@ -6,6 +6,7 @@ import { HeroSection } from '../components/HeroSection';
 import { CategorySection } from '../components/CategorySection';
 import { ProductRow } from '../components/ProductRow';
 import { CravingBar } from '../components/CravingBar';
+import { ChefSpotlightCarousel } from '../components/ChefSpotlightCarousel';
 import { TrustSection } from '../components/TrustSection';
 import { CRAVINGS, groupIntoAisles } from '../utils/cravings';
 import { DEFAULT_HONEST_PRODUCTS } from '../data/honestProducts';
@@ -53,6 +54,7 @@ export const HomePage: React.FC<HomePageProps> = ({
       </div>
 
       <div data-testid="homepage-product-grid" className="space-y-5 sm:space-y-8">
+        <ChefSpotlightCarousel products={products} onOpenProduct={onNavigateToProduct} />
         <CravingBar
           products={products}
           selected={cravingId}

@@ -24,6 +24,7 @@ import { assetUrl } from '../config';
 import { api } from '../services/api';
 import { ProductCard } from '../components/ProductCard';
 import { FloatingCartBar } from '../components/FloatingCartBar';
+import { ChefSpotlightCarousel } from '../components/ChefSpotlightCarousel';
 import { HomeFooter } from '../components/HomeFooter';
 import { CRAVINGS, groupIntoAisles, searchProductsWithTypoTolerance } from '@brisketbox/shared';
 import type { Product } from '@brisketbox/shared';
@@ -535,7 +536,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             )}
           </View>
         ) : (
-          aisles.map((aisle) => (
+          <>
+          {!debouncedQuery && (selectedCategory === 'All' || selectedCategory === 'Ready to Cook' || selectedCategory === 'Combos') && (
+            <ChefSpotlightCarousel products={products} onOpenProduct={onOpenProduct} />
+          )}
+          {aisles.map((aisle) => (
             <View key={aisle.category}>
               {!!aisle.title && (
                 <View style={styles.aisleHeader}>
@@ -557,7 +562,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 removeClippedSubviews
               />
             </View>
-          ))
+          ))}
+          </>
         )}
 
         <HomeFooter onOpenGroups={() => onOpenGroups?.()} onOpenChat={() => onOpenChat?.()} />
