@@ -41,7 +41,7 @@ export const FloatingCartBar: React.FC<FloatingCartBarProps> = ({ onPress }) => 
 const styles = StyleSheet.create({
   floatingWrapper: {
     position: 'absolute',
-    bottom: 90, // Above bottom tab bar
+    bottom: 12,
     left: 16,
     right: 16,
     zIndex: 999,
