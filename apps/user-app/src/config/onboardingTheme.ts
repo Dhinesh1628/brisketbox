@@ -25,6 +25,7 @@ export const font = {
   regular: 'Inter_400Regular',
   medium: 'Inter_500Medium',
   semibold: 'Inter_600SemiBold',
+  semiboldItalic: 'Inter_600SemiBold_Italic',
   bold: 'Inter_700Bold',
   extrabold: 'Inter_800ExtraBold',
 };

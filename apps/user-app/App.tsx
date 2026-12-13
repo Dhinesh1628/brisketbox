@@ -18,7 +18,7 @@ import { OnboardingScreen } from './src/screens/OnboardingScreen';
 import { LocationScreen } from './src/screens/LocationScreen';
 import { Splash } from './src/components/Splash';
 import { ob } from './src/config/onboardingTheme';
-import { useFonts, Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, Inter_800ExtraBold } from '@expo-google-fonts/inter';
+import { useFonts, Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_600SemiBold_Italic, Inter_700Bold, Inter_800ExtraBold } from '@expo-google-fonts/inter';
 import { ChatScreen } from './src/screens/ChatScreen';
 import { GroupOrderScreen } from './src/screens/GroupOrderScreen';
 import { AccountScreen } from './src/screens/AccountScreen';
@@ -343,7 +343,7 @@ function Root() {
   const [locationPrompted, setLocationPrompted] = useState<boolean | null>(null);
   const [minSplash, setMinSplash] = useState(false);
   const [fontWait, setFontWait] = useState(false);
-  const [fontsLoaded, fontError] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, Inter_800ExtraBold });
+  const [fontsLoaded, fontError] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_600SemiBold_Italic, Inter_700Bold, Inter_800ExtraBold });
 
   useEffect(() => {
     AsyncStorage.getItem(ONBOARDED_KEY).then((v) => setOnboarded(v === 'true')).catch(() => setOnboarded(true));
@@ -376,7 +376,7 @@ function Root() {
     return (
       <View style={{ flex: 1, backgroundColor: theme.colors.bg }}>
         <StatusBar style="dark" />
-        <AuthFlow initial="choice" allowGuest onDone={() => finish(AUTH_PROMPTED_KEY, setAuthPrompted)} />
+        <AuthFlow initial="login" allowGuest onDone={() => finish(AUTH_PROMPTED_KEY, setAuthPrompted)} />
       </View>
     );
   }

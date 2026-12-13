@@ -12,8 +12,10 @@ import {
   Easing,
   Keyboard,
   Image,
+  useWindowDimensions,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Path } from 'react-native-svg';
 import {
   ArrowLeft,
   X,
@@ -28,7 +30,6 @@ import {
   ShieldCheck,
   ArrowRight,
 } from 'lucide-react-native';
-import Logo from '../components/Logo';
 import { api } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { VerificationCode } from '../components/VerificationCode';
@@ -55,6 +56,9 @@ interface Props {
 export const AuthFlow: React.FC<Props> = ({ initial = 'choice', onDone, allowGuest = false }) => {
   const { login, register, loginWithOtp, loginWithGoogle } = useAuth();
   const keyboard = useKeyboardInset();
+  const insets = useSafeAreaInsets();
+  const { width: windowWidth } = useWindowDimensions();
+  const heroHeight = Math.round((Math.min(windowWidth, ob.maxWidth) * 790) / 1170);
   const [step, setStep] = useState<Step>(initial);
   const [codeFor, setCodeFor] = useState<'email' | 'phone'>('email');
   const [loadingKind, setLoadingKind] = useState<LoadingKind>(null);
@@ -130,7 +134,7 @@ export const AuthFlow: React.FC<Props> = ({ initial = 'choice', onDone, allowGue
     if (step === 'phone') return go(initial === 'choice' ? 'choice' : 'login');
     if (step === 'forgot') return go('login');
     if (step === 'reset') return go('forgot');
-    if (initial === 'choice' && step !== 'choice') return go('choice');
+    if (step !== initial) return go(initial);
     onDone();
   }, [step, initial, codeFor, go, onDone]);
 
@@ -311,7 +315,12 @@ export const AuthFlow: React.FC<Props> = ({ initial = 'choice', onDone, allowGue
       {loadingKind === 'google' ? (
         <ActivityIndicator size="small" color={ob.text} />
       ) : (
-        <Text style={styles.googleG}>G</Text>
+        <Svg width={20} height={20} viewBox="0 0 48 48">
+          <Path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
+          <Path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
+          <Path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
+          <Path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
+        </Svg>
       )}
       <Text style={styles.googleText}>
         {loadingKind === 'google' ? 'Connecting to Google...' : 'Continue with Google'}
@@ -329,7 +338,7 @@ export const AuthFlow: React.FC<Props> = ({ initial = 'choice', onDone, allowGue
 
   const brandBanner = (
     <View style={styles.brandFooter}>
-      <ShieldCheck size={16} color={ob.red} />
+      <ShieldCheck size={24} color={ob.red} />
       <View style={styles.brandFooterSep} />
       <Text style={styles.brandFooterText}>Freshness Sealed with Flavour.</Text>
     </View>
@@ -379,24 +388,39 @@ export const AuthFlow: React.FC<Props> = ({ initial = 'choice', onDone, allowGue
 
   return (
     <View style={styles.overlay}>
-      <SafeAreaView style={{ flex: 1 }} edges={['top', 'bottom', 'left', 'right']}>
+      <SafeAreaView style={{ flex: 1 }} edges={['bottom', 'left', 'right']}>
         <View style={{ flex: 1, paddingBottom: keyboard }}>
           <ScrollView
             contentContainerStyle={styles.scrollOuter}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
-            contentInsetAdjustmentBehavior="automatic"
+            contentInsetAdjustmentBehavior="never"
           >
-            {/* Top Food-Photography Hero Header */}
-            <View style={styles.heroHeader}>
+            {/* Food-photography header: runs under the status bar, logo on its clear left side */}
+            <View style={{ height: heroHeight, width: '100%' }}>
               <Image
-                source={require('../../assets/onboarding/splash-meat.webp')}
+                source={require('../../assets/onboarding/login-hero.webp')}
                 style={styles.heroPhoto}
                 resizeMode="cover"
+                accessibilityIgnoresInvertColors
               />
-              <View style={styles.heroScrim} />
-              <View style={styles.topBar}>
-                {step !== 'choice' ? (
+
+              <View style={[styles.brand, { top: insets.top + (step === initial ? 14 : 50) }]}>
+                <Image
+                  source={require('../../assets/onboarding/logo-stacked.png')}
+                  style={step === initial ? styles.brandLogo : styles.brandLogoSmall}
+                  resizeMode="contain"
+                  accessibilityRole="image"
+                  accessibilityLabel="BrisketBox"
+                />
+                <Text style={styles.brandSlogan}>Freshness Sealed with Flavour.</Text>
+                <Svg width={92} height={10} viewBox="0 0 92 10">
+                  <Path d="M2 9 Q46 -3 90 5 Q46 1 2 9 Z" fill={ob.red} />
+                </Svg>
+              </View>
+
+              <View style={[styles.topBar, { top: insets.top + 6 }]}>
+                {step !== initial ? (
                   <Pressable onPress={back} style={styles.round} accessibilityLabel="Back" accessibilityRole="button" hitSlop={8}>
                     <ArrowLeft size={20} color={ob.text} />
                   </Pressable>
@@ -408,12 +432,6 @@ export const AuthFlow: React.FC<Props> = ({ initial = 'choice', onDone, allowGue
                     <X size={20} color={ob.text} />
                   </Pressable>
                 )}
-              </View>
-
-              <View style={styles.brandOverlayCard}>
-                <Logo width={160} />
-                <Text style={styles.brandSlogan}>Freshness Sealed with Flavour.</Text>
-                <View style={styles.brandAccentBar} />
               </View>
             </View>
 
@@ -552,6 +570,12 @@ export const AuthFlow: React.FC<Props> = ({ initial = 'choice', onDone, allowGue
                         New to BrisketBox? <Text style={styles.switchLink}>Create an account</Text>
                       </Text>
                     </Pressable>
+
+                    {allowGuest && (
+                      <Pressable style={styles.guestBtn} onPress={onDone} accessibilityRole="button">
+                        <Text style={styles.guest}>Explore Fresh Cuts as Guest</Text>
+                      </Pressable>
+                    )}
 
                     {brandBanner}
                   </View>
@@ -825,17 +849,6 @@ const styles = StyleSheet.create({
     maxWidth: ob.maxWidth,
     alignSelf: 'center',
   },
-  heroHeader: {
-    height: 184,
-    width: '100%',
-    position: 'relative',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingTop: 10,
-    paddingBottom: 28,
-    overflow: 'hidden',
-    backgroundColor: '#151515',
-  },
   heroPhoto: {
     position: 'absolute',
     top: 0,
@@ -845,19 +858,13 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
   },
-  heroScrim: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: 'rgba(255, 255, 255, 0.28)',
-  },
   topBar: {
+    position: 'absolute',
+    left: 16,
+    right: 16,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    zIndex: 2,
   },
   round: {
     width: 40,
@@ -869,39 +876,22 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  brandOverlayCard: {
-    alignSelf: 'flex-start',
-    backgroundColor: 'rgba(255, 255, 255, 0.94)',
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderWidth: 1,
-    borderColor: 'rgba(230, 232, 237, 0.9)',
-    zIndex: 2,
-  },
+  brand: { position: 'absolute', left: 10, alignItems: 'center' },
+  brandLogo: { width: 148, height: 77 },
+  brandLogoSmall: { width: 112, height: 58 },
   sheetBody: {
     flex: 1,
     backgroundColor: ob.bg,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    marginTop: -18,
     paddingHorizontal: 24,
-    paddingTop: 20,
+    paddingTop: 6,
   },
   brandSlogan: {
-    marginTop: 4,
-    fontSize: 11.5,
-    lineHeight: 15,
-    fontFamily: font.semibold,
-    color: ob.text,
-    letterSpacing: 0.1,
-  },
-  brandAccentBar: {
     marginTop: 6,
-    width: 36,
-    height: 3,
-    borderRadius: 2,
-    backgroundColor: ob.red,
+    marginBottom: 2,
+    fontSize: 10.5,
+    lineHeight: 15,
+    fontFamily: font.semiboldItalic,
+    color: ob.text,
   },
   choice: { flex: 1, paddingTop: 4 },
   heroCenter: {
@@ -922,19 +912,20 @@ const styles = StyleSheet.create({
   },
   title: {
     color: ob.text,
-    fontSize: 26,
-    lineHeight: 32,
-    fontFamily: font.bold,
+    fontSize: 30,
+    lineHeight: 36,
+    fontFamily: font.extrabold,
     letterSpacing: -0.3,
   },
   subtitle: {
     color: ob.muted,
-    fontSize: 14,
-    lineHeight: 21,
+    fontSize: 15,
+    lineHeight: 22,
     fontFamily: font.regular,
     marginTop: 6,
+    maxWidth: 300,
   },
-  formGap: { gap: 14, marginTop: 20 },
+  formGap: { gap: 10, marginTop: 14 },
   fieldGroup: { gap: 6 },
   fieldLabel: {
     fontSize: 13,
@@ -943,7 +934,7 @@ const styles = StyleSheet.create({
     color: ob.text,
   },
   inputWrap: {
-    height: 56,
+    height: 50,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
@@ -980,7 +971,7 @@ const styles = StyleSheet.create({
   primary: {
     backgroundColor: ob.red,
     borderRadius: 13,
-    height: 54,
+    height: 50,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 2,
@@ -991,7 +982,7 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.9, transform: [{ scale: 0.99 }] },
   secondary: {
     borderRadius: 13,
-    height: 54,
+    height: 50,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: ob.surface,
@@ -1008,7 +999,7 @@ const styles = StyleSheet.create({
   orLine: { flex: 1, height: 1, backgroundColor: ob.border },
   orText: { color: ob.muted, fontSize: 12, lineHeight: 16, fontFamily: font.semibold },
   google: {
-    height: 54,
+    height: 50,
     borderRadius: 13,
     backgroundColor: ob.bg,
     borderWidth: 1,
@@ -1018,12 +1009,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 10,
   },
-  googleG: { fontSize: 19, fontFamily: font.extrabold, color: '#4285F4' },
   googleText: { fontSize: 15, lineHeight: 20, fontFamily: font.semibold, color: ob.text },
   switchWrap: { alignItems: 'center', paddingVertical: 6 },
   switch: { color: ob.muted, fontSize: 14, lineHeight: 20, fontFamily: font.regular },
   switchLink: { color: ob.red, fontFamily: font.bold, fontSize: 14 },
-  guestBtn: { alignItems: 'center', justifyContent: 'center', minHeight: 44, marginTop: 10 },
+  guestBtn: { alignItems: 'center', justifyContent: 'center', minHeight: 44 },
   guest: { color: ob.muted, fontSize: 14, fontFamily: font.semibold },
   noticeBanner: {
     flexDirection: 'row',
@@ -1050,7 +1040,7 @@ const styles = StyleSheet.create({
   },
   errorText: { flex: 1, color: ob.error, fontSize: 13, lineHeight: 18, fontFamily: font.medium },
   brandFooter: {
-    marginTop: 12,
+    marginTop: 0,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -1060,8 +1050,8 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     paddingHorizontal: 16,
   },
-  brandFooterSep: { width: 1, height: 14, backgroundColor: '#FBCFE8' },
-  brandFooterText: { fontSize: 13, lineHeight: 18, fontFamily: font.semibold, color: ob.red },
+  brandFooterSep: { width: 1, height: 26, backgroundColor: '#FBCFE8' },
+  brandFooterText: { fontSize: 13, lineHeight: 18, fontFamily: font.semiboldItalic, color: ob.red },
   legal: {
     color: ob.muted,
     fontSize: 12,
