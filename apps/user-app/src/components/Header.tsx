@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, Pressable, useWindowDimensions } from 'react-native';
-import { MapPin, User as UserIcon, Menu, LogOut } from 'lucide-react-native';
+import { MapPin, User as UserIcon, Menu, LogOut, Clock, ChevronDown } from 'lucide-react-native';
 import { theme } from '../theme';
 import Logo from './Logo';
 import { useAuth } from '../context/AuthContext';
@@ -76,19 +76,28 @@ export const Header: React.FC<HeaderProps> = ({ onOpenLogin, onOpenAccount, onOp
         </View>
       </View>
 
-      {/* Location / Delivery Slot Pill */}
-      <Pressable
-        style={styles.locationPill}
-        onPress={onOpenLocation}
-        accessibilityRole="button"
-        accessibilityLabel="Change delivery location"
-        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-      >
-        <MapPin size={14} color={theme.colors.primary} strokeWidth={2} />
-        <Text style={styles.locationText} numberOfLines={1}>
-          {nextSlot ? `Next slot: ${nextSlot}` : `We deliver in ${SERVICE_CITIES}`}
-        </Text>
-      </Pressable>
+      {/* Split Location + Delivery Slot Row */}
+      <View style={styles.metaRow}>
+        <Pressable
+          style={styles.locationBtn}
+          onPress={onOpenLocation}
+          accessibilityRole="button"
+          accessibilityLabel="Change delivery location"
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+        >
+          <MapPin size={14} color={theme.colors.primary} strokeWidth={2.2} />
+          <Text style={styles.locationText} numberOfLines={1}>
+            {user?.city ? `Delivering to ${user.city}` : `Delivering to ${SERVICE_CITIES.split(',')[0]}`}
+          </Text>
+          <ChevronDown size={14} color={theme.colors.textSecondary} />
+        </Pressable>
+        {!!nextSlot && (
+          <Pressable style={styles.slotBadge} onPress={onOpenLocation} hitSlop={6}>
+            <Clock size={12} color={theme.colors.primary} />
+            <Text style={styles.slotBadgeText} numberOfLines={1}>{nextSlot}</Text>
+          </Pressable>
+        )}
+      </View>
     </View>
   );
 };
@@ -189,21 +198,41 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: theme.typography.weight.semiBold,
   },
-  locationPill: {
+  metaRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: theme.colors.bgElevated,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 12,
-    gap: 6,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  locationBtn: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingVertical: 4,
   },
   locationText: {
     fontSize: 12,
-    fontWeight: theme.typography.weight.medium,
-    color: theme.colors.textSecondary,
-    flex: 1,
+    fontWeight: theme.typography.weight.semiBold,
+    color: theme.colors.textPrimary,
+    flexShrink: 1,
+  },
+  slotBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: theme.colors.primaryLight,
+    borderWidth: 1,
+    borderColor: '#fbd5d9',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+    maxWidth: '52%',
+  },
+  slotBadgeText: {
+    fontSize: 11,
+    fontWeight: theme.typography.weight.bold,
+    color: theme.colors.primary,
   },
 });

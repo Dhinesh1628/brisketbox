@@ -406,8 +406,15 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           <Pressable style={styles.heroCard} onPress={handleShopNow} hitSlop={8}>
             <Image source={HERO_DATA.image} style={styles.heroImage} resizeMode="cover" />
             <View style={styles.heroOverlay}>
+              <View style={styles.heroTopPill}>
+                <Snowflake size={12} color="#e0f2fe" />
+                <Text style={styles.heroTopPillText}>Keep it Chilled</Text>
+              </View>
               <View style={styles.heroContent}>
-                <Text style={styles.heroHeadline}>{'Fresh cuts.\nChilled delivery.'}</Text>
+                <Text style={styles.heroHeadline}>
+                  {'Fresh cuts.\n'}
+                  <Text style={styles.heroHeadlineAccent}>Chilled delivery.</Text>
+                </Text>
                 <Text style={styles.heroSubtext}>Premium-quality meat and seafood, prepared fresh and delivered chilled.</Text>
                 <Pressable style={styles.heroCta} onPress={handleShopNow} accessibilityRole="button" accessibilityLabel="Shop Now">
                   <Text style={styles.heroCtaText}>Shop Now</Text>
@@ -418,7 +425,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </Pressable>
         </AnimatedView>
 
-        {/* Category Grid - 2 Column */}
+        {/* Category Grid - 2x2 Photo Overlay Cards */}
         <View style={styles.categoryGridSection}>
           <View style={styles.categoryGridHeader}>
             <Text style={styles.sectionTitle}>Shop by Category</Text>
@@ -426,12 +433,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           <View style={styles.categoryGrid}>
             {CATEGORY_GRID.map((cat) => (
               <Pressable key={cat.id} style={styles.categoryGridCard} onPress={() => handleCategoryPress(cat.category)} hitSlop={8}>
-                <View style={[styles.categoryGridImageWrapper, { backgroundColor: cat.color }]}>
-                  <Image source={{ uri: assetUrl(cat.image) }} style={styles.categoryGridImage} resizeMode="cover" />
-                </View>
-                <View style={styles.categoryGridLabel}>
-                  <Text style={styles.categoryGridIcon}>{cat.icon}</Text>
+                <Image source={{ uri: assetUrl(cat.image) }} style={styles.categoryGridImage} resizeMode="cover" />
+                <View style={styles.categoryGridOverlay}>
                   <Text style={styles.categoryGridText}>{cat.label}</Text>
+                  <View style={styles.categoryGridArrow}>
+                    <ChevronRight size={14} color="#141312" strokeWidth={2.5} />
+                  </View>
                 </View>
               </Pressable>
             ))}
@@ -819,20 +826,43 @@ const styles = StyleSheet.create({
   },
   heroOverlay: {
     position: 'relative',
-    minHeight: 220,
-    backgroundColor: 'rgba(15, 23, 42, 0.56)',
+    minHeight: 204,
+    backgroundColor: 'rgba(17, 24, 39, 0.62)',
     paddingHorizontal: 20,
-    paddingVertical: 24,
+    paddingVertical: 20,
     justifyContent: 'center',
   },
-  heroContent: { maxWidth: 280 },
+  heroTopPill: {
+    position: 'absolute',
+    top: 14,
+    right: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: 'rgba(15, 23, 42, 0.72)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.16)',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  heroTopPillText: {
+    color: '#e0f2fe',
+    fontSize: 11,
+    lineHeight: 14,
+    fontWeight: '700',
+  },
+  heroContent: { maxWidth: 270 },
   heroHeadline: {
-    fontSize: 26,
+    fontSize: 25,
     fontWeight: '800',
     color: theme.colors.textOnPrimary,
-    lineHeight: 32,
+    lineHeight: 30,
     letterSpacing: -0.3,
-    marginBottom: 8,
+    marginBottom: 6,
+  },
+  heroHeadlineAccent: {
+    color: '#fb7185',
   },
   heroSubtext: {
     fontSize: 14,
@@ -882,30 +912,46 @@ const styles = StyleSheet.create({
   },
   categoryGridCard: {
     width: '48.5%',
+    height: 112,
     borderRadius: theme.radius.lg,
     overflow: 'hidden',
-    backgroundColor: theme.colors.surface,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-  },
-  categoryGridImageWrapper: {
-    aspectRatio: 1,
-    overflow: 'hidden',
+    backgroundColor: '#1e293b',
+    position: 'relative',
   },
   categoryGridImage: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
     width: '100%',
     height: '100%',
   },
-  categoryGridLabel: {
-    padding: 12,
+  categoryGridOverlay: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    backgroundColor: 'rgba(15, 23, 42, 0.52)',
+    flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    justifyContent: 'space-between',
   },
-  categoryGridIcon: { fontSize: 20 },
   categoryGridText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: theme.colors.textPrimary,
+    fontSize: 15,
+    lineHeight: 20,
+    fontWeight: '800',
+    color: '#ffffff',
+  },
+  categoryGridArrow: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: '#ffffff',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 
   // Category Pills
