@@ -13,7 +13,20 @@ import {
   Keyboard,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ArrowLeft, X, Mail, Lock, User as UserIcon, Phone, Eye, EyeOff, CheckCircle2, Loader2 } from 'lucide-react-native';
+import {
+  ArrowLeft,
+  X,
+  Mail,
+  Lock,
+  User as UserIcon,
+  Phone,
+  Eye,
+  EyeOff,
+  CheckCircle2,
+  AlertCircle,
+  ShieldCheck,
+  ArrowRight,
+} from 'lucide-react-native';
 import Logo from '../components/Logo';
 import { api } from '../services/api';
 import { useAuth } from '../context/AuthContext';
@@ -21,15 +34,14 @@ import { VerificationCode } from '../components/VerificationCode';
 import { signInWithGoogle } from '../services/googleSignIn';
 import { ob, font } from '../config/onboardingTheme';
 import { PAGES, SITE_URL } from '../config/support';
-import { config } from '../config';
 import { useKeyboardInset } from '../hooks/useKeyboardInset';
 
 const cleanPhone = (v: string) => v.replace(/\D/g, '').slice(-10);
-// Indian mobile numbers are 10 digits and start with 6, 7, 8 or 9.
 const validMobile = (v: string) => /^[6-9][0-9]{9}$/.test(cleanPhone(v));
 const EMAIL = /^\S+@\S+\.\S+$/;
 
 type Step = 'choice' | 'login' | 'signup' | 'phone' | 'code' | 'forgot' | 'reset';
+type LoadingKind = 'form' | 'google' | null;
 
 interface Props {
   initial?: 'choice' | 'login' | 'signup';
@@ -44,22 +56,26 @@ export const AuthFlow: React.FC<Props> = ({ initial = 'choice', onDone, allowGue
   const keyboard = useKeyboardInset();
   const [step, setStep] = useState<Step>(initial);
   const [codeFor, setCodeFor] = useState<'email' | 'phone'>('email');
-  const [loading, setLoading] = useState(false);
+  const [loadingKind, setLoadingKind] = useState<LoadingKind>(null);
+  const loading = loadingKind !== null;
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
-  const [phoneFocus, setPhoneFocus] = useState(false);
+  const [focusedField, setFocusedField] = useState<string | null>(null);
+
   const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [resetCode, setResetCode] = useState('');
   const [newPassword, setNewPassword] = useState('');
-  const [notice, setNotice] = useState<string | null>(null);
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
 
-  // What the server currently allows. Both default to off until it answers.
   const [emailCodeNeeded, setEmailCodeNeeded] = useState(false);
   const [otpEnabled, setOtpEnabled] = useState(false);
   useEffect(() => {
@@ -67,44 +83,42 @@ export const AuthFlow: React.FC<Props> = ({ initial = 'choice', onDone, allowGue
     api.getOtpConfig().then((c) => setOtpEnabled(!!c?.enabled)).catch(() => {});
   }, []);
 
-  // Animations
   const [enterAnim] = useState(() => new Animated.Value(0));
   const [slideAnim] = useState(() => new Animated.Value(0));
   const [fadeAnim] = useState(() => new Animated.Value(1));
-  const [formAnim] = useState(() => new Animated.Value(0));
-  
   const prevStepRef = useRef(step);
-  
-  // Animate on step change
+
   useEffect(() => {
     if (prevStepRef.current !== step) {
       Animated.sequence([
         Animated.parallel([
-          Animated.timing(slideAnim, { toValue: 1, duration: 180, easing: Easing.inOut(Easing.cubic), useNativeDriver: true }),
-          Animated.timing(fadeAnim, { toValue: 0, duration: 150, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
+          Animated.timing(slideAnim, { toValue: 1, duration: 150, easing: Easing.inOut(Easing.cubic), useNativeDriver: true }),
+          Animated.timing(fadeAnim, { toValue: 0, duration: 120, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
         ]),
         Animated.parallel([
-          Animated.timing(slideAnim, { toValue: 0, duration: 220, easing: Easing.out(Easing.back(1.2)), useNativeDriver: true }),
-          Animated.timing(fadeAnim, { toValue: 1, duration: 200, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
+          Animated.timing(slideAnim, { toValue: 0, duration: 190, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
+          Animated.timing(fadeAnim, { toValue: 1, duration: 170, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
         ]),
       ]).start();
       prevStepRef.current = step;
     }
-  }, [step]);
+  }, [step, slideAnim, fadeAnim]);
 
-  // Initial entrance animation
   useEffect(() => {
-    Animated.parallel([
-      Animated.timing(enterAnim, { toValue: 1, duration: 500, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
-      Animated.timing(formAnim, { toValue: 1, duration: 600, delay: 150, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
-    ]).start();
-  }, []);
+    Animated.timing(enterAnim, { toValue: 1, duration: 350, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+  }, [enterAnim]);
 
-  const go = useCallback((next: Step) => {
+  const clearFeedback = useCallback(() => {
+    if (error) setError(null);
+  }, [error]);
+
+  const go = useCallback((next: Step, preserveNotice = false) => {
     setError(null);
-    setNotice(null);
+    if (!preserveNotice) setNotice(null);
     setShowPassword(false);
+    setShowConfirmPassword(false);
     setShowNewPassword(false);
+    setFocusedField(null);
     Keyboard.dismiss();
     setStep(next);
   }, []);
@@ -115,64 +129,211 @@ export const AuthFlow: React.FC<Props> = ({ initial = 'choice', onDone, allowGue
     if (step === 'phone') return go(initial === 'choice' ? 'choice' : 'login');
     if (step === 'forgot') return go('login');
     if (step === 'reset') return go('forgot');
-    if (initial === 'choice' || step === 'choice') return go('choice');
+    if (initial === 'choice' && step !== 'choice') return go('choice');
     onDone();
-  }, [step, initial, codeFor, go]);
+  }, [step, initial, codeFor, go, onDone]);
 
-  const run = useCallback(async (job: () => Promise<void>, fallback: string) => {
-    setLoading(true);
+  const run = useCallback(async (kind: Exclude<LoadingKind, null>, job: () => Promise<void>, fallback: string) => {
+    setLoadingKind(kind);
     setError(null);
     try {
       await job();
     } catch (e: any) {
       setError(e?.message || fallback);
     } finally {
-      setLoading(false);
+      setLoadingKind(null);
     }
   }, []);
 
   const doLogin = useCallback(() => {
-    if (!identifier.trim() || !password) return setError('Enter your email or mobile number and your password');
-    run(async () => { await login(identifier.trim(), password); onDone(); }, 'Could not sign in. Please check your details.');
-  }, [identifier, password, run]);
+    const trimmed = identifier.trim();
+    if (!trimmed) return setError('Enter your email address or 10-digit mobile number.');
+    if (trimmed.includes('@') && !EMAIL.test(trimmed)) return setError('Please enter a valid email address.');
+    if (!trimmed.includes('@') && !validMobile(trimmed)) return setError('Please enter a valid 10-digit mobile number or email.');
+    if (!password) return setError('Enter your password to sign in.');
+    run('form', async () => {
+      await login(trimmed, password);
+      onDone();
+    }, 'Could not sign in. Please check your credentials.');
+  }, [identifier, password, run, login, onDone]);
 
   const sendResetCode = useCallback(() => {
-    if (!identifier.trim()) return setError('Enter your registered email or 10-digit mobile number');
-    run(async () => {
-      await api.requestPasswordReset(identifier.trim());
-      go('reset');
-    }, 'Could not send a reset code. Please try again.');
+    const trimmed = identifier.trim();
+    if (!trimmed) return setError('Enter your registered email or 10-digit mobile number.');
+    run('form', async () => {
+      await api.requestPasswordReset(trimmed);
+      setNotice('Reset instructions sent. Enter the 6-digit code below.');
+      go('reset', true);
+    }, 'Could not send reset instructions. Please try again.');
   }, [identifier, run, go]);
 
   const doReset = useCallback(() => {
-    if (resetCode.trim().length < 6) return setError('Enter the 6-digit code we sent you');
-    if (newPassword.length < 6) return setError('Your new password must be at least 6 characters');
-    run(async () => {
+    if (resetCode.trim().length < 6) return setError('Enter the 6-digit verification code.');
+    if (newPassword.length < 6) return setError('Your new password must be at least 6 characters.');
+    if (confirmNewPassword && newPassword !== confirmNewPassword) return setError('Passwords do not match.');
+    run('form', async () => {
       await api.resetPassword(identifier.trim(), resetCode.trim(), newPassword);
       setPassword('');
       setResetCode('');
       setNewPassword('');
-      setNotice('Password changed. Sign in with your new password.');
-      go('login');
-    }, 'Could not change the password. Please try again.');
-  }, [identifier, resetCode, newPassword, run, go]);
+      setConfirmNewPassword('');
+      setNotice('Password updated successfully. Sign in with your new password.');
+      go('login', true);
+    }, 'Could not reset password. Please check the code and try again.');
+  }, [identifier, resetCode, newPassword, confirmNewPassword, run, go]);
 
   const doGoogle = useCallback(() =>
-    run(async () => {
+    run('google', async () => {
       const idToken = await signInWithGoogle();
       await loginWithGoogle(idToken);
       onDone();
-    }, 'Google sign-in did not work. Please try again.'), [run]);
+    }, 'Google sign-in was not completed. Please try again.'), [run, loginWithGoogle, onDone]);
+
+  const sendEmailCode = useCallback(() =>
+    run('form', async () => {
+      await api.sendEmailCode(email.trim().toLowerCase());
+      setCodeFor('email');
+      go('code');
+    }, 'Could not send the verification code. Please try again.'), [email, run, go]);
+
+  const submitSignup = useCallback(() => {
+    if (name.trim().length < 2) return setError('Please enter your full name.');
+    if (phone.trim() && !validMobile(phone)) return setError('Please enter a valid 10-digit Indian mobile number.');
+    if (!EMAIL.test(email.trim())) return setError('Please enter a valid email address.');
+    if (password.length < 6) return setError('Password must be at least 6 characters.');
+    if (password !== confirmPassword) return setError('Passwords do not match.');
+    if (emailCodeNeeded) return sendEmailCode();
+    run('form', async () => {
+      await register({
+        name: name.trim(),
+        email: email.trim().toLowerCase(),
+        password,
+        phone: phone.trim() ? cleanPhone(phone) : undefined,
+      });
+      onDone();
+    }, 'Could not create your account. Please try again.');
+  }, [name, email, password, confirmPassword, phone, emailCodeNeeded, sendEmailCode, run, register, onDone]);
+
+  const sendPhoneCode = useCallback(() => {
+    if (!validMobile(phone)) return setError('Enter a valid 10-digit Indian mobile number (starts with 6, 7, 8 or 9).');
+    run('form', async () => {
+      await api.sendOtp(cleanPhone(phone));
+      setCodeFor('phone');
+      go('code');
+    }, 'Could not send the OTP code. Please try again.');
+  }, [phone, run, go]);
+
+  const verify = useCallback((code: string) =>
+    run('form', async () => {
+      if (codeFor === 'phone') {
+        await loginWithOtp(cleanPhone(phone), code);
+      } else {
+        await register({
+          name: name.trim(),
+          email: email.trim().toLowerCase(),
+          password,
+          phone: phone.trim() ? cleanPhone(phone) : undefined,
+          emailCode: code,
+        });
+      }
+      onDone();
+    }, 'That verification code is invalid or expired. Please try again.'), [codeFor, phone, name, email, password, run, loginWithOtp, register, onDone]);
+
+  const resend = useCallback(() => (codeFor === 'phone' ? sendPhoneCode() : sendEmailCode()), [codeFor, sendPhoneCode, sendEmailCode]);
+
+  const openPage = (path: string) => { Linking.openURL(SITE_URL + path).catch(() => {}); };
+
+  const renderInput = (
+    fieldKey: string,
+    label: string,
+    icon: React.ReactNode,
+    inputProps: React.ComponentProps<typeof TextInput>,
+    rightEl?: React.ReactNode
+  ) => {
+    const isFocused = focusedField === fieldKey;
+    return (
+      <View style={styles.fieldGroup}>
+        <Text style={styles.fieldLabel}>{label}</Text>
+        <View style={[styles.inputWrap, isFocused && styles.inputWrapFocused]}>
+          <View style={styles.inputIcon}>{icon}</View>
+          <TextInput
+            style={styles.input}
+            placeholderTextColor={ob.faint}
+            selectionColor={ob.red}
+            onFocus={() => setFocusedField(fieldKey)}
+            onBlur={() => setFocusedField((prev) => (prev === fieldKey ? null : prev))}
+            {...inputProps}
+          />
+          {rightEl}
+        </View>
+      </View>
+    );
+  };
+
+  const renderPhoneInput = (label = 'Mobile number', placeholder = '10-digit mobile number') => {
+    const isFocused = focusedField === 'phone';
+    return (
+      <View style={styles.fieldGroup}>
+        <Text style={styles.fieldLabel}>{label}</Text>
+        <View style={[styles.inputWrap, isFocused && styles.inputWrapFocused]}>
+          <View style={styles.cc} accessibilityLabel="Country code plus 91, India">
+            <Text style={styles.ccText}>+91</Text>
+          </View>
+          <TextInput
+            style={styles.input}
+            placeholderTextColor={ob.faint}
+            selectionColor={ob.red}
+            value={phone}
+            onChangeText={(t) => { setPhone(t.replace(/[^0-9]/g, '').slice(0, 10)); clearFeedback(); }}
+            onFocus={() => setFocusedField('phone')}
+            onBlur={() => setFocusedField((prev) => (prev === 'phone' ? null : prev))}
+            placeholder={placeholder}
+            keyboardType="number-pad"
+            maxLength={10}
+            autoComplete="tel"
+            textContentType="telephoneNumber"
+            accessibilityLabel="Mobile number"
+          />
+        </View>
+      </View>
+    );
+  };
 
   const googleButton = (
-    <Pressable style={[styles.google, loading && { opacity: 0.6 }]} onPress={doGoogle} disabled={loading} accessibilityRole="button" accessibilityLabel="Continue with Google">
-      <Text style={styles.googleG}>G</Text>
-      <Text style={styles.googleText}>Continue with Google</Text>
+    <Pressable
+      style={({ pressed }) => [styles.google, loading && { opacity: 0.65 }, pressed && !loading && styles.pressed]}
+      onPress={doGoogle}
+      disabled={loading}
+      accessibilityRole="button"
+      accessibilityLabel="Continue with Google"
+    >
+      {loadingKind === 'google' ? (
+        <ActivityIndicator size="small" color={ob.text} />
+      ) : (
+        <Text style={styles.googleG}>G</Text>
+      )}
+      <Text style={styles.googleText}>
+        {loadingKind === 'google' ? 'Connecting to Google...' : 'Continue with Google'}
+      </Text>
     </Pressable>
   );
 
-  const orDivider = <Text style={styles.or}>or</Text>;
-  const openPage = (path: string) => { Linking.openURL(SITE_URL + path).catch(() => {}); };
+  const orDivider = (
+    <View style={styles.orRow}>
+      <View style={styles.orLine} />
+      <Text style={styles.orText}>OR</Text>
+      <View style={styles.orLine} />
+    </View>
+  );
+
+  const brandBanner = (
+    <View style={styles.brandFooter}>
+      <ShieldCheck size={16} color={ob.red} />
+      <View style={styles.brandFooterSep} />
+      <Text style={styles.brandFooterText}>Freshness Sealed with Flavour.</Text>
+    </View>
+  );
+
   const legal = (
     <Text style={styles.legal}>
       By continuing you agree to our{' '}
@@ -182,144 +343,37 @@ export const AuthFlow: React.FC<Props> = ({ initial = 'choice', onDone, allowGue
     </Text>
   );
 
-  const sendEmailCode = useCallback(() =>
-    run(async () => {
-      await api.sendEmailCode(email.trim().toLowerCase());
-      setCodeFor('email');
-      go('code');
-    }, 'Could not send the code. Please try again.'), [email, run, go]);
-
-  const submitSignup = useCallback(() => {
-    if (name.trim().length < 2) return setError('Please enter your name');
-    if (!EMAIL.test(email.trim())) return setError('Please enter a valid email address');
-    if (password.length < 6) return setError('Your password must be at least 6 characters');
-    if (emailCodeNeeded) return sendEmailCode();
-    run(async () => {
-      await register({ name: name.trim(), email: email.trim().toLowerCase(), password, phone: phone.trim() || undefined });
-      onDone();
-    }, 'Could not create your account. Please try again.');
-  }, [name, email, password, phone, emailCodeNeeded, sendEmailCode, run]);
-
-  const sendPhoneCode = useCallback(() => {
-    if (!validMobile(phone)) return setError('Enter a valid 10-digit Indian mobile number (starts with 6, 7, 8 or 9)');
-    run(async () => {
-      await api.sendOtp(phone.replace(/\D/g, '').slice(-10));
-      setCodeFor('phone');
-      go('code');
-    }, 'Could not send the code. Please try again.');
-  }, [phone, run, go]);
-
-  const verify = useCallback((code: string) =>
-    run(async () => {
-      if (codeFor === 'phone') {
-        await loginWithOtp(phone.replace(/\D/g, '').slice(-10), code);
-      } else {
-        await register({
-          name: name.trim(),
-          email: email.trim().toLowerCase(),
-          password,
-          phone: phone.trim() || undefined,
-          emailCode: code,
-        });
-      }
-      onDone();
-    }, 'That code did not work. Please try again.'), [codeFor, phone, name, email, password, run]);
-
-  const resend = useCallback(() => (codeFor === 'phone' ? sendPhoneCode() : sendEmailCode()), [codeFor, sendPhoneCode, sendEmailCode]);
-
-  const field = useCallback((icon: React.ReactNode, props: React.ComponentProps<typeof TextInput>) => (
-    <Animated.View
-      style={[
-        styles.inputWrap,
-        { opacity: formAnim, transform: [{ translateY: formAnim.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }] }
-      ]}
-    >
-      {icon}
-      <TextInput style={styles.input} placeholderTextColor={ob.faint} selectionColor={ob.red} {...props} />
-    </Animated.View>
-  ), []);
-
-  const phoneField = useCallback((placeholder: string) => (
-    <Animated.View
-      style={[
-        styles.inputWrap,
-        phoneFocus && { borderColor: ob.red, borderWidth: 2 },
-        { opacity: formAnim, transform: [{ translateY: formAnim.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }] }
-      ]}
-    >
-      <View style={styles.cc} accessibilityLabel="Country code plus 91, India">
-        <Text style={styles.ccText}>+91</Text>
-      </View>
-      <TextInput
-        style={styles.input}
-        placeholderTextColor={ob.faint}
-        selectionColor={ob.red}
-        value={phone}
-        onChangeText={(t) => { setPhone(t.replace(/[^0-9]/g, '').slice(0, 10)); if (error) setError(''); }}
-        onFocus={() => setPhoneFocus(true)}
-        onBlur={() => setPhoneFocus(false)}
-        placeholder={placeholder}
-        keyboardType="number-pad"
-        maxLength={10}
-        autoComplete="tel"
-        textContentType="telephoneNumber"
-        accessibilityLabel="Mobile number"
-      />
-    </Animated.View>
-  ), [phone, phoneFocus, error]);
-
-  const passwordField = useCallback((
-    value: string,
-    onChange: (v: string) => void,
-    placeholder: string,
-    show: boolean,
-    onToggle: () => void,
-    secure: boolean,
-    autoComplete: 'new-password' | 'current-password' | 'one-time-code' | 'off',
-    accessibilityLabel: string
-  ) => (
-    <Animated.View
-      style={[
-        styles.inputWrap,
-        { opacity: formAnim, transform: [{ translateY: formAnim.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }] }
-      ]}
-    >
-      <Lock size={18} color={ob.faint} />
-      <TextInput
-        style={styles.input}
-        placeholderTextColor={ob.faint}
-        selectionColor={ob.red}
-        value={value}
-        onChangeText={onChange}
-        placeholder={placeholder}
-        secureTextEntry={secure && !show}
-        autoCapitalize="none"
-        autoCorrect={false}
-        autoComplete={autoComplete}
-        accessibilityLabel={accessibilityLabel}
-      />
-      <Pressable onPress={onToggle} hitSlop={8} accessibilityLabel={show ? 'Hide password' : 'Show password'}>
-        {show ? <EyeOff size={18} color={ob.muted} /> : <Eye size={18} color={ob.muted} />}
-      </Pressable>
-    </Animated.View>
-  ), []);
-
-  const ic = useCallback((I: typeof Mail) => <I size={18} color={ob.faint} />, []);
+  const feedbackBanners = (
+    <>
+      {!!notice && (
+        <View style={styles.noticeBanner} accessibilityLiveRegion="polite">
+          <CheckCircle2 size={16} color={ob.ok} />
+          <Text style={styles.noticeText}>{notice}</Text>
+        </View>
+      )}
+      {!!error && (
+        <Pressable style={styles.errorBanner} onPress={() => setError(null)} accessibilityLiveRegion="polite">
+          <AlertCircle size={16} color={ob.error} />
+          <Text style={styles.errorText}>{error}</Text>
+          <X size={14} color={ob.error} />
+        </Pressable>
+      )}
+    </>
+  );
 
   const titles: Record<Step, [string, string]> = {
     choice: ['', ''],
-    login: ['Welcome back', 'Sign in to order, pay and track your deliveries.'],
-    signup: ['Create your account', 'It takes a minute. Then you can order from partner butcher shops near you.'],
-    phone: ['Login with your mobile', 'We will text you a code to confirm it is you.'],
-    code: ['Verification code', ''],
-    forgot: ['Forgot your password?', 'We will send a 6-digit code to your registered email or mobile.'],
-    reset: ['Choose a new password', 'Enter the code we sent and your new password.'],
+    login: ['Welcome back!', 'Sign in to discover fresh cuts and track your deliveries.'],
+    signup: ['Join BrisketBox', 'Create your account and enjoy fresh cuts delivered to your doorstep.'],
+    phone: ['Sign in with OTP', 'Enter your 10-digit mobile number to receive a verification code.'],
+    code: ['Verify your code', 'Enter the 6-digit code sent to confirm your account.'],
+    forgot: ['Forgot your password?', 'Enter your registered email or mobile number to receive password reset instructions.'],
+    reset: ['Reset password', 'Enter the 6-digit verification code and choose your new password.'],
   };
 
-  // Animate content based on slide/fade
   const contentStyle = {
     opacity: fadeAnim,
-    transform: [{ translateX: slideAnim.interpolate({ inputRange: [0, 1], outputRange: [0, 20] }) }],
+    transform: [{ translateX: slideAnim.interpolate({ inputRange: [0, 1], outputRange: [0, 16] }) }],
   };
 
   return (
@@ -328,185 +382,418 @@ export const AuthFlow: React.FC<Props> = ({ initial = 'choice', onDone, allowGue
         <View style={{ flex: 1, paddingBottom: keyboard }}>
           <View style={styles.topBar}>
             {step !== 'choice' ? (
-              <Pressable onPress={back} style={styles.round} accessibilityLabel="Back" hitSlop={8}>
+              <Pressable onPress={back} style={styles.round} accessibilityLabel="Back" accessibilityRole="button" hitSlop={8}>
                 <ArrowLeft size={20} color={ob.text} />
               </Pressable>
             ) : (
-              <View style={{ width: 40 }} />
+              <View style={{ width: 44 }} />
             )}
-            {step === 'choice' && !allowGuest && (
-              <Pressable onPress={onDone} style={styles.round} accessibilityLabel="Close" hitSlop={8}>
+            {!allowGuest && (
+              <Pressable onPress={onDone} style={styles.round} accessibilityLabel="Close" accessibilityRole="button" hitSlop={8}>
                 <X size={20} color={ob.text} />
               </Pressable>
             )}
           </View>
 
-          <ScrollView 
-            contentContainerStyle={styles.scroll} 
-            keyboardShouldPersistTaps="handled" 
+          <ScrollView
+            contentContainerStyle={styles.scroll}
+            keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
             contentInsetAdjustmentBehavior="automatic"
           >
+            {/* Top Brand Section */}
+            <View style={styles.brandSection}>
+              <Logo width={180} />
+              <Text style={styles.brandSlogan}>Freshness Sealed with Flavour.</Text>
+              <View style={styles.brandAccentBar} />
+            </View>
+
             {step === 'choice' ? (
-              <Animated.View style={{ opacity: enterAnim, transform: [{ translateY: enterAnim.interpolate({ inputRange: [0, 1], outputRange: [20, 0] }) }] }}>
+              <Animated.View style={{ opacity: enterAnim, transform: [{ translateY: enterAnim.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }] }}>
                 <View style={styles.choice}>
-                  <View style={{ alignItems: 'center' }}>
-                    <Logo width={200} />
-                    <Text style={styles.tagline}>{config.tagline}</Text>
-                    <Text style={styles.heroCenter} accessibilityRole="header">
-                      Welcome <Text style={{ color: ob.redText }}>back!</Text>
-                    </Text>
-                    <Text style={styles.heroSubCenter}>Your favourite cuts are just a few steps away.</Text>
+                  <Text style={styles.heroCenter} accessibilityRole="header">Welcome back!</Text>
+                  <Text style={styles.heroSubCenter}>Sign in to discover fresh cuts and track your deliveries.</Text>
+
+                  <View style={{ gap: 14, marginTop: 20 }}>
+                    {otpEnabled ? (
+                      <>
+                        {renderPhoneInput('Mobile number', 'Enter your 10-digit mobile number')}
+                        {feedbackBanners}
+                        <Pressable
+                          style={({ pressed }) => [styles.primary, (!validMobile(phone) || loading) && styles.disabledBtn, pressed && !loading && styles.pressed]}
+                          onPress={sendPhoneCode}
+                          disabled={!validMobile(phone) || loading}
+                          accessibilityRole="button"
+                        >
+                          {loadingKind === 'form' ? (
+                            <ActivityIndicator size="small" color="#ffffff" />
+                          ) : (
+                            <View style={styles.btnInner}>
+                              <Text style={styles.primaryText}>Continue with OTP</Text>
+                              <ArrowRight size={17} color="#ffffff" strokeWidth={2.5} />
+                            </View>
+                          )}
+                        </Pressable>
+                        {orDivider}
+                        {googleButton}
+                        <Pressable onPress={() => go('login')} style={styles.secondary} accessibilityRole="button">
+                          <Text style={styles.secondaryText}>Sign in with Email &amp; Password</Text>
+                        </Pressable>
+                      </>
+                    ) : (
+                      <>
+                        <Pressable style={({ pressed }) => [styles.primary, pressed && styles.pressed]} onPress={() => go('login')} accessibilityRole="button">
+                          <View style={styles.btnInner}>
+                            <Text style={styles.primaryText}>Sign In</Text>
+                            <ArrowRight size={17} color="#ffffff" strokeWidth={2.5} />
+                          </View>
+                        </Pressable>
+                        <Pressable style={({ pressed }) => [styles.secondary, pressed && styles.pressed]} onPress={() => go('signup')} accessibilityRole="button">
+                          <Text style={styles.secondaryText}>Create an account</Text>
+                        </Pressable>
+                        {orDivider}
+                        {googleButton}
+                      </>
+                    )}
                   </View>
-                  <View style={{ height: 28 }} />
-                  {otpEnabled ? (
-                    <View style={{ gap: 14 }}>
-                      {phoneField('Enter mobile number')}
-                      {!!error && <Animated.Text style={[styles.error, { opacity: fadeAnim }]}>{error}</Animated.Text>}
-                      <Pressable
-                        style={({ pressed }) => [
-                          styles.primary,
-                          (!validMobile(phone) || loading) && { opacity: 0.5 },
-                          pressed && { transform: [{ scale: 0.98 }] }
-                        ]}
-                        onPress={sendPhoneCode}
-                        disabled={!validMobile(phone) || loading}
-                        accessibilityRole="button"
-                        accessibilityState={{ disabled: !validMobile(phone) || loading }}
-                      >
-                        {loading ? (
-                          <Loader2 size={20} color="#ffffff" />
-                        ) : (
-                          <Text style={styles.primaryText}>Continue with OTP <Text style={{ fontFamily: font.regular }}>→</Text></Text>
-                        )}
-                      </Pressable>
-                      {orDivider}
-                      {googleButton}
-                      <Pressable onPress={() => go('login')} style={styles.guestBtn} accessibilityRole="button">
-                        <Text style={styles.switchLink}>Use email instead</Text>
-                      </Pressable>
-                    </View>
-                  ) : (
-                    <View style={{ gap: 14 }}>
-                      <Pressable style={styles.primary} onPress={() => go('signup')} accessibilityRole="button">
-                        <Text style={styles.primaryText}>Sign up</Text>
-                      </Pressable>
-                      <Pressable style={styles.secondary} onPress={() => go('login')} accessibilityRole="button">
-                        <Text style={styles.secondaryText}>Login</Text>
-                      </Pressable>
-                      <View style={{ marginTop: 12 }}>{googleButton}</View>
-                    </View>
-                  )}
-                  <View style={{ flex: 1, minHeight: 20 }} />
+
                   {allowGuest && (
-                    <View style={{ alignItems: 'center', marginTop: 8 }}>
-                      <Text style={styles.looking}>Just looking around?</Text>
-                      <Pressable style={[styles.secondary, { marginTop: 10, alignSelf: 'stretch' }]} onPress={onDone} accessibilityRole="button">
-                        <Text style={styles.secondaryText}>Explore Products as Guest</Text>
-                      </Pressable>
-                    </View>
+                    <Pressable style={styles.guestBtn} onPress={onDone} accessibilityRole="button">
+                      <Text style={styles.guest}>Explore Fresh Cuts as Guest</Text>
+                    </Pressable>
                   )}
-                  <Text style={styles.footer}>
-                    <Text style={styles.footerLink} onPress={() => openPage(PAGES.terms)} accessibilityRole="link">Terms of Service</Text>
-                    {'   |   '}
-                    <Text style={styles.footerLink} onPress={() => openPage(PAGES.privacy)} accessibilityRole="link">Privacy Policy</Text>
-                  </Text>
+                  {brandBanner}
+                  {legal}
                 </View>
               </Animated.View>
             ) : (
               <Animated.View style={contentStyle}>
-                <Text style={styles.title}>{titles[step][0]}</Text>
-                {step !== 'code' && <Text style={styles.subtitle}>{titles[step][1]}</Text>}
+                <Text style={styles.title} accessibilityRole="header">{titles[step][0]}</Text>
+                <Text style={styles.subtitle}>{titles[step][1]}</Text>
 
                 {step === 'login' && (
-                  <View style={{ gap: 14, marginTop: 24 }}>
-                    {field(ic(Mail), { value: identifier, onChangeText: setIdentifier, placeholder: 'Email or mobile number', autoCapitalize: 'none', keyboardType: 'email-address', autoComplete: 'email' })}
-                    {passwordField(password, setPassword, 'Password', showPassword, () => setShowPassword(!showPassword), true, 'current-password', 'Password')}
-                    {!!notice && <Animated.Text style={[styles.notice, { opacity: fadeAnim }]}>{notice}</Animated.Text>}
-                    {!!error && <Animated.Text style={[styles.error, { opacity: fadeAnim }]}>{error}</Animated.Text>}
-                    <Pressable onPress={() => go('forgot')} style={{ alignSelf: 'flex-end', marginBottom: -8 }}>
-                      <Text style={styles.switchLink}>Forgot password?</Text>
-                    </Pressable>
-                    <Pressable style={[styles.primary, loading && { opacity: 0.6 }]} onPress={doLogin} disabled={loading} accessibilityRole="button">
-                      {loading ? <Loader2 size={20} color="#ffffff" /> : <Text style={styles.primaryText}>Login</Text>}
-                    </Pressable>
-                    {orDivider}
-                    {googleButton}
-                    {otpEnabled && (
-                      <Pressable style={styles.secondary} onPress={() => go('phone')} accessibilityRole="button">
-                        <Text style={styles.secondaryText}>Use my mobile number instead</Text>
+                  <View style={styles.formGap}>
+                    {renderInput(
+                      'identifier',
+                      'Email or mobile number',
+                      <Mail size={18} color={ob.faint} />,
+                      {
+                        value: identifier,
+                        onChangeText: (v) => { setIdentifier(v); clearFeedback(); },
+                        placeholder: 'Enter your email or mobile number',
+                        autoCapitalize: 'none',
+                        keyboardType: 'email-address',
+                        autoComplete: 'email',
+                      }
+                    )}
+                    {renderInput(
+                      'login_password',
+                      'Password',
+                      <Lock size={18} color={ob.faint} />,
+                      {
+                        value: password,
+                        onChangeText: (v) => { setPassword(v); clearFeedback(); },
+                        placeholder: 'Enter your password',
+                        secureTextEntry: !showPassword,
+                        autoCapitalize: 'none',
+                        autoCorrect: false,
+                        autoComplete: 'current-password',
+                        accessibilityLabel: 'Password',
+                      },
+                      <Pressable onPress={() => setShowPassword((s) => !s)} hitSlop={8} accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}>
+                        {showPassword ? <EyeOff size={18} color={ob.muted} /> : <Eye size={18} color={ob.muted} />}
                       </Pressable>
                     )}
-                    <Pressable onPress={() => go('signup')} style={{ alignItems: 'center', paddingVertical: 8 }} accessibilityRole="button">
-                      <Text style={styles.switch}>New here? <Text style={styles.switchLink}>Sign up</Text></Text>
+
+                    <Pressable onPress={() => go('forgot')} style={styles.forgotLinkWrap} hitSlop={8}>
+                      <Text style={styles.forgotLink}>Forgot password?</Text>
                     </Pressable>
+
+                    {feedbackBanners}
+
+                    <Pressable
+                      style={({ pressed }) => [styles.primary, loading && styles.disabledBtn, pressed && !loading && styles.pressed]}
+                      onPress={doLogin}
+                      disabled={loading}
+                      accessibilityRole="button"
+                    >
+                      {loadingKind === 'form' ? (
+                        <ActivityIndicator size="small" color="#ffffff" />
+                      ) : (
+                        <View style={styles.btnInner}>
+                          <Text style={styles.primaryText}>Sign In</Text>
+                          <ArrowRight size={17} color="#ffffff" strokeWidth={2.5} />
+                        </View>
+                      )}
+                    </Pressable>
+
+                    {orDivider}
+                    {googleButton}
+
+                    {otpEnabled && (
+                      <Pressable style={styles.secondary} onPress={() => go('phone')} accessibilityRole="button">
+                        <Text style={styles.secondaryText}>Sign in with Mobile OTP</Text>
+                      </Pressable>
+                    )}
+
+                    <Pressable onPress={() => go('signup')} style={styles.switchWrap} accessibilityRole="button">
+                      <Text style={styles.switch}>
+                        New to BrisketBox? <Text style={styles.switchLink}>Create an account</Text>
+                      </Text>
+                    </Pressable>
+
+                    {brandBanner}
                   </View>
                 )}
 
                 {step === 'signup' && (
-                  <View style={{ gap: 14, marginTop: 24 }}>
-                    {field(ic(UserIcon), { value: name, onChangeText: setName, placeholder: 'Full name', autoCapitalize: 'words', autoComplete: 'name' })}
-                    {field(ic(Mail), { value: email, onChangeText: setEmail, placeholder: 'Email address', autoCapitalize: 'none', keyboardType: 'email-address', autoComplete: 'email' })}
-                    {field(ic(Phone), { value: phone, onChangeText: setPhone, placeholder: 'Mobile number (optional)', keyboardType: 'phone-pad', autoComplete: 'tel' })}
-                    {passwordField(password, setPassword, 'Password (at least 6 characters)', showPassword, () => setShowPassword(!showPassword), true, 'new-password', 'Password')}
-                    {!!error && <Animated.Text style={[styles.error, { opacity: fadeAnim }]}>{error}</Animated.Text>}
-                    <Pressable style={[styles.primary, loading && { opacity: 0.6 }]} onPress={submitSignup} disabled={loading} accessibilityRole="button">
-                      {loading ? <Loader2 size={20} color="#ffffff" /> : <Text style={styles.primaryText}>{emailCodeNeeded ? 'Send me the code' : 'Create account'}</Text>}
+                  <View style={styles.formGap}>
+                    {renderInput(
+                      'name',
+                      'Full name',
+                      <UserIcon size={18} color={ob.faint} />,
+                      {
+                        value: name,
+                        onChangeText: (v) => { setName(v); clearFeedback(); },
+                        placeholder: 'Enter your full name',
+                        autoCapitalize: 'words',
+                        autoComplete: 'name',
+                      }
+                    )}
+                    {renderPhoneInput('Mobile number', '10-digit mobile number (optional)')}
+                    {renderInput(
+                      'email',
+                      'Email address',
+                      <Mail size={18} color={ob.faint} />,
+                      {
+                        value: email,
+                        onChangeText: (v) => { setEmail(v); clearFeedback(); },
+                        placeholder: 'Enter your email address',
+                        autoCapitalize: 'none',
+                        keyboardType: 'email-address',
+                        autoComplete: 'email',
+                      }
+                    )}
+                    {renderInput(
+                      'signup_password',
+                      'Password',
+                      <Lock size={18} color={ob.faint} />,
+                      {
+                        value: password,
+                        onChangeText: (v) => { setPassword(v); clearFeedback(); },
+                        placeholder: 'At least 6 characters',
+                        secureTextEntry: !showPassword,
+                        autoCapitalize: 'none',
+                        autoCorrect: false,
+                        autoComplete: 'new-password',
+                        accessibilityLabel: 'Password',
+                      },
+                      <Pressable onPress={() => setShowPassword((s) => !s)} hitSlop={8} accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}>
+                        {showPassword ? <EyeOff size={18} color={ob.muted} /> : <Eye size={18} color={ob.muted} />}
+                      </Pressable>
+                    )}
+                    {renderInput(
+                      'signup_confirm',
+                      'Confirm password',
+                      <Lock size={18} color={ob.faint} />,
+                      {
+                        value: confirmPassword,
+                        onChangeText: (v) => { setConfirmPassword(v); clearFeedback(); },
+                        placeholder: 'Re-enter your password',
+                        secureTextEntry: !showConfirmPassword,
+                        autoCapitalize: 'none',
+                        autoCorrect: false,
+                        autoComplete: 'new-password',
+                        accessibilityLabel: 'Confirm password',
+                      },
+                      <Pressable onPress={() => setShowConfirmPassword((s) => !s)} hitSlop={8} accessibilityLabel={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}>
+                        {showConfirmPassword ? <EyeOff size={18} color={ob.muted} /> : <Eye size={18} color={ob.muted} />}
+                      </Pressable>
+                    )}
+
+                    {feedbackBanners}
+
+                    <Pressable
+                      style={({ pressed }) => [styles.primary, loading && styles.disabledBtn, pressed && !loading && styles.pressed]}
+                      onPress={submitSignup}
+                      disabled={loading}
+                      accessibilityRole="button"
+                    >
+                      {loadingKind === 'form' ? (
+                        <ActivityIndicator size="small" color="#ffffff" />
+                      ) : (
+                        <View style={styles.btnInner}>
+                          <Text style={styles.primaryText}>{emailCodeNeeded ? 'Verify Email & Sign Up' : 'Sign Up'}</Text>
+                          <ArrowRight size={17} color="#ffffff" strokeWidth={2.5} />
+                        </View>
+                      )}
                     </Pressable>
+
                     {orDivider}
                     {googleButton}
-                    <Pressable onPress={() => go('login')} style={{ alignItems: 'center', paddingVertical: 8 }} accessibilityRole="button">
-                      <Text style={styles.switch}>Already have an account? <Text style={styles.switchLink}>Login</Text></Text>
+
+                    <Pressable onPress={() => go('login')} style={styles.switchWrap} accessibilityRole="button">
+                      <Text style={styles.switch}>
+                        Already have an account? <Text style={styles.switchLink}>Sign In</Text>
+                      </Text>
                     </Pressable>
+
                     {legal}
+                    {brandBanner}
                   </View>
                 )}
 
                 {step === 'phone' && (
-                  <View style={{ gap: 14, marginTop: 24 }}>
-                    {phoneField('10-digit mobile number')}
-                    {!!error && <Animated.Text style={[styles.error, { opacity: fadeAnim }]}>{error}</Animated.Text>}
-                    <Pressable style={[styles.primary, loading && { opacity: 0.6 }]} onPress={sendPhoneCode} disabled={loading} accessibilityRole="button">
-                      {loading ? <Loader2 size={20} color="#ffffff" /> : <Text style={styles.primaryText}>Send me the code</Text>}
+                  <View style={styles.formGap}>
+                    {renderPhoneInput('Mobile number', 'Enter your 10-digit mobile number')}
+                    {feedbackBanners}
+                    <Pressable
+                      style={({ pressed }) => [styles.primary, loading && styles.disabledBtn, pressed && !loading && styles.pressed]}
+                      onPress={sendPhoneCode}
+                      disabled={loading}
+                      accessibilityRole="button"
+                    >
+                      {loadingKind === 'form' ? (
+                        <ActivityIndicator size="small" color="#ffffff" />
+                      ) : (
+                        <View style={styles.btnInner}>
+                          <Text style={styles.primaryText}>Send OTP</Text>
+                          <ArrowRight size={17} color="#ffffff" strokeWidth={2.5} />
+                        </View>
+                      )}
+                    </Pressable>
+                    <Pressable onPress={() => go('login')} style={styles.switchWrap} accessibilityRole="button">
+                      <Text style={styles.switchLink}>Back to Sign In</Text>
                     </Pressable>
                     {legal}
                   </View>
                 )}
 
                 {step === 'forgot' && (
-                  <View style={{ gap: 14, marginTop: 24 }}>
-                    {field(ic(Mail), { value: identifier, onChangeText: setIdentifier, placeholder: 'Email or mobile number', autoCapitalize: 'none', keyboardType: 'email-address', autoComplete: 'email' })}
-                    {!!error && <Animated.Text style={[styles.error, { opacity: fadeAnim }]}>{error}</Animated.Text>}
-                    <Pressable style={[styles.primary, loading && { opacity: 0.6 }]} onPress={sendResetCode} disabled={loading} accessibilityRole="button">
-                      {loading ? <Loader2 size={20} color="#ffffff" /> : <Text style={styles.primaryText}>Send me the code</Text>}
+                  <View style={styles.formGap}>
+                    {renderInput(
+                      'forgot_identifier',
+                      'Email or mobile number',
+                      <Mail size={18} color={ob.faint} />,
+                      {
+                        value: identifier,
+                        onChangeText: (v) => { setIdentifier(v); clearFeedback(); },
+                        placeholder: 'Enter your email or mobile number',
+                        autoCapitalize: 'none',
+                        keyboardType: 'email-address',
+                        autoComplete: 'email',
+                      }
+                    )}
+                    {feedbackBanners}
+                    <Pressable
+                      style={({ pressed }) => [styles.primary, loading && styles.disabledBtn, pressed && !loading && styles.pressed]}
+                      onPress={sendResetCode}
+                      disabled={loading}
+                      accessibilityRole="button"
+                    >
+                      {loadingKind === 'form' ? (
+                        <ActivityIndicator size="small" color="#ffffff" />
+                      ) : (
+                        <View style={styles.btnInner}>
+                          <Text style={styles.primaryText}>Continue</Text>
+                          <ArrowRight size={17} color="#ffffff" strokeWidth={2.5} />
+                        </View>
+                      )}
+                    </Pressable>
+                    <Pressable onPress={() => go('login')} style={styles.switchWrap} accessibilityRole="button">
+                      <Text style={styles.switchLink}>Back to Sign In</Text>
                     </Pressable>
                   </View>
                 )}
 
                 {step === 'reset' && (
-                  <View style={{ gap: 14, marginTop: 24 }}>
-                    {field(ic(Lock), { value: resetCode, onChangeText: setResetCode, placeholder: '6-digit code', keyboardType: 'number-pad', maxLength: 6, autoComplete: 'one-time-code' })}
-                    {passwordField(newPassword, setNewPassword, 'New password (at least 6 characters)', showNewPassword, () => setShowNewPassword(!showNewPassword), true, 'new-password', 'New password')}
-                    {!!error && <Animated.Text style={[styles.error, { opacity: fadeAnim }]}>{error}</Animated.Text>}
-                    <Pressable style={[styles.primary, loading && { opacity: 0.6 }]} onPress={doReset} disabled={loading} accessibilityRole="button">
-                      {loading ? <Loader2 size={20} color="#ffffff" /> : <Text style={styles.primaryText}>Change password</Text>}
+                  <View style={styles.formGap}>
+                    {renderInput(
+                      'reset_code',
+                      'Verification code',
+                      <Lock size={18} color={ob.faint} />,
+                      {
+                        value: resetCode,
+                        onChangeText: (v) => { setResetCode(v.replace(/[^0-9]/g, '').slice(0, 6)); clearFeedback(); },
+                        placeholder: 'Enter 6-digit code',
+                        keyboardType: 'number-pad',
+                        maxLength: 6,
+                        autoComplete: 'one-time-code',
+                      }
+                    )}
+                    {renderInput(
+                      'reset_new_password',
+                      'New password',
+                      <Lock size={18} color={ob.faint} />,
+                      {
+                        value: newPassword,
+                        onChangeText: (v) => { setNewPassword(v); clearFeedback(); },
+                        placeholder: 'At least 6 characters',
+                        secureTextEntry: !showNewPassword,
+                        autoCapitalize: 'none',
+                        autoCorrect: false,
+                        autoComplete: 'new-password',
+                        accessibilityLabel: 'New password',
+                      },
+                      <Pressable onPress={() => setShowNewPassword((s) => !s)} hitSlop={8} accessibilityLabel={showNewPassword ? 'Hide password' : 'Show password'}>
+                        {showNewPassword ? <EyeOff size={18} color={ob.muted} /> : <Eye size={18} color={ob.muted} />}
+                      </Pressable>
+                    )}
+                    {renderInput(
+                      'reset_confirm_password',
+                      'Confirm new password',
+                      <Lock size={18} color={ob.faint} />,
+                      {
+                        value: confirmNewPassword,
+                        onChangeText: (v) => { setConfirmNewPassword(v); clearFeedback(); },
+                        placeholder: 'Re-enter new password',
+                        secureTextEntry: !showConfirmPassword,
+                        autoCapitalize: 'none',
+                        autoCorrect: false,
+                        autoComplete: 'new-password',
+                        accessibilityLabel: 'Confirm new password',
+                      },
+                      <Pressable onPress={() => setShowConfirmPassword((s) => !s)} hitSlop={8} accessibilityLabel={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}>
+                        {showConfirmPassword ? <EyeOff size={18} color={ob.muted} /> : <Eye size={18} color={ob.muted} />}
+                      </Pressable>
+                    )}
+
+                    {feedbackBanners}
+
+                    <Pressable
+                      style={({ pressed }) => [styles.primary, loading && styles.disabledBtn, pressed && !loading && styles.pressed]}
+                      onPress={doReset}
+                      disabled={loading}
+                      accessibilityRole="button"
+                    >
+                      {loadingKind === 'form' ? (
+                        <ActivityIndicator size="small" color="#ffffff" />
+                      ) : (
+                        <Text style={styles.primaryText}>Reset Password</Text>
+                      )}
                     </Pressable>
-                    <Pressable onPress={sendResetCode} style={{ alignItems: 'center', paddingVertical: 8 }} disabled={loading} accessibilityRole="button">
+
+                    <Pressable onPress={sendResetCode} style={styles.switchWrap} disabled={loading} accessibilityRole="button">
                       <Text style={styles.switchLink}>Send the code again</Text>
                     </Pressable>
                   </View>
                 )}
 
                 {step === 'code' && (
-                  <Animated.View style={{ opacity: fadeAnim, marginTop: 14 }}>
+                  <View style={{ marginTop: 14, gap: 12 }}>
                     <VerificationCode
-                      sentTo={codeFor === 'phone' ? `+91 ${phone.replace(/\D/g, '').slice(-10)}` : email.trim().toLowerCase()}
+                      sentTo={codeFor === 'phone' ? `+91 ${cleanPhone(phone)}` : email.trim().toLowerCase()}
                       loading={loading}
                       error={error}
                       onSubmit={verify}
                       onResend={resend}
                     />
-                  </Animated.View>
+                    {codeFor === 'phone' && (
+                      <Pressable onPress={() => go('phone')} style={styles.switchWrap} accessibilityRole="button">
+                        <Text style={styles.switchLink}>Change mobile number</Text>
+                      </Pressable>
+                    )}
+                  </View>
                 )}
               </Animated.View>
             )}
@@ -518,52 +805,219 @@ export const AuthFlow: React.FC<Props> = ({ initial = 'choice', onDone, allowGue
 };
 
 const styles = StyleSheet.create({
-  notice: { color: ob.ok, fontSize: 13.5, fontFamily: font.bold },
-  or: { color: ob.faint, textAlign: 'center', fontSize: 13, fontFamily: font.regular },
-  google: {
-    minHeight: 54, borderRadius: 14, backgroundColor: '#ffffff', flexDirection: 'row',
-    alignItems: 'center', justifyContent: 'center', gap: 10,
-    borderWidth: 1, borderColor: ob.border,
-  },
-  googleG: { fontSize: 20, fontFamily: font.extrabold, color: '#4285F4' },
-  googleText: { fontSize: 16, fontFamily: font.bold, color: '#16181b' },
   overlay: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, backgroundColor: ob.bg, zIndex: 1000 },
-  topBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingTop: 8, height: 56 },
-  round: { width: 44, height: 44, borderRadius: 22, backgroundColor: ob.surface, alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.1, shadowRadius: 4, elevation: 2 },
-  scroll: { flexGrow: 1, paddingHorizontal: 24, paddingBottom: 28, width: '100%', maxWidth: ob.maxWidth, alignSelf: 'center' },
-  choice: { flex: 1, paddingTop: 24 },
-  heroCenter: { color: ob.text, fontSize: 28, fontFamily: font.extrabold, lineHeight: 34, marginTop: 22, textAlign: 'center', letterSpacing: -0.3 },
-  heroSubCenter: { color: ob.muted, fontSize: 16, fontFamily: font.regular, lineHeight: 24, marginTop: 8, textAlign: 'center' },
-  hero: { color: ob.text, fontSize: 32, fontFamily: font.extrabold, lineHeight: 38, marginTop: 36, letterSpacing: -0.4 },
-  heroSub: { color: ob.muted, fontSize: 16, fontFamily: font.regular, lineHeight: 24, marginTop: 12 },
-  title: { color: ob.text, fontSize: 30, fontFamily: font.extrabold, lineHeight: 36, marginTop: 12, letterSpacing: -0.3 },
-  subtitle: { color: ob.muted, fontSize: 15, fontFamily: font.regular, lineHeight: 22, marginTop: 8 },
+  topBar: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingTop: 8,
+    height: 52,
+  },
+  round: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: ob.surface,
+    borderWidth: 1,
+    borderColor: ob.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  scroll: {
+    flexGrow: 1,
+    paddingHorizontal: 24,
+    paddingBottom: 32,
+    width: '100%',
+    maxWidth: ob.maxWidth,
+    alignSelf: 'center',
+  },
+  brandSection: {
+    alignItems: 'center',
+    paddingTop: 4,
+    paddingBottom: 16,
+  },
+  brandSlogan: {
+    marginTop: 6,
+    fontSize: 12,
+    lineHeight: 16,
+    fontFamily: font.semibold,
+    color: ob.muted,
+    letterSpacing: 0.2,
+  },
+  brandAccentBar: {
+    marginTop: 8,
+    width: 36,
+    height: 3,
+    borderRadius: 2,
+    backgroundColor: ob.red,
+  },
+  choice: { flex: 1, paddingTop: 4 },
+  heroCenter: {
+    color: ob.text,
+    fontSize: 28,
+    lineHeight: 34,
+    fontFamily: font.bold,
+    textAlign: 'center',
+    letterSpacing: -0.3,
+  },
+  heroSubCenter: {
+    color: ob.muted,
+    fontSize: 14,
+    lineHeight: 21,
+    fontFamily: font.regular,
+    marginTop: 6,
+    textAlign: 'center',
+  },
+  title: {
+    color: ob.text,
+    fontSize: 26,
+    lineHeight: 32,
+    fontFamily: font.bold,
+    letterSpacing: -0.3,
+  },
+  subtitle: {
+    color: ob.muted,
+    fontSize: 14,
+    lineHeight: 21,
+    fontFamily: font.regular,
+    marginTop: 6,
+  },
+  formGap: { gap: 14, marginTop: 20 },
+  fieldGroup: { gap: 6 },
+  fieldLabel: {
+    fontSize: 13,
+    lineHeight: 18,
+    fontFamily: font.semibold,
+    color: ob.text,
+  },
   inputWrap: {
+    height: 56,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    backgroundColor: ob.surface,
-    borderRadius: 14,
-    paddingHorizontal: 16,
+    backgroundColor: ob.bg,
+    borderRadius: 13,
+    paddingHorizontal: 14,
     borderWidth: 1,
     borderColor: ob.border,
   },
-  input: { flex: 1, color: ob.text, fontSize: 16, fontFamily: font.medium, paddingVertical: 16 },
-  primary: { backgroundColor: ob.red, borderRadius: 999, paddingVertical: 16, alignItems: 'center', justifyContent: 'center', minHeight: 54 },
-  primaryText: { color: '#ffffff', fontSize: 16, fontFamily: font.bold },
-  secondary: { borderRadius: 999, paddingVertical: 15, alignItems: 'center', justifyContent: 'center', minHeight: 52, borderWidth: 1.5, borderColor: ob.red, marginTop: 12 },
-  secondaryText: { color: ob.text, fontSize: 16, fontFamily: font.semibold },
-  guestBtn: { alignItems: 'center', justifyContent: 'center', minHeight: 52, marginTop: 8 },
-  guest: { color: ob.muted, fontSize: 15, fontFamily: font.semibold },
-  cc: { paddingRight: 12, marginRight: 12, borderRightWidth: 1, borderRightColor: ob.border, justifyContent: 'center' },
-  ccText: { color: ob.text, fontSize: 16, fontFamily: font.semibold },
-  tagline: { color: ob.redText, fontSize: 12, fontFamily: font.semibold, letterSpacing: 1.2, textTransform: 'uppercase', marginTop: 10 },
-  looking: { color: ob.muted, fontSize: 14, fontFamily: font.regular },
-  footer: { color: ob.faint, fontSize: 12.5, fontFamily: font.regular, textAlign: 'center', marginTop: 18 },
-  footerLink: { color: ob.muted, fontFamily: font.medium },
-  legal: { color: ob.faint, fontSize: 12.5, fontFamily: font.regular, lineHeight: 19, textAlign: 'center', marginTop: 10 },
-  legalLink: { color: ob.redText, fontFamily: font.semibold, textDecorationLine: 'underline' },
-  error: { color: ob.error, fontSize: 14, fontFamily: font.medium, lineHeight: 20 },
-  switch: { color: ob.muted, fontSize: 15, fontFamily: font.regular },
-  switchLink: { color: ob.redText, fontFamily: font.bold },
+  inputWrapFocused: {
+    borderColor: ob.red,
+    borderWidth: 1.5,
+  },
+  inputIcon: { width: 20, alignItems: 'center' },
+  input: {
+    flex: 1,
+    color: ob.text,
+    fontSize: 15,
+    lineHeight: 20,
+    fontFamily: font.medium,
+    height: '100%',
+  },
+  cc: {
+    paddingRight: 10,
+    marginRight: 2,
+    borderRightWidth: 1,
+    borderRightColor: ob.border,
+    justifyContent: 'center',
+    height: 28,
+  },
+  ccText: { color: ob.text, fontSize: 15, fontFamily: font.semibold },
+  forgotLinkWrap: { alignSelf: 'flex-end', marginTop: -4 },
+  forgotLink: { color: ob.red, fontSize: 13, lineHeight: 18, fontFamily: font.semibold },
+  primary: {
+    backgroundColor: ob.red,
+    borderRadius: 13,
+    height: 54,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 2,
+  },
+  btnInner: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  primaryText: { color: '#ffffff', fontSize: 15, lineHeight: 20, fontFamily: font.semibold },
+  disabledBtn: { opacity: 0.6 },
+  pressed: { opacity: 0.9, transform: [{ scale: 0.99 }] },
+  secondary: {
+    borderRadius: 13,
+    height: 54,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: ob.surface,
+    borderWidth: 1,
+    borderColor: ob.border,
+  },
+  secondaryText: { color: ob.text, fontSize: 14, lineHeight: 20, fontFamily: font.semibold },
+  orRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginVertical: 2,
+  },
+  orLine: { flex: 1, height: 1, backgroundColor: ob.border },
+  orText: { color: ob.muted, fontSize: 12, lineHeight: 16, fontFamily: font.semibold },
+  google: {
+    height: 54,
+    borderRadius: 13,
+    backgroundColor: ob.bg,
+    borderWidth: 1,
+    borderColor: ob.border,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+  },
+  googleG: { fontSize: 19, fontFamily: font.extrabold, color: '#4285F4' },
+  googleText: { fontSize: 15, lineHeight: 20, fontFamily: font.semibold, color: ob.text },
+  switchWrap: { alignItems: 'center', paddingVertical: 6 },
+  switch: { color: ob.muted, fontSize: 14, lineHeight: 20, fontFamily: font.regular },
+  switchLink: { color: ob.red, fontFamily: font.bold, fontSize: 14 },
+  guestBtn: { alignItems: 'center', justifyContent: 'center', minHeight: 44, marginTop: 10 },
+  guest: { color: ob.muted, fontSize: 14, fontFamily: font.semibold },
+  noticeBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#ECFDF5',
+    borderWidth: 1,
+    borderColor: '#A7F3D0',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  noticeText: { flex: 1, color: ob.ok, fontSize: 13, lineHeight: 18, fontFamily: font.semibold },
+  errorBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1,
+    borderColor: '#FECACA',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  errorText: { flex: 1, color: ob.error, fontSize: 13, lineHeight: 18, fontFamily: font.medium },
+  brandFooter: {
+    marginTop: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    backgroundColor: '#FFF1F3',
+    borderRadius: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+  },
+  brandFooterSep: { width: 1, height: 14, backgroundColor: '#FBCFE8' },
+  brandFooterText: { fontSize: 13, lineHeight: 18, fontFamily: font.semibold, color: ob.red },
+  legal: {
+    color: ob.muted,
+    fontSize: 12,
+    lineHeight: 18,
+    fontFamily: font.regular,
+    textAlign: 'center',
+    marginTop: 10,
+  },
+  legalLink: { color: ob.red, fontFamily: font.semibold, textDecorationLine: 'underline' },
 });
