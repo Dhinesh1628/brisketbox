@@ -93,8 +93,14 @@ export const AccountScreen: React.FC<Props> = ({ section, onBrowse, onTrackOrder
   if (!user) {
     return (
       <View style={styles.center}>
-        <Text style={styles.emptyTitle}>Login to see your account</Text>
-        <Text style={styles.emptySub}>Your orders, wallet and details live here.</Text>
+        <Text style={styles.emptyTitle}>
+          {section === 'orders' ? 'Sign in to view your orders' : 'Your BrisketBox Account'}
+        </Text>
+        <Text style={styles.emptySub}>
+          {section === 'orders'
+            ? 'Track live deliveries, view invoices and reorder past cuts.'
+            : 'Sign in to manage your profile, saved addresses and wallet.'}
+        </Text>
         <Pressable style={styles.primary} onPress={onRequireLogin}><Text style={styles.primaryText}>Login</Text></Pressable>
       </View>
     );

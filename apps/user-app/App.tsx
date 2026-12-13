@@ -3,13 +3,14 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { StyleSheet, View, Text, Pressable, Linking, Modal, BackHandler, Platform } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Home, ShoppingBag, Truck, Wallet as WalletIcon, MessageCircle } from 'lucide-react-native';
+import { Home, ShoppingBag, Truck, Package, User, MessageCircle, Grid } from 'lucide-react-native';
 
 import { theme } from './src/theme';
 import { AuthProvider, useAuth } from './src/context/AuthContext';
 import { CartProvider, useCart } from './src/context/CartContext';
 import { Header } from './src/components/Header';
 import { HomeScreen } from './src/screens/HomeScreen';
+import { CategoriesScreen } from './src/screens/CategoriesScreen';
 import { CartScreen } from './src/screens/CartScreen';
 import { OrderTrackingScreen } from './src/screens/OrderTrackingScreen';
 import { WalletScreen } from './src/screens/WalletScreen';
@@ -35,7 +36,8 @@ const ONBOARDED_KEY = 'brisketbox_onboarded';
 const AUTH_PROMPTED_KEY = 'brisketbox_auth_prompted';
 const LOCATION_PROMPTED_KEY = 'brisketbox_location_prompted';
 
-type Tab = 'home' | 'cart' | 'track' | 'vault' | 'chat' | 'account' | 'profile' | 'group';
+// New tab structure: Home, Categories, Cart, Orders, Account
+type Tab = 'home' | 'categories' | 'cart' | 'orders' | 'account' | 'profile' | 'track' | 'group' | 'chat' | 'vault';
 
 function MainApp() {
   const [activeTab, setTab] = useState<Tab>('home');
@@ -45,8 +47,10 @@ function MainApp() {
   const [detailProduct, setDetailProduct] = useState<Product | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [passportToken, setPassportToken] = useState<string | null>(null);
+  const [chatOpen, setChatOpen] = useState(false);
+  
   // Choosing a tab leaves the product page and the passport
-  const setActiveTab = (t: Tab) => { setTab(t); setDetailProduct(null); setPassportToken(null); };
+  const setActiveTab = (t: Tab) => { setTab(t); setDetailProduct(null); setPassportToken(null); setChatOpen(false); };
   const [categoryRequest, setCategoryRequest] = useState<{ name: string; ts: number } | null>(null);
   const { totalItemCount } = useCart();
   const { user } = useAuth();
@@ -69,11 +73,9 @@ function MainApp() {
       const cleanup = setupNotificationListeners(
         (notification) => {
           console.log('Notification received:', notification);
-          // Could update badge count or show in-app banner
         },
         (response) => {
           console.log('Notification response:', response);
-          // Handle deep linking from notification
         }
       );
       
@@ -91,13 +93,14 @@ function MainApp() {
           if (id) api.getProduct(id).then((p) => { setActiveTab('home'); setDetailProduct(p); }).catch(() => {});
           break;
         case 'cart': setActiveTab('cart'); break;
-        case 'wallet': setActiveTab('vault'); break;
-        case 'orders': setActiveTab('account'); break;
+        case 'wallet': setActiveTab('account'); break; // Wallet moved to Account
+        case 'orders': setActiveTab('orders'); break;
         case 'profile': setActiveTab('profile'); break;
         case 'group': setActiveTab('group'); break;
-        case 'help': setActiveTab('chat'); break;
+        case 'help': setChatOpen(true); break; // Ask assistant opens as modal
         case 'passport': if (id) setPassportToken(id); break;
         case 'track': setActiveOrderId(id || undefined); setActiveTab('track'); break;
+        case 'categories': setActiveTab('categories'); break;
         default: break;
       }
     };
@@ -110,6 +113,7 @@ function MainApp() {
   useEffect(() => {
     if (Platform.OS !== 'android') return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (chatOpen) { setChatOpen(false); return true; }
       if (menuOpen) { setMenuOpen(false); return true; }
       if (isLocationModalOpen) { setIsLocationModalOpen(false); return true; }
       if (isLoginModalOpen) { setIsLoginModalOpen(false); return true; }
@@ -119,8 +123,7 @@ function MainApp() {
       return false;
     });
     return () => sub.remove();
-  }, [menuOpen, isLocationModalOpen, isLoginModalOpen, passportToken, detailProduct, activeTab]);
-
+  }, [menuOpen, isLocationModalOpen, isLoginModalOpen, passportToken, detailProduct, activeTab, chatOpen]);
 
   const handleOrderPlaced = (orderId: string) => {
     setActiveOrderId(orderId);
@@ -129,12 +132,12 @@ function MainApp() {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
-      <StatusBar style="light" />
+      <StatusBar style="dark" />
       
       {/* Top Header */}
       {!detailProduct && <Header
         onOpenLogin={() => setIsLoginModalOpen(true)}
-        onOpenAccount={() => setActiveTab('profile')}
+        onOpenAccount={() => setActiveTab('account')}
         onOpenMenu={() => setMenuOpen(true)}
         onOpenLocation={() => setIsLocationModalOpen(true)}
       />}
@@ -143,7 +146,21 @@ function MainApp() {
       <View style={styles.screenContainer}>
         <ErrorBoundary key={activeTab}>
         {activeTab === 'home' && (
-          <HomeScreen onNavigateToCart={() => setActiveTab('cart')} onOpenProduct={setDetailProduct} categoryRequest={categoryRequest} onOpenGroups={() => setActiveTab('group')} onOpenChat={() => setActiveTab('chat')} />
+          <HomeScreen 
+            onNavigateToCart={() => setActiveTab('cart')} 
+            onOpenProduct={setDetailProduct} 
+            categoryRequest={categoryRequest} 
+            onOpenGroups={() => setActiveTab('group')} 
+            onOpenChat={() => setChatOpen(true)}
+          />
+        )}
+        {activeTab === 'categories' && (
+          <CategoriesScreen
+            onSelectCategory={(name) => {
+              setCategoryRequest({ name, ts: Date.now() });
+              setActiveTab('home');
+            }}
+          />
         )}
         {activeTab === 'cart' && (
           <CartScreen
@@ -159,10 +176,21 @@ function MainApp() {
             onOpenPassport={setPassportToken}
           />
         )}
+        {activeTab === 'orders' && (
+          <AccountScreen
+            section="orders"
+            onBrowse={() => setActiveTab('home')}
+            onTrackOrder={(id) => { setActiveOrderId(id); setActiveTab('track'); }}
+            onOpenWallet={() => setActiveTab('account')}
+            onOpenCart={() => setActiveTab('cart')}
+            onRequireLogin={() => setIsLoginModalOpen(true)}
+            onOpenGroups={() => setActiveTab('group')}
+          />
+        )}
         {activeTab === 'vault' && <WalletScreen onShop={() => setActiveTab('home')} onRequireLogin={() => setIsLoginModalOpen(true)} />}
         {(activeTab === 'account' || activeTab === 'profile') && (
           <AccountScreen
-            section={activeTab === 'profile' ? 'profile' : 'orders'}
+            section="profile"
             onBrowse={() => setActiveTab('home')}
             onTrackOrder={(id) => { setActiveOrderId(id); setActiveTab('track'); }}
             onOpenWallet={() => setActiveTab('vault')}
@@ -174,7 +202,6 @@ function MainApp() {
         {activeTab === 'group' && (
           <GroupOrderScreen onBrowse={() => setActiveTab('home')} onRequireLogin={() => setIsLoginModalOpen(true)} />
         )}
-        {activeTab === 'chat' && <ChatScreen onOpenCart={() => setActiveTab('cart')} />}
         {detailProduct && (
         <View style={StyleSheet.absoluteFill}>
           <ProductDetailScreen
@@ -200,101 +227,79 @@ function MainApp() {
         onLogin={() => setIsLoginModalOpen(true)}
       />
 
+      {/* Ask Assistant Modal */}
+      {chatOpen && (
+        <Modal
+          visible={chatOpen}
+          animationType="slide"
+          presentationStyle="pageSheet"
+          onRequestClose={() => setChatOpen(false)}
+        >
+          <View style={{ flex: 1, backgroundColor: theme.colors.bg }}>
+            <ChatScreen 
+              onOpenCart={() => { setChatOpen(false); setActiveTab('cart'); }} 
+            />
+          </View>
+        </Modal>
+      )}
+
       {/* Bottom Tab Bar */}
       <View style={[styles.tabBar, { paddingBottom: Math.max(insets.bottom, 8) }]}>
-        <Pressable
-          style={styles.tabBtn}
-          onPress={() => setActiveTab('home')}
-        >
+        {/* Home */}
+        <Pressable style={styles.tabBtn} onPress={() => setActiveTab('home')}>
           <Home
-            size={22}
-            color={activeTab === 'home' ? theme.colors.primary : theme.colors.textMuted}
+            size={24}
+            color={activeTab === 'home' ? theme.colors.primary : theme.colors.textTertiary}
             strokeWidth={activeTab === 'home' ? 2.5 : 2}
           />
-          <Text
-            style={[
-              styles.tabLabel,
-              activeTab === 'home' && styles.tabLabelActive,
-            ]}
-          >
-            Fresh Cuts
-          </Text>
+          <Text style={[styles.tabLabel, activeTab === 'home' && styles.tabLabelActive]}>Home</Text>
         </Pressable>
 
-        <Pressable
-          style={styles.tabBtn}
-          onPress={() => setActiveTab('cart')}
-        >
+        {/* Categories */}
+        <Pressable style={styles.tabBtn} onPress={() => setActiveTab('categories')}>
+          <Grid
+            size={24}
+            color={activeTab === 'categories' ? theme.colors.primary : theme.colors.textTertiary}
+            strokeWidth={activeTab === 'categories' ? 2.5 : 2}
+          />
+          <Text style={[styles.tabLabel, activeTab === 'categories' && styles.tabLabelActive]}>Categories</Text>
+        </Pressable>
+
+        {/* Cart */}
+        <Pressable style={styles.tabBtn} onPress={() => setActiveTab('cart')}>
           <View style={styles.cartIconWrapper}>
             <ShoppingBag
-              size={22}
-              color={activeTab === 'cart' ? theme.colors.primary : theme.colors.textMuted}
+              size={24}
+              color={activeTab === 'cart' ? theme.colors.primary : theme.colors.textTertiary}
               strokeWidth={activeTab === 'cart' ? 2.5 : 2}
             />
             {totalItemCount > 0 && (
               <View style={styles.badge}>
-                <Text style={styles.badgeText}>{totalItemCount}</Text>
+                <Text style={styles.badgeText}>{totalItemCount > 99 ? '99+' : totalItemCount}</Text>
               </View>
             )}
           </View>
-          <Text
-            style={[
-              styles.tabLabel,
-              activeTab === 'cart' && styles.tabLabelActive,
-            ]}
-          >
-            Cart
-          </Text>
+          <Text style={[styles.tabLabel, activeTab === 'cart' && styles.tabLabelActive]}>Cart</Text>
         </Pressable>
 
-        <Pressable
-          style={styles.tabBtn}
-          onPress={() => setActiveTab('track')}
-        >
-          <Truck
-            size={22}
-            color={activeTab === 'track' ? theme.colors.primary : theme.colors.textMuted}
-            strokeWidth={activeTab === 'track' ? 2.5 : 2}
+        {/* Orders */}
+        <Pressable style={styles.tabBtn} onPress={() => setActiveTab('orders')}>
+          <Package
+            size={24}
+            color={activeTab === 'orders' ? theme.colors.primary : theme.colors.textTertiary}
+            strokeWidth={activeTab === 'orders' ? 2.5 : 2}
           />
-          <Text
-            style={[
-              styles.tabLabel,
-              activeTab === 'track' && styles.tabLabelActive,
-            ]}
-          >
-            Track Order
-          </Text>
+          <Text style={[styles.tabLabel, activeTab === 'orders' && styles.tabLabelActive]}>Orders</Text>
         </Pressable>
 
-        <Pressable
-          style={styles.tabBtn}
-          onPress={() => setActiveTab('chat')}
-        >
-          <MessageCircle
-            size={22}
-            color={activeTab === 'chat' ? theme.colors.primary : theme.colors.textMuted}
-            strokeWidth={activeTab === 'chat' ? 2.5 : 2}
+        {/* Account */}
+        <Pressable style={styles.tabBtn} onPress={() => setActiveTab('account')}>
+          <User
+            size={24}
+            color={activeTab === 'account' ? theme.colors.primary : theme.colors.textTertiary}
+            strokeWidth={activeTab === 'account' ? 2.5 : 2}
           />
-          <Text style={[styles.tabLabel, activeTab === 'chat' && styles.tabLabelActive]}>Ask</Text>
-        </Pressable>
-
-        <Pressable
-          style={styles.tabBtn}
-          onPress={() => setActiveTab('vault')}
-        >
-          <WalletIcon
-            size={22}
-            color={activeTab === 'vault' ? theme.colors.primary : theme.colors.textMuted}
-            strokeWidth={activeTab === 'vault' ? 2.5 : 2}
-          />
-          <Text
-            style={[
-              styles.tabLabel,
-              activeTab === 'vault' && styles.tabLabelActive,
-            ]}
-          >
-            Wallet
-          </Text>
+          <Text style={[styles.tabLabel, activeTab === 'account' && styles.tabLabelActive]}>Account</Text>
         </Pressable>
       </View>
 
@@ -309,7 +314,7 @@ function MainApp() {
         animationType="slide"
         onRequestClose={() => setIsLocationModalOpen(false)}
       >
-        <View style={{ flex: 1, backgroundColor: ob.bg }}>
+        <View style={{ flex: 1, backgroundColor: theme.colors.bg }}>
           <LocationScreen onDone={() => setIsLocationModalOpen(false)} />
         </View>
       </Modal>
@@ -349,24 +354,24 @@ function Root() {
 
   if (!user && !onboarded) {
     return (
-      <View style={{ flex: 1, backgroundColor: ob.bg }}>
-        <StatusBar style="light" />
+      <View style={{ flex: 1, backgroundColor: theme.colors.bg }}>
+        <StatusBar style="dark" />
         <OnboardingScreen onDone={() => finish(ONBOARDED_KEY, setOnboarded)} />
       </View>
     );
   }
   if (!user && !authPrompted) {
     return (
-      <View style={{ flex: 1, backgroundColor: ob.bg }}>
-        <StatusBar style="light" />
+      <View style={{ flex: 1, backgroundColor: theme.colors.bg }}>
+        <StatusBar style="dark" />
         <AuthFlow initial="choice" allowGuest onDone={() => finish(AUTH_PROMPTED_KEY, setAuthPrompted)} />
       </View>
     );
   }
   if (!locationPrompted) {
     return (
-      <View style={{ flex: 1, backgroundColor: ob.bg }}>
-        <StatusBar style="light" />
+      <View style={{ flex: 1, backgroundColor: theme.colors.bg }}>
+        <StatusBar style="dark" />
         <LocationScreen onDone={() => finish(LOCATION_PROMPTED_KEY, setLocationPrompted)} />
       </View>
     );
@@ -391,7 +396,7 @@ export default function App() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#0D0E11',
+    backgroundColor: theme.colors.bg,
   },
   screenContainer: {
     flex: 1,
@@ -399,45 +404,48 @@ const styles = StyleSheet.create({
   },
   tabBar: {
     flexDirection: 'row',
-    backgroundColor: '#111216',
+    backgroundColor: theme.colors.surface,
     borderTopWidth: 1,
     borderTopColor: theme.colors.border,
     paddingVertical: 8,
-    ...theme.shadow.card,
+    ...theme.shadow.level3,
   },
   tabBtn: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 3,
+    gap: 4,
+    paddingVertical: 4,
   },
   cartIconWrapper: {
     position: 'relative',
   },
   badge: {
     position: 'absolute',
-    top: -4,
-    right: -8,
+    top: -6,
+    right: -6,
     backgroundColor: theme.colors.primary,
-    borderRadius: 8,
-    minWidth: 16,
-    height: 16,
+    borderRadius: 10,
+    minWidth: 18,
+    height: 18,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 2,
+    paddingHorizontal: 3,
+    borderWidth: 2,
+    borderColor: theme.colors.surface,
   },
   badgeText: {
-    color: '#ffffff',
-    fontSize: 9,
-    fontWeight: theme.typography.weightBold,
+    color: theme.colors.textOnPrimary,
+    fontSize: 10,
+    fontWeight: theme.typography.weight.bold,
   },
   tabLabel: {
     fontSize: 11,
-    fontWeight: theme.typography.weightMedium,
-    color: theme.colors.textMuted,
+    fontWeight: theme.typography.weight.medium,
+    color: theme.colors.textTertiary,
   },
   tabLabelActive: {
     color: theme.colors.primary,
-    fontWeight: theme.typography.weightBold,
+    fontWeight: theme.typography.weight.semiBold,
   },
 });
