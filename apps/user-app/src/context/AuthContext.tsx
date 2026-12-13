@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { api } from '../services/api';
+import { consumeWebGoogleCallback } from '../services/googleSignIn';
 import type { User } from '@brisketbox/shared';
 
 interface AuthContextType {
@@ -24,6 +25,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     (async () => {
     try {
+      const webGoogleToken = consumeWebGoogleCallback();
+      if (webGoogleToken) {
+        const res = await api.googleLogin(webGoogleToken);
+        if (res.token) {
+          setToken(res.token);
+          setUser(res.user);
+        }
+        return;
+      }
       const storedToken = await api.initToken();
       if (storedToken) {
         setToken(storedToken);

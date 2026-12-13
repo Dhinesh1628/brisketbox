@@ -329,14 +329,14 @@ export const AuthFlow: React.FC<Props> = ({ initial = 'choice', onDone, allowGue
           <View style={styles.topBar}>
             {step !== 'choice' ? (
               <Pressable onPress={back} style={styles.round} accessibilityLabel="Back" hitSlop={8}>
-                <ArrowLeft size={20} color="#ffffff" />
+                <ArrowLeft size={20} color={ob.text} />
               </Pressable>
             ) : (
               <View style={{ width: 40 }} />
             )}
             {step === 'choice' && !allowGuest && (
               <Pressable onPress={onDone} style={styles.round} accessibilityLabel="Close" hitSlop={8}>
-                <X size={20} color="#ffffff" />
+                <X size={20} color={ob.text} />
               </Pressable>
             )}
           </View>

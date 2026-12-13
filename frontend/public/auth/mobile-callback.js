@@ -29,6 +29,19 @@
       if (params.get(k)) out.push(k + '=' + encodeURIComponent(params.get(k)));
     });
     var target = back + (back.indexOf('?') > -1 ? '&' : '?') + out.join('&');
+    // On web, if opened as a popup, hand the token directly to the opener window and close
+    if (/^https?:\/\//i.test(back) && window.opener && !window.opener.closed) {
+      try {
+        var origin = new URL(back).origin;
+        window.opener.postMessage({
+          type: 'BRISKETBOX_GOOGLE_AUTH',
+          id_token: params.get('id_token') || '',
+          error: params.get('error') || '',
+          state: params.get('state') || ''
+        }, origin);
+        window.close();
+      } catch (_) {}
+    }
     // Some Android browsers only open an app from a tap, so also offer a button
     var link = document.createElement('a');
     link.href = target;
