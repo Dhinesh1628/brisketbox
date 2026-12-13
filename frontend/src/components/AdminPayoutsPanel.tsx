@@ -103,7 +103,7 @@ export default function AdminPayoutsPanel() {
                     {p.bankAccountNumber ? `${p.bankName || 'Bank'} A/C ${p.bankAccountNumber}${p.bankIfsc ? ` · IFSC ${p.bankIfsc}` : ''}` : ''}
                     {!p.upiId && !p.bankAccountNumber ? 'No payout account on file' : ''}
                   </div>
-                  <div className="text-[10px] text-[var(--ac-muted)]">Requested {p.createdAt ? new Date(p.createdAt).toLocaleString() : ''}</div>
+                  <div className="text-[11px] text-[var(--ac-muted)]">Requested {p.createdAt ? new Date(p.createdAt).toLocaleString() : ''}</div>
                   {p.status === 'PROCESSED' && <div className="text-xs text-[var(--ac-green-text)] font-semibold">Paid · ref {p.paymentReference}</div>}
                   {p.status === 'REJECTED' && <div className="text-xs text-[var(--ac-red-text)] font-semibold">Rejected · {p.adminNotes}</div>}
                 </div>

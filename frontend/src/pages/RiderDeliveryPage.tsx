@@ -1145,7 +1145,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
               <div className="pt-2 border-t border-slate-200">
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-slate-800 font-bold text-xs">Required Verification Documents</span>
-                  <span className="text-[10px] text-slate-400 font-normal">Photo / PDF</span>
+                  <span className="text-[11px] text-slate-400 font-normal">Photo / PDF</span>
                 </div>
                 
                 <div className="space-y-2">
@@ -1156,7 +1156,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                         <FileText className="w-3.5 h-3.5 text-slate-500" />
                         <span>Driving License (DL)</span>
                       </div>
-                      <p className="text-[10px] text-slate-400">Front photo or PDF</p>
+                      <p className="text-[11px] text-slate-400">Front photo or PDF</p>
                     </div>
                     <label className="cursor-pointer px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-bold text-slate-700 hover:bg-slate-50 shadow-xs">
                       {regForm.licenseDocImage ? '✓ Uploaded' : 'Upload DL'}
@@ -1176,7 +1176,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                         <Bike className="w-3.5 h-3.5 text-slate-500" />
                         <span>Vehicle RC Certificate</span>
                       </div>
-                      <p className="text-[10px] text-slate-400">Registration document</p>
+                      <p className="text-[11px] text-slate-400">Registration document</p>
                     </div>
                     <label className="cursor-pointer px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-bold text-slate-700 hover:bg-slate-50 shadow-xs">
                       {regForm.rcDocImage ? '✓ Uploaded' : 'Upload RC'}
@@ -1196,7 +1196,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                         <Camera className="w-3.5 h-3.5 text-slate-500" />
                         <span>Rider Selfie / ID Photo</span>
                       </div>
-                      <p className="text-[10px] text-slate-400">Clear face photo for badge</p>
+                      <p className="text-[11px] text-slate-400">Clear face photo for badge</p>
                     </div>
                     <label className="cursor-pointer px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-bold text-slate-700 hover:bg-slate-50 shadow-xs">
                       {regForm.selfieImage ? '✓ Uploaded' : 'Upload Photo'}
@@ -1269,7 +1269,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
             </div>
             <div className="flex justify-between items-center">
               <span className="text-slate-500">Review Status:</span>
-              <span className="px-2 py-0.5 rounded-full bg-rose-100 text-[#7a0a27] font-bold text-[10px] border border-rose-200">
+              <span className="px-2 py-0.5 rounded-full bg-rose-100 text-[#7a0a27] font-bold text-[11px] border border-rose-200">
                 PENDING OPERATIONS AUDIT
               </span>
             </div>
@@ -1321,15 +1321,15 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
             <div className="text-[11px] font-bold text-slate-700 uppercase tracking-wider">Verification Steps</div>
             <div className="space-y-1.5 text-[11px]">
               <div className="flex items-center gap-2 text-emerald-700 font-medium">
-                <span className="w-4 h-4 rounded-full bg-emerald-200 text-emerald-800 text-[10px] flex items-center justify-center font-bold">1</span>
+                <span className="w-4 h-4 rounded-full bg-emerald-200 text-emerald-800 text-[11px] flex items-center justify-center font-bold">1</span>
                 <span>Profile & Documents Submitted</span>
               </div>
               <div className="flex items-center gap-2 text-[#8f0a2c] font-medium">
-                <span className="w-4 h-4 rounded-full bg-rose-200 text-[#7a0a27] text-[10px] flex items-center justify-center font-bold">2</span>
+                <span className="w-4 h-4 rounded-full bg-rose-200 text-[#7a0a27] text-[11px] flex items-center justify-center font-bold">2</span>
                 <span>Operations Audit & Background Check (In Progress)</span>
               </div>
               <div className="flex items-center gap-2 text-slate-400">
-                <span className="w-4 h-4 rounded-full bg-slate-200 text-slate-600 text-[10px] flex items-center justify-center font-bold">3</span>
+                <span className="w-4 h-4 rounded-full bg-slate-200 text-slate-600 text-[11px] flex items-center justify-center font-bold">3</span>
                 <span>Insulated Bag & Gear Handover at {REGION_CONFIG.city} Hub</span>
               </div>
             </div>
@@ -1520,7 +1520,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
           </div>
           <div className="text-right shrink-0">
             <span className="block font-black text-sm text-slate-900">₹{ord.total}</span>
-            <span className="inline-block mt-0.5 px-2 py-0.5 rounded-full bg-rose-50 text-[#8f0a2c] text-[10px] font-bold">
+            <span className="inline-block mt-0.5 px-2 py-0.5 rounded-full bg-rose-50 text-[#8f0a2c] text-[11px] font-bold">
               {RIDER_STAGE_LABEL[stage] || stage.replace(/_/g, ' ')}
             </span>
           </div>
@@ -1539,7 +1539,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
             <Bike className="w-4 h-4 text-[#d11243] shrink-0" />
             <span className="truncate">{itemCount(ord)} item{itemCount(ord) === 1 ? '' : 's'} · {itemsSummary(ord) || 'Pack'}</span>
           </span>
-          {isCodOrder(ord) && <span className="shrink-0 px-1.5 py-0.5 rounded bg-rose-100 text-[#7a0a27] text-[10px] font-black">CASH</span>}
+          {isCodOrder(ord) && <span className="shrink-0 px-1.5 py-0.5 rounded bg-rose-100 text-[#7a0a27] text-[11px] font-black">CASH</span>}
         </div>
 
         {stage === 'AWAITING_ACCEPT' ? (
@@ -1757,7 +1757,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
               </div>
               <div className="flex items-center gap-1.5">
                 {isOffline && (
-                  <span className="px-2 py-1 rounded-full text-[10px] font-bold bg-white/20 flex items-center gap-1">
+                  <span className="px-2 py-1 rounded-full text-[11px] font-bold bg-white/20 flex items-center gap-1">
                     <WifiOff className="w-3 h-3" />
                     No internet
                   </span>
@@ -1818,7 +1818,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                   setGpsSignalLost(false);
                   setGpsRetryKey(k => k + 1);
                 }}
-                className={`shrink-0 text-[10px] uppercase font-mono px-2 py-1 rounded ${gpsError ? 'bg-rose-200 text-[#5c071d]' : 'bg-rose-200 text-rose-900'}`}
+                className={`shrink-0 text-[11px] uppercase font-mono px-2 py-1 rounded ${gpsError ? 'bg-rose-200 text-[#5c071d]' : 'bg-rose-200 text-rose-900'}`}
               >
                 Retry
               </button>
@@ -1853,7 +1853,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
               </div>
               <button
                 onClick={syncOfflineQueue}
-                className={`px-2.5 py-1 rounded-lg font-black text-[10px] cursor-pointer shrink-0 ${hasFailed ? 'bg-rose-600 hover:bg-rose-500 text-white' : 'bg-[#d11243] hover:bg-rose-400 text-slate-950'}`}
+                className={`px-2.5 py-1 rounded-lg font-black text-[11px] cursor-pointer shrink-0 ${hasFailed ? 'bg-rose-600 hover:bg-rose-500 text-white' : 'bg-[#d11243] hover:bg-rose-400 text-slate-950'}`}
               >
                 {hasFailed ? 'Retry' : 'Sync now'}
               </button>
@@ -2006,12 +2006,12 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
               <div className="flex items-end justify-between gap-2 h-36 pt-4">
                 {perDay.map((d, i) => (
                   <div key={i} className="flex-1 flex flex-col items-center justify-end gap-1 h-full">
-                    <span className="text-[10px] font-bold text-slate-500">{d.count ? `₹${d.count * RIDER_PAY_PER_DELIVERY}` : ''}</span>
+                    <span className="text-[11px] font-bold text-slate-500">{d.count ? `₹${d.count * RIDER_PAY_PER_DELIVERY}` : ''}</span>
                     <div
                       className={`w-full max-w-7 rounded-t-md ${i === 6 ? 'bg-[#d11243]' : 'bg-rose-300'}`}
                       style={{ height: `${Math.max(4, (d.count / busiestDay) * 100)}%`, opacity: d.count ? 1 : 0.35 }}
                     />
-                    <span className="text-[10px] text-slate-500">{d.label}</span>
+                    <span className="text-[11px] text-slate-500">{d.label}</span>
                   </div>
                 ))}
               </div>
@@ -2461,10 +2461,10 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                   <span className={`relative w-14 h-14 rounded-full flex items-center justify-center text-white shadow-lg ring-4 ring-white ${active ? 'bg-[#b80f3b]' : 'bg-[#d11243]'}`}>
                     {item.icon}
                     {activeOrders.length > 0 && (
-                      <span className="absolute -top-0.5 -right-0.5 min-w-5 h-5 px-1 rounded-full bg-slate-900 text-white text-[10px] font-black flex items-center justify-center">{activeOrders.length}</span>
+                      <span className="absolute -top-0.5 -right-0.5 min-w-5 h-5 px-1 rounded-full bg-slate-900 text-white text-[11px] font-black flex items-center justify-center">{activeOrders.length}</span>
                     )}
                   </span>
-                  <span className={`text-[10px] font-bold ${active ? 'text-[#b80f3b]' : 'text-slate-500'}`}>{item.label}</span>
+                  <span className={`text-[11px] font-bold ${active ? 'text-[#b80f3b]' : 'text-slate-500'}`}>{item.label}</span>
                 </button>
               );
             }
@@ -2476,7 +2476,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                 aria-current={active ? 'page' : undefined}
               >
                 {item.icon}
-                <span className="text-[10px] font-bold">{item.label}</span>
+                <span className="text-[11px] font-bold">{item.label}</span>
                 <span className={`h-0.5 w-6 rounded-full ${active ? 'bg-[#d11243]' : 'bg-transparent'}`} />
               </button>
             );
@@ -2569,7 +2569,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
 
                     <div className="grid grid-cols-2 gap-2 pt-1 border-t border-rose-200/80">
                       <div>
-                        <label className="text-[10px] text-slate-600 block mb-1">Cash Received (₹)</label>
+                        <label className="text-[11px] text-slate-600 block mb-1">Cash Received (₹)</label>
                         <input
                           type="number"
                           placeholder={String(selectedOrder.total)}
@@ -2579,7 +2579,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                         />
                       </div>
                       <div className="text-right">
-                        <span className="text-[10px] text-slate-600 block mb-1">Change to Return</span>
+                        <span className="text-[11px] text-slate-600 block mb-1">Change to Return</span>
                         <span className="font-mono font-bold text-emerald-600 text-sm block pt-1">
                           ₹{Math.max(0, (Number(cashCollectedInput) || selectedOrder.total) - selectedOrder.total)}
                         </span>
@@ -2594,7 +2594,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                     <label className="font-bold text-slate-700">
                       Customer Handover PIN:
                     </label>
-                    <span className="text-[10px] text-gray-500 font-mono">
+                    <span className="text-[11px] text-gray-500 font-mono">
                       {pinRemainingAttempts < 3 ? `${pinRemainingAttempts} tries remaining` : 'Max 3 attempts'}
                     </span>
                   </div>
@@ -2632,7 +2632,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                     <button
                       type="button"
                       onClick={() => setIsReturningBox(!isReturningBox)}
-                      className={`px-3 py-1 rounded-full text-[10px] font-black cursor-pointer border ${
+                      className={`px-3 py-1 rounded-full text-[11px] font-black cursor-pointer border ${
                         isReturningBox
                           ? 'bg-emerald-50 text-emerald-700 border-emerald-300'
                           : 'bg-white text-slate-500 border-slate-300'
@@ -2651,7 +2651,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                           <button
                             type="button"
                             onClick={startCameraScanner}
-                            className="px-2 py-0.5 rounded-lg bg-[#d11243] hover:bg-[#b80f3b] text-white font-bold text-[10px] flex items-center gap-1 cursor-pointer"
+                            className="px-2 py-0.5 rounded-lg bg-[#d11243] hover:bg-[#b80f3b] text-white font-bold text-[11px] flex items-center gap-1 cursor-pointer"
                           >
                             <Camera className="w-3 h-3" />
                             <span>Scan</span>
@@ -2680,7 +2680,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                             <span>Cooler Status: {coolerCheckResult.stage}</span>
                             <span className="font-mono">{coolerCheckResult.finalTemp}°C</span>
                           </div>
-                          <p className="text-[10px] leading-relaxed">{coolerCheckResult.message}</p>
+                          <p className="text-[11px] leading-relaxed">{coolerCheckResult.message}</p>
                         </div>
                       )}
                     </div>
@@ -2753,8 +2753,8 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
             {(import.meta.env.DEV || import.meta.env.VITE_DEMO_MODE === 'true') && (
               <div className="space-y-1.5 pt-1">
                 <div className="flex items-center justify-between">
-                  <span className="text-[10px] text-[#7a0a27] uppercase font-bold block">1-Tap Tag Emulation (Hub Cold Boxes):</span>
-                  <span className="text-[9px] font-bold uppercase tracking-wider bg-rose-200 text-[#5c071d] px-1.5 py-0.2 rounded">SIMULATION / DEMO</span>
+                  <span className="text-[11px] text-[#7a0a27] uppercase font-bold block">1-Tap Tag Emulation (Hub Cold Boxes):</span>
+                  <span className="text-[11px] font-bold uppercase tracking-wider bg-rose-200 text-[#5c071d] px-1.5 py-0.2 rounded">SIMULATION / DEMO</span>
                 </div>
                 <div className="grid grid-cols-2 gap-1.5">
                   {[`${REGION_CONFIG.boxPrefix}-417`, `${REGION_CONFIG.boxPrefix}-182`, `${REGION_CONFIG.boxPrefix}-633`, `${REGION_CONFIG.boxPrefix}-983`].map(tag => (
@@ -2798,9 +2798,9 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
             </div>
 
             <div className="p-4 rounded-xl bg-rose-50/80 border border-rose-200 text-center space-y-1">
-              <span className="text-[10px] text-[#7a0a27] uppercase font-bold block">Current Floating Cash in Hand</span>
+              <span className="text-[11px] text-[#7a0a27] uppercase font-bold block">Current Floating Cash in Hand</span>
               <span className="text-3xl font-black font-mono text-[#7a0a27]">₹{cashInHand}</span>
-              <span className="text-[10px] text-slate-500 block">Maximum Allowed Holding: ₹2,000</span>
+              <span className="text-[11px] text-slate-500 block">Maximum Allowed Holding: ₹2,000</span>
             </div>
 
             <div className="space-y-1.5">
@@ -2857,7 +2857,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
 
             {/* Payout Hero */}
             <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-center space-y-1">
-              <span className="text-[10px] text-[#7a0a27] uppercase font-black tracking-wider block">Your Payout for This Delivery</span>
+              <span className="text-[11px] text-[#7a0a27] uppercase font-black tracking-wider block">Your Payout for This Delivery</span>
               <div className="text-3xl font-black font-mono text-[#b80f3b]">
                 ₹{RIDER_PAY_PER_DELIVERY}
               </div>
@@ -2871,7 +2871,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
               <div className="flex items-start gap-2.5">
                 <Store className="w-4 h-4 text-[#b80f3b] shrink-0 mt-0.5" />
                 <div>
-                  <span className="text-[10px] text-slate-500 font-bold uppercase block">Pickup from</span>
+                  <span className="text-[11px] text-slate-500 font-bold uppercase block">Pickup from</span>
                   <span className="font-extrabold text-slate-900 block">{activeOffer.partnerName || 'Partner shop'}</span>
                 </div>
               </div>
@@ -2879,7 +2879,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
               <div className="border-t border-slate-200/80 pt-2 flex items-start gap-2.5">
                 <MapPin className="w-4 h-4 text-[#d11243] shrink-0 mt-0.5" />
                 <div>
-                  <span className="text-[10px] text-slate-500 font-bold uppercase block">Deliver to</span>
+                  <span className="text-[11px] text-slate-500 font-bold uppercase block">Deliver to</span>
                   <span className="font-extrabold text-slate-900 block">{activeOffer.customerName}</span>
                   <span className="text-[11px] text-slate-600">{activeOffer.deliveryAddress}</span>
                 </div>
@@ -2924,11 +2924,11 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
 
             {/* 10-Min Timer Banner */}
             <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-center space-y-1">
-              <span className="text-[10px] text-[#7a0a27] uppercase font-black tracking-wider block">Doorstep Waiting Timer</span>
+              <span className="text-[11px] text-[#7a0a27] uppercase font-black tracking-wider block">Doorstep Waiting Timer</span>
               <div className="text-3xl font-black font-mono text-[#5c071d]">
                 {Math.floor(unreachableTimer / 60)}:{(unreachableTimer % 60).toString().padStart(2, '0')}
               </div>
-              <span className="text-[10px] text-[#8f0a2c] block">
+              <span className="text-[11px] text-[#8f0a2c] block">
                 {unreachableTimer > 0 ? 'Protocol requires waiting at doorstep before return authorization' : 'Wait time satisfied. You may initiate return.'}
               </span>
             </div>
@@ -2938,11 +2938,11 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
               <div className="flex items-center justify-between">
                 <span className="font-bold text-slate-800">1. Customer Call Attempt (Mandatory)</span>
                 {callAttemptMade ? (
-                  <span className="text-[10px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded flex items-center gap-1">
+                  <span className="text-[11px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded flex items-center gap-1">
                     <Check className="w-3 h-3" /> Logged
                   </span>
                 ) : (
-                  <span className="text-[10px] font-bold bg-rose-100 text-[#7a0a27] px-2 py-0.5 rounded">Pending</span>
+                  <span className="text-[11px] font-bold bg-rose-100 text-[#7a0a27] px-2 py-0.5 rounded">Pending</span>
                 )}
               </div>
               <p className="text-[11px] text-slate-500">

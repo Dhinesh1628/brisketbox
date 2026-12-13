@@ -97,11 +97,11 @@ export const CoolerHealthChecker: React.FC<CoolerHealthCheckerProps> = ({
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 relative z-10">
           <div>
             <div className="flex items-center gap-2">
-              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-[var(--ac-raised)] text-[var(--ac-text)] border border-[var(--ac-border-strong)] flex items-center gap-1">
+              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase tracking-wider bg-[var(--ac-raised)] text-[var(--ac-text)] border border-[var(--ac-border-strong)] flex items-center gap-1">
                 <Cpu className="w-3 h-3" />
                 Cold box health
               </span>
-              <span className="text-[10px] text-[var(--ac-muted)]">Cold Chain Status</span>
+              <span className="text-[11px] text-[var(--ac-muted)]">Cold Chain Status</span>
             </div>
             <h2 className="text-xl font-black tracking-tight text-[var(--ac-text-strong)] mt-1 flex items-center gap-2">
               Cooler Health & Cold-Chain Compliance Checker
@@ -135,27 +135,27 @@ export const CoolerHealthChecker: React.FC<CoolerHealthCheckerProps> = ({
         {overview?.summary && (
           <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2.5 mt-4 pt-4 border-t border-[var(--ac-border)] text-xs">
             <div className="bg-[var(--ac-raised)] backdrop-blur-xs p-2.5 rounded-xl border border-[var(--ac-border)]">
-              <span className="text-[10px] text-[var(--ac-muted)] block font-bold uppercase tracking-wider">Total Fleet</span>
+              <span className="text-[11px] text-[var(--ac-muted)] block font-bold uppercase tracking-wider">Total Fleet</span>
               <span className="text-lg font-black text-[var(--ac-text-strong)]">{overview.summary.total} Boxes</span>
             </div>
             <div className="bg-[var(--ac-raised)] backdrop-blur-xs p-2.5 rounded-xl border border-[var(--ac-border)]">
-              <span className="text-[10px] text-emerald-400 block font-bold uppercase tracking-wider">Grade A Optimal</span>
+              <span className="text-[11px] text-emerald-400 block font-bold uppercase tracking-wider">Grade A Optimal</span>
               <span className="text-lg font-black text-emerald-300">{overview.summary.optimal} Active</span>
             </div>
             <div className="bg-[var(--ac-raised)] backdrop-blur-xs p-2.5 rounded-xl border border-[var(--ac-border)]">
-              <span className="text-[10px] text-[var(--ac-text)] block font-bold uppercase tracking-wider">Chilled Compliant</span>
+              <span className="text-[11px] text-[var(--ac-text)] block font-bold uppercase tracking-wider">Chilled Compliant</span>
               <span className="text-lg font-black text-[var(--ac-text)]">{overview.summary.complianceRatePct}%</span>
             </div>
             <div className="bg-[var(--ac-raised)] backdrop-blur-xs p-2.5 rounded-xl border border-[var(--ac-border)]">
-              <span className="text-[10px] text-rose-400 block font-bold uppercase tracking-wider">Thermal Defects</span>
+              <span className="text-[11px] text-rose-400 block font-bold uppercase tracking-wider">Thermal Defects</span>
               <span className="text-lg font-black text-rose-300">{overview.summary.tempDefects} Breaches</span>
             </div>
             <div className="bg-[var(--ac-raised)] backdrop-blur-xs p-2.5 rounded-xl border border-[var(--ac-border)]">
-              <span className="text-[10px] text-amber-400 block font-bold uppercase tracking-wider">Aging Alerts (&gt;15x)</span>
+              <span className="text-[11px] text-amber-400 block font-bold uppercase tracking-wider">Aging Alerts (&gt;15x)</span>
               <span className="text-lg font-black text-amber-300">{overview.summary.agingAlerts} Worn</span>
             </div>
             <div className="bg-[var(--ac-raised)] backdrop-blur-xs p-2.5 rounded-xl border border-[var(--ac-border)]">
-              <span className="text-[10px] text-[var(--ac-text)] block font-bold uppercase tracking-wider">Avg Return TAT</span>
+              <span className="text-[11px] text-[var(--ac-text)] block font-bold uppercase tracking-wider">Avg Return TAT</span>
               <span className="text-lg font-black text-[var(--ac-text)]">{overview.summary.avgFleetReturnHours}h</span>
             </div>
           </div>
@@ -254,7 +254,7 @@ export const CoolerHealthChecker: React.FC<CoolerHealthCheckerProps> = ({
                     <h3 className="text-lg font-mono font-semibold text-[var(--ac-text-strong)]">
                       {report.cooler.id}
                     </h3>
-                    <span className="px-2 py-0.5 rounded text-[10px] font-mono font-medium bg-[var(--ac-raised)] text-[var(--ac-muted)] border border-[var(--ac-border)]">
+                    <span className="px-2 py-0.5 rounded text-[11px] font-mono font-medium bg-[var(--ac-raised)] text-[var(--ac-muted)] border border-[var(--ac-border)]">
                       {report.cooler.qrCode}
                     </span>
                     <span className={`text-xs font-semibold uppercase ${
@@ -279,11 +279,11 @@ export const CoolerHealthChecker: React.FC<CoolerHealthCheckerProps> = ({
               {/* Health Score Pill & Grade */}
               <div className="flex items-center gap-3 bg-gray-50 dark:bg-slate-800/80 p-3 rounded-2xl border border-gray-200 dark:border-slate-700 shrink-0">
                 <div className="text-right">
-                  <span className="text-[10px] uppercase font-bold text-gray-500 block">Fleet Composite Score</span>
+                  <span className="text-[11px] uppercase font-bold text-gray-500 block">Fleet Composite Score</span>
                   <span className="text-2xl font-black text-gray-950 dark:text-white">
                     {report.health.score}%
                   </span>
-                  <span className="text-[10px] text-gray-400 block font-medium">
+                  <span className="text-[11px] text-gray-400 block font-medium">
                     {report.health.agingStatus.replace('_', ' ')}
                   </span>
                 </div>
@@ -326,7 +326,7 @@ export const CoolerHealthChecker: React.FC<CoolerHealthCheckerProps> = ({
                   </div>
                 </div>
 
-                <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300">
+                <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300">
                   Range: {report.tempCheck.requiredMin}°C to {report.tempCheck.requiredMax}°C
                 </span>
               </div>
@@ -351,7 +351,7 @@ export const CoolerHealthChecker: React.FC<CoolerHealthCheckerProps> = ({
                       {report.tempCheck.verdict.reason || report.tempCheck.verdict.title}
                     </p>
                     {report.tempCheck.verdict.reasons?.map((r, i) => (
-                      <p key={i} className="text-[10px] font-medium text-rose-800 dark:text-rose-200">
+                      <p key={i} className="text-[11px] font-medium text-rose-800 dark:text-rose-200">
                         • {r}
                       </p>
                     ))}
@@ -371,15 +371,15 @@ export const CoolerHealthChecker: React.FC<CoolerHealthCheckerProps> = ({
               {report.tempCheck.summary && (
                 <div className="grid grid-cols-3 gap-2 text-center text-xs">
                   <div className="p-2 rounded-xl bg-[var(--ac-raised)] dark:bg-[var(--ac-raised)] border border-[var(--ac-border-strong)] dark:border-[var(--ac-border-strong)]">
-                    <span className="text-[10px] text-gray-500 dark:text-gray-400 font-bold uppercase block">Lowest</span>
+                    <span className="text-[11px] text-gray-500 dark:text-gray-400 font-bold uppercase block">Lowest</span>
                     <span className="text-sm font-black text-[var(--ac-text)] dark:text-[var(--ac-text)]">{report.tempCheck.summary.lowest}°C</span>
                   </div>
                   <div className="p-2 rounded-xl bg-[var(--ac-raised)] dark:bg-[var(--ac-raised)] border border-[var(--ac-border-strong)] dark:border-[var(--ac-border-strong)]">
-                    <span className="text-[10px] text-gray-500 dark:text-gray-400 font-bold uppercase block">Average</span>
+                    <span className="text-[11px] text-gray-500 dark:text-gray-400 font-bold uppercase block">Average</span>
                     <span className="text-sm font-black text-[var(--ac-text)] dark:text-[var(--ac-text)]">{report.tempCheck.summary.average}°C</span>
                   </div>
                   <div className="p-2 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-100 dark:border-amber-900">
-                    <span className="text-[10px] text-gray-500 dark:text-gray-400 font-bold uppercase block">Highest</span>
+                    <span className="text-[11px] text-gray-500 dark:text-gray-400 font-bold uppercase block">Highest</span>
                     <span className="text-sm font-black text-amber-700 dark:text-amber-300">{report.tempCheck.summary.highest}°C</span>
                   </div>
                 </div>
@@ -393,7 +393,7 @@ export const CoolerHealthChecker: React.FC<CoolerHealthCheckerProps> = ({
                   </span>
                   <div className="border border-gray-100 dark:border-slate-800 rounded-xl overflow-hidden text-[11px]">
                     <table className="w-full text-left">
-                      <thead className="bg-gray-50 dark:bg-slate-800 text-gray-500 text-[10px] uppercase font-bold">
+                      <thead className="bg-gray-50 dark:bg-slate-800 text-gray-500 text-[11px] uppercase font-bold">
                         <tr>
                           <th className="py-1.5 px-3">Time</th>
                           <th className="py-1.5 px-3">Temp</th>
@@ -439,7 +439,7 @@ export const CoolerHealthChecker: React.FC<CoolerHealthCheckerProps> = ({
                   </div>
                 </div>
 
-                <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300">
+                <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300">
                   Limit: {report.fleetDetails.limitHours} Hours
                 </span>
               </div>
@@ -462,7 +462,7 @@ export const CoolerHealthChecker: React.FC<CoolerHealthCheckerProps> = ({
                       {report.fleetDetails.decision.reason}
                     </p>
                     {report.fleetDetails.decision.refundRecorded && (
-                      <p className="text-[10px] font-semibold opacity-90 mt-1">
+                      <p className="text-[11px] font-semibold opacity-90 mt-1">
                         Note: {report.fleetDetails.decision.refundRecorded}
                       </p>
                     )}
@@ -492,19 +492,19 @@ export const CoolerHealthChecker: React.FC<CoolerHealthCheckerProps> = ({
                 </span>
                 <div className="grid grid-cols-3 gap-2 text-center text-xs">
                   <div className="p-2.5 rounded-xl bg-gray-50 dark:bg-slate-800 border border-gray-100 dark:border-slate-700">
-                    <span className="text-[10px] text-gray-500 uppercase font-bold block">Avg Return</span>
+                    <span className="text-[11px] text-gray-500 uppercase font-bold block">Avg Return</span>
                     <span className="text-sm font-black text-gray-900 dark:text-white">
                       {report.fleetDetails.history.averageReturnHours !== null ? `${report.fleetDetails.history.averageReturnHours}h` : 'N/A'}
                     </span>
                   </div>
                   <div className="p-2.5 rounded-xl bg-gray-50 dark:bg-slate-800 border border-gray-100 dark:border-slate-700">
-                    <span className="text-[10px] text-gray-500 uppercase font-bold block">Median Return</span>
+                    <span className="text-[11px] text-gray-500 uppercase font-bold block">Median Return</span>
                     <span className="text-sm font-black text-gray-900 dark:text-white">
                       {report.fleetDetails.history.medianReturnHours !== null ? `${report.fleetDetails.history.medianReturnHours}h` : 'N/A'}
                     </span>
                   </div>
                   <div className="p-2.5 rounded-xl bg-gray-50 dark:bg-slate-800 border border-gray-100 dark:border-slate-700">
-                    <span className="text-[10px] text-gray-500 uppercase font-bold block">Recovery Rate</span>
+                    <span className="text-[11px] text-gray-500 uppercase font-bold block">Recovery Rate</span>
                     <span className="text-sm font-black text-[var(--ac-text)] dark:text-[var(--ac-text)]">
                       {report.fleetDetails.history.recoveryRatePct}%
                     </span>

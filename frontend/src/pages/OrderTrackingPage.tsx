@@ -359,7 +359,7 @@ export const OrderTrackingPage: React.FC<OrderTrackingPageProps> = ({ onNavigate
                       </span>
                     </div>
 
-                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-black border shadow-2xs ${
+                    <span className={`px-2 py-0.5 rounded-full text-[11px] font-black border shadow-2xs ${
                       ordStatus === 'DELIVERED'
                         ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
                         : ordStatus === 'CANCELLED'
@@ -377,7 +377,7 @@ export const OrderTrackingPage: React.FC<OrderTrackingPageProps> = ({ onNavigate
                     </div>
 
                     <div className="flex items-center gap-2">
-                      <span className="px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 font-mono text-[10px] font-bold border border-amber-200 dark:border-amber-800">
+                      <span className="px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 font-mono text-[11px] font-bold border border-amber-200 dark:border-amber-800">
                         PIN: {getOrderDeliveryPin(ord)}
                       </span>
                       <div className="flex items-center gap-1 text-emerald-700 dark:text-emerald-400 font-black">
@@ -403,7 +403,7 @@ export const OrderTrackingPage: React.FC<OrderTrackingPageProps> = ({ onNavigate
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="px-2 py-0.5 rounded-full bg-rose-100 dark:bg-rose-950 text-[#d11243] dark:text-rose-400 font-extrabold text-[10px] uppercase">
+                  <span className="px-2 py-0.5 rounded-full bg-rose-100 dark:bg-rose-950 text-[#d11243] dark:text-rose-400 font-extrabold text-[11px] uppercase">
                     {notification.badge}
                   </span>
                   <span className="text-xs font-bold text-gray-500 dark:text-gray-400">
@@ -422,7 +422,7 @@ export const OrderTrackingPage: React.FC<OrderTrackingPageProps> = ({ onNavigate
             </div>
 
             <div className="bg-gray-50 dark:bg-slate-800 px-3.5 py-2 rounded-2xl border border-gray-200 dark:border-slate-700 shrink-0 text-right">
-              <span className="text-[10px] text-gray-400 uppercase font-bold block">Status</span>
+              <span className="text-[11px] text-gray-400 uppercase font-bold block">Status</span>
               <span className="text-xs font-black text-gray-950 dark:text-white">
                 {currentOrder.assignedRider?.estimatedArrival 
                   ? `ETA: ${currentOrder.assignedRider.estimatedArrival}` 
@@ -497,7 +497,7 @@ export const OrderTrackingPage: React.FC<OrderTrackingPageProps> = ({ onNavigate
                         }`}>
                           {st.title}
                         </div>
-                        <div className="text-[10px] text-gray-500 dark:text-gray-400 leading-tight hidden lg:block mt-1">
+                        <div className="text-[11px] text-gray-500 dark:text-gray-400 leading-tight hidden lg:block mt-1">
                           {st.desc}
                         </div>
                       </div>
@@ -542,7 +542,7 @@ export const OrderTrackingPage: React.FC<OrderTrackingPageProps> = ({ onNavigate
                     <div className="flex-1">
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-bold text-gray-900 dark:text-white">{ev.title}</span>
-                        <span className="text-[10px] font-mono text-gray-500 dark:text-gray-400">{ev.time}</span>
+                        <span className="text-[11px] font-mono text-gray-500 dark:text-gray-400">{ev.time}</span>
                       </div>
                       <p className="text-[11px] text-gray-600 dark:text-gray-400 mt-0.5">{ev.desc}</p>
                     </div>
@@ -565,14 +565,14 @@ export const OrderTrackingPage: React.FC<OrderTrackingPageProps> = ({ onNavigate
                   {currentOrder.coolerId ? `Cold Box #${currentOrder.coolerId}` : 'Cold box: not assigned yet'}
                 </span>
               </div>
-              <span className="px-2.5 py-0.5 rounded-full bg-emerald-950 text-emerald-400 border border-emerald-800 text-[10px] font-extrabold">
+              <span className="px-2.5 py-0.5 rounded-full bg-emerald-950 text-emerald-400 border border-emerald-800 text-[11px] font-extrabold">
                 Chilled Packaging
               </span>
             </div>
 
             <div className="p-4 bg-slate-900/80 rounded-2xl border border-slate-800 flex items-center justify-between">
               <div>
-                <span className="text-[10px] text-slate-400 uppercase font-bold tracking-wider block">Recorded Live Temperature</span>
+                <span className="text-[11px] text-slate-400 uppercase font-bold tracking-wider block">Recorded Live Temperature</span>
                 <div className="text-xl font-black text-emerald-400 mt-0.5">
                   {currentOrder.liveTemp !== null && currentOrder.liveTemp !== undefined ? `${currentOrder.liveTemp}°C` : 'Temperature not recorded'}
                 </div>
@@ -595,7 +595,7 @@ export const OrderTrackingPage: React.FC<OrderTrackingPageProps> = ({ onNavigate
                   <span className="text-xs font-black text-amber-950 dark:text-amber-200 uppercase tracking-wider">
                     Handover PIN
                   </span>
-                  <span className="px-2 py-0.5 rounded-full bg-amber-200 dark:bg-amber-900/80 text-amber-950 dark:text-amber-200 text-[10px] font-black">
+                  <span className="px-2 py-0.5 rounded-full bg-amber-200 dark:bg-amber-900/80 text-amber-950 dark:text-amber-200 text-[11px] font-black">
                     Required on Arrival
                   </span>
                 </div>
@@ -629,9 +629,9 @@ export const OrderTrackingPage: React.FC<OrderTrackingPageProps> = ({ onNavigate
             return (
               <div className="bg-white dark:bg-slate-900 p-3 rounded-3xl border border-gray-200 dark:border-slate-800 shadow-sm space-y-2">
                 <div className="flex items-center justify-between px-1">
-                  <span className="text-[10px] text-gray-400 uppercase font-black tracking-wider">Your rider is on the way</span>
+                  <span className="text-[11px] text-gray-400 uppercase font-black tracking-wider">Your rider is on the way</span>
                   {updatedAt && (
-                    <span className={`text-[10px] font-bold ${ageMin !== null && ageMin >= 3 ? 'text-amber-600' : 'text-emerald-600'}`}>
+                    <span className={`text-[11px] font-bold ${ageMin !== null && ageMin >= 3 ? 'text-amber-600' : 'text-emerald-600'}`}>
                       {ageMin !== null && ageMin >= 3 ? `Last seen ${ageMin} min ago` : 'Live'}
                     </span>
                   )}
@@ -670,7 +670,7 @@ export const OrderTrackingPage: React.FC<OrderTrackingPageProps> = ({ onNavigate
                 <Bike className="w-5 h-5 text-gray-500 dark:text-gray-400" />
               </div>
               <div>
-                <span className="text-[10px] text-gray-400 uppercase font-black tracking-wider">
+                <span className="text-[11px] text-gray-400 uppercase font-black tracking-wider">
                   Delivery Partner
                 </span>
                 <div className="font-black text-sm text-gray-950 dark:text-white mt-0.5">
@@ -723,7 +723,7 @@ export const OrderTrackingPage: React.FC<OrderTrackingPageProps> = ({ onNavigate
                       {it.quantity} x {it.unit} {it.netWeight ? `(Net: ${it.netWeight})` : ''}
                     </div>
                     {it.cutStyle && (
-                      <span className="inline-block text-[10px] font-bold text-[#d11243] dark:text-rose-400">
+                      <span className="inline-block text-[11px] font-bold text-[#d11243] dark:text-rose-400">
                         Cut: {it.cutStyle}
                       </span>
                     )}
@@ -736,7 +736,7 @@ export const OrderTrackingPage: React.FC<OrderTrackingPageProps> = ({ onNavigate
             {/* Address & Payment Info */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-3 border-t border-gray-150 dark:border-slate-800 text-xs">
               <div className="p-3.5 bg-gray-50 dark:bg-slate-800/50 rounded-2xl border border-gray-200 dark:border-slate-700 space-y-1">
-                <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider flex items-center gap-1">
+                <span className="text-[11px] text-gray-400 font-bold uppercase tracking-wider flex items-center gap-1">
                   <MapPin className="w-3 h-3 text-[#d11243]" />
                   <span>Delivery Address</span>
                 </span>
@@ -750,7 +750,7 @@ export const OrderTrackingPage: React.FC<OrderTrackingPageProps> = ({ onNavigate
                   Contact: <strong className="text-gray-700 dark:text-gray-300">{currentOrder.customerPhone || activeCustomerPhone}</strong>
                 </p>
                 {currentOrder.deliveryNotes && (
-                  <p className="text-[10px] text-amber-700 dark:text-amber-400 italic pt-1">
+                  <p className="text-[11px] text-amber-700 dark:text-amber-400 italic pt-1">
                     Note: "{currentOrder.deliveryNotes}"
                   </p>
                 )}
@@ -773,7 +773,7 @@ export const OrderTrackingPage: React.FC<OrderTrackingPageProps> = ({ onNavigate
                   <span className="text-[#d11243] dark:text-rose-400">₹{currentOrder.total}</span>
                 </div>
                 {currentOrder.razorpayPaymentId && (
-                  <div className="text-[10px] text-gray-400 font-mono pt-1">
+                  <div className="text-[11px] text-gray-400 font-mono pt-1">
                     Payment ID: {currentOrder.razorpayPaymentId}
                   </div>
                 )}

@@ -291,7 +291,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                 <h1 className="text-lg sm:text-xl font-black text-gray-950 dark:text-white">
                   {user?.name || 'Customer Account'}
                 </h1>
-                <span className="px-2.5 py-0.5 rounded-full bg-rose-50 dark:bg-rose-950/60 text-[#d11243] dark:text-rose-400 text-[10px] font-black border border-rose-200 dark:border-rose-900">
+                <span className="px-2.5 py-0.5 rounded-full bg-rose-50 dark:bg-rose-950/60 text-[#d11243] dark:text-rose-400 text-[11px] font-black border border-rose-200 dark:border-rose-900">
                   {user?.role?.toUpperCase() || 'MEMBER'}
                 </span>
               </div>
@@ -316,7 +316,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
               className="px-4 py-2.5 rounded-2xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/50 dark:hover:bg-emerald-900/50 border border-emerald-300 dark:border-emerald-700/80 text-center cursor-pointer transition shadow-2xs"
               title="BrisketBox Vault Wallet - Click to view passbook"
             >
-              <span className="text-[10px] font-bold text-emerald-800 dark:text-emerald-300 uppercase block flex items-center justify-center gap-1">
+              <span className="text-[11px] font-bold text-emerald-800 dark:text-emerald-300 uppercase block flex items-center justify-center gap-1">
                 <Wallet className="w-3 h-3 text-emerald-600" />
                 <span>BrisketBox Wallet</span>
               </span>
@@ -353,7 +353,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                 <Icon className="w-3.5 h-3.5" />
                 <span>{tab.label}</span>
                 {tab.count !== undefined && tab.count > 0 && (
-                  <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${
+                  <span className={`px-1.5 py-0.2 rounded-full text-[11px] font-black ${
                     isActive ? 'bg-white/20 text-white' : 'bg-gray-200 dark:bg-slate-700 text-gray-800 dark:text-gray-200'
                   }`}>
                     {tab.count}
@@ -431,14 +431,14 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                         <span className="font-black text-sm text-gray-950 dark:text-white">
                           #{ord.orderNumber || ord.id}
                         </span>
-                        <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${
+                        <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-extrabold ${
                           isDelivered ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800' :
                           isCancelled ? 'bg-red-50 dark:bg-red-950/60 text-red-800 dark:text-red-300 border border-red-200 dark:border-red-800' :
                           'bg-amber-50 dark:bg-amber-950/60 text-amber-900 dark:text-amber-300 border border-amber-200 dark:border-amber-800'
                         }`}>
                           {orderStatusLabel(ord.orderStatus || ord.status)}
                         </span>
-                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                        <span className={`px-2 py-0.5 rounded text-[11px] font-bold ${
                           ord.paymentStatus === 'PAID' ? 'bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300' :
                           ord.paymentStatus === 'FAILED' ? 'bg-red-100 dark:bg-red-950 text-red-800 dark:text-red-300' :
                           'bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300'
@@ -466,7 +466,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                           />
                           <div className="min-w-0 flex-1">
                             <h5 className="font-extrabold text-xs text-gray-950 dark:text-white truncate">{it.name}</h5>
-                            <p className="text-[10px] text-gray-500 dark:text-gray-400">
+                            <p className="text-[11px] text-gray-500 dark:text-gray-400">
                               {it.quantity} x ₹{it.price} {it.cutStyle ? `(${it.cutStyle})` : ''}
                             </p>
                           </div>
@@ -537,7 +537,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                           </button>
                         )}
                         {!canCancel && !isDelivered && !isCancelled && policy?.cancelReason && (
-                          <span className="text-[10px] text-gray-500 max-w-[220px] leading-snug">{policy.cancelReason}</span>
+                          <span className="text-[11px] text-gray-500 max-w-[220px] leading-snug">{policy.cancelReason}</span>
                         )}
                       </div>
                     </div>
@@ -687,7 +687,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                         ₹{ord.total || ord.totalAmount}
                       </td>
                       <td className="py-3 px-3">
-                        <span className={`px-2 py-0.5 rounded text-[10px] font-black ${
+                        <span className={`px-2 py-0.5 rounded text-[11px] font-black ${
                           ord.paymentStatus === 'PAID' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' :
                           ord.paymentStatus === 'REFUNDED' ? 'bg-blue-50 text-blue-800 border border-blue-200' :
                           'bg-amber-50 text-amber-800 border border-amber-200'
@@ -844,7 +844,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                       <span>{addr.type}</span>
                     </span>
                     {addr.isDefault && (
-                      <span className="px-1.5 py-0.2 bg-emerald-100 text-emerald-800 rounded text-[9px] font-bold">
+                      <span className="px-1.5 py-0.2 bg-emerald-100 text-emerald-800 rounded text-[11px] font-bold">
                         DEFAULT
                       </span>
                     )}
@@ -1013,7 +1013,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                         <div>
                           <div className="font-bold text-xs text-gray-900 dark:text-white flex items-center gap-2">
                             <span>{tx.title}</span>
-                            <span className={`text-[10px] px-1.5 py-0.2 rounded font-bold ${
+                            <span className={`text-[11px] px-1.5 py-0.2 rounded font-bold ${
                               isCredit 
                                 ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300' 
                                 : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
@@ -1024,7 +1024,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                           <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
                             {tx.description}
                           </p>
-                          <span className="text-[10px] text-gray-400">
+                          <span className="text-[11px] text-gray-400">
                             {new Date(tx.date).toLocaleString('en-IN', {
                               dateStyle: 'medium',
                               timeStyle: 'short'
@@ -1041,7 +1041,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                         }`}>
                           {isCredit ? `+₹${tx.amount}` : `−₹${tx.amount}`}
                         </div>
-                        <div className="text-[10px] text-gray-500 dark:text-gray-400 font-semibold mt-0.5">
+                        <div className="text-[11px] text-gray-500 dark:text-gray-400 font-semibold mt-0.5">
                           Balance: ₹{tx.balanceAfter}
                         </div>
                       </div>
@@ -1071,12 +1071,12 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
 
             {/* Cuts breakdown */}
             <div className="space-y-2">
-              <span className="font-bold uppercase text-gray-400 text-[10px]">Cuts in this Cold Box:</span>
+              <span className="font-bold uppercase text-gray-400 text-[11px]">Cuts in this Cold Box:</span>
               {(selectedOrder.items || []).map((it, idx) => (
                 <div key={idx} className="flex justify-between items-center p-2 rounded-lg bg-gray-50 dark:bg-slate-800/60">
                   <div>
                     <span className="font-bold block">{it.name}</span>
-                    <span className="text-[10px] text-gray-500">{it.quantity} x {it.unit} ({it.cutStyle})</span>
+                    <span className="text-[11px] text-gray-500">{it.quantity} x {it.unit} ({it.cutStyle})</span>
                   </div>
                   <span className="font-black">₹{it.price * it.quantity}</span>
                 </div>

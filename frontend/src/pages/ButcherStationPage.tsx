@@ -1090,9 +1090,9 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                   <div className="flex items-center justify-between mb-1.5">
                     <label className="text-slate-700 font-bold text-xs">FSSAI License No.</label>
                     {regForm.fssaiNumber.length === 14 && /^\d+$/.test(regForm.fssaiNumber) ? (
-                      <span className="text-[10px] text-emerald-600 font-bold">✓ 14-Digit</span>
+                      <span className="text-[11px] text-emerald-600 font-bold">✓ 14-Digit</span>
                     ) : regForm.fssaiNumber.length > 0 ? (
-                      <span className="text-[10px] text-[#b80f3b] font-semibold">{regForm.fssaiNumber.length}/14</span>
+                      <span className="text-[11px] text-[#b80f3b] font-semibold">{regForm.fssaiNumber.length}/14</span>
                     ) : null}
                   </div>
                   <input
@@ -1124,7 +1124,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                     <FileText className="w-3.5 h-3.5 text-slate-500" />
                     <span>FSSAI License Certificate</span>
                   </div>
-                  <p className="text-[10px] text-slate-400">PDF copy or photo scan</p>
+                  <p className="text-[11px] text-slate-400">PDF copy or photo scan</p>
                 </div>
                 <label className="cursor-pointer px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-bold text-slate-700 hover:bg-slate-50 shadow-xs">
                   {regForm.fssaiDocImage ? '✓ Uploaded' : 'Upload FSSAI'}
@@ -1194,7 +1194,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
             </div>
             <div className="flex justify-between items-center">
               <span className="text-slate-500">Application Status:</span>
-              <span className="px-2 py-0.5 rounded-full bg-rose-100 text-[#7a0a27] font-bold text-[10px] border border-rose-200">
+              <span className="px-2 py-0.5 rounded-full bg-rose-100 text-[#7a0a27] font-bold text-[11px] border border-rose-200">
                 PENDING OPERATIONS AUDIT
               </span>
             </div>
@@ -1486,13 +1486,13 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
               >
                 <div className="absolute top-0 left-0 right-0 h-1 bg-[#d11243]" />
                 <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-bold text-gray-500 uppercase">Pending</span>
+                  <span className="text-[11px] font-bold text-gray-500 uppercase">Pending</span>
                   <div className="w-2 h-2 rounded-full bg-[#d11243] animate-pulse" />
                 </div>
                 <div className="mt-1 text-lg font-black text-[#d11243]">
                   {newIncomingOrders.length} New
                 </div>
-                <div className="text-[10px] text-gray-500 font-medium truncate">
+                <div className="text-[11px] text-gray-500 font-medium truncate">
                   Needs cut trim
                 </div>
               </div>
@@ -1504,13 +1504,13 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
               >
                 <div className="absolute top-0 left-0 right-0 h-1 bg-[#d11243]" />
                 <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-bold text-gray-500 uppercase">Preparing</span>
+                  <span className="text-[11px] font-bold text-gray-500 uppercase">Preparing</span>
                   <div className="w-2 h-2 rounded-full bg-[#d11243]" />
                 </div>
                 <div className="mt-1 text-lg font-black text-[#0f172a]">
                   {preparingOrders.length} Active
                 </div>
-                <div className="text-[10px] text-gray-500 font-medium truncate">
+                <div className="text-[11px] text-gray-500 font-medium truncate">
                   Prep & scale tare
                 </div>
               </div>
@@ -1522,13 +1522,13 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
               >
                 <div className="absolute top-0 left-0 right-0 h-1 bg-emerald-600" />
                 <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-bold text-gray-500 uppercase">Ready / Sent</span>
+                  <span className="text-[11px] font-bold text-gray-500 uppercase">Ready / Sent</span>
                   <div className="w-2 h-2 rounded-full bg-emerald-600" />
                 </div>
                 <div className="mt-1 text-lg font-black text-[#0f172a]">
                   {readyOrders.length + pickedUpOrders.length} Ready
                 </div>
-                <div className="text-[10px] text-emerald-700 font-bold truncate">
+                <div className="text-[11px] text-emerald-700 font-bold truncate">
                   {pickedUpOrders.length} handed to riders
                 </div>
               </div>
@@ -1547,7 +1547,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                     <ShoppingBag className="w-5 h-5" />
                   </div>
                   {newIncomingOrders.length > 0 && (
-                    <span className="px-2 py-0.5 rounded-full bg-[#d11243] text-white text-[10px] font-black">
+                    <span className="px-2 py-0.5 rounded-full bg-[#d11243] text-white text-[11px] font-black">
                       {newIncomingOrders.length}
                     </span>
                   )}
@@ -1584,7 +1584,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                     <PackageX className="w-5 h-5" />
                   </div>
                   {lowStockCount > 0 && (
-                    <span className="px-2 py-0.5 rounded-full bg-[#d11243] text-white text-[10px] font-black">{lowStockCount}</span>
+                    <span className="px-2 py-0.5 rounded-full bg-[#d11243] text-white text-[11px] font-black">{lowStockCount}</span>
                   )}
                 </div>
                 <div className="mt-2">
@@ -1658,7 +1658,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                 <div className="flex items-center gap-2">
                   <h2 className="text-sm font-bold text-[#0f172a]">Urgent Cut Orders</h2>
                   {newIncomingOrders.length > 0 && (
-                    <span className="px-2 py-0.5 rounded-full bg-[#d11243] text-white text-[10px] font-bold">
+                    <span className="px-2 py-0.5 rounded-full bg-[#d11243] text-white text-[11px] font-bold">
                       {newIncomingOrders.length} Pending
                     </span>
                   )}
@@ -1693,11 +1693,11 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                               <span className="font-extrabold text-xs text-[#0f172a]">
                                 Order #{order.orderNumber || order.id.slice(-6).toUpperCase()}
                               </span>
-                              <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[10px] font-black flex items-center gap-1">
+                              <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[11px] font-black flex items-center gap-1">
                                 <span className="w-1.5 h-1.5 rounded-full bg-[#d11243] animate-ping" />
                                 <span>Incoming Alert</span>
                               </span>
-                              <span className="px-2 py-0.5 rounded-full bg-rose-50 text-[#5c071d] border border-rose-200 text-[10px] font-mono font-bold flex items-center gap-1">
+                              <span className="px-2 py-0.5 rounded-full bg-rose-50 text-[#5c071d] border border-rose-200 text-[11px] font-mono font-bold flex items-center gap-1">
                                 <Clock className="w-3 h-3 text-[#8f0a2c]" />
                                 <span>
                                   {Math.floor((orderTimeouts[order.id] !== undefined ? orderTimeouts[order.id] : 180) / 60)}:
@@ -1712,7 +1712,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                             <div className="text-sm font-black text-[#0f172a]">
                               ₹{(order.total || order.totalAmount || 0).toLocaleString('en-IN')}
                             </div>
-                            <span className="text-[10px] text-gray-500 font-bold">{order.deliveryType === 'express' ? 'Express delivery' : 'Scheduled delivery'}</span>
+                            <span className="text-[11px] text-gray-500 font-bold">{order.deliveryType === 'express' ? 'Express delivery' : 'Scheduled delivery'}</span>
                           </div>
                         </div>
 
@@ -1721,14 +1721,14 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                           {(order.items || []).map((it, idx) => (
                             <div key={idx} className="flex items-center justify-between text-xs">
                               <div className="flex items-center gap-2">
-                                <span className="px-1.5 py-0.5 bg-gray-200 rounded text-[10px] font-bold text-gray-700">
+                                <span className="px-1.5 py-0.5 bg-gray-200 rounded text-[11px] font-bold text-gray-700">
                                   {it.quantity}x
                                 </span>
                                 <span className="font-medium text-gray-800 truncate max-w-xs">
                                   {it.name} {it.cutStyle ? `(${it.cutStyle})` : ''}
                                 </span>
                               </div>
-                              <span className="text-[10px] font-bold text-gray-500">
+                              <span className="text-[11px] font-bold text-gray-500">
                                 {it.netWeight || it.unit || '500g'}
                               </span>
                             </div>
@@ -1737,7 +1737,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
 
                         {/* Prep Time Stepper (Figma Node: 1165:903) */}
                         <div className="space-y-1">
-                          <label className="text-[10px] font-bold text-gray-600 uppercase">Set Preparation Time</label>
+                          <label className="text-[11px] font-bold text-gray-600 uppercase">Set Preparation Time</label>
                           <div className="bg-gray-100 rounded-lg px-3 py-1 flex items-center justify-between">
                             <button
                               onClick={() => adjustOrderPrepTime(order.id, -5)}
@@ -1785,7 +1785,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
             <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
               <div className="flex items-start justify-between">
                 <div>
-                  <span className="text-[10px] font-bold text-gray-400 tracking-wider uppercase block">
+                  <span className="text-[11px] font-bold text-gray-400 tracking-wider uppercase block">
                     {earningsPeriod.toUpperCase()} REVENUE
                   </span>
                   <div className="flex items-baseline gap-2 mt-0.5">
@@ -1797,7 +1797,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                     </span>
                   </div>
                 </div>
-                <span className="px-2 py-1 bg-gray-100 rounded-full text-[10px] font-bold text-gray-600">
+                <span className="px-2 py-1 bg-gray-100 rounded-full text-[11px] font-bold text-gray-600">
                   Avg. Payout ₹{partnerStats?.avgOrderValue != null ? partnerStats.avgOrderValue.toLocaleString('en-IN') : '0'}
                 </span>
               </div>
@@ -1822,11 +1822,11 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                             bar.active ? 'bg-[#d11243]' : 'bg-slate-700 hover:bg-slate-900'
                           }`}
                         />
-                        <div className="opacity-0 group-hover:opacity-100 absolute -top-6 bg-black text-white text-[9px] px-1 rounded transition pointer-events-none whitespace-nowrap">
+                        <div className="opacity-0 group-hover:opacity-100 absolute -top-6 bg-black text-white text-[11px] px-1 rounded transition pointer-events-none whitespace-nowrap">
                           {bar.val}
                         </div>
                       </div>
-                      <span className={`text-[10px] font-bold ${bar.active ? 'text-[#d11243]' : 'text-gray-500'}`}>
+                      <span className={`text-[11px] font-bold ${bar.active ? 'text-[#d11243]' : 'text-gray-500'}`}>
                         {bar.day}
                       </span>
                     </div>
@@ -1885,7 +1885,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                           : st === 'PACKED' || st === 'READY_FOR_PICKUP' ? ['Packed, awaiting rider', 'bg-rose-50 text-[#7a0a27]']
                           : st === 'PREPARING' || st === 'QUALITY_CHECK' ? ['Cutting', 'bg-rose-50 text-[#7a0a27]']
                           : ['New order', 'bg-rose-50 text-[#d11243]'];
-                        return <span className={`text-[10px] font-black px-2 py-0.5 rounded-full ${tone}`}>{label}</span>;
+                        return <span className={`text-[11px] font-black px-2 py-0.5 rounded-full ${tone}`}>{label}</span>;
                       })()}
                     </div>
                   </div>
@@ -1948,7 +1948,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                   }`}
                 >
                   <span>{tab.label}</span>
-                  <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${
+                  <span className={`px-1.5 py-0.2 rounded-full text-[11px] font-black ${
                     orderSegmentTab === tab.key ? 'bg-white text-[#d11243]' : 'bg-gray-100 text-gray-700'
                   }`}>
                     {tab.count}
@@ -2039,18 +2039,18 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                             <span className="font-extrabold text-sm text-[#0f172a]">
                               Order #{order.orderNumber || order.id.slice(-6).toUpperCase()}
                             </span>
-                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
+                            <span className={`px-2 py-0.5 rounded-full text-[11px] font-black ${
                               isNew ? 'bg-rose-100 text-rose-800' : isPreparing ? 'bg-rose-100 text-[#7a0a27]' : isReady ? 'bg-emerald-100 text-emerald-800' : 'bg-gray-100 text-gray-700'
                             }`}>
                               {order.lifecycleStatus || order.status}
                             </span>
                             {order.groupOrderId && (
-                              <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-gray-100 text-gray-800">
+                              <span className="px-2 py-0.5 rounded-full text-[11px] font-black bg-gray-100 text-gray-800">
                                 Group · {order.groupBuilding || order.groupCode}
                               </span>
                             )}
                             {order.isPreorder && (
-                              <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-gray-100 text-gray-800">
+                              <span className="px-2 py-0.5 rounded-full text-[11px] font-black bg-gray-100 text-gray-800">
                                 Pre-order{order.specialDayName ? ` · ${order.specialDayName}` : ''}
                               </span>
                             )}
@@ -2072,7 +2072,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                             const paid = order.paymentStatus === 'PAID';
                             const [label, tone] = isCod ? ['Cash on delivery', 'text-[#7a0a27] bg-rose-50']
                               : paid ? ['Paid online', 'text-emerald-700 bg-emerald-50'] : ['Payment pending', 'text-gray-600 bg-gray-100'];
-                            return <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${tone}`}>{label}</span>;
+                            return <span className={`text-[11px] font-bold px-1.5 py-0.5 rounded ${tone}`}>{label}</span>;
                           })()}
                         </div>
                       </div>
@@ -2104,7 +2104,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                         <div className="bg-rose-50/70 border border-rose-200/60 rounded-lg p-2.5 flex items-start gap-2 text-xs">
                           <Scissors className="w-4 h-4 text-[#8f0a2c] shrink-0 mt-0.5" />
                           <div>
-                            <span className="text-[10px] font-bold text-[#5c071d] tracking-wider uppercase block">
+                            <span className="text-[11px] font-bold text-[#5c071d] tracking-wider uppercase block">
                               CUSTOMER SPECIAL INSTRUCTIONS
                             </span>
                             <span className="font-medium text-rose-950">
@@ -2126,7 +2126,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                                 <span className="font-bold text-emerald-950">
                                   {order.assignedRider.fullName || order.assignedRider.firstName}
                                 </span>
-                                <span className="text-[9px] font-black bg-emerald-200 text-emerald-900 px-1 rounded">
+                                <span className="text-[11px] font-black bg-emerald-200 text-emerald-900 px-1 rounded">
                                   ID VERIFIED
                                 </span>
                               </div>
@@ -2137,8 +2137,8 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                           </div>
 
                           <div className="text-right">
-                            <span className="text-[10px] text-emerald-800 font-bold block">Assigned Courier</span>
-                            <span className="text-[10px] text-gray-500">Verify at Handover</span>
+                            <span className="text-[11px] text-emerald-800 font-bold block">Assigned Courier</span>
+                            <span className="text-[11px] text-gray-500">Verify at Handover</span>
                           </div>
                         </div>
                       )}
@@ -2150,7 +2150,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                         {isNew && (
                           <div className="w-full flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2">
                             <div className="flex items-center gap-2">
-                              <span className="text-[10px] font-bold text-gray-500 uppercase">Prep Time:</span>
+                              <span className="text-[11px] font-bold text-gray-500 uppercase">Prep Time:</span>
                               <div className="bg-gray-100 rounded-lg px-2 py-1 flex items-center gap-2">
                                 <button
                                   onClick={() => adjustOrderPrepTime(order.id, -5)}
@@ -2323,7 +2323,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                   }`}
                 >
                   <span>{cat.name}</span>
-                  <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${
+                  <span className={`px-1.5 py-0.2 rounded-full text-[11px] font-black ${
                     inventoryCategory === cat.name ? 'bg-white/20 text-white' : 'bg-gray-100 text-gray-700'
                   }`}>
                     {cat.count}
@@ -2384,7 +2384,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                         />
                         {isOutOfStock && (
                           <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
-                            <span className="px-1.5 py-0.5 rounded bg-[#ba1a1a] text-white text-[9px] font-black uppercase">
+                            <span className="px-1.5 py-0.5 rounded bg-[#ba1a1a] text-white text-[11px] font-black uppercase">
                               Sold Out
                             </span>
                           </div>
@@ -2394,12 +2394,12 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                       {/* Details */}
                       <div className="flex-1 min-w-0 space-y-1">
                         <div className="flex items-center justify-between">
-                          <span className="text-[10px] font-bold text-gray-400 tracking-wider uppercase">
+                          <span className="text-[11px] font-bold text-gray-400 tracking-wider uppercase">
                             {skuCode}
                           </span>
 
                           <div className="flex items-center gap-1.5">
-                            <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">
+                            <span className="text-[11px] font-black px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">
                               Chilled Fresh
                             </span>
                           </div>
@@ -2410,9 +2410,9 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
 
                         <div className="flex items-baseline gap-1 text-sm font-black text-[#d11243]">
                           <span>₹{prod.price}</span>
-                          <span className="text-[10px] font-normal text-gray-500">/ {prod.unit || 'kg'}</span>
+                          <span className="text-[11px] font-normal text-gray-500">/ {prod.unit || 'kg'}</span>
                           {prod.mrp && prod.mrp > prod.price && (
-                            <span className="text-[10px] text-gray-400 line-through ml-1">₹{prod.mrp}</span>
+                            <span className="text-[11px] text-gray-400 line-through ml-1">₹{prod.mrp}</span>
                           )}
                         </div>
                       </div>
@@ -2426,17 +2426,17 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                           <span className="text-xs font-semibold text-gray-600">packs in stock</span>
                         </div>
                         {isOutOfStock ? (
-                          <span className="text-[10px] font-bold text-rose-700 flex items-center gap-1">
+                          <span className="text-[11px] font-bold text-rose-700 flex items-center gap-1">
                             <AlertCircle className="w-3 h-3" />
                             <span>Sold out at physical station</span>
                           </span>
                         ) : isLowStock ? (
-                          <span className="text-[10px] font-bold text-[#8f0a2c] flex items-center gap-1">
+                          <span className="text-[11px] font-bold text-[#8f0a2c] flex items-center gap-1">
                             <AlertCircle className="w-3 h-3" />
                             <span>Low Stock • Min 5.0 kg</span>
                           </span>
                         ) : (
-                          <span className="text-[10px] font-bold text-emerald-700 flex items-center gap-1">
+                          <span className="text-[11px] font-bold text-emerald-700 flex items-center gap-1">
                             <Check className="w-3 h-3" />
                             <span>Healthy Stock Reserve</span>
                           </span>
@@ -2528,7 +2528,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                 <CheckCircle2 className="w-4 h-4" />
               </div>
               <div className="flex-1">
-                <span className="text-[10px] font-bold text-emerald-800 tracking-wider uppercase block">
+                <span className="text-[11px] font-bold text-emerald-800 tracking-wider uppercase block">
                   PAYOUTS GO TO
                 </span>
                 <p className="text-xs font-bold text-emerald-950">
@@ -2550,7 +2550,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-semibold text-gray-500">Available Balance</span>
                   {(partnerStats?.availableBalance ?? 0) > 0 && (
-                    <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold flex items-center gap-1">
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-bold flex items-center gap-1">
                       <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" />
                       <span>Ready for Payout</span>
                     </span>
@@ -2616,13 +2616,13 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                       <div key={p.id} className="p-3 flex items-start justify-between gap-2">
                         <div>
                           <div className="font-bold text-gray-900">₹{Number(p.amount).toLocaleString('en-IN')}</div>
-                          <div className="text-[10px] text-gray-500">
+                          <div className="text-[11px] text-gray-500">
                             Requested {p.createdAt ? new Date(p.createdAt).toLocaleDateString([], { day: 'numeric', month: 'short' }) : ''}
                             {p.status === 'PROCESSED' && p.paymentReference ? ` · Ref ${p.paymentReference}` : ''}
                             {p.status === 'REJECTED' && p.adminNotes ? ` · ${p.adminNotes}` : ''}
                           </div>
                         </div>
-                        <span className={`text-[10px] font-black px-2 py-0.5 rounded-full ${p.status === 'PROCESSED' ? 'bg-emerald-100 text-emerald-800' : p.status === 'REJECTED' ? 'bg-rose-100 text-rose-800' : 'bg-rose-100 text-[#7a0a27]'}`}>
+                        <span className={`text-[11px] font-black px-2 py-0.5 rounded-full ${p.status === 'PROCESSED' ? 'bg-emerald-100 text-emerald-800' : p.status === 'REJECTED' ? 'bg-rose-100 text-rose-800' : 'bg-rose-100 text-[#7a0a27]'}`}>
                           {p.status === 'PROCESSED' ? 'PAID' : p.status}
                         </span>
                       </div>
@@ -2634,29 +2634,29 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
               {/* Quick Sub-metrics Row */}
               <div className="bg-gray-50 rounded-xl p-3 grid grid-cols-3 gap-2 border border-gray-100 text-center">
                 <div>
-                  <span className="text-[10px] font-bold text-gray-500 uppercase block">Today's Gross</span>
+                  <span className="text-[11px] font-bold text-gray-500 uppercase block">Today's Gross</span>
                   <span className="text-xs font-black text-[#0f172a]">
                     ₹{todayTotalRevenue.toLocaleString('en-IN')}
                   </span>
-                  <span className="text-[10px] text-emerald-600 font-bold block">
+                  <span className="text-[11px] text-emerald-600 font-bold block">
                     {partnerStats?.percentChange !== undefined ? `${partnerStats.percentChange >= 0 ? '+' : ''}${partnerStats.percentChange}%` : 'Real-time'}
                   </span>
                 </div>
                 <div>
-                  <span className="text-[10px] font-bold text-gray-500 uppercase block">Period Volume</span>
+                  <span className="text-[11px] font-bold text-gray-500 uppercase block">Period Volume</span>
                   <span className="text-xs font-black text-[#0f172a]">
                     ₹{partnerStats?.gross != null ? partnerStats.gross.toLocaleString('en-IN') : '0'}
                   </span>
-                  <span className="text-[10px] text-gray-500 block">
+                  <span className="text-[11px] text-gray-500 block">
                     {partnerStats ? partnerStats.orderCount : orders.length} orders
                   </span>
                 </div>
                 <div>
-                  <span className="text-[10px] font-bold text-gray-500 uppercase block">Avg Order</span>
+                  <span className="text-[11px] font-bold text-gray-500 uppercase block">Avg Order</span>
                   <span className="text-xs font-black text-[#0f172a]">
                     ₹{partnerStats?.avgOrderValue != null ? partnerStats.avgOrderValue.toLocaleString('en-IN') : (orders.length > 0 ? Math.round(todayTotalRevenue / orders.length) : '0')}
                   </span>
-                  <span className="text-[10px] text-emerald-600 font-bold block">
+                  <span className="text-[11px] text-emerald-600 font-bold block">
                     per order
                   </span>
                 </div>
@@ -2679,7 +2679,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                       </div>
                       <div className="text-right">
                         <span className="font-bold text-[#0f172a] block">₹{Math.round(row.raw * PARTNER_PAYOUT_SHARE).toLocaleString('en-IN')}</span>
-                        <span className="text-[10px] text-gray-500">your share</span>
+                        <span className="text-[11px] text-gray-500">your share</span>
                       </div>
                     </div>
                   ))
@@ -2855,10 +2855,10 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                   <span className={`relative w-14 h-14 rounded-full flex items-center justify-center text-white shadow-lg ring-4 ring-white ${active ? 'bg-[#b80f3b]' : 'bg-[#d11243]'}`}>
                     {item.icon}
                     {newIncomingOrders.length > 0 && (
-                      <span className="absolute -top-0.5 -right-0.5 min-w-5 h-5 px-1 rounded-full bg-slate-900 text-white text-[10px] font-black flex items-center justify-center">{newIncomingOrders.length}</span>
+                      <span className="absolute -top-0.5 -right-0.5 min-w-5 h-5 px-1 rounded-full bg-slate-900 text-white text-[11px] font-black flex items-center justify-center">{newIncomingOrders.length}</span>
                     )}
                   </span>
-                  <span className={`text-[10px] font-bold ${active ? 'text-[#b80f3b]' : 'text-slate-500'}`}>{item.label}</span>
+                  <span className={`text-[11px] font-bold ${active ? 'text-[#b80f3b]' : 'text-slate-500'}`}>{item.label}</span>
                 </button>
               );
             }
@@ -2870,7 +2870,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                 aria-current={active ? 'page' : undefined}
               >
                 {item.icon}
-                <span className="text-[10px] font-bold">{item.label}</span>
+                <span className="text-[11px] font-bold">{item.label}</span>
                 <span className={`h-0.5 w-6 rounded-full ${active ? 'bg-[#d11243]' : 'bg-transparent'}`} />
               </button>
             );
@@ -3109,7 +3109,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                       {handoverTarget.assignedRider?.rating ? `${handoverTarget.assignedRider.rating} Rating` : 'Verified Courier'}
                     </span>
                     {typeof handoverTarget.assignedRider?.totalDeliveries === 'number' && handoverTarget.assignedRider.totalDeliveries > 0 && (
-                      <span className="text-[10px] text-gray-500">• {handoverTarget.assignedRider.totalDeliveries} Deliveries</span>
+                      <span className="text-[11px] text-gray-500">• {handoverTarget.assignedRider.totalDeliveries} Deliveries</span>
                     )}
                   </div>
                 </div>
@@ -3195,7 +3195,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
             {/* Digital Scale Load-Cell Display */}
             <div className="bg-slate-50 rounded-xl p-4 border border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-4">
               <div className="space-y-1 text-center sm:text-left">
-                <span className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider block">
+                <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">
                   DIGITAL SCALE BENCH TARE
                 </span>
                 <div className="flex items-center gap-2 justify-center sm:justify-start">
@@ -3234,7 +3234,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                     className="px-3 py-2 bg-rose-50 hover:bg-rose-100 border border-rose-300 text-[#7a0a27] rounded-lg text-xs font-semibold transition cursor-pointer flex items-center gap-1 shadow-xs"
                   >
                     <span>{isSimulatingStream ? 'Pause Simulation' : 'Simulate Load'}</span>
-                    <span className="text-[9px] bg-rose-200 text-[#5c071d] px-1 rounded uppercase font-bold">Demo</span>
+                    <span className="text-[11px] bg-rose-200 text-[#5c071d] px-1 rounded uppercase font-bold">Demo</span>
                   </button>
                 )}
               </div>
@@ -3297,11 +3297,11 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
             {/* Fresh Seal & Cold Box ID */}
             <div className="grid grid-cols-2 gap-3 text-xs">
               <div className="bg-slate-50 p-3 rounded-lg border border-slate-200">
-                <span className="text-slate-500 block text-[10px] font-semibold uppercase tracking-wider">COLD BOX RFID</span>
+                <span className="text-slate-500 block text-[11px] font-semibold uppercase tracking-wider">COLD BOX RFID</span>
                 <span className="font-mono text-slate-900 font-bold text-sm">{coldBoxId}</span>
               </div>
               <div className="bg-slate-50 p-3 rounded-lg border border-slate-200">
-                <span className="text-slate-500 block text-[10px] font-semibold uppercase tracking-wider">TAMPER FRESH SEAL</span>
+                <span className="text-slate-500 block text-[11px] font-semibold uppercase tracking-wider">TAMPER FRESH SEAL</span>
                 <span className="font-mono text-emerald-700 font-bold text-sm">{freshSealTag}</span>
               </div>
             </div>
@@ -3361,7 +3361,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
               <div className="p-3 rounded-xl bg-gray-50 border border-slate-200 space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="font-bold text-[#0f172a]">Physical Hardware Scale (COM Port)</span>
-                  <span className="text-[10px] text-gray-500">9600 Baud</span>
+                  <span className="text-[11px] text-gray-500">9600 Baud</span>
                 </div>
                 <p className="text-[11px] text-gray-500">
                   Connect physical USB/RS-232 industrial scale (Avery Berkel, Essae, CAS, Metler Toledo) via Web Serial API.
@@ -3379,7 +3379,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                   <div>
                     <div className="flex items-center gap-1.5">
                       <span className="font-bold text-[#0f172a] block">Digital Scale Test Feed</span>
-                      <span className="text-[9px] font-bold bg-rose-200 text-[#5c071d] px-1 rounded uppercase">Simulation</span>
+                      <span className="text-[11px] font-bold bg-rose-200 text-[#5c071d] px-1 rounded uppercase">Simulation</span>
                     </div>
                     <span className="text-[11px] text-gray-500">Simulated jitter stream (dev / testing only)</span>
                   </div>
@@ -3446,11 +3446,11 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
 
               <div className="bg-gray-50 rounded-xl p-3 border border-slate-200 grid grid-cols-2 gap-2 text-center">
                 <div>
-                  <span className="text-[10px] text-gray-500 uppercase font-bold block">Usable Yield</span>
+                  <span className="text-[11px] text-gray-500 uppercase font-bold block">Usable Yield</span>
                   <span className="text-lg font-black text-emerald-700">{yieldPercent}%</span>
                 </div>
                 <div>
-                  <span className="text-[10px] text-gray-500 uppercase font-bold block">Dressing Loss</span>
+                  <span className="text-[11px] text-gray-500 uppercase font-bold block">Dressing Loss</span>
                   <span className="text-lg font-black text-[#d11243]">{dressingLossPercent}% ({lossGrams}g)</span>
                 </div>
               </div>
@@ -3476,7 +3476,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
             
             <div className="text-center border-b pb-2">
               <h4 className="font-black text-sm uppercase">BRISKETBOX CUTS</h4>
-              <p className="text-[10px] text-gray-600">Chilled Delivery</p>
+              <p className="text-[11px] text-gray-600">Chilled Delivery</p>
             </div>
 
             <div className="space-y-1">
@@ -3500,7 +3500,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
 
             <div className="py-2 text-center border-t border-b">
               <div className="text-lg font-bold tracking-widest">||| | || |||| | |||</div>
-              <span className="text-[9px] text-gray-500">SCAN TO VERIFY CHILLED CHAIN</span>
+              <span className="text-[11px] text-gray-500">SCAN TO VERIFY CHILLED CHAIN</span>
             </div>
 
             <div className="flex gap-2 pt-1">

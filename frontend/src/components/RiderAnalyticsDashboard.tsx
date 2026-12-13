@@ -136,7 +136,7 @@ export const RiderAnalyticsDashboard: React.FC = () => {
             <div className="text-lg font-black text-gray-900 dark:text-white">
               {overview.fleetOnTimePct || 0}%
             </div>
-            <div className="text-[10px] text-gray-500 mt-0.5">
+            <div className="text-[11px] text-gray-500 mt-0.5">
               {overview.goodRidersCount || 0} Good • {overview.poorRidersCount || 0} Watch/Poor
             </div>
           </div>
@@ -149,7 +149,7 @@ export const RiderAnalyticsDashboard: React.FC = () => {
             <div className="text-lg font-black text-gray-900 dark:text-white">
               {overview.suspectCoolersCount || 0} Flagged
             </div>
-            <div className="text-[10px] text-amber-600 dark:text-amber-400 mt-0.5 truncate">
+            <div className="text-[11px] text-amber-600 dark:text-amber-400 mt-0.5 truncate">
               {overview.defectiveCoolers?.length > 0 ? overview.defectiveCoolers.join(', ') : 'None defective'}
             </div>
           </div>
@@ -162,7 +162,7 @@ export const RiderAnalyticsDashboard: React.FC = () => {
             <div className="text-lg font-black text-gray-900 dark:text-white">
               ₹{(overview.totalCodCashInHand || 0).toLocaleString('en-IN')}
             </div>
-            <div className="text-[10px] text-gray-500 mt-0.5">
+            <div className="text-[11px] text-gray-500 mt-0.5">
               Across {cash.riders?.length || 0} active couriers
             </div>
           </div>
@@ -175,7 +175,7 @@ export const RiderAnalyticsDashboard: React.FC = () => {
             <div className="text-sm font-black text-gray-900 dark:text-white truncate">
               {demand.peakHours?.[0]?.label ? `${demand.peakHours[0].label} peak` : 'No data yet'}
             </div>
-            <div className="text-[10px] text-gray-500 mt-0.5">
+            <div className="text-[11px] text-gray-500 mt-0.5">
               {demand.summary?.ridersNeededAtPeak != null ? `Need ${demand.summary.ridersNeededAtPeak} riders/hub` : 'Not enough data yet'}
             </div>
           </div>
@@ -188,7 +188,7 @@ export const RiderAnalyticsDashboard: React.FC = () => {
             <div className="text-sm font-black text-gray-900 dark:text-white truncate">
               {overview.topArea || 'No data yet'}
             </div>
-            <div className="text-[10px] text-gray-500 mt-0.5">
+            <div className="text-[11px] text-gray-500 mt-0.5">
               {demand.areas?.[0]?.pct || 0}% of total orders
             </div>
           </div>
@@ -201,7 +201,7 @@ export const RiderAnalyticsDashboard: React.FC = () => {
             <div className="text-lg font-black text-gray-900 dark:text-white">
               {idCheck.summary?.passed || 0}/{idCheck.summary?.totalChecked || 0}
             </div>
-            <div className="text-[10px] text-gray-500 mt-0.5">
+            <div className="text-[11px] text-gray-500 mt-0.5">
               {idCheck.summary?.totalChecked ? 'Riders passing ID checks' : 'No rider IDs checked yet'}
             </div>
           </div>
@@ -234,7 +234,7 @@ export const RiderAnalyticsDashboard: React.FC = () => {
               <Icon className="w-3.5 h-3.5" />
               <span>{tab.label}</span>
               {Boolean(tab.badge && tab.badge > 0) && (
-                <span className="text-[10px] font-semibold text-[var(--ac-amber-text)]">
+                <span className="text-[11px] font-semibold text-[var(--ac-amber-text)]">
                   ({tab.badge})
                 </span>
               )}
@@ -282,14 +282,14 @@ export const RiderAnalyticsDashboard: React.FC = () => {
                   <tr key={rider.riderId} className="hover:bg-gray-50 dark:hover:bg-slate-800/50 transition-colors">
                     <td className="py-3 px-4">
                       <div className="font-bold text-gray-900 dark:text-white">{rider.name}</div>
-                      <div className="text-[10px] text-gray-400 font-mono">{rider.riderId}</div>
+                      <div className="text-[11px] text-gray-400 font-mono">{rider.riderId}</div>
                     </td>
                     <td className="py-3 px-3 text-gray-600 dark:text-gray-300">
                       {rider.vehicle}
                     </td>
                     <td className="py-3 px-3 text-center font-bold text-gray-900 dark:text-white">
                       {rider.deliveries}
-                      <span className="text-[10px] text-gray-400 font-normal block">{rider.activeDaysCount} days active</span>
+                      <span className="text-[11px] text-gray-400 font-normal block">{rider.activeDaysCount} days active</span>
                     </td>
                     <td className="py-3 px-3 text-center">
                       <div className="inline-flex items-center gap-1 font-black text-sm">
@@ -297,7 +297,7 @@ export const RiderAnalyticsDashboard: React.FC = () => {
                           {rider.onTimePct}%
                         </span>
                       </div>
-                      <span className="text-[10px] text-gray-400 block">{rider.lateDeliveries} late</span>
+                      <span className="text-[11px] text-gray-400 block">{rider.lateDeliveries} late</span>
                     </td>
                     <td className="py-3 px-3 text-center">
                       <span className={`text-xs font-semibold uppercase ${
@@ -312,7 +312,7 @@ export const RiderAnalyticsDashboard: React.FC = () => {
                     </td>
                     <td className="py-3 px-3 text-right font-medium text-gray-700 dark:text-gray-300">
                       {rider.avgOrderToDoorMin} min
-                      <span className="text-[10px] text-gray-400 block">med: {rider.medianOrderToDoorMin}m</span>
+                      <span className="text-[11px] text-gray-400 block">med: {rider.medianOrderToDoorMin}m</span>
                     </td>
                     <td className="py-3 px-3 text-right font-medium text-gray-700 dark:text-gray-300">
                       {rider.avgPickupToDoorMin} min
@@ -364,7 +364,7 @@ export const RiderAnalyticsDashboard: React.FC = () => {
             <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 p-4 shadow-2xs">
               <h4 className="font-extrabold text-gray-950 dark:text-white text-xs mb-3 flex items-center justify-between">
                 <span>Cooler Performance ({diagnosis.coolers?.length || 0} Inspected)</span>
-                <span className="text-[10px] text-gray-400">&ge;40% fail = Suspect</span>
+                <span className="text-[11px] text-gray-400">&ge;40% fail = Suspect</span>
               </h4>
               <div className="space-y-2 max-h-[380px] overflow-y-auto pr-1">
                 {diagnosis.coolers?.map((c: any) => (
@@ -385,7 +385,7 @@ export const RiderAnalyticsDashboard: React.FC = () => {
                           </span>
                         )}
                       </div>
-                      <div className="text-[10px] text-gray-500 mt-0.5">
+                      <div className="text-[11px] text-gray-500 mt-0.5">
                         {c.failed} breaches in {c.deliveries} deliveries • {c.ridersAffected} riders affected
                       </div>
                     </div>
@@ -393,7 +393,7 @@ export const RiderAnalyticsDashboard: React.FC = () => {
                       <span className={`text-sm font-black ${c.failPct >= 40 ? 'text-rose-600' : 'text-emerald-600'}`}>
                         {c.failPct}%
                       </span>
-                      <span className="text-[10px] text-gray-400 block">breach rate</span>
+                      <span className="text-[11px] text-gray-400 block">breach rate</span>
                     </div>
                   </div>
                 ))}
@@ -404,7 +404,7 @@ export const RiderAnalyticsDashboard: React.FC = () => {
             <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 p-4 shadow-2xs">
               <h4 className="font-extrabold text-gray-950 dark:text-white text-xs mb-3 flex items-center justify-between">
                 <span>Rider Cold-Chain Handling (Clean Boxes Only)</span>
-                <span className="text-[10px] text-gray-400">Fleet normal: {diagnosis.fleetNormalBreachRate ?? '—'}%</span>
+                <span className="text-[11px] text-gray-400">Fleet normal: {diagnosis.fleetNormalBreachRate ?? '—'}%</span>
               </h4>
               <div className="space-y-2 max-h-[380px] overflow-y-auto pr-1">
                 {diagnosis.riders?.map((r: any) => (
@@ -425,7 +425,7 @@ export const RiderAnalyticsDashboard: React.FC = () => {
                           </span>
                         )}
                       </div>
-                      <div className="text-[10px] text-gray-500 mt-0.5">
+                      <div className="text-[11px] text-gray-500 mt-0.5">
                         {r.failed} breaches in {r.deliveries} clean trips across {r.coolersUsed} boxes
                       </div>
                     </div>
@@ -433,7 +433,7 @@ export const RiderAnalyticsDashboard: React.FC = () => {
                       <span className={`text-sm font-black ${r.suspect ? 'text-rose-600' : 'text-emerald-600'}`}>
                         {r.failPct}%
                       </span>
-                      <span className="text-[10px] text-gray-400 block">failure rate</span>
+                      <span className="text-[11px] text-gray-400 block">failure rate</span>
                     </div>
                   </div>
                 ))}
@@ -453,7 +453,7 @@ export const RiderAnalyticsDashboard: React.FC = () => {
             <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 p-4 shadow-2xs">
               <h4 className="font-extrabold text-gray-950 dark:text-white text-xs mb-3 flex items-center justify-between">
                 <span>Orders by Hub & Geographic Area</span>
-                <span className="text-[10px] text-gray-400">Total: {demand.summary?.totalOrders || 0}</span>
+                <span className="text-[11px] text-gray-400">Total: {demand.summary?.totalOrders || 0}</span>
               </h4>
               <div className="space-y-3">
                 {demand.areas?.map((item: any) => (
@@ -477,7 +477,7 @@ export const RiderAnalyticsDashboard: React.FC = () => {
             <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 p-4 shadow-2xs">
               <h4 className="font-extrabold text-gray-950 dark:text-white text-xs mb-3 flex items-center justify-between">
                 <span>Hourly Demand Curve & Recommended Couriers</span>
-                <span className="text-[10px] text-gray-400">{demand.summary?.ordersPerDay || 0} orders/day</span>
+                <span className="text-[11px] text-gray-400">{demand.summary?.ordersPerDay || 0} orders/day</span>
               </h4>
               <div className="space-y-2 max-h-[350px] overflow-y-auto pr-1">
                 {demand.hours?.map((h: any) => (
@@ -487,7 +487,7 @@ export const RiderAnalyticsDashboard: React.FC = () => {
                       <span className="text-gray-500">~{h.perDay} orders/day ({h.totalOrders} total)</span>
                     </div>
                     <div className="flex items-center gap-2">
-                      <span className="px-2 py-0.5 rounded-lg text-[10px] font-black bg-[var(--ac-raised)] dark:bg-[var(--ac-raised)] text-[var(--ac-text)] dark:text-[var(--ac-text)]">
+                      <span className="px-2 py-0.5 rounded-lg text-[11px] font-black bg-[var(--ac-raised)] dark:bg-[var(--ac-raised)] text-[var(--ac-text)] dark:text-[var(--ac-text)]">
                         {h.ridersNeeded} Rider{h.ridersNeeded > 1 ? 's' : ''} needed
                       </span>
                     </div>
@@ -525,21 +525,21 @@ export const RiderAnalyticsDashboard: React.FC = () => {
               <div className="text-xl font-black text-gray-900 dark:text-white mt-1">
                 {cash.summary?.totalCodOrders || 0}
               </div>
-              <span className="text-[10px] text-gray-400">Delivered: {cash.summary?.deliveredCodOrders || 0}</span>
+              <span className="text-[11px] text-gray-400">Delivered: {cash.summary?.deliveredCodOrders || 0}</span>
             </div>
             <div className="p-4 bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800">
               <span className="text-xs text-gray-500">Total Cash in Hand (Fleet)</span>
               <div className="text-xl font-black text-emerald-600 dark:text-emerald-400 mt-1">
                 ₹{(cash.summary?.totalCashCollected || 0).toLocaleString('en-IN')}
               </div>
-              <span className="text-[10px] text-gray-400">Collected from customers</span>
+              <span className="text-[11px] text-gray-400">Collected from customers</span>
             </div>
             <div className="p-4 bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800">
               <span className="text-xs text-gray-500">Cash In Transit (Pending Delivery)</span>
               <div className="text-xl font-black text-amber-500 mt-1">
                 ₹{(cash.summary?.totalCashPending || 0).toLocaleString('en-IN')}
               </div>
-              <span className="text-[10px] text-gray-400">Awaiting doorstep handover</span>
+              <span className="text-[11px] text-gray-400">Awaiting doorstep handover</span>
             </div>
           </div>
 
@@ -560,14 +560,14 @@ export const RiderAnalyticsDashboard: React.FC = () => {
                   </div>
                   <div className="flex items-center gap-6">
                     <div className="text-right">
-                      <span className="text-gray-400 text-[10px] block">Cash Collected</span>
+                      <span className="text-gray-400 text-[11px] block">Cash Collected</span>
                       <span className="text-sm font-black text-emerald-600 dark:text-emerald-400">
                         ₹{(r.cashCollected || 0).toLocaleString('en-IN')}
                       </span>
                     </div>
                     {r.cashPending > 0 && (
                       <div className="text-right">
-                        <span className="text-gray-400 text-[10px] block">To Collect</span>
+                        <span className="text-gray-400 text-[11px] block">To Collect</span>
                         <span className="text-sm font-black text-amber-500">
                           ₹{(r.cashPending || 0).toLocaleString('en-IN')}
                         </span>
@@ -634,7 +634,7 @@ export const RiderAnalyticsDashboard: React.FC = () => {
                   )}
                 </div>
                 <div className="text-right">
-                  <span className={`px-2 py-1 rounded-lg text-[10px] font-black ${
+                  <span className={`px-2 py-1 rounded-lg text-[11px] font-black ${
                     rider.governmentVerified
                       ? 'bg-[var(--ac-raised)] text-[var(--ac-text)] dark:bg-[var(--ac-raised)] dark:text-[var(--ac-text)]'
                       : 'bg-gray-100 text-gray-600 dark:bg-slate-800 dark:text-gray-400'

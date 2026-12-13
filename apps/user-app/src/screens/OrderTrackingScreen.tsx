@@ -179,8 +179,8 @@ export const OrderTrackingScreen: React.FC<OrderTrackingScreenProps> = ({
             <View style={styles.riderAvatar}>
               <Truck size={18} color="#ffffff" />
             </View>
-            <View>
-              <Text style={styles.riderName}>{order?.assignedRider?.fullName || order?.riderFullName || (order?.deliveryExecutive ? order.deliveryExecutive.replace(/\s*\([^)]*\)/g, '').trim() : 'Assigning a rider…')}</Text>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={styles.riderName} numberOfLines={1}>{order?.assignedRider?.fullName || order?.riderFullName || (order?.deliveryExecutive ? order.deliveryExecutive.replace(/\s*\([^)]*\)/g, '').trim() : 'Assigning a rider…')}</Text>
               <Text style={styles.riderRole}>BrisketBox delivery partner</Text>
               <Text style={styles.riderVehicle}>{order?.assignedRider?.vehicle || order?.riderVehicle || ''}</Text>
             </View>
@@ -438,7 +438,8 @@ const styles = StyleSheet.create({
     backgroundColor: '#16a34a',
   },
   liveText: {
-    fontSize: 9,
+    fontSize: 11,
+    lineHeight: 14,
     fontWeight: theme.typography.weightBold,
     color: '#15803d',
   },
@@ -493,6 +494,9 @@ const styles = StyleSheet.create({
     ...theme.shadow.card,
   },
   partnerInfo: {
+    flex: 1,
+    minWidth: 0,
+    marginRight: 8,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
@@ -515,7 +519,8 @@ const styles = StyleSheet.create({
     color: theme.colors.textMuted,
   },
   riderVehicle: {
-    fontSize: 10,
+    fontSize: 11,
+    lineHeight: 15,
     color: theme.colors.textSecondary,
     marginTop: 2,
   },

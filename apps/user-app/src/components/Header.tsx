@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, Pressable } from 'react-native';
+import { View, Text, StyleSheet, Pressable, useWindowDimensions } from 'react-native';
 import { MapPin, User as UserIcon, Menu, LogOut } from 'lucide-react-native';
 import { theme } from '../theme';
 import Logo from './Logo';
@@ -15,6 +15,7 @@ interface HeaderProps {
 }
 
 export const Header: React.FC<HeaderProps> = ({ onOpenLogin, onOpenAccount, onOpenMenu, onOpenLocation }) => {
+  const { width } = useWindowDimensions();
   const { user, logout } = useAuth();
   const [nextSlot, setNextSlot] = useState<string | null>(null);
   useEffect(() => {
@@ -44,7 +45,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenLogin, onOpenAccount, onOp
 
         {/* Logo */}
         <View style={styles.brandContainer} pointerEvents="none">
-          <Logo width={185} />
+          <Logo width={width < 420 ? 136 : 185} />
         </View>
 
         {/* Right Actions */}

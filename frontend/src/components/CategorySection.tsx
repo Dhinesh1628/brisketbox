@@ -59,13 +59,13 @@ interface CategorySectionProps {
 
 /** Category shortcuts under the search bar; all of them fit on a phone without scrolling. */
 export const CategorySection: React.FC<CategorySectionProps> = ({ onSelectCategory }) => (
-  <nav aria-label="Shop by category" className="grid grid-cols-7 md:flex md:justify-center md:gap-3 py-1">
+  <nav aria-label="Shop by category" className="flex items-start justify-between gap-1 md:justify-center md:gap-4 py-1">
     {CATEGORIES.map((cat) => (
       <button
         key={cat.id}
         type="button"
         onClick={() => onSelectCategory(cat.value)}
-        className="min-w-0 min-h-[44px] md:w-[68px] flex flex-col items-center gap-1 cursor-pointer group active:scale-95 transition"
+        className="min-w-[44px] min-h-[44px] md:min-w-[76px] flex flex-col items-center gap-1 cursor-pointer group active:scale-95 transition"
       >
         <span className="block w-11 h-11 md:w-15 md:h-15 rounded-full overflow-hidden border-2 border-neutral-200 dark:border-neutral-700 group-hover:border-emerald-600 transition">
           <img
@@ -75,7 +75,7 @@ export const CategorySection: React.FC<CategorySectionProps> = ({ onSelectCatego
             onError={(e) => { (e.target as HTMLImageElement).src = '/images/hero_banner_meat.webp'; }}
           />
         </span>
-        <span className="text-xs tracking-tight font-semibold text-neutral-800 dark:text-neutral-200 text-center leading-tight">{cat.name}</span>
+        <span className="text-[11px] sm:text-xs tracking-tight font-semibold text-neutral-800 dark:text-neutral-200 text-center leading-tight whitespace-nowrap">{cat.name}</span>
       </button>
     ))}
   </nav>

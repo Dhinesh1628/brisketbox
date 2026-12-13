@@ -254,7 +254,7 @@ export const typography = {
     priceMedium: { fontSize: 20, lineHeight: 26, fontWeight: '700', letterSpacing: -0.1 },
     priceSmall: { fontSize: 16, lineHeight: 22, fontWeight: '700', letterSpacing: 0 },
     code: { fontSize: 24, lineHeight: 32, fontWeight: '700', letterSpacing: 4 },
-    overline: { fontSize: 10, lineHeight: 16, fontWeight: '600', letterSpacing: 1.5, textTransform: 'uppercase' as const },
+    overline: { fontSize: 11, lineHeight: 16, fontWeight: '600', letterSpacing: 1.5, textTransform: 'uppercase' as const },
     caption: { fontSize: 11, lineHeight: 16, fontWeight: '400', letterSpacing: 0.3 },
   },
 } as const;

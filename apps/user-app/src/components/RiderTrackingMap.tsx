@@ -266,7 +266,11 @@ const styles = StyleSheet.create({
   },
   statusDotActive: {
     backgroundColor: theme.colors.primary,
-    boxShadow: `0 0 8px ${theme.colors.primary}`,
+    shadowColor: theme.colors.primary,
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.5,
+    shadowRadius: 4,
+    elevation: 2,
   },
   statusDotPending: {
     backgroundColor: theme.colors.amber,

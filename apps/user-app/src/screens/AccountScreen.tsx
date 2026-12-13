@@ -311,7 +311,7 @@ export const AccountScreen: React.FC<Props> = ({ section, onBrowse, onTrackOrder
               return (
                 <View key={o.id} style={styles.card}>
                   <View style={styles.cardTop}>
-                    <Text style={styles.orderNo}>#{o.orderNumber || o.id}</Text>
+                    <Text style={styles.orderNo} numberOfLines={1}>#{o.orderNumber || o.id}</Text>
                     <View style={[styles.chip, { backgroundColor: c.bg }]}>
                       <Text style={[styles.chipText, { color: c.fg }]}>{orderStatusLabel(o.orderStatus || o.status)}</Text>
                     </View>
@@ -407,9 +407,9 @@ const styles = StyleSheet.create({
   sectionBar: { paddingHorizontal: 16, paddingVertical: 14, backgroundColor: theme.colors.surface, borderBottomWidth: 1, borderBottomColor: theme.colors.border },
   sectionTitle: { fontSize: 16, fontWeight: '900', color: theme.colors.navy },
   segmentBar: { backgroundColor: theme.colors.surface, borderBottomWidth: 1, borderBottomColor: theme.colors.border },
-  segmentScroll: { paddingHorizontal: 14, paddingVertical: 10, gap: 8, flexDirection: 'row' },
+  segmentScroll: { paddingHorizontal: 12, paddingVertical: 10, gap: 6, flexDirection: 'row' },
   segmentPill: {
-    paddingHorizontal: 14,
+    paddingHorizontal: 11,
     paddingVertical: 8,
     borderRadius: 999,
     backgroundColor: theme.colors.surfaceSubtle,
@@ -454,7 +454,7 @@ const styles = StyleSheet.create({
   error: { color: theme.colors.danger, textAlign: 'center', marginTop: 30 },
   card: { backgroundColor: theme.colors.surface, borderRadius: 16, borderWidth: 1, borderColor: theme.colors.border, padding: 14, gap: 8 },
   cardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  orderNo: { fontSize: 15, fontWeight: '900', color: theme.colors.navy },
+  orderNo: { fontSize: 15, fontWeight: '900', color: theme.colors.navy, flexShrink: 1, marginRight: 8 },
   chip: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: 999 },
   chipText: { fontSize: 11, fontWeight: '800' },
   meta: { fontSize: 11, color: theme.colors.textMuted },

@@ -57,7 +57,7 @@ export const CravingBar: React.FC<CravingBarProps> = ({ products, selected, onSe
 
   return (
     <section aria-label="What are you cooking" className="space-y-2">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex items-center justify-between sm:justify-start sm:gap-3 gap-2">
         <h2 className="text-base sm:text-lg font-black text-neutral-900 dark:text-white tracking-tight">
           What are you cooking?
         </h2>

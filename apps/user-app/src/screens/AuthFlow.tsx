@@ -536,7 +536,7 @@ const styles = StyleSheet.create({
   heroSubCenter: { color: ob.muted, fontSize: 16, fontFamily: font.regular, lineHeight: 24, marginTop: 8, textAlign: 'center' },
   hero: { color: ob.text, fontSize: 32, fontFamily: font.extrabold, lineHeight: 38, marginTop: 36, letterSpacing: -0.4 },
   heroSub: { color: ob.muted, fontSize: 16, fontFamily: font.regular, lineHeight: 24, marginTop: 12 },
-  title: { color: ob.text, fontSize: 30, fontFamily: font.extrabold, marginTop: 12, letterSpacing: -0.3 },
+  title: { color: ob.text, fontSize: 30, fontFamily: font.extrabold, lineHeight: 36, marginTop: 12, letterSpacing: -0.3 },
   subtitle: { color: ob.muted, fontSize: 15, fontFamily: font.regular, lineHeight: 22, marginTop: 8 },
   inputWrap: {
     flexDirection: 'row',

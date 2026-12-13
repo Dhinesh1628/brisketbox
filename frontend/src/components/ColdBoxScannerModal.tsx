@@ -581,7 +581,7 @@ export const ColdBoxScannerModal: React.FC<ColdBoxScannerModalProps> = ({
                             <span className="font-mono font-bold text-xs text-gray-900 dark:text-white">
                               {scen.id}
                             </span>
-                            <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${scen.badgeClass}`}>
+                            <span className={`px-2 py-0.5 rounded text-[11px] font-bold border ${scen.badgeClass}`}>
                               {scen.statusBadge}
                             </span>
                           </div>
@@ -665,7 +665,7 @@ export const ColdBoxScannerModal: React.FC<ColdBoxScannerModalProps> = ({
                             : 'Temperature not recorded'}
                         </span>
                       </div>
-                      <span className="text-[10px] text-gray-400 font-medium">
+                      <span className="text-[11px] text-gray-400 font-medium">
                         Cold Box Telemetry
                       </span>
                     </div>
@@ -685,7 +685,7 @@ export const ColdBoxScannerModal: React.FC<ColdBoxScannerModalProps> = ({
                       <Clock className="w-3.5 h-3.5 text-gray-400" />
                       Cold-Chain Inspection Log
                     </span>
-                    <span className="text-[10px] text-gray-500 dark:text-gray-400 font-medium">
+                    <span className="text-[11px] text-gray-500 dark:text-gray-400 font-medium">
                       {inspectionData.telemetry?.tempLog && inspectionData.telemetry.tempLog.length > 0 ? 'Recorded Readings' : 'No records'}
                     </span>
                   </div>
@@ -718,12 +718,12 @@ export const ColdBoxScannerModal: React.FC<ColdBoxScannerModalProps> = ({
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <div className="p-2.5 rounded-xl bg-gray-50 dark:bg-slate-800/50 border border-gray-100 dark:border-slate-800">
-                      <span className="text-[10px] text-gray-400 block">Customer Name</span>
+                      <span className="text-[11px] text-gray-400 block">Customer Name</span>
                       <strong className="text-gray-900 dark:text-white text-xs">{inspectionData.cooler.currentUserName || 'Customer'}</strong>
                     </div>
 
                     <div className="p-2.5 rounded-xl bg-gray-50 dark:bg-slate-800/50 border border-gray-100 dark:border-slate-800">
-                      <span className="text-[10px] text-gray-400 block">Current Location</span>
+                      <span className="text-[11px] text-gray-400 block">Current Location</span>
                       <strong className="text-gray-900 dark:text-white text-xs">{inspectionData.cooler.status.replace('_', ' ').toUpperCase()}</strong>
                     </div>
                   </div>
@@ -731,7 +731,7 @@ export const ColdBoxScannerModal: React.FC<ColdBoxScannerModalProps> = ({
 
                 {/* 4. SANITATION & DAMAGE INSPECTION PANEL */}
                 <div className="p-4 rounded-2xl bg-gray-50 dark:bg-slate-800/80 border border-gray-200 dark:border-slate-700 space-y-3">
-                  <span className="text-[10px] uppercase font-bold text-gray-500 tracking-wider block">
+                  <span className="text-[11px] uppercase font-bold text-gray-500 tracking-wider block">
                     Sanitation & Damage Check
                   </span>
 

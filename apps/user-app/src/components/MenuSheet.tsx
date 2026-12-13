@@ -196,5 +196,5 @@ const styles = StyleSheet.create({
   link: { fontSize: 14, color: theme.colors.navyMuted, paddingHorizontal: 16, paddingVertical: 10 },
   signOut: { margin: 16, height: 46, borderRadius: 12, borderWidth: 1, borderColor: theme.colors.border, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   signOutText: { color: '#b91c1c', fontWeight: '800', fontSize: 14 },
-  legal: { fontSize: 10, color: theme.colors.textMuted, paddingHorizontal: 16, lineHeight: 15 },
+  legal: { fontSize: 11, color: theme.colors.textMuted, paddingHorizontal: 16, lineHeight: 16 },
 });

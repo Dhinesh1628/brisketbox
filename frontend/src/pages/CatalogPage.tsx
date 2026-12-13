@@ -296,7 +296,7 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
             <Filter className="w-3.5 h-3.5" />
             <span>Filters & Sort</span>
             {selectedCategory !== 'All' && (
-              <span className="px-2 py-0.5 rounded-full bg-neutral-700 dark:bg-neutral-300 text-white dark:text-neutral-900 text-[10px] font-black">
+              <span className="px-2 py-0.5 rounded-full bg-neutral-700 dark:bg-neutral-300 text-white dark:text-neutral-900 text-[11px] font-black">
                 {selectedCategory}
               </span>
             )}
@@ -506,12 +506,12 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
               type="button"
               aria-pressed={active}
               onClick={() => setSelectedCategory(cat)}
-              className="shrink-0 w-16 flex flex-col items-center gap-1 cursor-pointer active:scale-95 transition"
+              className="shrink-0 min-w-16 w-auto px-1 flex flex-col items-center gap-1 cursor-pointer active:scale-95 transition"
             >
               <span className={`block w-14 h-14 rounded-full overflow-hidden border-2 transition ${active ? 'border-emerald-600 ring-2 ring-emerald-600/30 scale-105' : 'border-neutral-200 dark:border-neutral-700'}`}>
                 <img src={thumbOf(CATEGORY_PHOTOS[cat])} alt="" width={56} height={56} className="w-full h-full object-cover" />
               </span>
-              <span className={`text-xs ${active ? 'font-black text-neutral-900 dark:text-white' : 'font-semibold text-neutral-700 dark:text-neutral-300'}`}>{cat}</span>
+              <span className={`text-xs whitespace-nowrap ${active ? 'font-black text-neutral-900 dark:text-white' : 'font-semibold text-neutral-700 dark:text-neutral-300'}`}>{cat}</span>
             </button>
           );
         })}

@@ -62,7 +62,7 @@ export function buildInvoiceHtml(order: Order, ctx: InvoiceContext): string {
         .totals-table { width: 340px; font-size: 12px; line-height: 1.8; }
         .totals-table .total-row { font-size: 15px; font-weight: 900; color: #d11243; border-top: 2px solid #e2e8f0; padding-top: 6px; }
         .deposit-highlight { background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 12px; margin-top: 25px; font-size: 11px; color: #166534; line-height: 1.5; }
-        .footer { margin-top: 30px; border-top: 1px solid #e2e8f0; padding-top: 15px; font-size: 10px; color: #94a3b8; text-align: center; }
+        .footer { margin-top: 30px; border-top: 1px solid #e2e8f0; padding-top: 15px; font-size: 11px; color: #94a3b8; text-align: center; }
         @media print {
           body { padding: 0; }
           .invoice-box { border: none; padding: 0; }
@@ -125,7 +125,7 @@ export function buildInvoiceHtml(order: Order, ctx: InvoiceContext): string {
             ${order.items.map((it, idx) => `
               <tr>
                 <td>${idx + 1}</td>
-                <td><strong>${escapeHtml(it.name)}</strong><br><span style="font-size: 10px; color: #64748b;">${escapeHtml(it.unit)} (${escapeHtml(it.netWeight || '450g net')})</span></td>
+                <td><strong>${escapeHtml(it.name)}</strong><br><span style="font-size: 11px; color: #64748b;">${escapeHtml(it.unit)} (${escapeHtml(it.netWeight || '450g net')})</span></td>
                 <td class="text-center">${escapeHtml(it.cutStyle || 'Standard')}</td>
                 <td class="text-center">${escapeHtml(it.quantity)}</td>
                 <td class="text-right">₹${escapeHtml(it.price)}</td>
@@ -155,7 +155,7 @@ export function buildInvoiceHtml(order: Order, ctx: InvoiceContext): string {
               <span>Total Paid:</span>
               <span>₹${escapeHtml(order.total || order.totalAmount)}</span>
             </div>
-            <div style="font-size: 10px; color: #64748b; margin-top: 4px;">
+            <div style="font-size: 11px; color: #64748b; margin-top: 4px;">
               Payment Method: <strong>${escapeHtml(order.paymentMethod || 'Not recorded')}</strong><br>
               ${order.razorpayPaymentId ? `Razorpay Payment ID: <strong>${escapeHtml(order.razorpayPaymentId)}</strong>` : ''}
             </div>

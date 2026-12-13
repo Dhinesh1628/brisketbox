@@ -230,7 +230,8 @@ const styles = StyleSheet.create({
   },
   discountText: {
     color: theme.colors.textOnPrimary,
-    fontSize: 10,
+    fontSize: 11,
+    lineHeight: 14,
     fontWeight: theme.typography.weight.bold,
   },
   coldBadge: {
@@ -247,7 +248,8 @@ const styles = StyleSheet.create({
   },
   coldText: {
     color: theme.colors.coldChain,
-    fontSize: 10,
+    fontSize: 11,
+    lineHeight: 14,
     fontWeight: theme.typography.weight.semiBold,
   },
   featuredBadge: {
@@ -264,7 +266,8 @@ const styles = StyleSheet.create({
   },
   featuredText: {
     color: theme.colors.warning,
-    fontSize: 10,
+    fontSize: 11,
+    lineHeight: 14,
     fontWeight: theme.typography.weight.semiBold,
   },
   outOfStockOverlay: {
@@ -299,7 +302,8 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   categoryBadge: {
-    fontSize: 10,
+    fontSize: 11,
+    lineHeight: 14,
     fontWeight: theme.typography.weight.bold,
     color: theme.colors.primary,
     letterSpacing: 0.5,
@@ -311,6 +315,7 @@ const styles = StyleSheet.create({
   originText: {
     fontSize: 11,
     color: theme.colors.textTertiary,
+    flexShrink: 1,
   },
   productName: {
     fontSize: 15,
@@ -326,6 +331,7 @@ const styles = StyleSheet.create({
   },
   weightSelector: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 6,
     marginBottom: 10,
   },
@@ -379,7 +385,8 @@ const styles = StyleSheet.create({
     textDecorationLine: 'line-through',
   },
   savingsText: {
-    fontSize: 10,
+    fontSize: 11,
+    lineHeight: 14,
     fontWeight: theme.typography.weight.semiBold,
     color: theme.colors.success,
   },
@@ -393,6 +400,10 @@ const styles = StyleSheet.create({
     ...theme.shadow.primary,
   },
   addBtnDisabled: {
+    width: 'auto',
+    minWidth: 84,
+    height: 34,
+    paddingHorizontal: 10,
     backgroundColor: theme.colors.border,
   },
   addBtnText: {

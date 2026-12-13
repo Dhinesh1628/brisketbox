@@ -379,7 +379,7 @@ export const GlassmorphicLoginGate: React.FC<GlassmorphicLoginGateProps> = ({
           {/* Divider */}
           <div className="relative flex py-2 items-center my-3">
             <div className="flex-grow border-t border-white/20"></div>
-            <span className="flex-shrink mx-3 text-[10px] uppercase tracking-wider text-slate-300 font-bold">
+            <span className="flex-shrink mx-3 text-[11px] uppercase tracking-wider text-slate-300 font-bold">
               Or Continue With
             </span>
             <div className="flex-grow border-t border-white/20"></div>

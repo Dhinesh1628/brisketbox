@@ -166,7 +166,7 @@ export const ContactModal: React.FC<ContactModalProps> = ({ isOpen, onClose, ini
                 >
                   <Phone className="w-3.5 h-3.5 text-emerald-600" />
                   <div>
-                    <span className="text-[10px] text-gray-400 block">Helpline</span>
+                    <span className="text-[11px] text-gray-400 block">Helpline</span>
                     <span className="font-bold text-gray-900 dark:text-gray-200">{SUPPORT_PHONE_DISPLAY}</span>
                   </div>
                 </a>
@@ -179,7 +179,7 @@ export const ContactModal: React.FC<ContactModalProps> = ({ isOpen, onClose, ini
               >
                 <Mail className="w-3.5 h-3.5 text-blue-500" />
                 <div>
-                  <span className="text-[10px] text-gray-400 block">Email</span>
+                  <span className="text-[11px] text-gray-400 block">Email</span>
                   <span className="font-bold text-gray-900 dark:text-gray-200 break-all">{SUPPORT_EMAIL}</span>
                 </div>
               </a>

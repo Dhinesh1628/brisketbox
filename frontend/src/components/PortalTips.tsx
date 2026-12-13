@@ -27,7 +27,7 @@ export const PortalTips: React.FC<PortalTipsProps> = ({ storageKey, title, steps
       <ol className="mt-2 space-y-1.5">
         {steps.map((step, i) => (
           <li key={step} className="flex items-start gap-2.5 text-xs text-slate-600">
-            <span className="w-5 h-5 rounded-full bg-[#d11243] text-white text-[10px] font-black flex items-center justify-center shrink-0">{i + 1}</span>
+            <span className="w-5 h-5 rounded-full bg-[#d11243] text-white text-[11px] font-black flex items-center justify-center shrink-0">{i + 1}</span>
             <span>{step}</span>
           </li>
         ))}

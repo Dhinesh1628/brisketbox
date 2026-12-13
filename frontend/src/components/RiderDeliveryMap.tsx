@@ -108,7 +108,7 @@ export const RiderDeliveryMap: React.FC<RiderDeliveryMapProps> = ({
   return (
     <div className={`relative ${className}`}>
       <div ref={mapContainerRef} className="w-full h-full z-0" />
-      <div className="absolute top-2 right-2 bg-white/90 backdrop-blur-xs px-2 py-1 rounded-md text-[10px] font-bold text-slate-700 shadow-xs z-10">
+      <div className="absolute top-2 right-2 bg-white/90 backdrop-blur-xs px-2 py-1 rounded-md text-[11px] font-bold text-slate-700 shadow-xs z-10">
         Live location
       </div>
     </div>

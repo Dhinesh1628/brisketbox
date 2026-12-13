@@ -590,9 +590,9 @@ export const CartScreen: React.FC<CartScreenProps> = ({
               >
                 <View style={styles.paymentChipIcon}>
                   {key === 'cod' ? (
-                    <ShoppingBag size={20} color={paymentMethod === key ? theme.colors.textOnPrimary : theme.colors.primary} strokeWidth={2.5} />
+                    <ShoppingBag size={20} color={theme.colors.primary} strokeWidth={2.5} />
                   ) : (
-                    <CreditCard size={20} color={paymentMethod === key ? theme.colors.textOnPrimary : theme.colors.primary} strokeWidth={2.5} />
+                    <CreditCard size={20} color={theme.colors.primary} strokeWidth={2.5} />
                   )}
                 </View>
                 <View style={styles.paymentChipContent}>
@@ -806,12 +806,14 @@ const styles = StyleSheet.create({
   },
   itemMetaRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: 6,
   },
   itemMeta: {
     fontSize: 12,
     color: theme.colors.textTertiary,
+    flexShrink: 1,
   },
   metaDot: {
     width: 3,
@@ -1209,7 +1211,7 @@ const styles = StyleSheet.create({
     color: theme.colors.textTertiary,
   },
   paymentChipSubActive: {
-    color: 'rgba(255,255,255,0.9)',
+    color: theme.colors.textSecondary,
   },
   paymentChipRadio: {
     width: 22,

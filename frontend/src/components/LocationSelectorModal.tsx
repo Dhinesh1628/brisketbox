@@ -567,12 +567,12 @@ export const LocationSelectorModal: React.FC<LocationSelectorModalProps> = ({
                 <span className="block text-xs font-black">
                   {isDetectingGps ? 'Detecting Your Live Location...' : 'Use Current Location (GPS / Network)'}
                 </span>
-                <span className="text-[10px] text-gray-500 dark:text-gray-400 font-normal">
+                <span className="text-[11px] text-gray-500 dark:text-gray-400 font-normal">
                   Instant real-time location detection & reverse geocode
                 </span>
               </div>
             </div>
-            <span className="text-[10px] px-2.5 py-1 rounded-lg bg-[#d11243] text-white font-extrabold flex items-center gap-1 shadow-xs">
+            <span className="text-[11px] px-2.5 py-1 rounded-lg bg-[#d11243] text-white font-extrabold flex items-center gap-1 shadow-xs">
               {isDetectingGps ? (
                 <>
                   <span className="w-2 h-2 rounded-full bg-white animate-ping" />
@@ -613,7 +613,7 @@ export const LocationSelectorModal: React.FC<LocationSelectorModalProps> = ({
 
           {livePlaces.length > 0 && (
             <div className="space-y-2">
-              <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#d11243] flex items-center gap-1">
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#d11243] flex items-center gap-1">
                 <Sparkles className="w-3 h-3 text-[#d11243]" />
                 <span>Live Location Matches for "{searchQuery}":</span>
               </span>
@@ -652,7 +652,7 @@ export const LocationSelectorModal: React.FC<LocationSelectorModalProps> = ({
                         </span>
                       </div>
                     </div>
-                    <span className="text-[10px] px-2.5 py-1 bg-[#d11243] text-white rounded-lg font-bold shrink-0 shadow-2xs group-hover:opacity-90">
+                    <span className="text-[11px] px-2.5 py-1 bg-[#d11243] text-white rounded-lg font-bold shrink-0 shadow-2xs group-hover:opacity-90">
                       Deliver Here &rarr;
                     </span>
                   </div>
@@ -663,7 +663,7 @@ export const LocationSelectorModal: React.FC<LocationSelectorModalProps> = ({
 
           {/* City Quick Pills */}
           <div className="space-y-1.5">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 block">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400 block">
               We deliver in {SERVICE_CITY_LIST}:
             </span>
             <div className="flex flex-wrap gap-1.5">
@@ -713,7 +713,7 @@ export const LocationSelectorModal: React.FC<LocationSelectorModalProps> = ({
                       key={tag}
                       type="button"
                       onClick={() => setManualTag(tag)}
-                      className={`px-2 py-0.5 rounded text-[10px] font-bold cursor-pointer ${
+                      className={`px-2 py-0.5 rounded text-[11px] font-bold cursor-pointer ${
                         manualTag === tag
                           ? 'bg-[#d11243] text-white'
                           : 'bg-white dark:bg-slate-900 text-gray-600 dark:text-gray-400 border border-gray-200 dark:border-slate-700'
@@ -727,7 +727,7 @@ export const LocationSelectorModal: React.FC<LocationSelectorModalProps> = ({
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-[10px] font-bold text-gray-500 mb-0.5">House / Flat / Door No.</label>
+                  <label className="block text-[11px] font-bold text-gray-500 mb-0.5">House / Flat / Door No.</label>
                   <input
                     type="text"
                     value={flatNo}
@@ -738,7 +738,7 @@ export const LocationSelectorModal: React.FC<LocationSelectorModalProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-[10px] font-bold text-gray-500 mb-0.5">Apartment / Society</label>
+                  <label className="block text-[11px] font-bold text-gray-500 mb-0.5">Apartment / Society</label>
                   <input
                     type="text"
                     value={building}
@@ -750,7 +750,7 @@ export const LocationSelectorModal: React.FC<LocationSelectorModalProps> = ({
               </div>
 
               <div>
-                <label className="block text-[10px] font-bold text-gray-500 mb-0.5">Street / Road / Landmark</label>
+                <label className="block text-[11px] font-bold text-gray-500 mb-0.5">Street / Road / Landmark</label>
                 <input
                   type="text"
                   value={street}
@@ -762,7 +762,7 @@ export const LocationSelectorModal: React.FC<LocationSelectorModalProps> = ({
 
               <div className="grid grid-cols-3 gap-2">
                 <div>
-                  <label className="block text-[10px] font-bold text-gray-500 mb-0.5">Area / Locality *</label>
+                  <label className="block text-[11px] font-bold text-gray-500 mb-0.5">Area / Locality *</label>
                   <input
                     type="text"
                     required
@@ -774,7 +774,7 @@ export const LocationSelectorModal: React.FC<LocationSelectorModalProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-[10px] font-bold text-gray-500 mb-0.5">City *</label>
+                  <label className="block text-[11px] font-bold text-gray-500 mb-0.5">City *</label>
                   <input
                     type="text"
                     required
@@ -786,7 +786,7 @@ export const LocationSelectorModal: React.FC<LocationSelectorModalProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-[10px] font-bold text-gray-500 mb-0.5">Pincode *</label>
+                  <label className="block text-[11px] font-bold text-gray-500 mb-0.5">Pincode *</label>
                   <input
                     type="text"
                     required
@@ -810,7 +810,7 @@ export const LocationSelectorModal: React.FC<LocationSelectorModalProps> = ({
           {/* Saved Addresses List */}
           {savedAddresses.length > 0 && (
             <div className="space-y-2">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 block">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400 block">
                 Saved Addresses ({savedAddresses.length}):
               </span>
               <div className="space-y-2">
@@ -842,7 +842,7 @@ export const LocationSelectorModal: React.FC<LocationSelectorModalProps> = ({
                               {addr.tag}
                             </span>
                             {isSelected && (
-                              <span className="px-1.5 py-0.2 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 text-[9px] font-bold">
+                              <span className="px-1.5 py-0.2 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 text-[11px] font-bold">
                                 Active
                               </span>
                             )}
@@ -860,7 +860,7 @@ export const LocationSelectorModal: React.FC<LocationSelectorModalProps> = ({
                             onCityChange(addr.city);
                             onClose();
                           }}
-                          className="px-2.5 py-1 bg-gray-100 dark:bg-slate-800 hover:bg-[#d11243] hover:text-white text-gray-800 dark:text-gray-200 rounded-lg text-[10px] font-bold cursor-pointer transition"
+                          className="px-2.5 py-1 bg-gray-100 dark:bg-slate-800 hover:bg-[#d11243] hover:text-white text-gray-800 dark:text-gray-200 rounded-lg text-[11px] font-bold cursor-pointer transition"
                         >
                           Deliver Here
                         </button>
@@ -881,7 +881,7 @@ export const LocationSelectorModal: React.FC<LocationSelectorModalProps> = ({
 
           {/* Filtered Area / Neighborhood Suggestions */}
           <div className="space-y-2">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 block">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400 block">
               Suggested Neighborhoods in {city || selectedCity}:
             </span>
             <div className="grid grid-cols-1 gap-1.5">
@@ -897,12 +897,12 @@ export const LocationSelectorModal: React.FC<LocationSelectorModalProps> = ({
                       <span className="font-bold text-gray-900 dark:text-white text-xs block">
                         {item.area}
                       </span>
-                      <span className="text-[10px] text-gray-400">
+                      <span className="text-[11px] text-gray-400">
                         {item.city} • Pincode: {item.pincode}
                       </span>
                     </div>
                   </div>
-                  <span className="text-[10px] text-[#d11243] font-bold">
+                  <span className="text-[11px] text-[#d11243] font-bold">
                     Select &rarr;
                   </span>
                 </div>

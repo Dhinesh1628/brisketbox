@@ -617,7 +617,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               <Pressable style={[styles.option, inStockOnly && styles.optionActive, { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', width: '100%' }]} onPress={handleInStockToggle} hitSlop={8} accessibilityRole="switch" accessibilityState={{ checked: inStockOnly }}>
                 <Text style={[styles.optionText, inStockOnly && styles.optionTextActive]}>In stock only</Text>
                 <View style={[{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: inStockOnly ? theme.colors.primary : theme.colors.border }]}>
-                  <Text style={{ fontSize: 10, fontWeight: '800', color: inStockOnly ? theme.colors.textOnPrimary : theme.colors.textTertiary }}>
+                  <Text style={{ fontSize: 11, lineHeight: 14, fontWeight: '800', color: inStockOnly ? theme.colors.textOnPrimary : theme.colors.textTertiary }}>
                     {inStockOnly ? 'ON' : 'OFF'}
                   </Text>
                 </View>
