@@ -75,7 +75,7 @@ export const CategorySection: React.FC<CategorySectionProps> = ({ onSelectCatego
             onError={(e) => { (e.target as HTMLImageElement).src = '/images/hero_banner_meat.webp'; }}
           />
         </span>
-        <span className="text-[11px] sm:text-xs tracking-tight font-semibold text-neutral-800 dark:text-neutral-200 text-center leading-tight whitespace-nowrap">{cat.name}</span>
+        <span className="text-xs tracking-tight font-semibold text-neutral-800 dark:text-neutral-200 text-center leading-tight whitespace-nowrap">{cat.name}</span>
       </button>
     ))}
   </nav>
