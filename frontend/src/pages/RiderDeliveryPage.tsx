@@ -166,23 +166,6 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
   const [isVerifying, setIsVerifying] = useState(false);
   const [handoverSuccess, setHandoverSuccess] = useState(false);
 
-  // Reverse Logistics (ThermalVault Cold Box Return)
-  const [isReturningBox, setIsReturningBox] = useState(true);
-  const [scannedBoxId, setScannedBoxId] = useState(`${REGION_CONFIG.boxPrefix}-417`);
-  const [coolerCheckResult, setCoolerCheckResult] = useState<{
-    stage: string;
-    isColdChainMaintained: boolean;
-    finalTemp: number;
-    refundApproved: boolean;
-    message: string;
-  } | null>(null);
-  const [isCheckingCooler, setIsCheckingCooler] = useState(false);
-  const [boxInspection, setBoxInspection] = useState({
-    lidIntact: true,
-    gelPackInside: true,
-    cleanGasket: true,
-  });
-
   // Proof of Delivery (POD)
   const [podPhoto, setPodPhoto] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -242,52 +225,6 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
       playTone(739.99, 0.16, 0.15); // F#5
       playTone(880.00, 0.32, 0.25);  // A5
     } catch {}
-  };
-
-  // Real Camera Barcode/QR Scanner for Coolers
-  const [cameraModalOpen, setCameraModalOpen] = useState(false);
-  const [isCameraActive, setIsCameraActive] = useState(false);
-  const [cameraError, setCameraError] = useState<string | null>(null);
-  const cameraVideoRef = useRef<HTMLVideoElement>(null);
-
-  const startCameraScanner = async () => {
-    setCameraModalOpen(true);
-    setCameraError(null);
-    try {
-      if (!navigator.mediaDevices?.getUserMedia) {
-        throw new Error('Camera device access not supported by browser');
-      }
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } }
-      });
-      if (cameraVideoRef.current) {
-        cameraVideoRef.current.srcObject = stream;
-        await cameraVideoRef.current.play();
-        setIsCameraActive(true);
-      }
-    } catch (err: any) {
-      setCameraError(err.message || 'Camera permission denied or camera not found');
-    }
-  };
-
-  const stopCameraScanner = () => {
-    if (cameraVideoRef.current && cameraVideoRef.current.srcObject) {
-      const stream = cameraVideoRef.current.srcObject as MediaStream;
-      stream.getTracks().forEach(track => track.stop());
-      cameraVideoRef.current.srcObject = null;
-    }
-    setIsCameraActive(false);
-    setCameraModalOpen(false);
-  };
-
-  const handleSelectScannedBarcode = (code: string) => {
-    setScannedBoxId(code);
-    playOrderChime();
-    stopCameraScanner();
-    showNotification(`✓ Scanned Box: ${code}`);
-    if (selectedOrder) {
-      api.checkCoolerHealth(code, selectedOrder.id).then(res => setCoolerCheckResult(res)).catch(() => {});
-    }
   };
 
   // Offline Elevator/Basement Queue & Network Resilience
@@ -778,27 +715,8 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
     setPinError(null);
     setHandoverSuccess(false);
     setPodPhoto(null);
-    setIsReturningBox(true);
-    setCoolerCheckResult(null);
-    setScannedBoxId(order.coolerId || `${REGION_CONFIG.boxPrefix}-417`);
     setTimeout(() => pinInputRefs[0].current?.focus(), 150);
   };
-
-  const handleRunCoolerInspection = async () => {
-    if (!selectedOrder) return;
-    try {
-      setIsCheckingCooler(true);
-      const res = await api.checkCoolerHealth(scannedBoxId || selectedOrder.coolerId, selectedOrder.id);
-      setCoolerCheckResult(res);
-      showNotification(res.message);
-    } catch (e: any) {
-      alert(e.message || 'Cooler compliance audit failed');
-    } finally {
-      setIsCheckingCooler(false);
-    }
-  };
-
-  
 
   const handleSubmitHandover = async () => {
     if (!selectedOrder) return;
@@ -824,7 +742,6 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
         handoverData: {
           deliveryPin: enteredPin,
           pin: enteredPin,
-          coolerReturned: isReturningBox,
           cashCollected: isCod,
           cashAmount: collectedAmt,
           podImage: podPhoto || undefined,
@@ -855,13 +772,9 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
       const updated = await api.handoverOrder(selectedOrder.id, {
         deliveryPin: enteredPin,
         pin: enteredPin,
-        coolerReturned: isReturningBox,
         cashCollected: isCod,
         cashAmount: collectedAmt,
-        podImage: podPhoto || undefined,
-        notes: isReturningBox
-          ? `Returned Box #${scannedBoxId}. Condition: Lid=${boxInspection.lidIntact ? 'OK' : 'Damaged'}, Gasket=${boxInspection.cleanGasket ? 'OK' : 'Leak'}. Logged for hub sanitisation.`
-          : 'Customer retained cold box for next order return pickup.'
+        podImage: podPhoto || undefined
       });
 
       setHandoverSuccess(true);
@@ -1602,7 +1515,6 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                   : timeOf(ord.riderAcceptedAt) ? <span className="text-slate-500">Accepted {timeOf(ord.riderAcceptedAt)}</span> : null}
               </span>
               <span className="block text-sm font-bold text-slate-900">{ord.partnerName || 'Partner shop'}</span>
-              {ord.coolerId && <span className="block text-[11px] text-slate-500">Cold box {ord.coolerId}</span>}
             </div>
           </div>
           {(stage === 'OUT_FOR_DELIVERY' || stage === 'ARRIVED_AT_CUSTOMER') && (
@@ -2524,10 +2436,6 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                       <span className="font-bold text-slate-900">₹{Number(cashCollectedInput) || selectedOrder.total}</span>
                     </div>
                   )}
-                  <div className="flex justify-between p-3 text-slate-600">
-                    <span>Cold box</span>
-                    <span className="font-bold text-slate-900">{isReturningBox ? `Returned (${scannedBoxId})` : 'Left with customer'}</span>
-                  </div>
                   <div className="flex justify-between p-3">
                     <span className="font-bold text-slate-900">Your earnings</span>
                     <span className="font-black text-slate-900">₹{RIDER_PAY_PER_DELIVERY}</span>
@@ -2622,71 +2530,6 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                   
                 </div>
 
-                {/* ThermalVault Box Collection */}
-                <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-slate-900 flex items-center gap-1.5">
-                      <RotateCcw className="w-3.5 h-3.5 text-[#d11243]" />
-                      <span>Cold Box Returned?</span>
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setIsReturningBox(!isReturningBox)}
-                      className={`px-3 py-1 rounded-full text-[11px] font-black cursor-pointer border ${
-                        isReturningBox
-                          ? 'bg-emerald-50 text-emerald-700 border-emerald-300'
-                          : 'bg-white text-slate-500 border-slate-300'
-                      }`}
-                    >
-                      {isReturningBox ? 'YES (Box Retrieved)' : 'NO (Retained by Customer)'}
-                    </button>
-                  </div>
-
-                  {isReturningBox && (
-                    <div className="text-[11px] text-slate-600 space-y-2 pt-1 border-t border-slate-200">
-                      <div className="flex items-center justify-between">
-                        <span>Cold Box Tag:</span>
-                        <div className="flex items-center gap-2">
-                          <strong className="text-slate-900 font-mono">{scannedBoxId}</strong>
-                          <button
-                            type="button"
-                            onClick={startCameraScanner}
-                            className="px-2 py-0.5 rounded-lg bg-[#d11243] hover:bg-[#b80f3b] text-white font-bold text-[11px] flex items-center gap-1 cursor-pointer"
-                          >
-                            <Camera className="w-3 h-3" />
-                            <span>Scan</span>
-                          </button>
-                        </div>
-                      </div>
-
-                      {/* Temperature Compliance Audit Button */}
-                      <button
-                        type="button"
-                        onClick={handleRunCoolerInspection}
-                        disabled={isCheckingCooler}
-                        className="w-full py-2 px-3 rounded-xl bg-white hover:bg-rose-50 border border-rose-300 text-xs font-bold text-[#8f0a2c] flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs"
-                      >
-                        <Thermometer className="w-3.5 h-3.5 text-[#d11243]" />
-                        <span>{isCheckingCooler ? 'Analyzing Cold Chain Data...' : 'Audit Cold-Chain Box'}</span>
-                      </button>
-
-                      {coolerCheckResult && (
-                        <div className={`p-2.5 rounded-xl border text-[11px] space-y-1 ${
-                          coolerCheckResult.refundApproved
-                            ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                            : 'bg-rose-50 border-rose-200 text-rose-800'
-                        }`}>
-                          <div className="flex justify-between items-center font-bold">
-                            <span>Cooler Status: {coolerCheckResult.stage}</span>
-                            <span className="font-mono">{coolerCheckResult.finalTemp}°C</span>
-                          </div>
-                          <p className="text-[11px] leading-relaxed">{coolerCheckResult.message}</p>
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-
                 <button
                   type="button"
                   disabled={isVerifying || pinLockoutSeconds > 0}
@@ -2698,85 +2541,6 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                 </button>
               </div>
             )}
-          </div>
-        </div>
-      )}
-
-      {/* ========================================================================= */}
-      {/* REAL CAMERA SCANNER MODAL (WebRTC Viewfinder)                            */}
-      {/* ========================================================================= */}
-      {cameraModalOpen && (
-        <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4">
-          <div onClick={stopCameraScanner} className="fixed inset-0 bg-black/85 backdrop-blur-md" />
-
-          <div className="relative w-full max-w-sm bg-slate-900 border border-slate-800 rounded-3xl p-5 text-gray-100 z-10 space-y-3.5 text-xs shadow-2xl">
-            <div className="flex justify-between items-center pb-2 border-b border-slate-100">
-              <div className="flex items-center gap-2">
-                <Camera className="w-4 h-4 text-rose-400" />
-                <h3 className="font-black text-white text-sm">Scan Cold Box Barcode</h3>
-              </div>
-              <button onClick={stopCameraScanner} className="text-slate-400 hover:text-slate-600 cursor-pointer"><X className="w-4 h-4" /></button>
-            </div>
-
-            {/* Video Viewfinder with animated laser scanline */}
-            <div className="relative w-full h-56 bg-black rounded-2xl overflow-hidden border border-slate-700 flex items-center justify-center">
-              <video
-                ref={cameraVideoRef}
-                playsInline
-                muted
-                className="w-full h-full object-cover"
-              />
-
-              {/* Target Scanframe Overlay */}
-              <div className="absolute inset-6 border-2 border-dashed border-rose-400/80 rounded-2xl pointer-events-none flex items-center justify-center">
-                {/* Red Laser Scanline */}
-                <div className="w-full h-0.5 bg-rose-500 shadow-[0_0_8px_#f43f5e] animate-pulse" />
-              </div>
-
-              {!isCameraActive && (
-                <div className="absolute inset-0 bg-slate-950/90 flex flex-col items-center justify-center p-4 text-center space-y-2">
-                  <Camera className="w-8 h-8 text-rose-400" />
-                  <span className="text-xs font-bold text-slate-800">
-                    {cameraError || 'Activating live video stream...'}
-                  </span>
-                  <button
-                    onClick={startCameraScanner}
-                    className="px-3 py-1.5 rounded-xl bg-[#b80f3b] text-white font-bold text-[11px]"
-                  >
-                    Retry Camera
-                  </button>
-                </div>
-              )}
-            </div>
-
-            {/* Instant Quick-Select Barcodes (DEV / DEMO MODE ONLY) */}
-            {(import.meta.env.DEV || import.meta.env.VITE_DEMO_MODE === 'true') && (
-              <div className="space-y-1.5 pt-1">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] text-[#7a0a27] uppercase font-bold block">1-Tap Tag Emulation (Hub Cold Boxes):</span>
-                  <span className="text-[11px] font-bold uppercase tracking-wider bg-rose-200 text-[#5c071d] px-1.5 py-0.2 rounded">SIMULATION / DEMO</span>
-                </div>
-                <div className="grid grid-cols-2 gap-1.5">
-                  {[`${REGION_CONFIG.boxPrefix}-417`, `${REGION_CONFIG.boxPrefix}-182`, `${REGION_CONFIG.boxPrefix}-633`, `${REGION_CONFIG.boxPrefix}-983`].map(tag => (
-                    <button
-                      key={tag}
-                      onClick={() => handleSelectScannedBarcode(tag)}
-                      className="p-2 rounded-xl bg-slate-950 border border-slate-700 hover:border-[#d11243] text-left font-mono font-bold text-rose-300 hover:text-white transition cursor-pointer flex items-center justify-between"
-                    >
-                      <span>{tag}</span>
-                      <Check className="w-3 h-3 text-rose-400" />
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            <button
-              onClick={stopCameraScanner}
-              className="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-750 text-slate-700 font-bold transition cursor-pointer"
-            >
-              Close Scanner
-            </button>
           </div>
         </div>
       )}

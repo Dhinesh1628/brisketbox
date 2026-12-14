@@ -25,7 +25,7 @@ export const RiderAnalyticsDashboard: React.FC = () => {
   const [source, setSource] = useState<'live' | 'benchmark'>('live');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [activeSubTab, setActiveSubTab] = useState<'report' | 'diagnosis' | 'demand' | 'cash' | 'identity'>('report');
+  const [activeSubTab, setActiveSubTab] = useState<'report' | 'demand' | 'cash' | 'identity'>('report');
   const [data, setData] = useState<any>(null);
 
   const fetchAnalytics = async (selectedSource: 'live' | 'benchmark') => {
@@ -59,7 +59,6 @@ export const RiderAnalyticsDashboard: React.FC = () => {
 
   const overview = data?.overview || {};
   const riderReport = data?.riderReport || { summary: {}, riders: [] };
-  const diagnosis = data?.diagnosis || { coolers: [], riders: [], tripImpact: {} };
   const demand = data?.demand || { summary: {}, areas: [], hours: [], peakHours: [], busiestSlots: [] };
   const cash = data?.cash || { summary: {}, riders: [] };
   const idCheck = data?.idCheck || { summary: {}, results: [] };
@@ -143,19 +142,6 @@ export const RiderAnalyticsDashboard: React.FC = () => {
 
           <div className="p-3 bg-gray-50 dark:bg-slate-800/50 rounded-xl border border-gray-100 dark:border-slate-800">
             <div className="flex items-center justify-between text-gray-400 mb-1">
-              <span className="text-[11px] font-medium">Suspect Coolers</span>
-              <Thermometer className="w-3.5 h-3.5 text-amber-500" />
-            </div>
-            <div className="text-lg font-black text-gray-900 dark:text-white">
-              {overview.suspectCoolersCount || 0} Flagged
-            </div>
-            <div className="text-[11px] text-amber-600 dark:text-amber-400 mt-0.5 truncate">
-              {overview.defectiveCoolers?.length > 0 ? overview.defectiveCoolers.join(', ') : 'None defective'}
-            </div>
-          </div>
-
-          <div className="p-3 bg-gray-50 dark:bg-slate-800/50 rounded-xl border border-gray-100 dark:border-slate-800">
-            <div className="flex items-center justify-between text-gray-400 mb-1">
               <span className="text-[11px] font-medium">COD In Fleet Hand</span>
               <IndianRupee className="w-3.5 h-3.5 text-[var(--ac-text)]" />
             </div>
@@ -212,10 +198,9 @@ export const RiderAnalyticsDashboard: React.FC = () => {
       <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs" role="tablist">
         {[
           { key: 'report', label: `1. Rider Delivery Times (${riderReport.riders?.length || 0})`, icon: Clock },
-          { key: 'diagnosis', label: '2. Cooler Box vs Rider Check', icon: Thermometer, badge: diagnosis.suspectCoolersCount },
-          { key: 'demand', label: '3. Area Demand & Peak Hours', icon: BarChart3 },
-          { key: 'cash', label: '4. Cash on Delivery (COD)', icon: IndianRupee },
-          { key: 'identity', label: '5. Rider ID & License Check', icon: ShieldCheck }
+          { key: 'demand', label: '2. Area Demand & Peak Hours', icon: BarChart3 },
+          { key: 'cash', label: '3. Cash on Delivery (COD)', icon: IndianRupee },
+          { key: 'identity', label: '4. Rider ID & License Check', icon: ShieldCheck }
         ].map(tab => {
           const Icon = tab.icon;
           const isActive = activeSubTab === tab.key;
@@ -233,11 +218,6 @@ export const RiderAnalyticsDashboard: React.FC = () => {
             >
               <Icon className="w-3.5 h-3.5" />
               <span>{tab.label}</span>
-              {Boolean(tab.badge && tab.badge > 0) && (
-                <span className="text-[11px] font-semibold text-[var(--ac-amber-text)]">
-                  ({tab.badge})
-                </span>
-              )}
             </button>
           );
         })}
@@ -333,116 +313,6 @@ export const RiderAnalyticsDashboard: React.FC = () => {
 
       {/* ========================================================================= */}
       {/* SUB-TAB 2: FAULT DIAGNOSIS (RIDER VS COOLER)                              */}
-      {/* ========================================================================= */}
-      {activeSubTab === 'diagnosis' && (
-        <div className="space-y-4">
-          {/* Executive Verdict Banner */}
-          <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 rounded-2xl p-4 text-xs">
-            <div className="flex items-start gap-3">
-              <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-              <div className="space-y-1.5">
-                <h4 className="font-black text-amber-950 dark:text-amber-300 text-sm">
-                  Checking Cooler Box vs Rider Delivery Times
-                </h4>
-                <div className="space-y-1 text-amber-900 dark:text-amber-200/90 leading-relaxed">
-                  <p>
-                    • <strong>Cooler Box Check:</strong> If a cooler warms up repeatedly across different riders, the box insulation needs repair.
-                  </p>
-                  <p>
-                    • <strong>Rider Check:</strong> Checked using good coolers only. Riders whose deliveries warm up even with good coolers are flagged for slow delivery or stops on the road.
-                  </p>
-                  <p>
-                    • <strong>Trip Duration:</strong> Extended transit trips had a <strong>{diagnosis.tripImpact?.longTripsBreachPct ?? '—'}% failure rate</strong>, compared to only <strong>{diagnosis.tripImpact?.shortTripsBreachPct ?? '—'}%</strong> for prompt transit.
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            {/* Coolers Audit List */}
-            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 p-4 shadow-2xs">
-              <h4 className="font-extrabold text-gray-950 dark:text-white text-xs mb-3 flex items-center justify-between">
-                <span>Cooler Performance ({diagnosis.coolers?.length || 0} Inspected)</span>
-                <span className="text-[11px] text-gray-400">&ge;40% fail = Suspect</span>
-              </h4>
-              <div className="space-y-2 max-h-[380px] overflow-y-auto pr-1">
-                {diagnosis.coolers?.map((c: any) => (
-                  <div
-                    key={c.coolerId}
-                    className={`p-3 rounded-xl border flex items-center justify-between text-xs transition-colors ${
-                      c.suspect
-                        ? 'bg-rose-50/70 dark:bg-rose-950/30 border-rose-200 dark:border-rose-900/60'
-                        : 'bg-gray-50/50 dark:bg-slate-800/40 border-gray-100 dark:border-slate-800'
-                    }`}
-                  >
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-black text-gray-950 dark:text-white">{c.coolerId}</span>
-                        {c.suspect && (
-                          <span className="text-[11px] font-semibold text-[var(--ac-red-text)] uppercase">
-                            DEFECTIVE / REPAIR
-                          </span>
-                        )}
-                      </div>
-                      <div className="text-[11px] text-gray-500 mt-0.5">
-                        {c.failed} breaches in {c.deliveries} deliveries • {c.ridersAffected} riders affected
-                      </div>
-                    </div>
-                    <div className="text-right">
-                      <span className={`text-sm font-black ${c.failPct >= 40 ? 'text-rose-600' : 'text-emerald-600'}`}>
-                        {c.failPct}%
-                      </span>
-                      <span className="text-[11px] text-gray-400 block">breach rate</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Rider Temperature Compliance */}
-            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 p-4 shadow-2xs">
-              <h4 className="font-extrabold text-gray-950 dark:text-white text-xs mb-3 flex items-center justify-between">
-                <span>Rider Cold-Chain Handling (Clean Boxes Only)</span>
-                <span className="text-[11px] text-gray-400">Fleet normal: {diagnosis.fleetNormalBreachRate ?? '—'}%</span>
-              </h4>
-              <div className="space-y-2 max-h-[380px] overflow-y-auto pr-1">
-                {diagnosis.riders?.map((r: any) => (
-                  <div
-                    key={r.riderId}
-                    className={`p-3 rounded-xl border flex items-center justify-between text-xs transition-colors ${
-                      r.suspect
-                        ? 'bg-rose-50/70 dark:bg-rose-950/30 border-rose-200 dark:border-rose-900/60'
-                        : 'bg-gray-50/50 dark:bg-slate-800/40 border-gray-100 dark:border-slate-800'
-                    }`}
-                  >
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-black text-gray-950 dark:text-white">{r.name}</span>
-                        {r.suspect && (
-                          <span className="text-[11px] font-semibold text-[var(--ac-amber-text)] uppercase">
-                            DELAY AT FAULT
-                          </span>
-                        )}
-                      </div>
-                      <div className="text-[11px] text-gray-500 mt-0.5">
-                        {r.failed} breaches in {r.deliveries} clean trips across {r.coolersUsed} boxes
-                      </div>
-                    </div>
-                    <div className="text-right">
-                      <span className={`text-sm font-black ${r.suspect ? 'text-rose-600' : 'text-emerald-600'}`}>
-                        {r.failPct}%
-                      </span>
-                      <span className="text-[11px] text-gray-400 block">failure rate</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* ========================================================================= */}
       {/* SUB-TAB 3: DEMAND HEATMAP & FLEET SIZING                                  */}
       {/* ========================================================================= */}

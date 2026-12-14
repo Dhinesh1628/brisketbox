@@ -269,7 +269,7 @@ export const OrderTrackingPage: React.FC<OrderTrackingPageProps> = ({ onNavigate
     freshnessEvents.push({
       title: 'Cold-Box Packaging',
       time: new Date(pTime!).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      desc: `Sealed in insulated box #${currentOrder.coolerId || 'vault'}.`
+      desc: 'Sealed in an insulated cold box.'
     });
   }
 
@@ -370,11 +370,7 @@ export const OrderTrackingPage: React.FC<OrderTrackingPageProps> = ({ onNavigate
                     </span>
                   </div>
 
-                  <div className="mt-3 pt-2.5 border-t border-gray-100 dark:border-slate-800 flex items-center justify-between text-[11px]">
-                    <div className="flex items-center gap-1 text-gray-600 dark:text-gray-400">
-                      <span>Box:</span>
-                      <strong className="text-gray-900 dark:text-gray-200 font-mono">{ord.coolerId || 'Not assigned'}</strong>
-                    </div>
+                  <div className="mt-3 pt-2.5 border-t border-gray-100 dark:border-slate-800 flex items-center justify-end text-[11px]">
 
                     <div className="flex items-center gap-2">
                       <span className="px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 font-mono text-[11px] font-bold border border-amber-200 dark:border-amber-800">
@@ -562,7 +558,7 @@ export const OrderTrackingPage: React.FC<OrderTrackingPageProps> = ({ onNavigate
               <div className="flex items-center gap-2">
                 <div className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping" />
                 <span className="text-xs font-black uppercase tracking-wider text-emerald-400">
-                  {currentOrder.coolerId ? `Cold Box #${currentOrder.coolerId}` : 'Cold box: not assigned yet'}
+                  Cold box delivery
                 </span>
               </div>
               <span className="px-2.5 py-0.5 rounded-full bg-emerald-950 text-emerald-400 border border-emerald-800 text-[11px] font-extrabold">
