@@ -353,6 +353,7 @@ function Root() {
   const [locationPrompted, setLocationPrompted] = useState<boolean | null>(null);
   const [minSplash, setMinSplash] = useState(false);
   const [fontWait, setFontWait] = useState(false);
+  const [authShown, setAuthShown] = useState(false);
   const [fontsLoaded, fontError] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_600SemiBold_Italic, Inter_700Bold, Inter_800ExtraBold });
 
   useEffect(() => {
@@ -382,7 +383,10 @@ function Root() {
       </View>
     );
   }
-  if (!user && !authPrompted) {
+  // Once the first-launch sign-in is up it stays until it says it is done, so signing in can finish its
+  // animation instead of the screen vanishing as soon as the account loads.
+  if (!user && !authPrompted && !authShown) setAuthShown(true);
+  if (!authPrompted && (!user || authShown)) {
     return (
       <View style={{ flex: 1, backgroundColor: theme.colors.bg }}>
         <StatusBar style="dark" />

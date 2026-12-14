@@ -35,7 +35,7 @@ interface RevealProps {
 }
 
 /** Fades its children in, optionally rising or growing a little. Only opacity and transform change. */
-export function Reveal({ delay, children, duration = 300, rise = 0, fromScale = 1, style }: RevealProps) {
+export function Reveal({ delay, children, duration = 220, rise = 0, fromScale = 1, style }: RevealProps) {
   const intro = useContext(IntroContext);
   const still = useReducedMotion();
   const [progress] = useState(() => new Animated.Value(intro && !reduced ? 0 : 1));
