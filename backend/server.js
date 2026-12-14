@@ -50,6 +50,7 @@ import { getExpressAvailability } from './services/expressDelivery.js';
 import { customerOrderPolicy } from './services/orderPolicy.js';
 import { isOtpEnabled, sendOtp, verifyOtp, normalizeIndianMobile } from './services/otpService.js';
 import { isResetAvailable, isSmsResetEnabled, isEmailResetEnabled, isEmailVerificationRequired, requestPasswordReset, verifyPasswordResetCode, sendEmailVerificationCode, verifyEmailVerificationCode, sendSupportTicketEmail } from './services/passwordResetService.js';
+import { speechEnabled, parseAudio, transcribe, MAX_AUDIO_CHARS } from './services/speechToText.js';
 import { checkEmailDeliverable } from './services/emailCheck.js';
 import whatsappWebhookRouter from './routes/whatsappWebhook.js';
 import paymentsRouter from './routes/payments.js';
@@ -4290,6 +4291,31 @@ app.patch('/api/admin/tickets/:id', authenticate, requireAdmin, async (req, res)
   } catch (e) {
     console.error('[Support] Could not update ticket:', e.message);
     res.status(503).json({ error: 'Could not update the ticket. Please try again.' });
+  }
+});
+
+// Voice search: the app records a short clip and gets the words back.
+const voiceLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  max: isTest ? 50000 : 30,
+  skip: () => isTest,
+  standardHeaders: true,
+  legacyHeaders: false,
+  validate: { xForwardedForHeader: false, default: false },
+  message: { error: 'Too many voice searches. Please wait a few minutes, or type instead.' }
+});
+
+app.post('/api/voice/transcribe', voiceLimiter, async (req, res) => {
+  if (!speechEnabled()) return res.status(503).json({ error: 'Voice search is not switched on yet. Please type instead.' });
+  const audio = req.body?.audio;
+  if (typeof audio === 'string' && audio.length > MAX_AUDIO_CHARS) return res.status(413).json({ error: 'That recording is too long. Try a shorter one.' });
+  const parsed = parseAudio(audio);
+  if (!parsed) return res.status(400).json({ error: 'Send a short audio recording.' });
+  try {
+    res.json({ text: await transcribe(parsed) });
+  } catch (e) {
+    console.warn('[Voice] Transcription failed:', e.message);
+    res.status(502).json({ error: 'Could not understand that just now. Please try again or type.' });
   }
 });
 
