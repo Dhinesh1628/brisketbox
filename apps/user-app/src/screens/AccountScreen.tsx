@@ -26,6 +26,8 @@ interface Props {
   onOpenGroups?: () => void;
   onOpenChat?: () => void;
   onOpenSupport?: () => void;
+  /** Open the profile already scrolled to the saved addresses. */
+  startAtAddresses?: boolean;
 }
 
 const ACCOUNT_SEGMENTS: { id: AccountSegment; label: string }[] = [
@@ -36,7 +38,7 @@ const ACCOUNT_SEGMENTS: { id: AccountSegment; label: string }[] = [
 ];
 
 // The website's customer dashboard for the phone: Orders tab and 5-section Account hub.
-export const AccountScreen: React.FC<Props> = ({ section, onBrowse, onTrackOrder, onOpenWallet, onOpenCart, onRequireLogin, onOpenGroups, onOpenChat, onOpenSupport }) => {
+export const AccountScreen: React.FC<Props> = ({ section, onBrowse, onTrackOrder, onOpenWallet, onOpenCart, onRequireLogin, onOpenGroups, onOpenChat, onOpenSupport, startAtAddresses }) => {
   const { user, logout, refreshUser } = useAuth();
   const { addItem } = useCart();
   const [reordering, setReordering] = useState<string | null>(null);
@@ -72,7 +74,7 @@ export const AccountScreen: React.FC<Props> = ({ section, onBrowse, onTrackOrder
   };
   const [segment, setSegment] = useState<AccountSegment>('profile');
   const activeSegment: AccountSegment = section === 'orders' ? 'orders' : segment;
-  const [showAddresses, setShowAddresses] = useState(false);
+  const [showAddresses, setShowAddresses] = useState(!!startAtAddresses);
   const openSegment = (id: AccountSegment, addresses = false) => { setShowAddresses(addresses); setSegment(id); };
   const [orders, setOrders] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
