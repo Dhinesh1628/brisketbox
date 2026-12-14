@@ -107,6 +107,8 @@ import {
   updateCooler,
   findContacts,
   updateContact,
+  createTicketPhoto,
+  findTicketPhotoById,
   createContact,
   findPayoutRequests,
   createPayoutRequest,
@@ -4167,7 +4169,8 @@ const newTicketId = () => {
   return `TKT-${day}-${Array.from({ length: 6 }, () => TICKET_ALPHABET[crypto.randomInt(TICKET_ALPHABET.length)]).join('')}`;
 };
 
-app.post('/api/contact', contactLimiter, async (req, res) => {
+const TICKET_PHOTO_MAX_CHARS = 900_000; // about 650 KB; the app sends ~150-300 KB
+app.post('/api/contact', contactLimiter, authenticateOptional, async (req, res) => {
   const text = (value, max) => String(value || '').trim().slice(0, max);
   const name = text(req.body.name, 100);
   const phone = text(req.body.phone, 20);
@@ -4176,7 +4179,15 @@ app.post('/api/contact', contactLimiter, async (req, res) => {
     return res.status(400).json({ error: 'Name, phone number, and message are required.' });
   }
 
+  const image = typeof req.body.image === 'string' ? req.body.image : '';
+  if (image && !PACK_PHOTO_DATA_URI.test(image)) return res.status(400).json({ error: 'Send the photo as a JPEG, PNG or WebP image.' });
+  if (image.length > TICKET_PHOTO_MAX_CHARS) return res.status(413).json({ error: 'The photo is too large. Please choose a smaller one.' });
+
   const ticket = {
+    userId: req.user?.id || null,
+    subject: text(req.body.subject, 120),
+    preferredContact: ['phone', 'whatsapp', 'email'].includes(req.body.preferredContact) ? req.body.preferredContact : 'phone',
+    photoId: image ? `tp_${crypto.randomBytes(12).toString('hex')}` : null,
     name,
     email: text(req.body.email, 200),
     phone,
@@ -4193,6 +4204,10 @@ app.post('/api/contact', contactLimiter, async (req, res) => {
     ticket.id = newTicketId();
     try {
       if ((await findContacts({ id: ticket.id })).length) continue;
+      // Photo first, so a ticket is never stored pointing at a photo that was not saved.
+      if (ticket.photoId) {
+        await createTicketPhoto({ id: ticket.photoId, ticketId: ticket.id, data: image });
+      }
       await createContact({ ...ticket });
       saved = true;
     } catch (e) {
@@ -4216,6 +4231,37 @@ app.post('/api/contact', contactLimiter, async (req, res) => {
   });
 });
 
+const ticketView = ({ id, name, email, phone, category, subject, orderId, message, status, preferredContact, photoId, createdAt, resolvedAt }) => ({
+  id, name, email, phone, category, subject: subject || '', orderId, message, status,
+  preferredContact: preferredContact || 'phone', photoUrl: photoId ? `/api/ticket-photos/${photoId}` : null,
+  createdAt, resolvedAt: resolvedAt || null
+});
+
+// A customer's own tickets, matched on the account that raised them (never on a typed phone or email).
+app.get('/api/support/tickets', authenticate, async (req, res) => {
+  try {
+    const tickets = (await findContacts({ userId: req.user.id }))
+      .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0))
+      .slice(0, 50)
+      .map(ticketView);
+    res.json(tickets);
+  } catch (e) {
+    console.error('[Support] Could not list a customer\'s tickets:', e.message);
+    res.status(503).json({ error: 'Could not load your tickets. Please try again.' });
+  }
+});
+
+app.get('/api/ticket-photos/:id', async (req, res) => {
+  const id = String(req.params.id || '');
+  if (!/^tp_[a-f0-9]{24}$/.test(id)) return res.status(404).json({ error: 'Photo not found' });
+  const photo = await findTicketPhotoById(id);
+  const match = typeof photo?.data === 'string' ? photo.data.match(PACK_PHOTO_DATA_URI) : null;
+  if (!match) return res.status(404).json({ error: 'Photo not found' });
+  res.set('Content-Type', match[1]);
+  res.set('Cache-Control', 'private, max-age=604800');
+  res.send(Buffer.from(match[2], 'base64'));
+});
+
 // Support tickets for the admin dashboard.
 app.get('/api/admin/tickets', authenticate, requireAdmin, async (req, res) => {
   try {
@@ -4224,8 +4270,7 @@ app.get('/api/admin/tickets', authenticate, requireAdmin, async (req, res) => {
       // Open ones first, so the limit can never hide a ticket that still needs a reply.
       .sort((a, b) => (a.status === 'RESOLVED') - (b.status === 'RESOLVED') || time(b) - time(a))
       .slice(0, 500)
-      .map(({ id, name, email, phone, category, orderId, message, status, createdAt, resolvedAt }) =>
-        ({ id, name, email, phone, category, orderId, message, status, createdAt, resolvedAt: resolvedAt || null }));
+      .map(ticketView);
     res.json(tickets);
   } catch (e) {
     console.error('[Support] Could not list tickets:', e.message);
@@ -4235,8 +4280,8 @@ app.get('/api/admin/tickets', authenticate, requireAdmin, async (req, res) => {
 
 app.patch('/api/admin/tickets/:id', authenticate, requireAdmin, async (req, res) => {
   const status = req.body.status;
-  if (status !== 'OPEN' && status !== 'RESOLVED') {
-    return res.status(400).json({ error: 'Status must be OPEN or RESOLVED.' });
+  if (!['OPEN', 'IN_PROGRESS', 'RESOLVED'].includes(status)) {
+    return res.status(400).json({ error: 'Status must be OPEN, IN_PROGRESS or RESOLVED.' });
   }
   try {
     const updated = await updateContact(String(req.params.id), { status, resolvedAt: status === 'RESOLVED' ? new Date().toISOString() : null });

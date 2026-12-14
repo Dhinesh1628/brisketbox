@@ -47,7 +47,9 @@ export async function sendSupportTicketEmail(ticket) {
     subject: `Support ticket ${ticket.id} (${ticket.category.replace(/\s+/g, ' ')})`,
     text: [
       `Ticket: ${ticket.id}`, `Name: ${ticket.name}`, `Phone: ${ticket.phone}`, `Email: ${ticket.email || '-'}`,
-      `Order: ${ticket.orderId || '-'}`, `Raised: ${ticket.createdAt}`, '', ticket.message
+      `Order: ${ticket.orderId || '-'}`, `Raised: ${ticket.createdAt}`, `Reply by: ${ticket.preferredContact}`,
+      ...(ticket.photoId ? [`Photo: https://brisketbox.vercel.app/api/ticket-photos/${ticket.photoId}`] : []),
+      '', ...(ticket.subject ? [ticket.subject, ''] : []), ticket.message
     ].join('\n')
   });
 }

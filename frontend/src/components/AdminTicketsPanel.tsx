@@ -25,7 +25,7 @@ export default function AdminTicketsPanel() {
     return () => window.clearInterval(timer);
   }, []);
 
-  const mark = async (ticket: SupportTicket, status: 'OPEN' | 'RESOLVED') => {
+  const mark = async (ticket: SupportTicket, status: SupportTicket['status']) => {
     setBusy(ticket.id);
     setError(null);
     try {
@@ -76,7 +76,12 @@ export default function AdminTicketsPanel() {
             )}
             <span className="ml-auto text-[var(--ac-muted)]">{when(t.createdAt)}</span>
           </div>
+          {t.subject && <p className="font-bold break-words text-[var(--ac-text-strong)]">{t.subject}</p>}
           <p className="whitespace-pre-wrap break-words text-[var(--ac-text-strong)]">{t.message}</p>
+          <div className="flex flex-wrap gap-x-4 gap-y-1 text-[var(--ac-muted)]">
+            <span>Reply by {t.preferredContact === 'whatsapp' ? 'WhatsApp' : t.preferredContact}</span>
+            {t.photoUrl && <a href={t.photoUrl} target="_blank" rel="noreferrer" className="underline">View photo</a>}
+          </div>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[var(--ac-muted)]">
             <span>{t.name}</span>
             <a href={`tel:${t.phone}`} className="inline-flex items-center gap-1 underline"><Phone className="w-3 h-3" />{t.phone}</a>
@@ -86,7 +91,12 @@ export default function AdminTicketsPanel() {
               </a>
             )}
             {t.orderId && <span>Order {t.orderId}</span>}
-            <button type="button" disabled={busy === t.id} onClick={() => mark(t, view === 'OPEN' ? 'RESOLVED' : 'OPEN')} className={`${button} ml-auto`}>
+            {t.status === 'IN_PROGRESS' && <span className="px-2 py-0.5 rounded bg-[var(--ac-raised)] font-bold">In progress</span>}
+            <span className="ml-auto" />
+            {t.status === 'OPEN' && (
+              <button type="button" disabled={busy === t.id} onClick={() => mark(t, 'IN_PROGRESS')} className={button}>Start</button>
+            )}
+            <button type="button" disabled={busy === t.id} onClick={() => mark(t, view === 'OPEN' ? 'RESOLVED' : 'OPEN')} className={button}>
               {view === 'OPEN' ? 'Mark resolved' : 'Reopen'}
             </button>
           </div>

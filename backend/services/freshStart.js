@@ -8,6 +8,7 @@
 import mongoose from 'mongoose';
 import { CashDeposit } from '../models/CashDeposit.js';
 import { Contact } from '../models/Contact.js';
+import { TicketPhoto } from '../models/TicketPhoto.js';
 import { Cooler } from '../models/Cooler.js';
 import { CouponUsage } from '../models/CouponUsage.js';
 import { DeliverySlot } from '../models/DeliverySlot.js';
@@ -24,7 +25,7 @@ import { User } from '../models/User.js';
 import { UserDocument } from '../models/UserDocument.js';
 import { WalletLedger } from '../models/WalletLedger.js';
 
-const EMPTIED = [Order, PaymentEvent, Refund, CouponUsage, WalletLedger, CashDeposit, PayoutRequest, GroupOrder, PackPhoto, Contact, OtpCode, PasswordReset];
+const EMPTIED = [Order, PaymentEvent, Refund, CouponUsage, WalletLedger, CashDeposit, PayoutRequest, GroupOrder, PackPhoto, Contact, TicketPhoto, OtpCode, PasswordReset];
 const BATCH = 500;
 
 /** What a fresh start would take out of the shop right now. */

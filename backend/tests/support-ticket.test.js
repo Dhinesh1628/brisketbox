@@ -65,6 +65,35 @@ describe('support tickets', () => {
     }
   });
 
+  it('shows customers only their own tickets, with the attached photo', async () => {
+    const jwt = (await import('jsonwebtoken')).default;
+    const user = { id: `usr-ticket-${Date.now()}`, name: 'Cust', email: `ticket-cust-${Date.now()}@test.local`, role: 'customer', passwordHash: 'x' };
+    db.insert('users', user);
+    try {
+      const auth = { Authorization: `Bearer ${jwt.sign({ userId: user.id, id: user.id, role: 'customer' }, process.env.JWT_SECRET)}` };
+      const post = (extra) => fetch(`${baseUrl}/api/contact`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', ...auth },
+        body: JSON.stringify({ name: 'Cust', phone: '9876543210', message: 'Wrong cut in my box', subject: 'Wrong cut', preferredContact: 'whatsapp', ...extra })
+      });
+      assert.equal((await post({ image: 'data:text/html;base64,PGI+' })).status, 400);
+      assert.equal((await post({ image: `data:image/jpeg;base64,${'A'.repeat(900_001)}` })).status, 413);
+      const made1 = await (await post({ image: 'data:image/jpeg;base64,/9j/4AAQ' })).json();
+      made.push(made1.ticketId);
+
+      assert.equal((await fetch(`${baseUrl}/api/support/tickets`)).status, 401);
+      const mine = await (await fetch(`${baseUrl}/api/support/tickets`, { headers: auth })).json();
+      assert.equal(mine.length, 1, 'only this account\'s ticket, not the anonymous ones');
+      assert.equal(mine[0].subject, 'Wrong cut');
+      assert.equal(mine[0].preferredContact, 'whatsapp');
+      const photo = await fetch(`${baseUrl}${mine[0].photoUrl}`);
+      assert.equal(photo.status, 200);
+      assert.equal(photo.headers.get('content-type'), 'image/jpeg');
+      db.delete('ticketPhotos', mine[0].photoUrl.split('/').pop());
+    } finally {
+      db.delete('users', user.id);
+    }
+  });
+
   it('refuses a ticket with nothing to act on', async () => {
     assert.equal((await send({ name: 'x', phone: '9876543210', message: '   ' })).status, 400);
   });

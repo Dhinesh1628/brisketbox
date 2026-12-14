@@ -154,7 +154,8 @@ const productRequests = new Map<string, Promise<Product[]>>();
 
 export interface SupportTicket {
   id: string; name: string; email: string; phone: string; category: string; orderId: string | null;
-  message: string; status: 'OPEN' | 'RESOLVED'; createdAt: string; resolvedAt: string | null;
+  message: string; status: 'OPEN' | 'IN_PROGRESS' | 'RESOLVED'; createdAt: string; resolvedAt: string | null;
+  subject: string; preferredContact: 'phone' | 'whatsapp' | 'email'; photoUrl: string | null;
 }
 
 export const api = {
@@ -424,7 +425,7 @@ export const api = {
     return safeFetchJson<SupportTicket[]>(`${API_BASE}/admin/tickets`, { headers: getHeaders() }, 'Could not load tickets.');
   },
 
-  async setSupportTicketStatus(id: string, status: 'OPEN' | 'RESOLVED'): Promise<void> {
+  async setSupportTicketStatus(id: string, status: SupportTicket['status']): Promise<void> {
     await safeFetchJson(`${API_BASE}/admin/tickets/${encodeURIComponent(id)}`, { method: 'PATCH', headers: getHeaders(), body: JSON.stringify({ status }) }, 'Could not update the ticket.');
   },
 
