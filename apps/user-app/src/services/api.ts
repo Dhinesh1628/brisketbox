@@ -277,6 +277,11 @@ class ApiService {
     return this.request<any[]>('/orders');
   }
 
+  // Support ticket: the server stores it, emails support and answers with its number.
+  async createTicket(data: { name: string; email?: string; phone: string; category: string; orderId?: string; message: string }) {
+    return this.request<{ success: boolean; ticketId: string }>('/contact', { method: 'POST', body: JSON.stringify(data) });
+  }
+
   async cancelOrder(id: string) {
     return this.request<any>(`/orders/${encodeURIComponent(id)}/cancel`, { method: 'POST' });
   }
