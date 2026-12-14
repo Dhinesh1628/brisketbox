@@ -37,7 +37,8 @@ import {
   Camera,
   Activity,
   Bike,
-  Store
+  Store,
+  Headphones
 } from 'lucide-react';
 import type { AdminMetrics, Order, Cooler, Product, OrderPipelineStatus, User } from '../types';
 import { api } from '../api';
@@ -51,6 +52,7 @@ import AdminPayoutsPanel from '../components/AdminPayoutsPanel';
 import AdminSpecialDaysPanel from '../components/AdminSpecialDaysPanel';
 import AdminFreshStartPanel from '../components/AdminFreshStartPanel';
 import AdminBackupPanel from '../components/AdminBackupPanel';
+import AdminTicketsPanel from '../components/AdminTicketsPanel';
 import { SwipeConfirmModal } from '../components/SwipeConfirmModal';
 import { PortalRoleLogo } from '../components/PortalRoleLogo';
 import { SERVICE_CITIES, serviceCityFromName, orderCityOf, staffCityOf } from '../utils/serviceArea';
@@ -58,7 +60,7 @@ import { escapeHtml } from '../utils/invoiceHtml';
 
 const DEG = '°C';
 
-type AdminTab = 'overview' | 'orders' | 'products' | 'inventory' | 'payments' | 'coolers' | 'customers' | 'riders' | 'partners' | 'analytics';
+type AdminTab = 'overview' | 'orders' | 'products' | 'inventory' | 'payments' | 'coolers' | 'customers' | 'riders' | 'partners' | 'analytics' | 'tickets';
 
 const NAV_GROUPS: { label: string; items: { id: AdminTab; label: string; icon: React.ComponentType<{ className?: string }> }[] }[] = [
   { label: 'Fulfillment', items: [
@@ -66,6 +68,7 @@ const NAV_GROUPS: { label: string; items: { id: AdminTab; label: string; icon: R
     { id: 'orders', label: 'Orders', icon: Package },
     { id: 'coolers', label: 'Cold Boxes', icon: Thermometer },
     { id: 'riders', label: 'Riders', icon: Bike },
+    { id: 'tickets', label: 'Support Tickets', icon: Headphones },
   ] },
   { label: 'Catalog & Stock', items: [
     { id: 'products', label: 'Products', icon: ShoppingBag },
@@ -2043,6 +2046,8 @@ export const AdminDashboardPage: React.FC = () => {
         </div>
         );
       })()}
+
+      {activeTab === 'tickets' && <AdminTicketsPanel />}
 
       {/* ======================================================== */}
       {/* TAB 7: CUSTOMER MANAGEMENT DIRECTORY */}

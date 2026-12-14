@@ -238,6 +238,14 @@ export async function createContact(doc) {
   return db.insert('contacts', doc);
 }
 
+export async function updateContact(id, updates) {
+  ensureOnline();
+  if (isMongo()) {
+    return await Contact.findOneAndUpdate({ id }, { $set: updates }, { new: true }).lean();
+  }
+  return db.update('contacts', id, updates);
+}
+
 // =========================================================================
 // PAYOUT REQUESTS
 // =========================================================================

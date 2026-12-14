@@ -40,6 +40,31 @@ describe('support tickets', () => {
     assert.equal(stored.status, 'OPEN');
   });
 
+  it('lets only an admin list and resolve tickets', async () => {
+    const jwt = (await import('jsonwebtoken')).default;
+    const call = (path, token, body) => fetch(`${baseUrl}/api/admin/tickets${path}`, {
+      method: body ? 'PATCH' : 'GET', body: body && JSON.stringify(body),
+      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }
+    });
+    assert.equal((await call('', null)).status, 401);
+
+    const admin = { id: `usr-ticket-admin-${Date.now()}`, name: 'Admin', email: `ticket-admin-${Date.now()}@test.local`, role: 'admin', passwordHash: 'x' };
+    db.insert('users', admin);
+    try {
+      const token = jwt.sign({ userId: admin.id, id: admin.id, role: 'admin' }, process.env.JWT_SECRET);
+      const list = await (await call('', token)).json();
+      assert.ok(list.some(t => t.id === made[0] && t.status === 'OPEN'), JSON.stringify(list).slice(0, 300));
+      assert.equal((await call(`/${made[0]}`, token, { status: 'DONE' })).status, 400);
+      assert.equal((await call('/TKT-000000-NOPE00', token, { status: 'RESOLVED' })).status, 404);
+      assert.equal((await call(`/${made[0]}`, token, { status: 'RESOLVED' })).status, 200);
+      const stored = db.get('contacts').find(c => c.id === made[0]);
+      assert.equal(stored.status, 'RESOLVED');
+      assert.ok(stored.resolvedAt);
+    } finally {
+      db.delete('users', admin.id);
+    }
+  });
+
   it('refuses a ticket with nothing to act on', async () => {
     assert.equal((await send({ name: 'x', phone: '9876543210', message: '   ' })).status, 400);
   });

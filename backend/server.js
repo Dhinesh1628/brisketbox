@@ -106,6 +106,7 @@ import {
   createCooler,
   updateCooler,
   findContacts,
+  updateContact,
   createContact,
   findPayoutRequests,
   createPayoutRequest,
@@ -4213,6 +4214,38 @@ app.post('/api/contact', contactLimiter, async (req, res) => {
     ticketId: ticket.id,
     message: 'Your message has been delivered to BrisketBox Customer Support.'
   });
+});
+
+// Support tickets for the admin dashboard.
+app.get('/api/admin/tickets', authenticate, requireAdmin, async (req, res) => {
+  try {
+    const time = (t) => new Date(t.createdAt || 0).getTime();
+    const tickets = (await findContacts())
+      // Open ones first, so the limit can never hide a ticket that still needs a reply.
+      .sort((a, b) => (a.status === 'RESOLVED') - (b.status === 'RESOLVED') || time(b) - time(a))
+      .slice(0, 500)
+      .map(({ id, name, email, phone, category, orderId, message, status, createdAt, resolvedAt }) =>
+        ({ id, name, email, phone, category, orderId, message, status, createdAt, resolvedAt: resolvedAt || null }));
+    res.json(tickets);
+  } catch (e) {
+    console.error('[Support] Could not list tickets:', e.message);
+    res.status(503).json({ error: 'Could not load tickets. Please try again.' });
+  }
+});
+
+app.patch('/api/admin/tickets/:id', authenticate, requireAdmin, async (req, res) => {
+  const status = req.body.status;
+  if (status !== 'OPEN' && status !== 'RESOLVED') {
+    return res.status(400).json({ error: 'Status must be OPEN or RESOLVED.' });
+  }
+  try {
+    const updated = await updateContact(String(req.params.id), { status, resolvedAt: status === 'RESOLVED' ? new Date().toISOString() : null });
+    if (!updated) return res.status(404).json({ error: 'Ticket not found.' });
+    res.json({ success: true, id: updated.id, status: updated.status });
+  } catch (e) {
+    console.error('[Support] Could not update ticket:', e.message);
+    res.status(503).json({ error: 'Could not update the ticket. Please try again.' });
+  }
 });
 
 // Staff Temperature Check Route
