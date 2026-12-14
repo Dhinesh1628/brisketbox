@@ -49,7 +49,7 @@ import { computeWeightAdjustment, splitWeightRefund, buildWeightReport, parseGra
 import { getExpressAvailability } from './services/expressDelivery.js';
 import { customerOrderPolicy } from './services/orderPolicy.js';
 import { isOtpEnabled, sendOtp, verifyOtp, normalizeIndianMobile } from './services/otpService.js';
-import { isResetAvailable, isSmsResetEnabled, isEmailResetEnabled, isEmailVerificationRequired, requestPasswordReset, verifyPasswordResetCode, sendEmailVerificationCode, verifyEmailVerificationCode } from './services/passwordResetService.js';
+import { isResetAvailable, isSmsResetEnabled, isEmailResetEnabled, isEmailVerificationRequired, requestPasswordReset, verifyPasswordResetCode, sendEmailVerificationCode, verifyEmailVerificationCode, sendSupportTicketEmail } from './services/passwordResetService.js';
 import { checkEmailDeliverable } from './services/emailCheck.js';
 import whatsappWebhookRouter from './routes/whatsappWebhook.js';
 import paymentsRouter from './routes/payments.js';
@@ -4159,34 +4159,58 @@ app.post('/api/orders/:id/reschedule', authenticate, async (req, res) => {
 });
 
 // Customer Concierge Support & Contact Form Submission (Anti-Spam Rate Limited)
+// Ticket numbers read as date + 6 random characters (no 0/O or 1/I, so they can be read out over the phone).
+const TICKET_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+const newTicketId = () => {
+  const day = new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(2, 10).replace(/-/g, ''); // India date
+  return `TKT-${day}-${Array.from({ length: 6 }, () => TICKET_ALPHABET[crypto.randomInt(TICKET_ALPHABET.length)]).join('')}`;
+};
+
 app.post('/api/contact', contactLimiter, async (req, res) => {
-  const { name, email, phone, category, orderId, message } = req.body;
+  const text = (value, max) => String(value || '').trim().slice(0, max);
+  const name = text(req.body.name, 100);
+  const phone = text(req.body.phone, 20);
+  const message = text(req.body.message, 2000);
   if (!name || !phone || !message) {
     return res.status(400).json({ error: 'Name, phone number, and message are required.' });
   }
 
-  const ticketId = `TKT-${Math.floor(10000 + Math.random() * 90000)}`;
   const ticket = {
-    id: ticketId,
     name,
-    email: email || '',
+    email: text(req.body.email, 200),
     phone,
-    category: category || 'general',
-    orderId: orderId || null,
+    category: text(req.body.category, 60) || 'general',
+    orderId: text(req.body.orderId, 80) || null,
     message,
     status: 'OPEN',
     createdAt: new Date().toISOString()
   };
 
+  // The number is only handed out once the ticket is stored under it; a clash picks another number.
+  let saved = false;
+  for (let attempt = 0; attempt < 3 && !saved; attempt++) {
+    ticket.id = newTicketId();
+    try {
+      if ((await findContacts({ id: ticket.id })).length) continue;
+      await createContact({ ...ticket });
+      saved = true;
+    } catch (e) {
+      console.error('[Support] Could not save ticket:', e.message);
+    }
+  }
+  if (!saved) {
+    return res.status(503).json({ error: 'We could not save your request. Please try again, or call support.' });
+  }
+
   try {
-    await createContact(ticket);
+    await sendSupportTicketEmail(ticket);
   } catch (e) {
-    console.warn('Could not insert to contacts table:', e.message);
+    console.warn(`[Support] Ticket ${ticket.id} saved but the email to support failed:`, e.message);
   }
 
   res.json({
     success: true,
-    ticketId,
+    ticketId: ticket.id,
     message: 'Your message has been delivered to BrisketBox Customer Support.'
   });
 });
