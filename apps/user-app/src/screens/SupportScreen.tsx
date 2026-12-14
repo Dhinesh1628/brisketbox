@@ -16,7 +16,7 @@ import {
 import { theme } from '../theme';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
-import { SERVICE_CITIES } from '../config/support';
+import { SERVICE_CITIES, SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY } from '../config/support';
 
 interface SupportScreenProps {
   onOpenCart: () => void;
@@ -57,20 +57,17 @@ const FAQ_CATEGORIES = [
     title: 'Cooler Returns',
     icon: RotateCcw,
     items: [
-      { q: 'How do I return the cold box?', a: 'Tap "Schedule Pickup" in Orders or Account → Cooler Returns. ₹250 deposit refunded to your wallet/UPI.' },
+      { q: 'How do I return the cold box?', a: 'Open Account → Pickup, choose a time and send the request to our support team. They will confirm the pickup and your ₹250 deposit refund.' },
       { q: 'What if the box is damaged?', a: 'Normal wear is fine. Significant damage may incur a fee (we\'ll confirm before charging).' },
     ],
   },
 ];
 
-const SUPPORT_PHONE = '+91 80 4719 0000';
-const SUPPORT_PHONE_CLEAN = '918047190000';
-
 const CONTACT_OPTIONS = [
   { title: 'Chat with AI Assistant', subtitle: 'Instant answers 24/7', icon: MessageCircle, action: 'chat' },
-  { title: 'Call Support', subtitle: 'Mon–Sun, 8 AM – 10 PM', icon: Phone, action: 'call', value: SUPPORT_PHONE },
+  { title: 'Call Support', subtitle: 'Mon–Sun, 8 AM – 10 PM', icon: Phone, action: 'call', value: SUPPORT_PHONE_DISPLAY },
   { title: 'Email Us', subtitle: 'Replies within 4 hours', icon: Mail, action: 'email', value: 'brisketbox.official@gmail.com' },
-  { title: 'WhatsApp Support', subtitle: 'Chat on WhatsApp', icon: MessageCircle, action: 'whatsapp', value: SUPPORT_PHONE_CLEAN },
+  { title: 'WhatsApp Support', subtitle: 'Chat on WhatsApp', icon: MessageCircle, action: 'whatsapp', value: SUPPORT_PHONE },
 ];
 
 export const SupportScreen: React.FC<SupportScreenProps> = ({ onOpenCart, onOpenChat, onRequireLogin }) => {
