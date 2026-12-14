@@ -8,13 +8,12 @@ import { useCart } from '../context/CartContext';
 import { Reveal } from '../components/Motion';
 import { ProfileTab } from '../components/account/ProfileTab';
 import { SettingsTab } from '../components/account/SettingsTab';
-import { PickupTab } from '../components/account/PickupTab';
 import { OrdersList } from '../components/account/OrdersList';
 import { TicketSheet } from '../components/TicketSheet';
 import { ob, font } from '../config/onboardingTheme';
 import { WalletScreen } from './WalletScreen';
 
-export type AccountSegment = 'profile' | 'orders' | 'wallet' | 'pickup' | 'settings';
+export type AccountSegment = 'profile' | 'orders' | 'wallet' | 'settings';
 
 interface Props {
   /** Which section to show: 'orders' for the Orders tab, 'profile' for the 5-section Account hub */
@@ -33,7 +32,6 @@ const ACCOUNT_SEGMENTS: { id: AccountSegment; label: string }[] = [
   { id: 'profile', label: 'Profile' },
   { id: 'orders', label: 'Orders' },
   { id: 'wallet', label: 'Wallet' },
-  { id: 'pickup', label: 'Pickup' },
   { id: 'settings', label: 'Settings' },
 ];
 
@@ -161,8 +159,6 @@ export const AccountScreen: React.FC<Props> = ({ section, onBrowse, onTrackOrder
       <Reveal key={activeSegment} delay={0} duration={180} rise={6} style={{ flex: 1 }}>
       {activeSegment === 'wallet' ? (
         <WalletScreen onShop={onBrowse} onRequireLogin={onRequireLogin} />
-      ) : activeSegment === 'pickup' ? (
-        !user ? renderLoginPrompt('Return your cold box', 'Sign in to request a cold box pickup.') : <PickupTab />
       ) : activeSegment === 'settings' ? (
         <SettingsTab
           signedIn={!!user}

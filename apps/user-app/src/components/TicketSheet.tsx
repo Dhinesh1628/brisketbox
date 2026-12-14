@@ -10,7 +10,7 @@ import { useAuth } from '../context/AuthContext';
 import { haptics } from '../hooks/useHaptics';
 import { ob, font } from '../config/onboardingTheme';
 
-const CATEGORIES = ['Order issue', 'Delivery issue', 'Product quality', 'Payment issue', 'Wallet issue', 'Cooler return', 'Other'];
+const CATEGORIES = ['Order issue', 'Delivery issue', 'Product quality', 'Payment issue', 'Wallet issue', 'Other'];
 const CONTACT: (readonly [string, string])[] = [['phone', 'Phone call'], ['whatsapp', 'WhatsApp'], ['email', 'Email']];
 const MAX_SOURCE_BYTES = 15 * 1024 * 1024;
 const MAX_DATA_URI = 900_000; // the server's limit
