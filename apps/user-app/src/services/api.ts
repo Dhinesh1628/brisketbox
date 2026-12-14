@@ -278,8 +278,12 @@ class ApiService {
   }
 
   // Support ticket: the server stores it, emails support and answers with its number.
-  async createTicket(data: { name: string; email?: string; phone: string; category: string; orderId?: string; message: string }) {
+  async createTicket(data: { name: string; email?: string; phone: string; category: string; orderId?: string; message: string; subject?: string; preferredContact?: string; image?: string }) {
     return this.request<{ success: boolean; ticketId: string }>('/contact', { method: 'POST', body: JSON.stringify(data) });
+  }
+
+  async getMyTickets() {
+    return this.request<any[]>('/support/tickets');
   }
 
   async cancelOrder(id: string) {
