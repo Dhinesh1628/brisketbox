@@ -60,8 +60,8 @@ import deliveryRouter from './routes/delivery.js';
 import { handleGoogleAuth } from './routes/googleAuth.js';
 import { catchAsyncErrors } from './services/asyncErrors.js';
 import crypto from 'crypto';
-import { calculateOrderPricing } from './services/pricingService.js';
-import { recordCouponUsage } from './services/couponService.js';
+import { calculateOrderPricing, calculateItemUnitPrice } from './services/pricingService.js';
+import { recordCouponUsage, validateAndApplyCoupon } from './services/couponService.js';
 import { deductStock, releaseStock } from './services/stockService.js';
 import { Order } from './models/Order.js';
 import { User, normalizePhone } from './models/User.js';
@@ -970,6 +970,47 @@ app.delete('/api/products/:id', authenticate, requireAdmin, async (req, res) => 
 // ==========================================
 // 3. ORDERS
 // ==========================================
+
+// What the cart will be charged, checked against the live catalogue. Read-only: nothing is reserved.
+const quoteLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  max: isTest ? 50000 : 300,
+  skip: () => isTest,
+  standardHeaders: true,
+  legacyHeaders: false,
+  validate: { xForwardedForHeader: false, default: false }
+});
+
+app.post('/api/cart/quote', quoteLimiter, authenticateOptional, async (req, res) => {
+  const { items, couponCode } = req.body || {};
+  if (!Array.isArray(items) || items.length === 0 || items.length > 50) {
+    return res.status(400).json({ error: 'Send between 1 and 50 cart lines.' });
+  }
+  let subtotal = 0;
+  const lines = [];
+  for (const item of items) {
+    const productId = String(item?.productId || '');
+    const selectedWeight = String(item?.selectedWeight || '');
+    const quantity = Math.min(20, Math.max(1, Math.floor(Number(item?.quantity) || 1)));
+    const product = productId ? await findProductById(productId) : null;
+    if (!product || !(product.price > 0)) {
+      lines.push({ productId, selectedWeight, unitPrice: null, stock: 0 });
+      continue;
+    }
+    const unitPrice = calculateItemUnitPrice(product, selectedWeight);
+    const stock = product.inStock === false ? 0 : Math.max(0, Number(product.stock) || 0);
+    subtotal += unitPrice * quantity;
+    lines.push({ productId, selectedWeight, unitPrice, stock });
+  }
+  let discount = 0;
+  let couponError = null;
+  if (couponCode) {
+    const result = await validateAndApplyCoupon(String(couponCode).slice(0, 40), req.user, subtotal);
+    if (result.valid) discount = result.discount;
+    else couponError = result.error || 'This code cannot be applied.';
+  }
+  res.json({ subtotal, discount, couponError, lines });
+});
 
 app.post('/api/orders', authenticate, async (req, res) => {
   const {
