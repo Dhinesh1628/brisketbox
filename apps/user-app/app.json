@@ -14,6 +14,7 @@
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "BrisketBox uses your location to check that we deliver to you and to fill in your delivery pincode.",
         "NSMicrophoneUsageDescription": "BrisketBox uses microphone for voice search.",
+        "NSSpeechRecognitionUsageDescription": "BrisketBox turns your speech into text for voice search.",
         "UIBackgroundModes": ["remote-notification"]
       },
       "associatedDomains": ["applinks:brisketbox.app"]
