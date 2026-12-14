@@ -11,6 +11,7 @@ import { CartProvider, useCart } from './src/context/CartContext';
 import { Header } from './src/components/Header';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { CartScreen } from './src/screens/CartScreen';
+import { FlyToCart, rememberTouch } from './src/components/cart/FlyToCart';
 import { OrderTrackingScreen } from './src/screens/OrderTrackingScreen';
 import { WalletScreen } from './src/screens/WalletScreen';
 import { AuthFlow } from './src/screens/AuthFlow';
@@ -144,7 +145,7 @@ function MainApp() {
   };
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
+    <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']} onStartShouldSetResponderCapture={rememberTouch}>
       <StatusBar style="dark" />
       <Animated.View style={[{ flex: 1 }, behindAuth]}>
 
@@ -279,6 +280,8 @@ function MainApp() {
           </View>
         </Modal>
       )}
+
+      <FlyToCart />
 
       {/* Bottom Tab Bar */}
       <View style={[styles.tabBar, { paddingBottom: Math.max(insets.bottom, 8) }]}>

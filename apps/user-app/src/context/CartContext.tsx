@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useMemo, useEffect } from 'react';
+import React, { createContext, useContext, useState, useMemo, useEffect, useCallback } from 'react';
 import type { Product, CartItem } from '@brisketbox/shared';
 import { getProductWeightOptions } from '@brisketbox/shared';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -43,9 +43,25 @@ interface CartContextType {
   amountNeededForFreeDelivery: number;
   freeDeliveryProgress: number; // 0 to 1
   totalItemCount: number;
+
+  /** The most of this cart line that can be bought: 20 per line, and never more than is in stock. */
+  maxQuantity: (productId: string, weight: string) => number;
+  /** Takes the server's prices and stock for the lines in the cart. */
+  applyServerLines: (lines: { productId: string; selectedWeight: string; unitPrice: number | null; stock: number }[]) => void;
+  /** The last thing added, for the add-to-cart animation. */
+  lastAdded: { image?: string; at: number } | null;
 }
 
 const CART_KEY = 'brisketbox_cart_v1';
+const LINE_LIMIT = 20; // the server refuses more than this on one line
+
+// How many more of a product fit: stock is shared by all its pack sizes.
+const room = (items: CartItem[], product: Product, weight: string) => {
+  const stock = product.inStock === false ? 0 : Number.isFinite(product.stock) ? Number(product.stock) : Infinity;
+  const ofProduct = items.filter((i) => i.product.id === product.id).reduce((n, i) => n + i.quantity, 0);
+  const onLine = items.find((i) => i.product.id === product.id && i.selectedWeight === weight)?.quantity || 0;
+  return Math.max(0, Math.min(LINE_LIMIT - onLine, stock - ofProduct));
+};
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
@@ -102,6 +118,8 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return () => { cancelled = true; };
   }, []);
 
+  const [lastAdded, setLastAdded] = useState<{ image?: string; at: number } | null>(null);
+
   const addItem = (product: Product, weight?: string, cutStyle?: string, quantity = 1, priceOverride?: number, mrpOverride?: number) => {
     const selectedWeight = weight || product.unit || '500g';
     const selectedCut = cutStyle || product.cutStyle || 'Standard Curry Cut';
@@ -121,14 +139,19 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (priceOverride) price = priceOverride;
     if (mrpOverride) mrp = mrpOverride;
 
+    if (room(items, product, selectedWeight) <= 0) return;
+    setLastAdded({ image: product.imageUrl || product.image, at: Date.now() });
+
     setItems((prev) => {
+      const add = Math.min(quantity, room(prev, product, selectedWeight));
+      if (add <= 0) return prev;
       const existingIdx = prev.findIndex(
         (it) => it.product.id === product.id && it.selectedWeight === selectedWeight
       );
 
       if (existingIdx > -1) {
         const copy = [...prev];
-        copy[existingIdx] = { ...copy[existingIdx], quantity: copy[existingIdx].quantity + quantity };
+        copy[existingIdx] = { ...copy[existingIdx], quantity: copy[existingIdx].quantity + add };
         return copy;
       }
 
@@ -137,7 +160,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
         {
           id: `${product.id}-${selectedWeight}`,
           product,
-          quantity,
+          quantity: add,
           selectedWeight,
           selectedCutStyle: selectedCut,
           unitPrice: price,
@@ -152,7 +175,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return prev
         .map((it) => {
           if (it.product.id === productId && it.selectedWeight === weight) {
-            const nextQty = it.quantity + delta;
+            const nextQty = it.quantity + (delta > 0 ? Math.min(delta, room(prev, it.product, weight)) : delta);
             return nextQty > 0 ? { ...it, quantity: nextQty } : null;
           }
           return it;
@@ -160,6 +183,26 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
         .filter(Boolean) as CartItem[];
     });
   };
+
+  const maxQuantity = (productId: string, weight: string) => {
+    const line = items.find((i) => i.product.id === productId && i.selectedWeight === weight);
+    return line ? line.quantity + room(items, line.product, weight) : LINE_LIMIT;
+  };
+
+  const applyServerLines = useCallback((lines: { productId: string; selectedWeight: string; unitPrice: number | null; stock: number }[]) => {
+    setItems((prev) => {
+      let changed = false;
+      const next = prev.map((it) => {
+        const line = lines.find((l) => l.productId === it.product.id && l.selectedWeight === it.selectedWeight);
+        if (!line) return it;
+        const price = line.unitPrice ?? it.unitPrice;
+        if (price === it.unitPrice && line.stock === it.product.stock) return it;
+        changed = true;
+        return { ...it, unitPrice: price, product: { ...it.product, stock: line.stock, inStock: line.stock > 0 } };
+      });
+      return changed ? next : prev;
+    });
+  }, []);
 
   const removeItem = (productId: string, weight: string) => {
     setItems((prev) => prev.filter((it) => !(it.product.id === productId && it.selectedWeight === weight)));
@@ -253,6 +296,9 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
         amountNeededForFreeDelivery,
         freeDeliveryProgress,
         totalItemCount,
+        maxQuantity,
+        applyServerLines,
+        lastAdded,
       }}
     >
       {children}
