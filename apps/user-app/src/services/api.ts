@@ -26,6 +26,14 @@ export interface Passport {
   packPhotoUrl: string | null;
 }
 
+/** The server's check of a cart (POST /cart/quote). */
+export interface CartQuote {
+  subtotal: number;
+  discount: number;
+  couponError: string | null;
+  lines: { productId: string; selectedWeight: string; unitPrice: number | null; stock: number }[];
+}
+
 export interface DeliverySlot {
   id: string;
   label: string;
@@ -127,6 +135,10 @@ class ApiService {
   }
 
   // Offers the server currently runs
+  async quoteCart(items: { productId: string; selectedWeight: string; quantity: number }[], couponCode: string | null) {
+    return this.request<CartQuote>('/cart/quote', { method: 'POST', body: JSON.stringify({ items, couponCode }) });
+  }
+
   async getActiveCoupons() {
     return this.request<any[]>('/coupons/active');
   }

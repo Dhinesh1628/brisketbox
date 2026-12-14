@@ -72,6 +72,8 @@ export interface Product {
   origin: string;
   cutStyle: string;
   stock: number;
+  /** False when the shop has switched the product off. */
+  inStock?: boolean;
   image?: string;
   imageUrl?: string;
   vacuumSealed?: boolean;
