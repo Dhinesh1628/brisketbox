@@ -111,6 +111,7 @@ interface HomeScreenProps {
   categoryRequest?: { name: string; ts: number } | null;
   onOpenGroups?: () => void;
   onOpenChat?: () => void;
+  onCategoryChange?: (name: string) => void;
 }
 
 export const HomeScreen: React.FC<HomeScreenProps> = ({
@@ -119,13 +120,15 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   categoryRequest,
   onOpenGroups,
   onOpenChat,
+  onCategoryChange,
 }) => {
   const { width } = useWindowDimensions();
   const numCols = width >= 520 ? 2 : 2; // Always 2 columns on mobile
 
   // State
   const [products, setProducts] = useState<Product[]>([]);
-  const [selectedCategory, setSelectedCategory] = useState('All');
+  const [selectedCategory, setSelectedCategory] = useState(categoryRequest?.name ?? 'All');
+  useEffect(() => { onCategoryChange?.(selectedCategory); }, [selectedCategory, onCategoryChange]);
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [loading, setLoading] = useState(true);

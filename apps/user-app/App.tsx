@@ -50,8 +50,14 @@ function MainApp() {
   const [chatOpen, setChatOpen] = useState(false);
   
   // Choosing a tab leaves the product page and the passport
-  const setActiveTab = (t: Tab) => { setTab(t); setDetailProduct(null); setPassportToken(null); setChatOpen(false); };
   const [categoryRequest, setCategoryRequest] = useState<{ name: string; ts: number } | null>(null);
+  const [homeCategory, setHomeCategory] = useState('All');
+  const [addressRequest, setAddressRequest] = useState(0);
+  const setActiveTab = (t: Tab) => {
+    setTab(t); setDetailProduct(null); setPassportToken(null); setChatOpen(false); setAddressRequest(0);
+    // A category chosen from the menu applies once; leaving Home forgets it.
+    if (t !== 'home') { setCategoryRequest(null); setHomeCategory('All'); }
+  };
   const { totalItemCount } = useCart();
   const { user } = useAuth();
   const insets = useSafeAreaInsets();
@@ -158,6 +164,7 @@ function MainApp() {
             onNavigateToCart={() => setActiveTab('cart')} 
             onOpenProduct={setDetailProduct} 
             categoryRequest={categoryRequest} 
+            onCategoryChange={setHomeCategory}
             onOpenGroups={() => setActiveTab('group')} 
             onOpenChat={() => setChatOpen(true)}
           />
@@ -190,6 +197,8 @@ function MainApp() {
         {activeTab === 'vault' && <WalletScreen onShop={() => setActiveTab('home')} onRequireLogin={() => setIsLoginModalOpen(true)} />}
         {(activeTab === 'account' || activeTab === 'profile') && (
           <AccountScreen
+            key={addressRequest}
+            startAtAddresses={addressRequest > 0}
             section="profile"
             onBrowse={() => setActiveTab('home')}
             onTrackOrder={(id) => { setActiveOrderId(id); setActiveTab('track'); }}
@@ -230,10 +239,17 @@ function MainApp() {
 
       <MenuSheet
         visible={menuOpen}
+        current={activeTab}
+        currentCategory={homeCategory}
         onClose={() => setMenuOpen(false)}
         onGo={(t) => {
           if (t === 'chat') {
             setChatOpen(true);
+            return;
+          }
+          if (t === 'addresses') {
+            setActiveTab('profile');
+            setAddressRequest(Date.now());
             return;
           }
           setActiveTab(t);
