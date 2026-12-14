@@ -3,6 +3,9 @@ import { api } from '../services/api';
 import { consumeWebGoogleCallback } from '../services/googleSignIn';
 import type { User } from '@brisketbox/shared';
 
+// GET /auth/me answers with the account itself (not wrapped in `user`, unlike sign-in).
+const accountFrom = (res: any): User | null => res?.user ?? (res?.id ? res : null);
+
 interface AuthContextType {
   user: User | null;
   token: string | null;
@@ -37,9 +40,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const storedToken = await api.initToken();
       if (storedToken) {
         setToken(storedToken);
-        const me = await api.getMe();
-        if (me?.user) {
-          setUser(me.user);
+        const me = accountFrom(await api.getMe());
+        if (me) {
+          setUser(me);
         }
       }
     } catch (e) {
@@ -98,9 +101,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const refreshUser = async () => {
     try {
-      const res = await api.getMe();
-      if (res?.user) {
-        setUser(res.user);
+      const me = accountFrom(await api.getMe());
+      if (me) {
+        setUser(me);
       }
     } catch (e) {
       console.log('Error refreshing user profile:', e);

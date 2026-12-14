@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, Pressable, useWindowDimensions, Animated } from 'react-native';
 import { nativeDriver, useReducedMotion } from './Motion';
-import { MapPin, User as UserIcon, Menu, LogOut, Clock, ChevronDown } from 'lucide-react-native';
+import { MapPin, User as UserIcon, Menu, Clock, ChevronDown } from 'lucide-react-native';
 import { theme } from '../theme';
 import Logo from './Logo';
 import { useAuth } from '../context/AuthContext';
@@ -17,7 +17,7 @@ interface HeaderProps {
 
 export const Header: React.FC<HeaderProps> = ({ onOpenLogin, onOpenAccount, onOpenMenu, onOpenLocation }) => {
   const { width } = useWindowDimensions();
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const [nextSlot, setNextSlot] = useState<string | null>(null);
   useEffect(() => {
     api.getDeliverySlots().then((d) => setNextSlot(d?.nextAvailableSlot?.label || null)).catch(() => {});
@@ -28,11 +28,6 @@ export const Header: React.FC<HeaderProps> = ({ onOpenLogin, onOpenAccount, onOp
   const pressLogin = (to: number) => {
     if (still) return;
     Animated.timing(loginScale, { toValue: to, duration: 90, useNativeDriver: nativeDriver }).start();
-  };
-
-  const handleLogout = () => {
-    logout();
-    onOpenLogin?.();
   };
 
   return (
@@ -53,28 +48,18 @@ export const Header: React.FC<HeaderProps> = ({ onOpenLogin, onOpenAccount, onOp
 
         {/* Logo */}
         <View style={styles.brandContainer} pointerEvents="none">
-          <Logo width={width < 420 ? 162 : 235} />
+          <Logo width={width < 380 ? 140 : width < 420 ? 162 : 235} />
         </View>
 
         {/* Right Actions */}
         <View style={styles.actionsContainer}>
           {user ? (
-            <View style={styles.userSection}>
-              {/* Profile Button */}
-              <Pressable style={styles.userBadge} onPress={onOpenAccount} hitSlop={8}>
-                <View style={styles.userAvatar}>
-                  <Text style={styles.avatarText}>{user.name ? user.name[0].toUpperCase() : 'U'}</Text>
-                </View>
-                <Text style={styles.userName} numberOfLines={1}>
-                  {user.name.split(' ')[0]}
-                </Text>
-              </Pressable>
-
-              {/* Logout */}
-              <Pressable style={styles.iconBtn} onPress={handleLogout} hitSlop={12} accessibilityLabel="Logout">
-                <LogOut size={20} color={theme.colors.textSecondary} strokeWidth={2} />
-              </Pressable>
-            </View>
+            // One profile action; logging out lives on the Account screen and in the menu, with a confirmation.
+            <Pressable style={styles.profileBtn} onPress={onOpenAccount} accessibilityRole="button" accessibilityLabel="Open your account">
+              <View style={styles.userAvatar}>
+                <Text style={styles.avatarText}>{user.name ? user.name[0].toUpperCase() : 'U'}</Text>
+              </View>
+            </Pressable>
           ) : (
             <Pressable
               onPress={onOpenLogin}
@@ -124,8 +109,8 @@ const styles = StyleSheet.create({
   headerContainer: {
     backgroundColor: theme.colors.surface,
     paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 8,
+    paddingTop: 6,
+    paddingBottom: 6,
     borderBottomWidth: 1,
     borderBottomColor: theme.colors.border,
   },
@@ -134,8 +119,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    minHeight: 46,
-    marginBottom: 8,
+    minHeight: 44,
+    marginBottom: 2,
   },
   menuBtn: {
     width: 40,
@@ -161,24 +146,11 @@ const styles = StyleSheet.create({
     gap: 8,
     zIndex: 1,
   },
-  userSection: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  userBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: theme.colors.surfaceSubtle,
-    paddingVertical: 6,
-    paddingHorizontal: 10,
-    borderRadius: 20,
-    gap: 8,
-  },
+  profileBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', zIndex: 1 },
   userAvatar: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     backgroundColor: theme.colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
@@ -187,20 +159,6 @@ const styles = StyleSheet.create({
     color: theme.colors.textOnPrimary,
     fontSize: 12,
     fontWeight: theme.typography.weight.bold,
-  },
-  userName: {
-    fontSize: 13,
-    fontWeight: theme.typography.weight.semiBold,
-    color: theme.colors.textPrimary,
-    maxWidth: 90,
-  },
-  iconBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: theme.colors.surfaceSubtle,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   loginBtn: {
     flexDirection: 'row',
