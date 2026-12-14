@@ -172,12 +172,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     if (final) searchHistory.addToHistory(text);
   }, [searchHistory]);
 
-  const { isListening: voiceListening, error: voiceError, startListening, stopListening } = useVoiceSearch(handleVoiceResult);
-  const searchInput = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const { isListening: voiceListening, isWorking: voiceWorking, error: voiceError, startListening, stopListening } = useVoiceSearch(handleVoiceResult);
   // One tap starts listening, another stops. The search box is focused so the keyboard's mic is one tap away too.
   const toggleVoice = () => {
     if (voiceListening) return stopListening();
-    searchInput.current?.focus();
+    if (voiceWorking) return;
     return startListening();
   };
 
@@ -347,7 +346,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           <View style={styles.searchBarWrapper}>
             <Search size={22} color={theme.colors.primary} style={styles.searchIcon} />
             <TextInput
-              ref={searchInput}
               style={styles.searchInput}
               placeholder={PLACEHOLDERS[placeholderIdx]}
               placeholderTextColor={theme.colors.textTertiary}
@@ -358,7 +356,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               returnKeyType="search"
               autoCorrect={false}
             />
-            {searchQuery.length > 0 && !voiceListening ? (
+            {searchQuery.length > 0 && !voiceListening && !voiceWorking ? (
               <Pressable style={styles.clearBtn} onPress={handleClearSearch} hitSlop={8}>
                 <X size={18} color={theme.colors.textTertiary} />
               </Pressable>
@@ -375,8 +373,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             )}
           </View>
 
-          {(voiceListening || !!voiceError) && (
-            <Text style={styles.voiceNote} accessibilityLiveRegion="polite">{voiceListening ? 'Listening… tap the mic to stop.' : voiceError}</Text>
+          {(voiceListening || voiceWorking || !!voiceError) && (
+            <Text style={styles.voiceNote} accessibilityLiveRegion="polite">{voiceListening ? 'Listening… tap the mic to stop.' : voiceWorking ? 'Writing it down…' : voiceError}</Text>
           )}
 
           {/* Search History Dropdown */}
