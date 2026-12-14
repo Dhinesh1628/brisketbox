@@ -213,7 +213,7 @@ class ApiService {
   }
 
   async getMe() {
-    return this.request<{ success: boolean; user: any }>('/auth/me');
+    return this.request<any>('/auth/me'); // the account itself
   }
 
   // Catalog

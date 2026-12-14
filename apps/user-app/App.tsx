@@ -198,6 +198,7 @@ function MainApp() {
             onRequireLogin={() => setIsLoginModalOpen(true)}
             onOpenGroups={() => setActiveTab('group')}
             onOpenChat={() => setChatOpen(true)}
+            onOpenSupport={() => setActiveTab('support')}
           />
         )}
         {activeTab === 'group' && (
