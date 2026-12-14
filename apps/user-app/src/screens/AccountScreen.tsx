@@ -1,8 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable, Alert, ActivityIndicator, Image, RefreshControl } from 'react-native';
-import { orderStatusLabel, getProductWeightOptions } from '@brisketbox/shared';
+import { View, Text, StyleSheet, ScrollView, Pressable, Alert } from 'react-native';
+import { getProductWeightOptions } from '@brisketbox/shared';
 import { ConfirmDialog } from '../components/ConfirmDialog';
-import { assetUrl } from '../config';
 import { api } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
@@ -10,6 +9,8 @@ import { Reveal } from '../components/Motion';
 import { ProfileTab } from '../components/account/ProfileTab';
 import { SettingsTab } from '../components/account/SettingsTab';
 import { PickupTab } from '../components/account/PickupTab';
+import { OrdersList } from '../components/account/OrdersList';
+import { TicketSheet } from '../components/TicketSheet';
 import { ob, font } from '../config/onboardingTheme';
 import { WalletScreen } from './WalletScreen';
 
@@ -42,6 +43,8 @@ export const AccountScreen: React.FC<Props> = ({ section, onBrowse, onTrackOrder
   const { addItem } = useCart();
   const [reordering, setReordering] = useState<string | null>(null);
   const [confirmLogout, setConfirmLogout] = useState(false);
+  const [cancelling, setCancelling] = useState<any>(null);
+  const [helpFor, setHelpFor] = useState<any>(null);
 
   // Put the items of a past order back in the cart at today's prices, skipping anything sold out.
   const reorder = async (o: any) => {
@@ -118,32 +121,21 @@ export const AccountScreen: React.FC<Props> = ({ section, onBrowse, onTrackOrder
     );
   }
 
-  const cancel = (o: any) =>
-    Alert.alert('Cancel this order?', `#${o.orderNumber || o.id} will be cancelled. Any online payment is refunded.`, [
-      { text: 'Keep order', style: 'cancel' },
-      {
-        text: 'Cancel order', style: 'destructive',
-        onPress: async () => {
-          try {
-            await api.cancelOrder(o.id);
-            await Promise.all([load(), refreshUser()]);
-          } catch (e: any) {
-            Alert.alert('Could not cancel', e?.message || 'Please try again.');
-          }
-        },
-      },
-    ]);
-
-  const statusColor = (s: string) =>
-    s === 'DELIVERED' || s === 'COOLER_RETURNED' ? { bg: '#ecfdf5', fg: '#065f46' }
-      : s === 'CANCELLED' || s === 'REFUNDED' ? { bg: '#fef2f2', fg: '#991b1b' }
-      : { bg: '#fffbeb', fg: '#92400e' };
+  const cancel = async (o: any) => {
+    setCancelling(null);
+    try {
+      await api.cancelOrder(o.id);
+      await Promise.all([load(), refreshUser()]);
+    } catch (e: any) {
+      Alert.alert('Could not cancel', e?.message || 'Please try again.');
+    }
+  };
 
   return (
     <View style={styles.container}>
       {section === 'orders' ? (
         <View style={styles.sectionBar}>
-          <Text style={styles.sectionTitle}>{`My Orders (${orders.length})`}</Text>
+          <Text style={styles.sectionTitle}>My Orders</Text>
         </View>
       ) : (
         <View style={styles.segmentBar}>
@@ -188,75 +180,20 @@ export const AccountScreen: React.FC<Props> = ({ section, onBrowse, onTrackOrder
             'Track live deliveries, view invoices and reorder past cuts.'
           )
         ) : (
-        <ScrollView
-          contentContainerStyle={styles.scroll}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} colors={[ob.red]} />}
-        >
-          {!!onOpenGroups && (
-            <Pressable style={styles.card} onPress={onOpenGroups}>
-              <Text style={styles.orderNo}>Order with your building</Text>
-              <Text style={styles.meta}>Start or join a group order: one rider, one slot, lower delivery fee.</Text>
-            </Pressable>
-          )}
-          {loading ? (
-            <ActivityIndicator color={ob.red} style={{ marginTop: 40 }} />
-          ) : error ? (
-            <Text style={styles.error}>{error}</Text>
-          ) : orders.length === 0 ? (
-            <View style={styles.center}>
-              <Text style={styles.emptyTitle}>No orders placed yet</Text>
-              <Text style={styles.emptySub}>Explore fresh fish, chicken and mutton cuts packed in cold boxes.</Text>
-              <Pressable style={styles.primary} onPress={onBrowse}><Text style={styles.primaryText}>Browse Fresh Cuts</Text></Pressable>
-            </View>
-          ) : (
-            orders.map((o) => {
-              const st = String(o.orderStatus || o.status || '').toUpperCase().replace(/\s+/g, '_');
-              const c = statusColor(st);
-              const done = st === 'DELIVERED' || st === 'CANCELLED' || st === 'COOLER_RETURNED';
-              const policy = o.customerPolicy;
-              const canCancel = policy ? policy.canCancel : !done && st !== 'PACKED' && st !== 'OUT_FOR_DELIVERY';
-              return (
-                <View key={o.id} style={styles.card}>
-                  <View style={styles.cardTop}>
-                    <Text style={styles.orderNo} numberOfLines={1}>#{o.orderNumber || o.id}</Text>
-                    <View style={[styles.chip, { backgroundColor: c.bg }]}>
-                      <Text style={[styles.chipText, { color: c.fg }]}>{orderStatusLabel(o.orderStatus || o.status)}</Text>
-                    </View>
-                  </View>
-                  <Text style={styles.meta}>
-                    {o.createdAt ? new Date(o.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''}
-                    {o.paymentStatus ? `  ·  Payment: ${o.paymentStatus}` : ''}
-                  </Text>
-                  {(o.items || []).map((it: any, i: number) => (
-                    <View key={i} style={styles.itemRow}>
-                      <Image source={{ uri: assetUrl(it.image || it.imageUrl || `/images/products/${it.productId}.webp`) }} style={styles.itemImg} />
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.itemName} numberOfLines={1}>{it.name}</Text>
-                        <Text style={styles.itemSub}>{it.quantity} x ₹{it.price}{it.cutStyle ? ` (${it.cutStyle})` : ''}</Text>
-                      </View>
-                    </View>
-                  ))}
-                  <View style={styles.cardBottom}>
-                    <Text style={styles.total}>₹{o.total ?? o.totalAmount}</Text>
-                    <View style={{ flexDirection: 'row', gap: 8 }}>
-                      {canCancel && (
-                        <Pressable style={styles.ghost} onPress={() => cancel(o)}><Text style={[styles.ghostText, { color: '#b91c1c' }]}>Cancel</Text></Pressable>
-                      )}
-                      {done && (
-                        <Pressable style={[styles.small, reordering === o.id && { opacity: 0.6 }]} onPress={() => reorder(o)} disabled={reordering !== null}>
-                          <Text style={styles.smallText}>{reordering === o.id ? 'Adding...' : 'Reorder'}</Text>
-                        </Pressable>
-                      )}
-                      {!done && (
-                        <Pressable style={styles.small} onPress={() => onTrackOrder(o.id)}><Text style={styles.smallText}>Track</Text></Pressable>
-                      )}
-                    </View>
-                  </View>
-                </View>
-              );
-            })
-          )}
-        </ScrollView>
+        <OrdersList
+          orders={orders}
+          loading={loading}
+          error={error}
+          refreshing={refreshing}
+          reordering={reordering}
+          onRefresh={() => { setRefreshing(true); load(); }}
+          onBrowse={onBrowse}
+          onTrack={onTrackOrder}
+          onReorder={reorder}
+          onCancel={setCancelling}
+          onHelp={setHelpFor}
+          onOpenGroups={onOpenGroups}
+        />
         )
       ) : !user ? (
         renderLoginPrompt(
@@ -273,6 +210,18 @@ export const AccountScreen: React.FC<Props> = ({ section, onBrowse, onTrackOrder
         />
       )}
       </Reveal>
+
+      {helpFor && <TicketSheet orderNumber={helpFor.orderNumber || helpFor.id} onClose={() => setHelpFor(null)} />}
+      <ConfirmDialog
+        visible={!!cancelling}
+        title="Cancel this order?"
+        message={cancelling ? `#${cancelling.orderNumber || cancelling.id} will be cancelled. Any online payment is refunded.` : ''}
+        confirmLabel="Cancel order"
+        cancelLabel="Keep order"
+        destructive
+        onCancel={() => setCancelling(null)}
+        onConfirm={() => cancelling && cancel(cancelling)}
+      />
 
       <ConfirmDialog
         visible={confirmLogout}
@@ -296,27 +245,9 @@ const styles = StyleSheet.create({
   segmentPillActive: { backgroundColor: ob.red },
   segmentText: { fontSize: 13, fontFamily: font.semibold, color: ob.text },
   segmentTextActive: { color: '#ffffff' },
-  scroll: { padding: 16, gap: 12, paddingBottom: 100 },
   center: { alignItems: 'center', padding: 32, gap: 8 },
   emptyTitle: { fontSize: 16, fontFamily: font.semibold, color: ob.text },
   emptySub: { fontSize: 13, color: ob.muted, textAlign: 'center' },
-  error: { color: ob.error, textAlign: 'center', marginTop: 30 },
-  card: { backgroundColor: ob.bg, borderRadius: 16, borderWidth: 1, borderColor: ob.border, padding: 14, gap: 8 },
-  cardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  orderNo: { fontSize: 15, fontFamily: font.bold, color: ob.text, flexShrink: 1, marginRight: 8 },
-  chip: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: 999 },
-  chipText: { fontSize: 11, fontFamily: font.semibold },
-  meta: { fontSize: 11, color: ob.muted },
-  itemRow: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 8, backgroundColor: ob.surface, borderRadius: 12 },
-  itemImg: { width: 44, height: 44, borderRadius: 8, backgroundColor: ob.border },
-  itemName: { fontSize: 13, fontFamily: font.semibold, color: ob.text },
-  itemSub: { fontSize: 11, color: ob.muted },
-  cardBottom: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingTop: 8, borderTopWidth: 1, borderTopColor: ob.border },
-  total: { fontSize: 18, fontFamily: font.bold, color: ob.text },
-  small: { backgroundColor: ob.red, paddingHorizontal: 16, height: 38, borderRadius: 10, justifyContent: 'center' },
-  smallText: { color: '#ffffff', fontSize: 13, fontFamily: font.semibold },
-  ghost: { borderWidth: 1, borderColor: ob.border, paddingHorizontal: 14, height: 38, borderRadius: 10, justifyContent: 'center' },
-  ghostText: { fontSize: 13, fontFamily: font.semibold },
   primary: { backgroundColor: ob.red, height: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24, marginTop: 6 },
   primaryText: { color: '#ffffff', fontSize: 14, fontFamily: font.semibold },
 });

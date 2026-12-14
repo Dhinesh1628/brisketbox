@@ -15,8 +15,8 @@ import {
 } from 'lucide-react-native';
 import { theme } from '../theme';
 import { useAuth } from '../context/AuthContext';
-import { api } from '../services/api';
 import { SERVICE_CITIES, SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY } from '../config/support';
+import { TicketSheet } from '../components/TicketSheet';
 
 interface SupportScreenProps {
   onOpenCart: () => void;
@@ -73,8 +73,7 @@ const CONTACT_OPTIONS = [
 export const SupportScreen: React.FC<SupportScreenProps> = ({ onOpenCart, onOpenChat, onRequireLogin }) => {
   const { user } = useAuth();
   const [expandedFAQ, setExpandedFAQ] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [ticketId, setTicketId] = useState<string | null>(null);
+  const [ticketOpen, setTicketOpen] = useState(false);
   const [contactNotice, setContactNotice] = useState<string | null>(null);
 
   const copyOnWeb = (text: string) => {
@@ -110,20 +109,6 @@ export const SupportScreen: React.FC<SupportScreenProps> = ({ onOpenCart, onOpen
         Linking.openURL(`https://wa.me/${option.value.replace(/\D/g, '')}?text=Hi%20BrisketBox%20Support`).catch(() => {});
         return;
       }
-    }
-  };
-
-  const submitTicket = async () => {
-    if (!user) { onRequireLogin(); return; }
-    setLoading(true);
-    try {
-      // Use existing API method or create a mock ticket
-      const res = await api.getProducts(); // placeholder - replace with actual support ticket API
-      setTicketId(`TKT-${Date.now().toString(36).toUpperCase()}`);
-    } catch (e) {
-      console.log('Ticket error:', e);
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -204,13 +189,8 @@ export const SupportScreen: React.FC<SupportScreenProps> = ({ onOpenCart, onOpen
             <Text style={styles.sectionTitle}>Still need help?</Text>
             <View style={styles.ticketCard}>
               <Text style={styles.ticketText}>Create a support ticket and our team will get back to you within 4 hours.</Text>
-              <Pressable
-                style={[styles.ticketBtn, loading && { opacity: 0.7 }]}
-                onPress={submitTicket}
-                disabled={loading}
-                hitSlop={8}
-              >
-                <Text style={styles.ticketBtnText}>{loading ? 'Submitting...' : ticketId ? `Ticket #${ticketId} created` : 'Raise a Ticket'}</Text>
+              <Pressable style={styles.ticketBtn} onPress={() => setTicketOpen(true)} accessibilityRole="button" hitSlop={8}>
+                <Text style={styles.ticketBtnText}>Raise a Ticket</Text>
               </Pressable>
             </View>
           </View>
@@ -233,6 +213,7 @@ export const SupportScreen: React.FC<SupportScreenProps> = ({ onOpenCart, onOpen
           </View>
         </View>
       </ScrollView>
+      {ticketOpen && <TicketSheet onClose={() => setTicketOpen(false)} />}
     </SafeAreaView>
   );
 };
