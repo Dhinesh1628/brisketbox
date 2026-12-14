@@ -1,64 +1,56 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 
+const KEYBOARD = "Tap the search box and use your keyboard's microphone instead.";
+const MESSAGES: Record<string, string> = {
+  'not-allowed': 'Microphone access is blocked. Allow it in your browser settings and try again.',
+  'service-not-allowed': `This browser doesn't allow voice search. ${KEYBOARD}`,
+  network: 'This browser cannot reach its speech service. Try Chrome or Safari.',
+  'no-speech': "We didn't hear anything. Tap the mic and try again.",
+  'audio-capture': 'No microphone was found.',
+};
+
+/** Voice search in the browser. `error` is a sentence to show the customer. */
 export function useVoiceSearch(onResult: (text: string) => void) {
   const [isListening, setIsListening] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const active = useRef<any>(null);
+  useEffect(() => () => active.current?.abort(), []);
 
-  // Web Speech API
   const startListening = useCallback(async () => {
-    if (typeof window === 'undefined' || !('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
-      setError('Voice recognition not supported in this browser');
+    const w = window as any;
+    const SpeechRecognition = w.SpeechRecognition || w.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      setError(`Voice search isn't supported in this browser. ${KEYBOARD}`);
       return;
     }
-
-    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     const recognition = new SpeechRecognition();
-    
     recognition.lang = 'en-IN';
     recognition.interimResults = false;
     recognition.maxAlternatives = 1;
-
-    recognition.onstart = () => {
-      setIsListening(true);
-      setError(null);
-    };
-
     recognition.onresult = (event: any) => {
       const transcript = event.results[0][0].transcript;
-      if (transcript) {
-        onResult(transcript);
-      }
+      if (transcript) onResult(transcript.replace(/[.?!]+$/, ''));
     };
-
     recognition.onerror = (event: any) => {
-      setError(event.error || 'Voice recognition failed');
+      if (event.error !== 'aborted') setError(MESSAGES[event.error] || `Voice search failed. ${KEYBOARD}`);
       setIsListening(false);
     };
-
-    recognition.onend = () => {
-      setIsListening(false);
-    };
-
+    recognition.onend = () => setIsListening(false);
     try {
+      setError(null);
+      setIsListening(true);
+      active.current = recognition;
       recognition.start();
-    } catch (err) {
-      setError('Failed to start voice recognition');
+    } catch {
+      setIsListening(false);
+      setError(`Voice search could not start. ${KEYBOARD}`);
     }
   }, [onResult]);
 
   const stopListening = useCallback(async () => {
-    // Web Speech API stops automatically on result
-  }, []);
-
-  const cancelListening = useCallback(async () => {
+    active.current?.stop();
     setIsListening(false);
   }, []);
 
-  return {
-    isListening,
-    error,
-    startListening,
-    stopListening,
-    cancelListening,
-  };
+  return { isListening, error, startListening, stopListening };
 }
