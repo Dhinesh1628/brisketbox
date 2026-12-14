@@ -10,11 +10,13 @@ const MESSAGES: Record<string, string> = {
 };
 
 /** Voice search in the browser. `error` is a sentence to show the customer. */
-export function useVoiceSearch(onResult: (text: string) => void) {
+export function useVoiceSearch(onResult: (text: string, final?: boolean) => void) {
   const [isListening, setIsListening] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const active = useRef<any>(null);
-  useEffect(() => () => active.current?.abort(), []);
+  // Some browsers start "listening" and then never answer, so give up after a while.
+  const silence = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => { clearTimeout(silence.current); active.current?.abort(); }, []);
 
   const startListening = useCallback(async () => {
     const w = window as any;
@@ -23,31 +25,49 @@ export function useVoiceSearch(onResult: (text: string) => void) {
       setError(`Voice search isn't supported in this browser. ${KEYBOARD}`);
       return;
     }
+    active.current?.abort();
     const recognition = new SpeechRecognition();
+    // Events from an earlier try must not change what this one shows.
+    const current = () => active.current === recognition;
+    const finish = (message?: string) => {
+      if (!current()) return;
+      clearTimeout(silence.current);
+      setIsListening(false);
+      if (message) setError(message);
+    };
+    const wait = () => {
+      clearTimeout(silence.current);
+      silence.current = setTimeout(() => {
+        finish(`No words came through. Check your microphone, or try Google Chrome. ${KEYBOARD}`);
+        recognition.abort();
+      }, 8000);
+    };
     recognition.lang = 'en-IN';
-    recognition.interimResults = false;
+    recognition.interimResults = true; // words appear while the customer is still speaking
     recognition.maxAlternatives = 1;
     recognition.onresult = (event: any) => {
-      const transcript = event.results[0][0].transcript;
-      if (transcript) onResult(transcript.replace(/[.?!]+$/, ''));
+      const transcript = Array.from(event.results as ArrayLike<any>, (r) => r[0].transcript).join('').trim();
+      if (!current() || !transcript) return;
+      onResult(transcript.replace(/[.?!]+$/, ''), !!event.results[event.results.length - 1].isFinal);
+      wait();
     };
     recognition.onerror = (event: any) => {
-      if (event.error !== 'aborted') setError(MESSAGES[event.error] || `Voice search failed. ${KEYBOARD}`);
-      setIsListening(false);
+      finish(event.error === 'aborted' ? undefined : MESSAGES[event.error] || `Voice search failed. ${KEYBOARD}`);
     };
-    recognition.onend = () => setIsListening(false);
+    recognition.onend = () => finish();
     try {
       setError(null);
       setIsListening(true);
       active.current = recognition;
       recognition.start();
+      wait();
     } catch {
-      setIsListening(false);
-      setError(`Voice search could not start. ${KEYBOARD}`);
+      finish(`Voice search could not start. ${KEYBOARD}`);
     }
   }, [onResult]);
 
   const stopListening = useCallback(async () => {
+    clearTimeout(silence.current);
     active.current?.stop();
     setIsListening(false);
   }, []);

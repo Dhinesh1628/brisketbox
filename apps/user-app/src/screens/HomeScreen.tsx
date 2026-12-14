@@ -166,10 +166,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
   // Hooks
   const searchHistory = useSearchHistory();
-  const handleVoiceResult = useCallback((text: string) => {
+  const handleVoiceResult = useCallback((text: string, final = true) => {
     setSearchQuery(text);
-    searchHistory.addToHistory(text);
-    haptics.buttonPress();
+    // Partial phrases fill the box as they are spoken; only the finished one is kept in history.
+    if (final) searchHistory.addToHistory(text);
   }, [searchHistory]);
 
   const { isListening: voiceListening, error: voiceError, startListening, stopListening } = useVoiceSearch(handleVoiceResult);
@@ -358,7 +358,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               returnKeyType="search"
               autoCorrect={false}
             />
-            {searchQuery.length > 0 ? (
+            {searchQuery.length > 0 && !voiceListening ? (
               <Pressable style={styles.clearBtn} onPress={handleClearSearch} hitSlop={8}>
                 <X size={18} color={theme.colors.textTertiary} />
               </Pressable>
@@ -375,7 +375,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             )}
           </View>
 
-          {(voiceListening || (!!voiceError && !searchQuery)) && (
+          {(voiceListening || !!voiceError) && (
             <Text style={styles.voiceNote} accessibilityLiveRegion="polite">{voiceListening ? 'Listening… tap the mic to stop.' : voiceError}</Text>
           )}
 
