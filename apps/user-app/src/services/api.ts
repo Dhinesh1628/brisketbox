@@ -286,6 +286,10 @@ class ApiService {
     return this.request<any[]>('/support/tickets');
   }
 
+  async transcribe(audio: string) {
+    return this.request<{ text: string }>('/voice/transcribe', { method: 'POST', body: JSON.stringify({ audio }) });
+  }
+
   async cancelOrder(id: string) {
     return this.request<any>(`/orders/${encodeURIComponent(id)}/cancel`, { method: 'POST' });
   }

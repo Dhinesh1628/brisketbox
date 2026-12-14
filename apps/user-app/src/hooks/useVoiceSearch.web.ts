@@ -72,5 +72,6 @@ export function useVoiceSearch(onResult: (text: string, final?: boolean) => void
     setIsListening(false);
   }, []);
 
-  return { isListening, error, startListening, stopListening };
+  // The browser writes words as they are spoken, so there is no waiting step.
+  return { isListening, isWorking: false, error, startListening, stopListening };
 }
