@@ -1,66 +1,50 @@
-import { useState, useCallback, useEffect } from 'react';
-import Voice, { SpeechRecognizedEvent, SpeechResultsEvent } from '@react-native-community/voice';
-import * as Haptics from 'expo-haptics';
+import { useState, useCallback, useEffect, useRef } from 'react';
+import { NativeModules } from 'react-native';
+import Voice, { SpeechResultsEvent } from '@react-native-community/voice';
 
+// The speech module is only there in a custom app build; Expo Go does not include it.
+const available = !!NativeModules.Voice;
+const KEYBOARD = 'Tap the microphone on your keyboard and say what you want.';
+
+/** Voice search on the phone. `error` is a sentence to show the customer. */
 export function useVoiceSearch(onResult: (text: string) => void) {
   const [isListening, setIsListening] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const result = useRef(onResult);
+  useEffect(() => { result.current = onResult; }, [onResult]);
 
   useEffect(() => {
-    Voice.onSpeechStart = () => {
-      setIsListening(true);
-      setError(null);
-      (Haptics as any).impactAsync('light');
-    };
-    Voice.onSpeechEnd = () => {
-      setIsListening(false);
-    };
+    if (!available) return;
+    Voice.onSpeechEnd = () => setIsListening(false);
     Voice.onSpeechResults = (e: SpeechResultsEvent) => {
-      if (e.value && e.value.length > 0) {
-        onResult(e.value[0]);
-      }
+      if (e.value?.[0]) result.current(e.value[0]);
     };
-    Voice.onSpeechError = (e: any) => {
-      setError(e.error?.message || 'Voice recognition failed');
+    Voice.onSpeechError = () => {
       setIsListening(false);
-      (Haptics as any).impactAsync('heavy');
+      setError(`We couldn't hear that. Try again, or use your keyboard's microphone.`);
     };
-
-    return () => {
-      Voice.destroy().catch(() => {});
-    };
-  }, [onResult]);
+    return () => { Voice.destroy().then(Voice.removeAllListeners).catch(() => {}); };
+  }, []);
 
   const startListening = useCallback(async () => {
+    if (!available) {
+      setError(KEYBOARD);
+      return;
+    }
     try {
+      setError(null);
+      setIsListening(true);
       await Voice.start('en-IN');
-    } catch (err) {
-      setError('Failed to start voice recognition');
+    } catch {
+      setIsListening(false);
+      setError(`Voice search could not start. ${KEYBOARD}`);
     }
   }, []);
 
   const stopListening = useCallback(async () => {
-    try {
-      await Voice.stop();
-    } catch (err) {
-      // ignore
-    }
+    setIsListening(false);
+    if (available) await Voice.stop().catch(() => {});
   }, []);
 
-  const cancelListening = useCallback(async () => {
-    try {
-      await Voice.cancel();
-      setIsListening(false);
-    } catch (err) {
-      // ignore
-    }
-  }, []);
-
-  return {
-    isListening,
-    error,
-    startListening,
-    stopListening,
-    cancelListening,
-  };
+  return { isListening, error, startListening, stopListening };
 }

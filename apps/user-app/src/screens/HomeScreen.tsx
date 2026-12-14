@@ -172,7 +172,14 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     haptics.buttonPress();
   }, [searchHistory]);
 
-  const { isListening: voiceListening, startListening, stopListening, cancelListening } = useVoiceSearch(handleVoiceResult);
+  const { isListening: voiceListening, error: voiceError, startListening, stopListening } = useVoiceSearch(handleVoiceResult);
+  const searchInput = useRef<React.ComponentRef<typeof TextInput>>(null);
+  // One tap starts listening, another stops. The search box is focused so the keyboard's mic is one tap away too.
+  const toggleVoice = () => {
+    if (voiceListening) return stopListening();
+    searchInput.current?.focus();
+    return startListening();
+  };
 
   // Category from menu
   const [seenRequest, setSeenRequest] = useState(categoryRequest);
@@ -340,6 +347,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           <View style={styles.searchBarWrapper}>
             <Search size={22} color={theme.colors.primary} style={styles.searchIcon} />
             <TextInput
+              ref={searchInput}
               style={styles.searchInput}
               placeholder={PLACEHOLDERS[placeholderIdx]}
               placeholderTextColor={theme.colors.textTertiary}
@@ -357,8 +365,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             ) : (
               <Pressable
                 style={styles.micBtn}
-                onPressIn={voiceListening ? cancelListening : startListening}
-                onPressOut={voiceListening ? stopListening : undefined}
+                onPress={toggleVoice}
+                accessibilityRole="button"
                 accessibilityLabel={voiceListening ? 'Stop voice search' : 'Start voice search'}
                 hitSlop={8}
               >
@@ -366,6 +374,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               </Pressable>
             )}
           </View>
+
+          {(voiceListening || (!!voiceError && !searchQuery)) && (
+            <Text style={styles.voiceNote} accessibilityLiveRegion="polite">{voiceListening ? 'Listening… tap the mic to stop.' : voiceError}</Text>
+          )}
 
           {/* Search History Dropdown */}
           {showHistory && searchHistory.history.length > 0 && !searchQuery && (
@@ -776,6 +788,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   searchIcon: { marginLeft: 2 },
+  voiceNote: { marginTop: 8, paddingHorizontal: 4, fontSize: 13, lineHeight: 18, color: theme.colors.textSecondary },
   searchInput: {
     flex: 1,
     fontSize: 15,
