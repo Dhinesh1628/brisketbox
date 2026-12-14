@@ -211,7 +211,7 @@ export const AccountScreen: React.FC<Props> = ({ section, onBrowse, onTrackOrder
       )}
       </Reveal>
 
-      {helpFor && <TicketSheet orderNumber={helpFor.orderNumber || helpFor.id} onClose={() => setHelpFor(null)} />}
+      {helpFor && <TicketSheet orderNumber={helpFor.orderNumber || helpFor.id} orders={orders} onClose={() => setHelpFor(null)} />}
       <ConfirmDialog
         visible={!!cancelling}
         title="Cancel this order?"
