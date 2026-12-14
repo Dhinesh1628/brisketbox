@@ -1,4 +1,4 @@
-import { CreditCard, RotateCcw, ShieldCheck, Truck } from 'lucide-react-native';
+import { CreditCard, ShieldCheck, Truck } from 'lucide-react-native';
 import { SERVICE_CITIES } from './support';
 
 /** Support questions. Every answer describes what the app, server or business actually does. */
@@ -29,14 +29,6 @@ export const FAQ_CATEGORIES = [
       { q: 'What payment methods are accepted?', a: 'UPI, cards, net banking, cash on delivery, and your BrisketBox Wallet balance.' },
       { q: 'How does the wallet work?', a: 'Refunds and weight adjustments are credited to your BrisketBox Wallet, and you can use the balance at checkout.' },
       { q: 'Is there a minimum order?', a: 'No minimum. Delivery is free on orders of ₹499 or more, and ₹40 below that.' },
-    ],
-  },
-  {
-    title: 'Cooler Returns',
-    icon: RotateCcw,
-    items: [
-      { q: 'How do I return the cold box?', a: 'Open Account → Pickup, choose a time and send the request to our support team. They will confirm the pickup and your ₹250 deposit refund.' },
-      { q: 'What if the box is damaged?', a: "Normal wear is fine. Significant damage may incur a fee (we'll confirm before charging)." },
     ],
   },
 ];
