@@ -68,7 +68,7 @@ export const ProductDetailScreen: React.FC<Props> = ({ product: initial, onBack,
   return (
     <View style={styles.container}>
       <View style={styles.topBar}>
-        <Pressable onPress={onBack} style={styles.back} hitSlop={8} accessibilityLabel="Back">
+        <Pressable onPress={onBack} style={styles.back} hitSlop={8} accessibilityRole="button" accessibilityLabel="Back">
           <ArrowLeft size={20} color={theme.colors.navy} />
         </Pressable>
         <Text style={styles.topTitle} numberOfLines={1}>{product.name}</Text>

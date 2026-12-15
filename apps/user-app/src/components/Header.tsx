@@ -97,7 +97,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenLogin, onOpenAccount, onOp
         {!!nextSlot && (
           <Pressable style={styles.slotBadge} onPress={onOpenLocation} hitSlop={6}>
             <Clock size={12} color={theme.colors.primary} />
-            <Text style={styles.slotBadgeText} numberOfLines={1}>{nextSlot}</Text>
+            <Text style={styles.slotBadgeText} numberOfLines={1}>{nextSlot.replace(/:00/g, '')}</Text>
           </Pressable>
         )}
       </View>
