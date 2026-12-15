@@ -38,6 +38,13 @@ function blobTexture(hard: number) {
   return tex;
 }
 
+// Chicken pieces thrown out of the opened box, which then fly together and turn into the logo.
+const PIECES = 9;
+const THROW_AT = 1.8;       // first piece leaves the box
+const GRAVITY = -7.5;
+const GATHER = [2.95, 3.45]; // pieces fly to the logo spot and vanish
+const LOGO_SPOT = new THREE.Vector3(0, 1.45, 0.3);
+
 const MIST = 26;
 const ICE = 70;
 
@@ -65,6 +72,7 @@ export function BoxScene({ aspect, onReady, hold = false }: { aspect: number; on
     lidTop: slab(W + 0.06, 0.2, D + 0.06, 0.08), lidFoam: slab(W - 2 * WALL, 0.14, D - 2 * WALL, 0.03),
     band: slab(0.16, 0.215, D + 0.075, 0.03), handle: slab(0.07, 0.14, 0.5, 0.03),
     pack: slab(0.62, 0.17, 0.46, 0.05), hinge: new THREE.CylinderGeometry(0.05, 0.05, 0.22, 10),
+    meat: new THREE.SphereGeometry(0.19, 16, 12), bone: new THREE.CylinderGeometry(0.034, 0.034, 0.26, 8), knob: new THREE.SphereGeometry(0.05, 8, 6),
   }), []);
   const mat = useMemo(() => ({
     shell: new THREE.MeshStandardMaterial({ color: '#2A2D33', roughness: 0.82, metalness: 0.04 }),
@@ -73,6 +81,8 @@ export function BoxScene({ aspect, onReady, hold = false }: { aspect: number; on
     red: new THREE.MeshStandardMaterial({ color: RED, roughness: 0.55, metalness: 0.05, emissive: RED, emissiveIntensity: 0.12 }),
     pack: new THREE.MeshStandardMaterial({ color: '#8E1230', roughness: 0.35 }),
     metal: new THREE.MeshStandardMaterial({ color: '#8A9099', roughness: 0.4, metalness: 0.8 }),
+    meat: new THREE.MeshStandardMaterial({ color: '#E9A39A', roughness: 0.55, metalness: 0.02, emissive: '#5A1A1A', emissiveIntensity: 0.25 }),
+    bone: new THREE.MeshStandardMaterial({ color: '#F2ECE2', roughness: 0.6 }),
     logo: new THREE.MeshBasicMaterial({ map: logo, transparent: true, toneMapped: false, depthWrite: false }),
   }), [logo]);
 
@@ -82,6 +92,27 @@ export function BoxScene({ aspect, onReady, hold = false }: { aspect: number; on
     drift: (rand(i + 7) - 0.3) * 0.7, size: 0.7 + rand(i + 31) * 0.7,
     sprite: new THREE.Sprite(new THREE.SpriteMaterial({ map: soft, color: '#EAF6FF', transparent: true, depthWrite: false, opacity: 0 })),
   })), [soft]);
+  // Each piece is a drumstick (meat, bone and knuckle) or a plain thigh chunk, with its own throw.
+  const pieces = useMemo(() => Array.from({ length: PIECES }, (_, i) => {
+    const grp = new THREE.Group();
+    const size = 0.55 + rand(i + 61) * 0.35;
+    const body = new THREE.Mesh(g.meat, mat.meat);
+    body.scale.set(1.15, 0.85, 0.85);
+    grp.add(body);
+    if (i % 3 !== 2) {
+      const bone = new THREE.Mesh(g.bone, mat.bone);
+      bone.rotation.z = Math.PI / 2; bone.position.x = 0.27;
+      const knob = new THREE.Mesh(g.knob, mat.bone); knob.position.x = 0.4;
+      grp.add(bone, knob);
+    }
+    grp.scale.setScalar(0);
+    return {
+      grp, size, delay: THROW_AT + i * 0.06 + rand(i + 71) * 0.05,
+      start: new THREE.Vector3((rand(i + 5) - 0.5) * 1.1, H / 2 - 0.05, (rand(i + 13) - 0.5) * 0.5),
+      vel: new THREE.Vector3((rand(i + 21) - 0.5) * 2.8, 4.7 + rand(i + 33) * 1.5, 0.2 + rand(i + 43) * 1.0),
+      spin: new THREE.Vector3((rand(i + 81) - 0.5) * 9, (rand(i + 91) - 0.5) * 9, (rand(i + 101) - 0.5) * 9),
+    };
+  }), [g, mat]);
   const iceGeo = useMemo(() => {
     const geo = new THREE.BufferGeometry();
     const pos = new Float32Array(ICE * 3);
@@ -119,7 +150,7 @@ export function BoxScene({ aspect, onReady, hold = false }: { aspect: number; on
       box.current.position.y = -0.5 * (1 - rise);
       box.current.rotation.y = -0.5 + 0.42 * ease(span(t, 0, 2.8));
       // After the logo lands the box shrinks away.
-      const away = hold ? 0 : ease(span(t, 2.85, 3.45));
+      const away = hold ? 0 : ease(span(t, 3.3, 3.9));
       box.current.scale.setScalar(1 - 0.35 * away);
     }
     if (lid.current) {
@@ -132,8 +163,8 @@ export function BoxScene({ aspect, onReady, hold = false }: { aspect: number; on
     if (keyLight.current) keyLight.current.intensity = 95 * lights;
     if (redLight.current) redLight.current.intensity = 55 * ease(span(t, 0.2, 1.8)) + 18 * ease(span(t, 2.2, 2.8));
     if (coldLight.current) coldLight.current.intensity = 8 * ease(span(t, 1.4, 2.3));
-    if (glow.current) glow.current.opacity = 0.5 * ease(span(t, 0.2, 2.0));
-    if (iceMat.current) iceMat.current.opacity = 0.85 * ease(span(t, 0.1, 0.9)) * (hold ? 1 : 1 - 0.7 * ease(span(t, 3.0, 3.4)));
+    if (glow.current) glow.current.opacity = 0.5 * ease(span(t, 0.2, 2.0)) + (hold ? 0 : 0.4 * Math.sin(span(t, GATHER[0], GATHER[1] + 0.25) * Math.PI));
+    if (iceMat.current) iceMat.current.opacity = 0.85 * ease(span(t, 0.1, 0.9)) * (hold ? 1 : 1 - 0.7 * ease(span(t, 3.3, 3.8)));
 
     if (ice.current) {
       const pos = ice.current.geometry.getAttribute('position') as THREE.BufferAttribute;
@@ -145,6 +176,19 @@ export function BoxScene({ aspect, onReady, hold = false }: { aspect: number; on
       pos.needsUpdate = true;
     }
 
+    // The chicken is thrown up and out of the box, tumbling, then every piece flies to the spot where the logo appears.
+    if (!hold) {
+      const gather = ease(span(t, GATHER[0], GATHER[1]));
+      pieces.forEach((p) => {
+        const tau = t - p.delay;
+        if (tau <= 0) { p.grp.scale.setScalar(0); return; }
+        p.grp.position.set(p.start.x + p.vel.x * tau, p.start.y + p.vel.y * tau + 0.5 * GRAVITY * tau * tau, p.start.z + p.vel.z * tau);
+        p.grp.position.lerp(LOGO_SPOT, gather);
+        p.grp.rotation.set(p.spin.x * tau, p.spin.y * tau, p.spin.z * tau);
+        p.grp.scale.setScalar(p.size * out(tau / 0.12) * (1 - gather));
+      });
+    }
+
     // Cold mist: it climbs out of the opened box, then spills over the front edge and sinks.
     puffs.forEach((p) => {
       const k = hold ? (t < 1.0 + p.delay ? 0 : ((t - 1.0 - p.delay) % 3) / 3) : span(t, 1.5 + p.delay, 3.5 + p.delay);
@@ -154,7 +198,7 @@ export function BoxScene({ aspect, onReady, hold = false }: { aspect: number; on
       s.position.set(p.x + p.drift * k, H / 2 + 0.15 + 1.25 * rise - 0.6 * ease(span(k, 0.55, 1)), p.z + 1.1 * ease(span(k, 0.3, 1)));
       const size = p.size * (0.9 + 1.8 * k);
       s.scale.set(size, size, 1);
-      s.material.opacity = 0.55 * Math.sin(Math.min(1, k) * Math.PI) * (hold ? 1 : 1 - ease(span(t, 3.0, 3.4)));
+      s.material.opacity = 0.55 * Math.sin(Math.min(1, k) * Math.PI) * (hold ? 1 : 1 - ease(span(t, 3.3, 3.8)));
     });
   });
 
@@ -213,6 +257,8 @@ export function BoxScene({ aspect, onReady, hold = false }: { aspect: number; on
         <group ref={mist} />
         {puffs.map((p, i) => <primitive key={i} object={p.sprite} />)}
       </group>
+
+      {pieces.map((p, i) => <primitive key={i} object={p.grp} />)}
 
       <points ref={ice} geometry={iceGeo}>
         <pointsMaterial ref={iceMat} map={dot} color="#DDF1FF" size={0.07} sizeAttenuation transparent opacity={0} depthWrite={false} />

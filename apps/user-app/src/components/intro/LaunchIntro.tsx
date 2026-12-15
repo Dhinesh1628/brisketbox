@@ -9,13 +9,15 @@ import { nativeDriver, useReducedMotion } from '../Motion';
 import { BoxScene, SCENE_COLOR } from './BoxScene';
 import { Canvas } from './r3f';
 
-// The opening shown once, on the first launch after installing. Total about 3.4 seconds:
+// The opening shown once, on the first launch after installing. Total about 4.5 seconds:
 //   0 - 1.2s  dark, ice specks, red light grows, the box rises
 //   1.2 - 2.1 camera moves in, the lid opens, mist spills out
-//   1.9 - 2.9 logo and slogan appear, a red light sweeps across
-//   2.9 - 3.4 the box shrinks away, the logo flies up to the header and the app appears underneath
-const TOTAL = 3.45;
-const HANDOFF = 2.85;
+//   1.8 - 3.0 chicken is thrown out of the box, tumbling
+//   2.95 - 3.5 the pieces fly together and turn into the logo, a red light sweeps across
+//   3.5 - 4.0 logo and slogan settle
+//   4.0 - 4.55 the box shrinks away, the logo flies up to the header and the app appears underneath
+const TOTAL = 4.55;
+const HANDOFF = 4.0;
 const WAIT_FOR_GL_MS = 1500;
 const LOGO = require('../../../assets/logo-dark.png');
 const LOGO_RATIO = 920 / 160;
@@ -84,7 +86,7 @@ export default function LaunchIntro({ onHandoff, onDone }: { onHandoff: () => vo
   // for the plain one if the phone has not managed that quickly.
   useEffect(() => {
     if (still) return;
-    if (mode === 'plain') { play(1.3); return; }
+    if (mode === 'plain') { play(2.9); return; }
     const t = setTimeout(() => { if (!started.current) setMode('plain'); }, WAIT_FOR_GL_MS);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -92,19 +94,18 @@ export default function LaunchIntro({ onHandoff, onDone }: { onHandoff: () => vo
 
   if (still) return null;
 
-  const at = (a: number, b: number, from: number, to: number) => progress.interpolate({ inputRange: [0, a, b, TOTAL], outputRange: [from, from, to, to], extrapolate: 'clamp' });
   const clamp = (pts: [number, number][]) => progress.interpolate({ inputRange: pts.map((p) => p[0]), outputRange: pts.map((p) => p[1]), extrapolate: 'clamp' });
 
   const headerLogo = width < 380 ? 140 : width < 420 ? 162 : 235;
   const bigLogo = Math.min(280, width * 0.66);
   const headerY = insets.top + 6 + 22; // centre of the logo in the app's header
   const startY = height * 0.2;
-  const logoOpacity = clamp([[0, 0], [1.9, 0], [2.4, 1], [3.15, 1], [3.45, 0]]);
-  const logoMove = clamp([[0, 0], [2.9, 0], [3.45, 1]]);
+  const logoOpacity = clamp([[0, 0], [3.2, 0], [3.65, 1], [4.1, 1], [4.55, 0]]);
+  const logoMove = clamp([[0, 0], [4.0, 0], [4.55, 1]]);
 
   return (
     <Animated.View
-      style={[StyleSheet.absoluteFill, styles.root, { opacity: Animated.multiply(clamp([[0, 1], [2.95, 1], [3.45, 0]]), leave) }]}
+      style={[StyleSheet.absoluteFill, styles.root, { opacity: Animated.multiply(clamp([[0, 1], [4.0, 1], [4.55, 0]]), leave) }]}
       accessibilityLabel="BrisketBox. Freshness Sealed with Flavour."
       accessible
     >
@@ -134,7 +135,7 @@ export default function LaunchIntro({ onHandoff, onDone }: { onHandoff: () => vo
       {/* red light sweeping across the wordmark */}
       <Animated.View
         pointerEvents="none"
-        style={[styles.sweep, { top: startY - 60, opacity: clamp([[0, 0], [2.3, 0], [2.45, 1], [2.75, 1], [2.9, 0]]), transform: [{ translateX: clamp([[0, -160], [2.3, -160], [2.9, width + 40]]) }, { rotate: '18deg' }] }]}
+        style={[styles.sweep, { top: startY - 60, opacity: clamp([[0, 0], [3.3, 0], [3.45, 1], [3.8, 1], [3.95, 0]]), transform: [{ translateX: clamp([[0, -160], [3.3, -160], [3.95, width + 40]]) }, { rotate: '18deg' }] }]}
       >
         <Svg width={120} height={200}>
           <Defs>
@@ -168,14 +169,14 @@ export default function LaunchIntro({ onHandoff, onDone }: { onHandoff: () => vo
         pointerEvents="none"
         style={[styles.slogan, {
           bottom: Math.max(insets.bottom, 16) + height * 0.1,
-          opacity: clamp([[0, 0], [2.2, 0], [2.7, 1], [2.85, 1], [3.1, 0]]),
-          transform: [{ translateY: clamp([[0, 8], [2.2, 8], [2.7, 0]]) }],
+          opacity: clamp([[0, 0], [3.5, 0], [3.95, 1], [4.1, 1], [4.4, 0]]),
+          transform: [{ translateY: clamp([[0, 8], [3.5, 8], [3.95, 0]]) }],
         }]}
       >
         Freshness Sealed with Flavour.
       </Animated.Text>
 
-      <Animated.View style={[styles.skip, { top: insets.top + 8, opacity: clamp([[0, 0], [0.5, 0], [0.8, 0.8], [2.85, 0.8], [3.0, 0]]) }]} pointerEvents="none">
+      <Animated.View style={[styles.skip, { top: insets.top + 8, opacity: clamp([[0, 0], [0.5, 0], [0.8, 0.8], [3.9, 0.8], [4.0, 0]]) }]} pointerEvents="none">
         <Text style={styles.skipText}>Tap to skip</Text>
       </Animated.View>
     </Animated.View>
@@ -184,7 +185,7 @@ export default function LaunchIntro({ onHandoff, onDone }: { onHandoff: () => vo
 
 /** The plain version: a soft red glow behind the logo. */
 function PlainGlow({ progress, width, height }: { progress: Animated.Value; width: number; height: number }) {
-  const glow = progress.interpolate({ inputRange: [0, 1.3, 2.4, 3.45], outputRange: [0, 0, 1, 0.7], extrapolate: 'clamp' });
+  const glow = progress.interpolate({ inputRange: [0, 2.9, 3.6, 4.55], outputRange: [0, 0, 1, 0.7], extrapolate: 'clamp' });
   return (
     <Animated.View style={[StyleSheet.absoluteFill, { opacity: glow }]} pointerEvents="none">
       <Svg width={width} height={height}>
