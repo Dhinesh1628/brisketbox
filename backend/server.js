@@ -4128,12 +4128,13 @@ app.post('/api/orders/:id/reschedule', authenticate, async (req, res) => {
     return res.status(400).json({ error: slotErr.message });
   }
 
-  if (reservedSlot?.isPreorder && isCod) {
+  const isCod = /cash|\bcod\b/i.test(String(order.paymentMethod || ''));
+  if (reserved?.isPreorder && isCod) {
     const open = (await findOrders({ userId: req.user.id, isPreorder: true }))
-      .filter(o => /cash|\bcod\b/i.test(String(o.paymentMethod || '')) &&
+      .filter(o => o.id !== order.id && /cash|\bcod\b/i.test(String(o.paymentMethod || '')) &&
         !['DELIVERED', 'CANCELLED', 'FAILED', 'EXPIRED', 'RETURNED_TO_HUB', 'REFUNDED'].includes(String(o.orderStatus || '').toUpperCase()));
     if (open.length >= MAX_OPEN_COD_PREORDERS) {
-      await releaseDeliverySlot({ slotId: reservedSlot.id, orderId: orderNumber, isConfirmed: true });
+      await releaseDeliverySlot({ slotId: reserved.id, orderId: ref, isConfirmed: true });
       return res.status(400).json({
         error: `You already have ${open.length} cash-on-delivery pre-orders open. Pay online for this one, or wait until one is delivered.`
       });

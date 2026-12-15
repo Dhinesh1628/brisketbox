@@ -56,7 +56,9 @@ describe('Phase 5 Honest Data, Claims Enforcement & Telemetry Suite', () => {
       name: 'P5 Partner Butcher',
       email: `partner.p5.${runId}@example.com`,
       role: 'partner',
-      approvalStatus: 'approved'
+      approvalStatus: 'approved',
+      shopId: `shop_p5_${runId}`,
+      shopName: 'P5 Test Shop'
     };
     customerUser = {
       id: `cust_p5_${runId}`,
@@ -162,7 +164,8 @@ describe('Phase 5 Honest Data, Claims Enforcement & Telemetry Suite', () => {
       customerEmail: customerUser.email,
       liveTemp: null,
       tempLog: [],
-      orderStatus: 'PREPARING'
+      orderStatus: 'PREPARING',
+      partnerId: partnerUser.shopId
     };
     db.insert('orders', order);
 
