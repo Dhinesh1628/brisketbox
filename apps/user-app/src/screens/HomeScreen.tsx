@@ -12,7 +12,7 @@ import { ChefSpotlightCarousel } from '../components/ChefSpotlightCarousel';
 import { HomeFooter } from '../components/HomeFooter';
 import { CategoryGrid, ChipRow, Hero, ProductRow, Toolbar } from '../components/home/parts';
 import { FilterSheet, SortSheet, SORTS, type SortValue } from '../components/home/FilterSheets';
-import { Reveal } from '../components/Motion';
+import { IntroContext, Reveal } from '../components/Motion';
 import { rupees } from '../components/cart/ui';
 import {
   applyFilters, BEST_SELLER_IDS, CATEGORIES, countFilters, type Filters, inCategory, matchesSubcategory,
@@ -25,6 +25,8 @@ import { useSearchHistory } from '../hooks/useSearchHistory';
 
 const POPULAR_SEARCHES = ['Curry Cut', 'Biryani Cut', 'Surmai Fish', 'Boneless', 'Jumbo Prawns', 'Pomfret', 'Fish Tikka', 'Feast Combo'];
 const RECENT_KEY = 'brisketbox_recently_viewed';
+// The homepage fades its top sections in the first time it opens in a session, and not on every return to it.
+let enteredThisSession = false;
 
 interface HomeScreenProps {
   onNavigateToCart: () => void;
@@ -61,6 +63,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const [debounced, setDebounced] = useState('');
   const [focused, setFocused] = useState(false);
   const [recent, setRecent] = useState<string[]>([]);
+  const [firstVisit] = useState(() => !enteredThisSession);
+  useEffect(() => { enteredThisSession = true; }, []);
   const scroll = useRef<{ scrollTo: (o: { y: number; animated?: boolean }) => void } | null>(null);
   const toTop = () => scroll.current?.scrollTo({ y: 0, animated: true });
 
@@ -172,6 +176,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); haptics.refresh(); load(); }} colors={[ob.red]} />}
       >
+        <IntroContext.Provider value={firstVisit}>
+        <Reveal delay={90} rise={10} duration={260}>
         <View style={styles.searchBox}>
           <Search size={19} color={ob.red} />
           <TextInput
@@ -198,6 +204,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             </Pressable>
           )}
         </View>
+        </Reveal>
+        </IntroContext.Provider>
 
         {(isListening || isWorking || !!voiceError) && (
           <Text style={styles.note} accessibilityLiveRegion="polite">{isListening ? 'Listening… tap the mic to stop.' : isWorking ? 'Writing it down…' : voiceError}</Text>
@@ -251,8 +259,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
         {browsing && (
           <>
-            <Hero onExplore={() => showCollection('All cuts', products)} />
-            <CategoryGrid width={content} available={(c) => products.some((p) => inCategory(p, c))} onSelect={selectCategory} />
+            <IntroContext.Provider value={firstVisit}>
+              <Hero delay={190} onExplore={() => showCollection('All cuts', products)} />
+              <Reveal delay={300} rise={10} duration={260}>
+                <CategoryGrid width={content} available={(c) => products.some((p) => inCategory(p, c))} onSelect={selectCategory} />
+              </Reveal>
+            </IntroContext.Provider>
           </>
         )}
 
