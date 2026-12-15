@@ -2,6 +2,7 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { LOGO_POINTS, LOGO_POINT_COUNT } from './logoPoints';
 import { chickenMaterial, makeDrumstick, makeThigh, skinBumpTexture } from './chickenGeometry';
 import { useFrame, useLogoTexture } from './r3f';
 
@@ -43,14 +44,16 @@ function blobTexture(hard: number) {
 const PIECES = 9;
 const THROW_AT = 1.8;       // first piece leaves the box
 const GRAVITY = -7.5;
-const GATHER = [2.95, 3.45]; // pieces fly to the logo spot and vanish
-const LOGO_SPOT = new THREE.Vector3(0, 1.45, 0.3);
+const BURST = 2.85;         // the airborne chicken bursts into particles...
+const STREAM = 0.7;         // ...which each take this long to stream into the letters of the logo
+const DUST_FADE = [3.85, 4.15]; // the particles give way to the real logo
+export interface LogoRect { cx: number; cy: number; w: number }  // where the logo sits on screen, as fractions of the screen
 
 const MIST = 26;
 const ICE = 70;
 
 /** `hold` keeps the opened box on screen with mist that keeps rising (used on the onboarding cold-chain screen). */
-export function BoxScene({ aspect, onReady, hold = false }: { aspect: number; onReady: () => void; hold?: boolean }) {
+export function BoxScene({ aspect, onReady, hold = false, logoRect }: { aspect: number; onReady: () => void; hold?: boolean; logoRect?: LogoRect }) {
   const clock = useRef<number | null>(null);
   const logo = useLogoTexture() as THREE.Texture;
   const lid = useRef<THREE.Group>(null);
@@ -63,6 +66,11 @@ export function BoxScene({ aspect, onReady, hold = false }: { aspect: number; on
   const ice = useRef<THREE.Points>(null);
   const mist = useRef<THREE.Group>(null);
   const told = useRef(false);
+  const dust = useRef<THREE.Points>(null);
+  const dustMat = useRef<THREE.PointsMaterial>(null);
+  const scrim = useRef<THREE.Mesh>(null);
+  const scrimMat = useRef<THREE.MeshBasicMaterial>(null);
+  const basis = useMemo(() => ({ right: new THREE.Vector3(), up: new THREE.Vector3(), back: new THREE.Vector3(), centre: new THREE.Vector3() }), []);
 
   const soft = useMemo(() => blobTexture(1.6), []);
   const dot = useMemo(() => blobTexture(0.7), []);
@@ -107,6 +115,26 @@ export function BoxScene({ aspect, onReady, hold = false }: { aspect: number; on
       spin: new THREE.Vector3((rand(i + 81) - 0.5) * 9, (rand(i + 91) - 0.5) * 9, (rand(i + 101) - 0.5) * 9),
     };
   }), [g, mat]);
+  // The particles the chicken bursts into. Each starts around a piece and ends on a point of the logo (see scripts/make-logo-points.js).
+  const cloud = useMemo(() => {
+    const n = LOGO_POINT_COUNT;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+    const start = new Float32Array(n * 3), swirl = new Float32Array(n * 3), delay = new Float32Array(n);
+    for (let k = 0; k < n; k++) {
+      const p = pieces[k % PIECES];
+      const tb = BURST - p.delay;
+      const r = 0.07 + rand(k + 301) * 0.12, a = rand(k + 401) * Math.PI * 2, b = (rand(k + 501) - 0.5) * Math.PI;
+      start[k * 3] = p.start.x + p.vel.x * tb + Math.cos(a) * Math.cos(b) * r;
+      start[k * 3 + 1] = p.start.y + p.vel.y * tb + 0.5 * GRAVITY * tb * tb + Math.sin(b) * r;
+      start[k * 3 + 2] = p.start.z + p.vel.z * tb + Math.sin(a) * Math.cos(b) * r;
+      swirl[k * 3] = (rand(k + 601) - 0.5) * 1.7; swirl[k * 3 + 1] = (rand(k + 701) - 0.5) * 1.7; swirl[k * 3 + 2] = (rand(k + 801) - 0.5) * 1.2;
+      // letters on the left arrive a touch before those on the right, so the word seems to write itself
+      delay[k] = rand(k + 901) * 0.2 + (LOGO_POINTS[k * 3] + 0.5) * 0.15;
+    }
+    return { geo, start, swirl, delay };
+  }, [pieces]);
   const iceGeo = useMemo(() => {
     const geo = new THREE.BufferGeometry();
     const pos = new Float32Array(ICE * 3);
@@ -121,8 +149,8 @@ export function BoxScene({ aspect, onReady, hold = false }: { aspect: number; on
     Object.values(g).forEach((x) => x.dispose());
     Object.values(mat).forEach((x) => x.dispose());
     puffs.forEach((p) => p.sprite.material.dispose());
-    iceGeo.dispose(); soft.dispose(); dot.dispose(); bump.dispose();
-  }, [g, mat, puffs, iceGeo, soft, dot, bump]);
+    iceGeo.dispose(); cloud.geo.dispose(); soft.dispose(); dot.dispose(); bump.dispose();
+  }, [g, mat, puffs, iceGeo, cloud, soft, dot, bump]);
 
   useFrame((state) => {
     // The clock starts with the first drawn frame, so a slow start never skips the opening.
@@ -144,7 +172,7 @@ export function BoxScene({ aspect, onReady, hold = false }: { aspect: number; on
       box.current.position.y = -0.5 * (1 - rise);
       box.current.rotation.y = -0.5 + 0.42 * ease(span(t, 0, 2.8));
       // After the logo lands the box shrinks away.
-      const away = hold ? 0 : ease(span(t, 3.3, 3.9));
+      const away = hold ? 0 : ease(span(t, 3.55, 4.15));
       box.current.scale.setScalar(1 - 0.35 * away);
     }
     if (lid.current) {
@@ -157,8 +185,8 @@ export function BoxScene({ aspect, onReady, hold = false }: { aspect: number; on
     if (keyLight.current) keyLight.current.intensity = 95 * lights;
     if (redLight.current) redLight.current.intensity = 55 * ease(span(t, 0.2, 1.8)) + 18 * ease(span(t, 2.2, 2.8));
     if (coldLight.current) coldLight.current.intensity = 8 * ease(span(t, 1.4, 2.3));
-    if (glow.current) glow.current.opacity = 0.5 * ease(span(t, 0.2, 2.0)) + (hold ? 0 : 0.4 * Math.sin(span(t, GATHER[0], GATHER[1] + 0.25) * Math.PI));
-    if (iceMat.current) iceMat.current.opacity = 0.85 * ease(span(t, 0.1, 0.9)) * (hold ? 1 : 1 - 0.7 * ease(span(t, 3.3, 3.8)));
+    if (glow.current) glow.current.opacity = 0.5 * ease(span(t, 0.2, 2.0)) + (hold ? 0 : 0.45 * Math.sin(span(t, BURST - 0.05, BURST + 1.1) * Math.PI));
+    if (iceMat.current) iceMat.current.opacity = 0.85 * ease(span(t, 0.1, 0.9)) * (hold ? 1 : 1 - 0.7 * ease(span(t, 3.55, 4.05)));
 
     if (ice.current) {
       const pos = ice.current.geometry.getAttribute('position') as THREE.BufferAttribute;
@@ -172,15 +200,50 @@ export function BoxScene({ aspect, onReady, hold = false }: { aspect: number; on
 
     // The chicken is thrown up and out of the box, tumbling, then every piece flies to the spot where the logo appears.
     if (!hold) {
-      const gather = ease(span(t, GATHER[0], GATHER[1]));
+      const vanish = ease(span(t, BURST, BURST + 0.2));
       pieces.forEach((p) => {
         const tau = t - p.delay;
         if (tau <= 0) { p.grp.scale.setScalar(0); return; }
         p.grp.position.set(p.start.x + p.vel.x * tau, p.start.y + p.vel.y * tau + 0.5 * GRAVITY * tau * tau, p.start.z + p.vel.z * tau);
-        p.grp.position.lerp(LOGO_SPOT, gather);
         p.grp.rotation.set(p.spin.x * tau, p.spin.y * tau, p.spin.z * tau);
-        p.grp.scale.setScalar(p.size * out(tau / 0.12) * (1 - gather));
+        p.grp.scale.setScalar(p.size * out(tau / 0.12) * (1 - vanish));
       });
+    }
+
+    // The burst: particles leave the chicken and stream into the letters of the logo, turning from meat pink to white and red.
+    if (!hold && logoRect && dust.current && dustMat.current && t > BURST - 0.1) {
+      const posAttr = dust.current.geometry.getAttribute('position') as THREE.BufferAttribute;
+      const colAttr = dust.current.geometry.getAttribute('color') as THREE.BufferAttribute;
+      const cam2 = state.camera as THREE.PerspectiveCamera;
+      cam2.updateMatrixWorld();
+      cam2.matrixWorld.extractBasis(basis.right, basis.up, basis.back);
+      const D = 4, tanH = Math.tan(THREE.MathUtils.degToRad(cam2.fov / 2));
+      basis.centre.copy(cam2.position).addScaledVector(basis.back, -D);
+      const { right, up, centre } = basis;
+      const { start, swirl, delay } = cloud;
+      for (let k = 0; k < LOGO_POINT_COUNT; k++) {
+        const u = LOGO_POINTS[k * 3], v = LOGO_POINTS[k * 3 + 1], isRed = LOGO_POINTS[k * 3 + 2];
+        const nx = (logoRect.cx + u * logoRect.w) * 2 - 1, ny = 1 - (logoRect.cy + v * logoRect.w * aspect) * 2;
+        const ox = nx * D * tanH * aspect, oy = ny * D * tanH;
+        const tx = centre.x + right.x * ox + up.x * oy, ty = centre.y + right.y * ox + up.y * oy, tz = centre.z + right.z * ox + up.z * oy;
+        const e = ease(span(t, BURST + delay[k], BURST + delay[k] + STREAM));
+        const arc = Math.sin(e * Math.PI), shimmer = (1 - e) * 0.012 * Math.sin(t * 18 + k);
+        posAttr.setXYZ(k,
+          start[k * 3] + (tx - start[k * 3]) * e + swirl[k * 3] * arc + shimmer,
+          start[k * 3 + 1] + (ty - start[k * 3 + 1]) * e + swirl[k * 3 + 1] * arc + shimmer,
+          start[k * 3 + 2] + (tz - start[k * 3 + 2]) * e + swirl[k * 3 + 2] * arc);
+        const c = ease(span(e, 0.2, 0.95));
+        colAttr.setXYZ(k, 0.93 + (isRed ? 0.0 : 0.07) * c - (isRed ? 0.04 * c : 0), 0.64 + (isRed ? -0.55 : 0.36) * c, 0.6 + (isRed ? -0.33 : 0.4) * c);
+      }
+      posAttr.needsUpdate = true; colAttr.needsUpdate = true;
+      // everything behind the logo dims, like a spotlight, so the letters read clearly
+      if (scrim.current && scrimMat.current) {
+        scrim.current.position.copy(cam2.position).addScaledVector(basis.back, -(D + 0.6));
+        scrim.current.quaternion.copy(cam2.quaternion);
+        scrimMat.current.opacity = 0.74 * ease(span(t, BURST + 0.05, BURST + 0.75));
+      }
+      dustMat.current.opacity = ease(span(t, BURST - 0.05, BURST + 0.1)) * (1 - ease(span(t, DUST_FADE[0], DUST_FADE[1])));
+      dustMat.current.size = (2 + 2.6 * (1 - ease(span(t, BURST, BURST + 0.9)))) * state.gl.getPixelRatio();
     }
 
     // Cold mist: it climbs out of the opened box, then spills over the front edge and sinks.
@@ -192,7 +255,7 @@ export function BoxScene({ aspect, onReady, hold = false }: { aspect: number; on
       s.position.set(p.x + p.drift * k, H / 2 + 0.15 + 1.25 * rise - 0.6 * ease(span(k, 0.55, 1)), p.z + 1.1 * ease(span(k, 0.3, 1)));
       const size = p.size * (0.9 + 1.8 * k);
       s.scale.set(size, size, 1);
-      s.material.opacity = 0.55 * Math.sin(Math.min(1, k) * Math.PI) * (hold ? 1 : 1 - ease(span(t, 3.3, 3.8)));
+      s.material.opacity = 0.55 * Math.sin(Math.min(1, k) * Math.PI) * (hold ? 1 : 1 - ease(span(t, 3.55, 4.05)));
     });
   });
 
@@ -253,6 +316,15 @@ export function BoxScene({ aspect, onReady, hold = false }: { aspect: number; on
       </group>
 
       {pieces.map((p, i) => <primitive key={i} object={p.grp} />)}
+
+      <mesh ref={scrim} renderOrder={5} frustumCulled={false}>
+        <planeGeometry args={[40, 40]} />
+        <meshBasicMaterial ref={scrimMat} color="#0F1013" transparent opacity={0} depthTest={false} depthWrite={false} />
+      </mesh>
+
+      <points ref={dust} geometry={cloud.geo} frustumCulled={false} renderOrder={6}>
+        <pointsMaterial ref={dustMat} map={dot} vertexColors size={4} sizeAttenuation={false} transparent opacity={0} depthWrite={false} blending={THREE.AdditiveBlending} />
+      </points>
 
       <points ref={ice} geometry={iceGeo}>
         <pointsMaterial ref={iceMat} map={dot} color="#DDF1FF" size={0.07} sizeAttenuation transparent opacity={0} depthWrite={false} />
