@@ -185,7 +185,7 @@ export function BoxScene({ aspect, onReady, hold = false, logoRect }: { aspect: 
     if (keyLight.current) keyLight.current.intensity = 95 * lights;
     if (redLight.current) redLight.current.intensity = 55 * ease(span(t, 0.2, 1.8)) + 18 * ease(span(t, 2.2, 2.8));
     if (coldLight.current) coldLight.current.intensity = 8 * ease(span(t, 1.4, 2.3));
-    if (glow.current) glow.current.opacity = 0.5 * ease(span(t, 0.2, 2.0)) + (hold ? 0 : 0.45 * Math.sin(span(t, BURST - 0.05, BURST + 1.1) * Math.PI));
+    if (glow.current) glow.current.opacity = 0.5 * ease(span(t, 0.2, 2.0));
     if (iceMat.current) iceMat.current.opacity = 0.85 * ease(span(t, 0.1, 0.9)) * (hold ? 1 : 1 - 0.7 * ease(span(t, 3.55, 4.05)));
 
     if (ice.current) {
@@ -236,11 +236,11 @@ export function BoxScene({ aspect, onReady, hold = false, logoRect }: { aspect: 
         colAttr.setXYZ(k, 0.93 + (isRed ? 0.0 : 0.07) * c - (isRed ? 0.04 * c : 0), 0.64 + (isRed ? -0.55 : 0.36) * c, 0.6 + (isRed ? -0.33 : 0.4) * c);
       }
       posAttr.needsUpdate = true; colAttr.needsUpdate = true;
-      // everything behind the logo dims, like a spotlight, so the letters read clearly
+      // everything behind the particles, the box included, fades to the empty dark stage the logo forms on
       if (scrim.current && scrimMat.current) {
         scrim.current.position.copy(cam2.position).addScaledVector(basis.back, -(D + 0.6));
         scrim.current.quaternion.copy(cam2.quaternion);
-        scrimMat.current.opacity = 0.74 * ease(span(t, BURST + 0.05, BURST + 0.75));
+        scrimMat.current.opacity = ease(span(t, BURST, BURST + 0.5));
       }
       dustMat.current.opacity = ease(span(t, BURST - 0.05, BURST + 0.1)) * (1 - ease(span(t, DUST_FADE[0], DUST_FADE[1])));
       dustMat.current.size = (2 + 2.6 * (1 - ease(span(t, BURST, BURST + 0.9)))) * state.gl.getPixelRatio();
@@ -319,7 +319,7 @@ export function BoxScene({ aspect, onReady, hold = false, logoRect }: { aspect: 
 
       <mesh ref={scrim} renderOrder={5} frustumCulled={false}>
         <planeGeometry args={[40, 40]} />
-        <meshBasicMaterial ref={scrimMat} color="#0F1013" transparent opacity={0} depthTest={false} depthWrite={false} />
+        <meshBasicMaterial ref={scrimMat} color={SCENE_COLOR} transparent opacity={0} depthTest={false} depthWrite={false} />
       </mesh>
 
       <points ref={dust} geometry={cloud.geo} frustumCulled={false} renderOrder={6}>
