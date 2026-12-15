@@ -9,16 +9,16 @@ import { nativeDriver, useReducedMotion } from '../Motion';
 import { BoxScene, SCENE_COLOR } from './BoxScene';
 import { Canvas } from './r3f';
 
-// The opening shown once, on the first launch after installing. Total about 4.8 seconds:
+// The opening shown once, on the first launch after installing. Total 6 seconds:
 //   0 - 1.2s  dark, ice specks, red light grows, the box rises
 //   1.2 - 2.1 camera moves in, the lid opens, mist spills out
-//   1.8 - 3.0 chicken is thrown out of the box, tumbling
-//   2.85 - 3.4 the chicken bursts into particles and everything else, the box included, fades to an empty dark screen
-//   2.85 - 3.9 the particles stream into the letters of the logo, in the centre of the screen, in its own white and red
-//   3.55 - 4.3 the real logo lights up where they land
-//   4.3 - 4.8 the logo flies up to the header and the app appears underneath
-const TOTAL = 4.8;
-const HANDOFF = 4.3;
+//   1.8 - 3.2 chicken, mutton and fish float out of the box in slow motion, turning
+//   3.2 - 3.7 the food bursts into particles and everything else, the box included, fades to an empty dark screen
+//   3.2 - 4.3 the particles stream into the letters of the logo, in the centre of the screen, in its own white and red
+//   4.3 - 5.5 the real logo is solid, a light sweeps across it and the slogan appears; a short hold
+//   5.5 - 6.0 the logo flies up to the header and the app appears underneath
+const TOTAL = 6.0;
+const HANDOFF = 5.5;
 const WAIT_FOR_GL_MS = 1500;
 const LOGO = require('../../../assets/logo-dark.png');
 const LOGO_RATIO = 920 / 160;
@@ -87,7 +87,7 @@ export default function LaunchIntro({ onHandoff, onDone }: { onHandoff: () => vo
   // for the plain one if the phone has not managed that quickly.
   useEffect(() => {
     if (still) return;
-    if (mode === 'plain') { play(2.9); return; }
+    if (mode === 'plain') { play(3.6); return; }
     const t = setTimeout(() => { if (!started.current) setMode('plain'); }, WAIT_FOR_GL_MS);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -101,12 +101,17 @@ export default function LaunchIntro({ onHandoff, onDone }: { onHandoff: () => vo
   const bigLogo = Math.min(280, width * 0.66);
   const headerY = insets.top + 6 + 22; // centre of the logo in the app's header
   const startY = height * 0.5; // the wordmark forms in the middle of an empty screen
-  const logoOpacity = clamp([[0, 0], [3.55, 0], [3.95, 1], [4.4, 1], [4.8, 0]]);
-  const logoMove = clamp([[0, 0], [4.3, 0], [4.8, 1]]);
+  const logoH = bigLogo / LOGO_RATIO;
+  const logoOpacity = clamp([[0, 0], [3.9, 0], [4.3, 1], [5.6, 1], [6.0, 0]]);
+  const logoMove = clamp([[0, 0], [5.5, 0], [6.0, 1]]);
+  // the light sweep: a narrow window that travels across the logo and shows a bright copy of it, so only the letters catch the light
+  const SWEEP_W = bigLogo * 0.22;
+  const sweepX = clamp([[0, -SWEEP_W], [4.5, -SWEEP_W], [5.1, bigLogo]]);
+  const sweepBack = clamp([[0, SWEEP_W], [4.5, SWEEP_W], [5.1, -bigLogo]]);
 
   return (
     <Animated.View
-      style={[StyleSheet.absoluteFill, styles.root, { opacity: Animated.multiply(clamp([[0, 1], [4.3, 1], [4.8, 0]]), leave) }]}
+      style={[StyleSheet.absoluteFill, styles.root, { opacity: Animated.multiply(clamp([[0, 1], [5.5, 1], [6.0, 0]]), leave) }]}
       accessibilityLabel="BrisketBox. Freshness Sealed with Flavour."
       accessible
     >
@@ -147,10 +152,29 @@ export default function LaunchIntro({ onHandoff, onDone }: { onHandoff: () => vo
           ],
         }]}
       >
-        <Animated.Image source={LOGO} style={{ width: bigLogo, height: bigLogo / LOGO_RATIO }} resizeMode="contain" accessible={false} />
+        <Animated.Image source={LOGO} style={{ width: bigLogo, height: logoH }} resizeMode="contain" accessible={false} />
+        <Animated.View style={{ position: 'absolute', top: 0, left: 0, width: SWEEP_W, height: logoH, overflow: 'hidden', transform: [{ translateX: sweepX }] }}>
+          <Animated.Image
+            source={LOGO}
+            style={{ width: bigLogo, height: logoH, opacity: 0.85, tintColor: '#FFFFFF', transform: [{ translateX: sweepBack }] }}
+            resizeMode="contain"
+            accessible={false}
+          />
+        </Animated.View>
       </Animated.View>
 
-      <Animated.View style={[styles.skip, { top: insets.top + 8, opacity: clamp([[0, 0], [0.5, 0], [0.8, 0.8], [2.8, 0.8], [3.0, 0]]) }]} pointerEvents="none">
+      <Animated.Text
+        pointerEvents="none"
+        style={[styles.slogan, {
+          top: startY + logoH / 2 + 22,
+          opacity: clamp([[0, 0], [4.55, 0], [5.0, 1], [5.4, 1], [5.7, 0]]),
+          transform: [{ translateY: clamp([[0, 8], [4.55, 8], [5.0, 0]]) }],
+        }]}
+      >
+        Freshness Sealed with Flavour.
+      </Animated.Text>
+
+      <Animated.View style={[styles.skip, { top: insets.top + 8, opacity: clamp([[0, 0], [0.5, 0], [0.8, 0.8], [3.2, 0.8], [3.4, 0]]) }]} pointerEvents="none">
         <Text style={styles.skipText}>Tap to skip</Text>
       </Animated.View>
     </Animated.View>
@@ -159,7 +183,7 @@ export default function LaunchIntro({ onHandoff, onDone }: { onHandoff: () => vo
 
 /** The plain version: a soft red glow behind the logo. */
 function PlainGlow({ progress, width, height }: { progress: Animated.Value; width: number; height: number }) {
-  const glow = progress.interpolate({ inputRange: [0, 2.9, 3.8, 4.8], outputRange: [0, 0, 1, 0.7], extrapolate: 'clamp' });
+  const glow = progress.interpolate({ inputRange: [0, 3.6, 4.4, 6.0], outputRange: [0, 0, 1, 0.7], extrapolate: 'clamp' });
   return (
     <Animated.View style={[StyleSheet.absoluteFill, { opacity: glow }]} pointerEvents="none">
       <Svg width={width} height={height}>
@@ -176,6 +200,7 @@ function PlainGlow({ progress, width, height }: { progress: Animated.Value; widt
 }
 
 const styles = StyleSheet.create({
+  slogan: { position: 'absolute', alignSelf: 'center', fontFamily: font.medium, fontSize: 14, letterSpacing: 1.6, color: '#D9DCE3' },
   root: { backgroundColor: SCENE_COLOR, zIndex: 50 },
   logoBox: { position: 'absolute', alignSelf: 'center' },
   skip: { position: 'absolute', right: 16 },

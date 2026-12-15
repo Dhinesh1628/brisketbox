@@ -2,6 +2,7 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { fishMaterial, makeFishSteak, makeMutton, muttonMaterial } from './foodGeometry';
 import { LOGO_POINTS, LOGO_POINT_COUNT } from './logoPoints';
 import { chickenMaterial, makeDrumstick, makeThigh, skinBumpTexture } from './chickenGeometry';
 import { useFrame, useLogoTexture } from './r3f';
@@ -41,12 +42,12 @@ function blobTexture(hard: number) {
 }
 
 // Chicken pieces thrown out of the opened box, which then fly together and turn into the logo.
-const PIECES = 9;
+const PIECES = 12;
 const THROW_AT = 1.8;       // first piece leaves the box
-const GRAVITY = -7.5;
-const BURST = 2.85;         // the airborne chicken bursts into particles...
+const GRAVITY = -4.2;       // gentle, so the pieces float up and turn slowly
+const BURST = 3.2;          // the airborne chicken bursts into particles...
 const STREAM = 0.7;         // ...which each take this long to stream into the letters of the logo
-const DUST_FADE = [3.85, 4.15]; // the particles give way to the real logo
+const DUST_FADE = [4.15, 4.45]; // the particles give way to the real logo
 export interface LogoRect { cx: number; cy: number; w: number }  // where the logo sits on screen, as fractions of the screen
 
 const MIST = 26;
@@ -82,6 +83,7 @@ export function BoxScene({ aspect, onReady, hold = false, logoRect }: { aspect: 
     band: slab(0.16, 0.215, D + 0.075, 0.03), handle: slab(0.07, 0.14, 0.5, 0.03),
     pack: slab(0.62, 0.17, 0.46, 0.05), hinge: new THREE.CylinderGeometry(0.05, 0.05, 0.22, 10),
     drumA: makeDrumstick(1), drumB: makeDrumstick(7), thighA: makeThigh(3), thighB: makeThigh(11),
+    muttonA: makeMutton(2), muttonB: makeMutton(9), muttonC: makeMutton(17), fishA: makeFishSteak(4), fishB: makeFishSteak(13),
   }), []);
   const bump = useMemo(() => skinBumpTexture(), []);
   const mat = useMemo(() => ({
@@ -91,7 +93,7 @@ export function BoxScene({ aspect, onReady, hold = false, logoRect }: { aspect: 
     red: new THREE.MeshStandardMaterial({ color: RED, roughness: 0.55, metalness: 0.05, emissive: RED, emissiveIntensity: 0.12 }),
     pack: new THREE.MeshStandardMaterial({ color: '#8E1230', roughness: 0.35 }),
     metal: new THREE.MeshStandardMaterial({ color: '#8A9099', roughness: 0.4, metalness: 0.8 }),
-    chicken: chickenMaterial(bump),
+    chicken: chickenMaterial(bump), mutton: muttonMaterial(bump), fish: fishMaterial(bump),
     logo: new THREE.MeshBasicMaterial({ map: logo, transparent: true, toneMapped: false, depthWrite: false }),
   }), [logo, bump]);
 
@@ -101,27 +103,37 @@ export function BoxScene({ aspect, onReady, hold = false, logoRect }: { aspect: 
     drift: (rand(i + 7) - 0.3) * 0.7, size: 0.7 + rand(i + 31) * 0.7,
     sprite: new THREE.Sprite(new THREE.SpriteMaterial({ map: soft, color: '#EAF6FF', transparent: true, depthWrite: false, opacity: 0 })),
   })), [soft]);
-  // Each piece is a drumstick (meat, bone and knuckle) or a plain thigh chunk, with its own throw.
-  const pieces = useMemo(() => Array.from({ length: PIECES }, (_, i) => {
-    const grp = new THREE.Group();
-    const size = 0.62 + rand(i + 61) * 0.3;
-    const kind = [g.drumA, g.thighA, g.drumB, g.drumA, g.thighB, g.drumB, g.thighA, g.drumA, g.drumB][i % 9];
-    grp.add(new THREE.Mesh(kind, mat.chicken));
-    grp.scale.setScalar(0);
-    return {
-      grp, size, delay: THROW_AT + i * 0.06 + rand(i + 71) * 0.05,
-      start: new THREE.Vector3((rand(i + 5) - 0.5) * 1.1, H / 2 - 0.05, (rand(i + 13) - 0.5) * 0.5),
-      vel: new THREE.Vector3((rand(i + 21) - 0.5) * 2.8, 4.7 + rand(i + 33) * 1.5, 0.2 + rand(i + 43) * 1.0),
-      spin: new THREE.Vector3((rand(i + 81) - 0.5) * 9, (rand(i + 91) - 0.5) * 9, (rand(i + 101) - 0.5) * 9),
-    };
-  }), [g, mat]);
+  // Twelve cuts, a mix of chicken, mutton and fish, each thrown on its own slow arc. `tint` is the colour its particles start with.
+  const pieces = useMemo(() => {
+    const CHICKEN = [0.93, 0.62, 0.55], MUTTON = [0.85, 0.2, 0.2], FISH = [0.98, 0.5, 0.36];
+    const kinds = [
+      { geo: g.drumA, mat: mat.chicken, tint: CHICKEN, base: 0.82 }, { geo: g.muttonA, mat: mat.mutton, tint: MUTTON, base: 0.85 },
+      { geo: g.fishA, mat: mat.fish, tint: FISH, base: 0.8 }, { geo: g.thighA, mat: mat.chicken, tint: CHICKEN, base: 0.82 },
+      { geo: g.muttonB, mat: mat.mutton, tint: MUTTON, base: 0.8 }, { geo: g.fishB, mat: mat.fish, tint: FISH, base: 0.78 },
+      { geo: g.drumB, mat: mat.chicken, tint: CHICKEN, base: 0.82 }, { geo: g.muttonC, mat: mat.mutton, tint: MUTTON, base: 0.88 },
+      { geo: g.fishA, mat: mat.fish, tint: FISH, base: 0.74 }, { geo: g.thighB, mat: mat.chicken, tint: CHICKEN, base: 0.8 },
+      { geo: g.muttonA, mat: mat.mutton, tint: MUTTON, base: 0.78 }, { geo: g.fishB, mat: mat.fish, tint: FISH, base: 0.8 },
+    ];
+    return kinds.map((kind, i) => {
+      const grp = new THREE.Group();
+      const size = kind.base * (0.88 + rand(i + 61) * 0.24);
+      grp.add(new THREE.Mesh(kind.geo, kind.mat));
+      grp.scale.setScalar(0);
+      return {
+        grp, size, tint: kind.tint, delay: THROW_AT + i * 0.075 + rand(i + 71) * 0.05,
+        start: new THREE.Vector3((rand(i + 5) - 0.5) * 1.1, H / 2 - 0.05, (rand(i + 13) - 0.5) * 0.5),
+        vel: new THREE.Vector3((rand(i + 21) - 0.5) * 2.4, 3.9 + rand(i + 33) * 0.8, 0.2 + rand(i + 43) * 0.8),
+        spin: new THREE.Vector3((rand(i + 81) - 0.5) * 4.2, (rand(i + 91) - 0.5) * 4.2, (rand(i + 101) - 0.5) * 4.2),
+      };
+    });
+  }, [g, mat]);
   // The particles the chicken bursts into. Each starts around a piece and ends on a point of the logo (see scripts/make-logo-points.js).
   const cloud = useMemo(() => {
     const n = LOGO_POINT_COUNT;
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
     geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
-    const start = new Float32Array(n * 3), swirl = new Float32Array(n * 3), delay = new Float32Array(n);
+    const start = new Float32Array(n * 3), tint = new Float32Array(n * 3), swirl = new Float32Array(n * 3), delay = new Float32Array(n);
     for (let k = 0; k < n; k++) {
       const p = pieces[k % PIECES];
       const tb = BURST - p.delay;
@@ -129,11 +141,12 @@ export function BoxScene({ aspect, onReady, hold = false, logoRect }: { aspect: 
       start[k * 3] = p.start.x + p.vel.x * tb + Math.cos(a) * Math.cos(b) * r;
       start[k * 3 + 1] = p.start.y + p.vel.y * tb + 0.5 * GRAVITY * tb * tb + Math.sin(b) * r;
       start[k * 3 + 2] = p.start.z + p.vel.z * tb + Math.sin(a) * Math.cos(b) * r;
+      tint[k * 3] = p.tint[0]; tint[k * 3 + 1] = p.tint[1]; tint[k * 3 + 2] = p.tint[2];
       swirl[k * 3] = (rand(k + 601) - 0.5) * 1.7; swirl[k * 3 + 1] = (rand(k + 701) - 0.5) * 1.7; swirl[k * 3 + 2] = (rand(k + 801) - 0.5) * 1.2;
       // letters on the left arrive a touch before those on the right, so the word seems to write itself
       delay[k] = rand(k + 901) * 0.2 + (LOGO_POINTS[k * 3] + 0.5) * 0.15;
     }
-    return { geo, start, swirl, delay };
+    return { geo, start, tint, swirl, delay };
   }, [pieces]);
   const iceGeo = useMemo(() => {
     const geo = new THREE.BufferGeometry();
@@ -164,15 +177,16 @@ export function BoxScene({ aspect, onReady, hold = false, logoRect }: { aspect: 
     const push = ease(span(t, 0.2, 2.4));
     const dist = endDist * (1.5 - 0.5 * push);
     const cam = state.camera;
-    cam.position.set((0.9 * (1 - push) + 0.15) * (dist / endDist), dist * (0.27 - 0.02 * push), dist * 0.96);
-    cam.lookAt(0, 0.45, 0);
+    const lift = ease(span(t, 1.5, 3.2)); // the camera rises a little to follow the food up
+    cam.position.set((0.9 * (1 - push) + 0.15) * (dist / endDist), dist * (0.27 - 0.02 * push + 0.05 * lift), dist * 0.96);
+    cam.lookAt(0, 0.45 + 0.5 * lift, 0);
 
     if (box.current) {
       const rise = out(span(t, 0, 1.1));
       box.current.position.y = -0.5 * (1 - rise);
       box.current.rotation.y = -0.5 + 0.42 * ease(span(t, 0, 2.8));
       // After the logo lands the box shrinks away.
-      const away = hold ? 0 : ease(span(t, 3.55, 4.15));
+      const away = hold ? 0 : ease(span(t, 3.9, 4.5));
       box.current.scale.setScalar(1 - 0.35 * away);
     }
     if (lid.current) {
@@ -186,7 +200,7 @@ export function BoxScene({ aspect, onReady, hold = false, logoRect }: { aspect: 
     if (redLight.current) redLight.current.intensity = 55 * ease(span(t, 0.2, 1.8)) + 18 * ease(span(t, 2.2, 2.8));
     if (coldLight.current) coldLight.current.intensity = 8 * ease(span(t, 1.4, 2.3));
     if (glow.current) glow.current.opacity = 0.5 * ease(span(t, 0.2, 2.0));
-    if (iceMat.current) iceMat.current.opacity = 0.85 * ease(span(t, 0.1, 0.9)) * (hold ? 1 : 1 - 0.7 * ease(span(t, 3.55, 4.05)));
+    if (iceMat.current) iceMat.current.opacity = 0.85 * ease(span(t, 0.1, 0.9)) * (hold ? 1 : 1 - 0.7 * ease(span(t, 3.9, 4.4)));
 
     if (ice.current) {
       const pos = ice.current.geometry.getAttribute('position') as THREE.BufferAttribute;
@@ -200,7 +214,7 @@ export function BoxScene({ aspect, onReady, hold = false, logoRect }: { aspect: 
 
     // The chicken is thrown up and out of the box, tumbling, then every piece flies to the spot where the logo appears.
     if (!hold) {
-      const vanish = ease(span(t, BURST, BURST + 0.2));
+      const vanish = ease(span(t, BURST, BURST + 0.25));
       pieces.forEach((p) => {
         const tau = t - p.delay;
         if (tau <= 0) { p.grp.scale.setScalar(0); return; }
@@ -220,7 +234,7 @@ export function BoxScene({ aspect, onReady, hold = false, logoRect }: { aspect: 
       const D = 4, tanH = Math.tan(THREE.MathUtils.degToRad(cam2.fov / 2));
       basis.centre.copy(cam2.position).addScaledVector(basis.back, -D);
       const { right, up, centre } = basis;
-      const { start, swirl, delay } = cloud;
+      const { start, tint, swirl, delay } = cloud;
       for (let k = 0; k < LOGO_POINT_COUNT; k++) {
         const u = LOGO_POINTS[k * 3], v = LOGO_POINTS[k * 3 + 1], isRed = LOGO_POINTS[k * 3 + 2];
         const nx = (logoRect.cx + u * logoRect.w) * 2 - 1, ny = 1 - (logoRect.cy + v * logoRect.w * aspect) * 2;
@@ -233,7 +247,9 @@ export function BoxScene({ aspect, onReady, hold = false, logoRect }: { aspect: 
           start[k * 3 + 1] + (ty - start[k * 3 + 1]) * e + swirl[k * 3 + 1] * arc + shimmer,
           start[k * 3 + 2] + (tz - start[k * 3 + 2]) * e + swirl[k * 3 + 2] * arc);
         const c = ease(span(e, 0.2, 0.95));
-        colAttr.setXYZ(k, 0.93 + (isRed ? 0.0 : 0.07) * c - (isRed ? 0.04 * c : 0), 0.64 + (isRed ? -0.55 : 0.36) * c, 0.6 + (isRed ? -0.33 : 0.4) * c);
+        // from the food's own colour to the logo's white or red
+        const tr = isRed ? 0.89 : 1, tg = isRed ? 0.09 : 1, tb2 = isRed ? 0.27 : 1;
+        colAttr.setXYZ(k, tint[k * 3] + (tr - tint[k * 3]) * c, tint[k * 3 + 1] + (tg - tint[k * 3 + 1]) * c, tint[k * 3 + 2] + (tb2 - tint[k * 3 + 2]) * c);
       }
       posAttr.needsUpdate = true; colAttr.needsUpdate = true;
       // everything behind the particles, the box included, fades to the empty dark stage the logo forms on

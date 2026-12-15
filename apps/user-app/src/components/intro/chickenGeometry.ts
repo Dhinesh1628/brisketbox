@@ -5,12 +5,12 @@ import * as THREE from 'three';
 // noise, bent a little, and painted per vertex (pink meat, pale skin near the joint, cream bone).
 // The long axis runs along +x, with the bone end at +x.
 
-const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+export const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+export const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const hash = (x: number, y: number, z: number) => { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s); };
 
 /** Smooth 3D value noise, 0..1. */
-function noise(x: number, y: number, z: number) {
+export function noise(x: number, y: number, z: number) {
   const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z);
   const fx = smooth(0, 1, x - xi), fy = smooth(0, 1, y - yi), fz = smooth(0, 1, z - zi);
   const c = (dx: number, dy: number, dz: number) => hash(xi + dx, yi + dy, zi + dz);
