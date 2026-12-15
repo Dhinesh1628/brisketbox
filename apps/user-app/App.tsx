@@ -18,6 +18,7 @@ import { AuthFlow } from './src/screens/AuthFlow';
 import { OnboardingScreen } from './src/screens/OnboardingScreen';
 import { LocationScreen } from './src/screens/LocationScreen';
 import { Splash } from './src/components/Splash';
+import { IntroGate } from './src/components/intro/IntroGate';
 import { ob } from './src/config/onboardingTheme';
 import { useFonts, Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_600SemiBold_Italic, Inter_700Bold, Inter_800ExtraBold } from '@expo-google-fonts/inter';
 import { ChatScreen } from './src/screens/ChatScreen';
@@ -36,6 +37,9 @@ import { registerForPushNotificationsAsync, setupNotificationListeners, setupNot
 const ONBOARDED_KEY = 'brisketbox_onboarded';
 const AUTH_PROMPTED_KEY = 'brisketbox_auth_prompted';
 const LOCATION_PROMPTED_KEY = 'brisketbox_location_prompted';
+const INTRO_SEEN_KEY = 'brisketbox_intro_seen_v1';
+// The 3D opening plays once per install, and never twice in one session (for example after signing out).
+let introPlayedThisSession = false;
 
 // New tab structure: Home, Cart, Orders, Account, Support
 type Tab = 'home' | 'cart' | 'orders' | 'account' | 'support' | 'profile' | 'track' | 'group' | 'chat' | 'vault';
@@ -376,12 +380,15 @@ function Root() {
   const [minSplash, setMinSplash] = useState(false);
   const [fontWait, setFontWait] = useState(false);
   const [authShown, setAuthShown] = useState(false);
+  const [introSeen, setIntroSeen] = useState<boolean | null>(null);
+  const [intro, setIntro] = useState<'off' | 'playing' | 'handoff'>('off');
   const [fontsLoaded, fontError] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_600SemiBold_Italic, Inter_700Bold, Inter_800ExtraBold });
 
   useEffect(() => {
     AsyncStorage.getItem(ONBOARDED_KEY).then((v) => setOnboarded(v === 'true')).catch(() => setOnboarded(true));
     AsyncStorage.getItem(AUTH_PROMPTED_KEY).then((v) => setAuthPrompted(v === 'true')).catch(() => setAuthPrompted(true));
     AsyncStorage.getItem(LOCATION_PROMPTED_KEY).then((v) => setLocationPrompted(v === 'true')).catch(() => setLocationPrompted(true));
+    AsyncStorage.getItem(INTRO_SEEN_KEY).then((v) => setIntroSeen(v === 'true')).catch(() => setIntroSeen(true));
     // The logo shows for at least a moment; the app never waits more than a few seconds for the font.
     const t1 = setTimeout(() => setMinSplash(true), 1200);
     const t2 = setTimeout(() => setFontWait(true), 4000);
@@ -393,38 +400,56 @@ function Root() {
     AsyncStorage.setItem(key, 'true').catch(() => {});
   };
 
-  const ready = onboarded !== null && authPrompted !== null && locationPrompted !== null && !isLoading
+  const ready = onboarded !== null && authPrompted !== null && locationPrompted !== null && introSeen !== null && !isLoading
     && minSplash && (fontsLoaded || !!fontError || fontWait);
   if (!ready) return <Splash />;
 
-  if (!user && !onboarded) {
-    return (
-      <View style={{ flex: 1, backgroundColor: theme.colors.bg }}>
-        <StatusBar style="dark" />
-        <OnboardingScreen onDone={() => finish(ONBOARDED_KEY, setOnboarded)} />
-      </View>
-    );
+  // First launch after installing: play the opening once, and remember it straight away so a crash can never trap anyone in it.
+  if (!introSeen && !introPlayedThisSession) {
+    introPlayedThisSession = true;
+    setIntro('playing');
+    setIntroSeen(true);
+    AsyncStorage.setItem(INTRO_SEEN_KEY, 'true').catch(() => {});
   }
-  // Once the first-launch sign-in is up it stays until it says it is done, so signing in can finish its
-  // animation instead of the screen vanishing as soon as the account loads.
-  if (!user && !authPrompted && !authShown) setAuthShown(true);
-  if (!authPrompted && (!user || authShown)) {
-    return (
-      <View style={{ flex: 1, backgroundColor: theme.colors.bg }}>
-        <StatusBar style="dark" />
-        <AuthFlow initial="login" allowGuest onDone={() => finish(AUTH_PROMPTED_KEY, setAuthPrompted)} />
-      </View>
-    );
-  }
-  if (!locationPrompted) {
-    return (
-      <View style={{ flex: 1, backgroundColor: theme.colors.bg }}>
-        <StatusBar style="dark" />
-        <LocationScreen onDone={() => finish(LOCATION_PROMPTED_KEY, setLocationPrompted)} />
-      </View>
-    );
-  }
-  return <MainApp />;
+
+  const screens = (() => {
+    if (!user && !onboarded) {
+      return (
+        <View style={{ flex: 1, backgroundColor: theme.colors.bg }}>
+          <StatusBar style="dark" />
+          <OnboardingScreen onDone={() => finish(ONBOARDED_KEY, setOnboarded)} />
+        </View>
+      );
+    }
+    // Once the first-launch sign-in is up it stays until it says it is done, so signing in can finish its
+    // animation instead of the screen vanishing as soon as the account loads.
+    if (!user && !authPrompted && !authShown) setAuthShown(true);
+    if (!authPrompted && (!user || authShown)) {
+      return (
+        <View style={{ flex: 1, backgroundColor: theme.colors.bg }}>
+          <StatusBar style="dark" />
+          <AuthFlow initial="login" allowGuest onDone={() => finish(AUTH_PROMPTED_KEY, setAuthPrompted)} />
+        </View>
+      );
+    }
+    if (!locationPrompted) {
+      return (
+        <View style={{ flex: 1, backgroundColor: theme.colors.bg }}>
+          <StatusBar style="dark" />
+          <LocationScreen onDone={() => finish(LOCATION_PROMPTED_KEY, setLocationPrompted)} />
+        </View>
+      );
+    }
+    return <MainApp />;
+  })();
+
+  // The app is built under the opening only once it is about to fade away, so its own entrance animations are seen.
+  return (
+    <View style={{ flex: 1 }}>
+      {intro !== 'playing' && screens}
+      {intro !== 'off' && <IntroGate onHandoff={() => setIntro('handoff')} onDone={() => setIntro('off')} />}
+    </View>
+  );
 }
 
 export default function App() {

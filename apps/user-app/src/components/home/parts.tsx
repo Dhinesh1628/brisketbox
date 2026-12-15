@@ -27,9 +27,9 @@ function Shade({ sideways }: { sideways?: boolean }) {
   );
 }
 
-export function Hero({ onExplore }: { onExplore: () => void }) {
+export function Hero({ onExplore, delay = 0 }: { onExplore: () => void; delay?: number }) {
   return (
-    <Reveal delay={0} rise={10} duration={300}>
+    <Reveal delay={delay} rise={10} duration={300}>
       <View style={styles.hero}>
         <Photo source={require('../../../assets/onboarding/splash-meat.webp')} style={styles.heroPhoto} resizeMode="cover" accessible={false} />
         <Shade sideways />
