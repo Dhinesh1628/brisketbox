@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
+import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import * as THREE from 'three';
 import { font } from '../../config/onboardingTheme';
 import { nativeDriver, useReducedMotion } from '../Motion';
@@ -13,9 +13,10 @@ import { Canvas } from './r3f';
 //   0 - 1.2s  dark, ice specks, red light grows, the box rises
 //   1.2 - 2.1 camera moves in, the lid opens, mist spills out
 //   1.8 - 3.0 chicken is thrown out of the box, tumbling
-//   2.85 - 3.8 the chicken bursts into particles that stream into the letters of the logo, in its own white and red
-//   3.55 - 4.4 the real logo lights up under them, a red light sweeps across, the slogan settles
-//   4.3 - 4.8 the box shrinks away, the logo flies up to the header and the app appears underneath
+//   2.85 - 3.4 the chicken bursts into particles and everything else, the box included, fades to an empty dark screen
+//   2.85 - 3.9 the particles stream into the letters of the logo, in the centre of the screen, in its own white and red
+//   3.55 - 4.3 the real logo lights up where they land
+//   4.3 - 4.8 the logo flies up to the header and the app appears underneath
 const TOTAL = 4.8;
 const HANDOFF = 4.3;
 const WAIT_FOR_GL_MS = 1500;
@@ -99,7 +100,7 @@ export default function LaunchIntro({ onHandoff, onDone }: { onHandoff: () => vo
   const headerLogo = width < 380 ? 140 : width < 420 ? 162 : 235;
   const bigLogo = Math.min(280, width * 0.66);
   const headerY = insets.top + 6 + 22; // centre of the logo in the app's header
-  const startY = height * 0.2;
+  const startY = height * 0.5; // the wordmark forms in the middle of an empty screen
   const logoOpacity = clamp([[0, 0], [3.55, 0], [3.95, 1], [4.4, 1], [4.8, 0]]);
   const logoMove = clamp([[0, 0], [4.3, 0], [4.8, 1]]);
 
@@ -133,23 +134,6 @@ export default function LaunchIntro({ onHandoff, onDone }: { onHandoff: () => vo
         <PlainGlow progress={progress} width={width} height={height} />
       )}
 
-      {/* red light sweeping across the wordmark */}
-      <Animated.View
-        pointerEvents="none"
-        style={[styles.sweep, { top: startY - 60, opacity: clamp([[0, 0], [3.7, 0], [3.85, 1], [4.15, 1], [4.3, 0]]), transform: [{ translateX: clamp([[0, -160], [3.7, -160], [4.3, width + 40]]) }, { rotate: '18deg' }] }]}
-      >
-        <Svg width={120} height={200}>
-          <Defs>
-            <LinearGradient id="sweep" x1="0" y1="0" x2="1" y2="0">
-              <Stop offset="0" stopColor="#E31845" stopOpacity="0" />
-              <Stop offset="0.5" stopColor="#E31845" stopOpacity="0.28" />
-              <Stop offset="1" stopColor="#E31845" stopOpacity="0" />
-            </LinearGradient>
-          </Defs>
-          <Rect width="120" height="200" fill="url(#sweep)" />
-        </Svg>
-      </Animated.View>
-
       <Animated.View
         pointerEvents="none"
         style={[styles.logoBox, {
@@ -166,18 +150,7 @@ export default function LaunchIntro({ onHandoff, onDone }: { onHandoff: () => vo
         <Animated.Image source={LOGO} style={{ width: bigLogo, height: bigLogo / LOGO_RATIO }} resizeMode="contain" accessible={false} />
       </Animated.View>
 
-      <Animated.Text
-        pointerEvents="none"
-        style={[styles.slogan, {
-          bottom: Math.max(insets.bottom, 16) + height * 0.1,
-          opacity: clamp([[0, 0], [3.95, 0], [4.35, 1], [4.45, 1], [4.7, 0]]),
-          transform: [{ translateY: clamp([[0, 8], [3.95, 8], [4.35, 0]]) }],
-        }]}
-      >
-        Freshness Sealed with Flavour.
-      </Animated.Text>
-
-      <Animated.View style={[styles.skip, { top: insets.top + 8, opacity: clamp([[0, 0], [0.5, 0], [0.8, 0.8], [4.2, 0.8], [4.3, 0]]) }]} pointerEvents="none">
+      <Animated.View style={[styles.skip, { top: insets.top + 8, opacity: clamp([[0, 0], [0.5, 0], [0.8, 0.8], [2.8, 0.8], [3.0, 0]]) }]} pointerEvents="none">
         <Text style={styles.skipText}>Tap to skip</Text>
       </Animated.View>
     </Animated.View>
@@ -205,8 +178,6 @@ function PlainGlow({ progress, width, height }: { progress: Animated.Value; widt
 const styles = StyleSheet.create({
   root: { backgroundColor: SCENE_COLOR, zIndex: 50 },
   logoBox: { position: 'absolute', alignSelf: 'center' },
-  slogan: { position: 'absolute', alignSelf: 'center', fontFamily: font.medium, fontSize: 14, letterSpacing: 1.6, color: '#D9DCE3' },
-  sweep: { position: 'absolute', left: 0, width: 120, height: 200 },
   skip: { position: 'absolute', right: 16 },
   skipText: { fontFamily: font.medium, fontSize: 12, color: '#FFFFFF' },
 });
