@@ -162,7 +162,7 @@ export function BoxScene({ aspect, onReady, hold = false }: { aspect: number; on
     <>
       <color attach="background" args={[hold ? '#111318' : SCENE_COLOR]} />
       <hemisphereLight args={['#9FB4C8', '#1B1D22', 0.55]} />
-      <spotLight ref={keyLight} position={[2.6, 5.2, 4.2]} angle={0.55} penumbra={0.9} intensity={0} decay={2} castShadow shadow-mapSize={[512, 512]} shadow-bias={-0.0004} />
+      <spotLight ref={keyLight} position={[2.6, 5.2, 4.2]} angle={0.55} penumbra={0.9} intensity={0} decay={2} />
       <pointLight ref={redLight} position={[-2.2, 1.6, -2.6]} color={RED} intensity={0} decay={2} />
       <pointLight ref={coldLight} position={[0, 0.2, 0]} color="#BFE3FF" intensity={0} decay={2} distance={4} />
 
@@ -172,18 +172,19 @@ export function BoxScene({ aspect, onReady, hold = false }: { aspect: number; on
         <meshBasicMaterial ref={glow} map={soft} color={RED} transparent opacity={0} depthWrite={false} />
       </mesh>
 
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -H / 2 - 0.001, 0]} receiveShadow>
-        <planeGeometry args={[14, 14]} />
-        <shadowMaterial opacity={0.5} />
+      {/* a soft contact shadow under the box. (Real shadow maps need render targets, which fail on the phone's GL layer.) */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -H / 2 - 0.002, 0.05]}>
+        <planeGeometry args={[W * 2.3, D * 2.7]} />
+        <meshBasicMaterial map={soft} color="#000000" transparent opacity={0.6} depthWrite={false} />
       </mesh>
 
       <group ref={box}>
         {/* shell */}
-        <mesh geometry={g.floor} material={mat.shell} position={[0, -H / 2 + WALL / 2, 0]} castShadow receiveShadow />
-        <mesh geometry={g.wallSide} material={mat.shell} position={[-W / 2 + WALL / 2, 0, 0]} castShadow receiveShadow />
-        <mesh geometry={g.wallSide} material={mat.shell} position={[W / 2 - WALL / 2, 0, 0]} castShadow receiveShadow />
-        <mesh geometry={g.wallEnd} material={mat.shell} position={[0, 0, D / 2 - WALL / 2]} castShadow receiveShadow />
-        <mesh geometry={g.wallEnd} material={mat.shell} position={[0, 0, -D / 2 + WALL / 2]} castShadow receiveShadow />
+        <mesh geometry={g.floor} material={mat.shell} position={[0, -H / 2 + WALL / 2, 0]} />
+        <mesh geometry={g.wallSide} material={mat.shell} position={[-W / 2 + WALL / 2, 0, 0]} />
+        <mesh geometry={g.wallSide} material={mat.shell} position={[W / 2 - WALL / 2, 0, 0]} />
+        <mesh geometry={g.wallEnd} material={mat.shell} position={[0, 0, D / 2 - WALL / 2]} />
+        <mesh geometry={g.wallEnd} material={mat.shell} position={[0, 0, -D / 2 + WALL / 2]} />
         {/* foam lining and the packs inside */}
         <mesh geometry={g.foamFloor} material={mat.foam} position={[0, -H / 2 + WALL + FOAM / 2, 0]} />
         <mesh geometry={g.foamSide} material={mat.foam} position={[-W / 2 + WALL + FOAM / 2, WALL / 2, 0]} />
@@ -204,7 +205,7 @@ export function BoxScene({ aspect, onReady, hold = false }: { aspect: number; on
 
         {/* lid, hinged along the back edge */}
         <group ref={lid} position={[0, H / 2 + 0.01, -D / 2 - 0.02]}>
-          <mesh geometry={g.lidTop} material={mat.shell} position={[0, 0.1, (D + 0.06) / 2]} castShadow />
+          <mesh geometry={g.lidTop} material={mat.shell} position={[0, 0.1, (D + 0.06) / 2]} />
           <mesh geometry={g.lidFoam} material={mat.lidUnder} position={[0, -0.02, (D + 0.06) / 2]} />
           <mesh geometry={g.band} material={mat.red} position={[0, 0.1, (D + 0.06) / 2]} />
         </group>

@@ -10,7 +10,6 @@ export default function ColdChainScene({ width, height, onReady }: { width: numb
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
       <Canvas
-        shadows
         camera={{ fov: 32, near: 0.1, far: 40, position: [0.8, 2, 8.4] }}
         gl={{ antialias: true }}
         onCreated={({ gl }) => { gl.toneMapping = THREE.ACESFilmicToneMapping; gl.toneMappingExposure = 1.05; }}
