@@ -80,6 +80,9 @@ export const LegalBody: React.FC<{ type: LegalType; className?: string }> = ({ t
             <p>
               <strong>5. Chat assistant:</strong> Questions you type into the chat assistant may be processed by a third-party AI service so it can write an answer. We send only the text of your question and our public product list, never your phone number, address, orders or cart. Please do not type personal details into the chat.
             </p>
+            <p>
+              <strong>6. Voice search:</strong> If you use voice search in the app, your short recording is sent to a third-party speech service to turn it into text. BrisketBox does not store the recording. You can type your search instead.
+            </p>
           </div>
         )
 );

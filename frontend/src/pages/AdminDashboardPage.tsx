@@ -37,20 +37,20 @@ import {
   Camera,
   Activity,
   Bike,
-  Store
+  Store,
+  Headphones
 } from 'lucide-react';
-import type { AdminMetrics, Order, Cooler, Product, OrderPipelineStatus, User } from '../types';
+import type { AdminMetrics, Order, Product, OrderPipelineStatus, User } from '../types';
 import { api } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { getOrderDeliveryPin } from '../utils/pinHelper';
-import { ColdBoxScannerModal } from '../components/ColdBoxScannerModal';
-import { CoolerHealthChecker } from '../components/CoolerHealthChecker';
 import { RiderAnalyticsDashboard } from '../components/RiderAnalyticsDashboard';
 import AdminDocumentsModal from '../components/AdminDocumentsModal';
 import AdminPayoutsPanel from '../components/AdminPayoutsPanel';
 import AdminSpecialDaysPanel from '../components/AdminSpecialDaysPanel';
 import AdminFreshStartPanel from '../components/AdminFreshStartPanel';
 import AdminBackupPanel from '../components/AdminBackupPanel';
+import AdminTicketsPanel from '../components/AdminTicketsPanel';
 import { SwipeConfirmModal } from '../components/SwipeConfirmModal';
 import { PortalRoleLogo } from '../components/PortalRoleLogo';
 import { SERVICE_CITIES, serviceCityFromName, orderCityOf, staffCityOf } from '../utils/serviceArea';
@@ -58,14 +58,14 @@ import { escapeHtml } from '../utils/invoiceHtml';
 
 const DEG = '°C';
 
-type AdminTab = 'overview' | 'orders' | 'products' | 'inventory' | 'payments' | 'coolers' | 'customers' | 'riders' | 'partners' | 'analytics';
+type AdminTab = 'overview' | 'orders' | 'products' | 'inventory' | 'payments' | 'customers' | 'riders' | 'partners' | 'analytics' | 'tickets';
 
 const NAV_GROUPS: { label: string; items: { id: AdminTab; label: string; icon: React.ComponentType<{ className?: string }> }[] }[] = [
   { label: 'Fulfillment', items: [
     { id: 'overview', label: 'Overview', icon: Activity },
     { id: 'orders', label: 'Orders', icon: Package },
-    { id: 'coolers', label: 'Cold Boxes', icon: Thermometer },
     { id: 'riders', label: 'Riders', icon: Bike },
+    { id: 'tickets', label: 'Support Tickets', icon: Headphones },
   ] },
   { label: 'Catalog & Stock', items: [
     { id: 'products', label: 'Products', icon: ShoppingBag },
@@ -107,11 +107,6 @@ const STAGE_TONE: Record<StageGroup, string> = {
   cancelled: 'text-[var(--ac-red-text)] font-semibold',
 };
 
-const COOLER_STATUS_LABEL: Record<string, string> = {
-  available: 'At store, ready', assigned: 'Assigned to order', in_transit: 'On the way', with_customer: 'With customer',
-  return_requested: 'Return requested', returned: 'Returned', sanitizing: 'Being cleaned', damaged: 'Damaged',
-  maintenance: 'In maintenance', decommissioned: 'Retired',
-};
 
 export const AdminDashboardPage: React.FC = () => {
   const { user } = useAuth();
@@ -163,7 +158,6 @@ export const AdminDashboardPage: React.FC = () => {
   });
   const [metrics, setMetrics] = useState<AdminMetrics | null>(null);
   const [orders, setOrders] = useState<Order[]>([]);
-  const [coolers, setCoolers] = useState<Cooler[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [customers, setCustomers] = useState<User[]>([]);
   const [adminRiders, setAdminRiders] = useState<User[]>([]);
@@ -187,7 +181,6 @@ export const AdminDashboardPage: React.FC = () => {
   const [orderToAssignCourier, setOrderToAssignCourier] = useState<Order | null>(null);
   const [selectedRiderId, setSelectedRiderId] = useState<string>('');
   const [courierName, setCourierName] = useState('Rajesh Kumar (Ather 450X EV)');
-  const [assignedCoolerId, setAssignedCoolerId] = useState('');
 
   // Product Editing Modal
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
@@ -213,45 +206,29 @@ export const AdminDashboardPage: React.FC = () => {
     image: '/images/products/prod_1.webp'
   });
 
-  // Register New Cooler Modal
-  const [showAddCoolerModal, setShowAddCoolerModal] = useState(false);
-  const [newCooler, setNewCooler] = useState({
-    id: `BOX-BLR-${Math.floor(100 + Math.random() * 900)}`,
-    model: 'ThermalVault Ultra-3L EPP',
-    assignedHub: 'Central Indiranagar Hub'
-  });
 
   // Customer Order History Modal
   const [selectedCustomerForOrders, setSelectedCustomerForOrders] = useState<User | null>(null);
 
-  // Cold Box QR Scanner & Telemetry Modal
-  const [scannerOpen, setScannerOpen] = useState(false);
-  const [scannedCoolerId, setScannedCoolerId] = useState<string | undefined>(undefined);
-  const [coolerAnalytics, setCoolerAnalytics] = useState<any>(null);
-  const [coolerSubView, setCoolerSubView] = useState<'health' | 'inventory'>('health');
   const [cashDeposits, setCashDeposits] = useState<any[]>([]);
 
   const loadAllData = async () => {
     try {
       setLoading(true);
-      const [m, o, c, p, u, ca, ridersList, partnersList, depositsList] = await Promise.all([
+      const [m, o, p, u, ridersList, partnersList, depositsList] = await Promise.all([
         api.getAdminMetrics().catch(() => null),
         api.getOrders().catch(() => []),
-        api.getCoolers().catch(() => []),
         api.getProducts().catch(() => []),
         api.getAdminUsers().catch(() => []),
-        api.getCoolerAnalytics().catch(() => null),
         api.getAdminRiders().catch(() => []),
         api.getAdminPartners().catch(() => []),
         api.getAdminCashDeposits().catch(() => [])
       ]);
       if (m) setMetrics(m);
       setOrders(o || []);
-      setCoolers(c || []);
       setProducts(p || []);
       // The directory is for customers; staff have their own tabs.
       setCustomers((u || []).filter((x: User) => !['admin', 'rider', 'partner'].includes(x.role)));
-      if (ca) setCoolerAnalytics(ca);
       if (Array.isArray(ridersList)) setAdminRiders(ridersList);
       if (Array.isArray(partnersList)) setAdminPartners(partnersList);
       if (Array.isArray(depositsList)) setCashDeposits(depositsList);
@@ -403,7 +380,7 @@ export const AdminDashboardPage: React.FC = () => {
       if (selectedRiderId) {
         await api.assignOrderRiderPartner(orderToAssignCourier.id, { riderId: selectedRiderId });
       }
-      await api.assignOrderCourier(orderToAssignCourier.id, riderDisplay, assignedCoolerId || orderToAssignCourier.coolerId);
+      await api.assignOrderCourier(orderToAssignCourier.id, riderDisplay, orderToAssignCourier.coolerId);
 
       showNotification(`Order #${orderToAssignCourier.id} assigned to Fleet Executive "${rider ? rider.name : riderDisplay}"`);
       setOrders(prev => prev.map(o => o.id === orderToAssignCourier.id ? { 
@@ -414,45 +391,11 @@ export const AdminDashboardPage: React.FC = () => {
         riderPhone: rider ? rider.phone : o.riderPhone,
         riderVehicle: rider?.vehicleType ? `${rider.vehicleType} (${rider.vehicleNumber || ''})` : o.riderVehicle,
         deliveryExecutive: riderDisplay, 
-        coolerId: assignedCoolerId || o.coolerId
+        coolerId: o.coolerId
       } : o));
       setOrderToAssignCourier(null);
     } catch (err: any) {
       alert(err.message || 'Failed to assign rider');
-    }
-  };
-
-  // Cooler UV Sanitization status toggle
-  const handleSanitizeCooler = async (coolerId: string) => {
-    try {
-      await api.updateCoolerStatus(coolerId, 'available');
-      showNotification(`ThermalVault #${coolerId} UV-sanitized & marked AVAILABLE for dispatch.`);
-      setCoolers(prev => prev.map(c => c.id === coolerId ? { ...c, status: 'available' } : c));
-    } catch (err: any) {
-      alert(err.message || 'Failed to update cooler status');
-    }
-  };
-
-  // Register New Cooler
-  const handleRegisterCooler = async (e: React.FormEvent) => {
-    e.preventDefault();
-    try {
-      const created = await api.createCooler({
-        id: newCooler.id,
-        qrCode: `TV-${newCooler.id}`,
-        model: newCooler.model,
-        assignedHub: newCooler.assignedHub
-      });
-      showNotification(`Registered new cooler ${created.id} into fleet.`);
-      setCoolers(prev => [created, ...prev]);
-      setShowAddCoolerModal(false);
-      setNewCooler({
-        id: `BOX-BLR-${Math.floor(100 + Math.random() * 900)}`,
-        model: 'ThermalVault Ultra-3L EPP',
-        assignedHub: 'Central Indiranagar Hub'
-      });
-    } catch (err: any) {
-      alert(err.message || 'Failed to register cooler');
     }
   };
 
@@ -731,10 +674,8 @@ export const AdminDashboardPage: React.FC = () => {
       ordersCount: orders.length,
       productsCount: products.length,
       customersCount: customers.length,
-      coolersCount: coolers.length,
       orders,
-      products,
-      coolers
+      products
     };
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -761,7 +702,6 @@ export const AdminDashboardPage: React.FC = () => {
     .includes((o.orderStatus || o.status || '').toUpperCase()));
   const tempReadings = activeColdOrders.filter(o => typeof o.liveTemp === 'number');
   const tempBreaches = tempReadings.filter(o => (o.liveTemp as number) < 0 || (o.liveTemp as number) > 4);
-  const activeColdBoxes = coolers.filter(c => c.status === 'with_customer' || c.status === 'assigned' || c.status === 'in_transit').length;
 
   // Filtered Orders
   const filteredOrders = orders.filter(o => {
@@ -822,7 +762,6 @@ export const AdminDashboardPage: React.FC = () => {
   const navBadge = (id: AdminTab): { text: string; alert?: boolean } | null => {
     switch (id) {
       case 'orders': return activeQueue.length > 0 ? { text: String(activeQueue.length), alert: true } : null;
-      case 'coolers': return { text: String(coolers.length) };
       case 'riders': return pendingRiders > 0 ? { text: `${pendingRiders} new`, alert: true } : { text: String(adminRiders.length) };
       case 'partners': return pendingPartners > 0 ? { text: `${pendingPartners} new`, alert: true } : { text: String(adminPartners.length) };
       case 'products': return { text: String(products.length) };
@@ -954,14 +893,6 @@ export const AdminDashboardPage: React.FC = () => {
             >
               <Plus className="w-3 h-3" />
               <span>New Cut</span>
-            </button>
-
-            <button
-              onClick={() => setShowAddCoolerModal(true)}
-              className="px-2.5 py-1.5 bg-[var(--ac-raised)] hover:bg-[var(--ac-border)] border border-[var(--ac-border)] text-[var(--ac-text-strong)] rounded text-xs font-semibold cursor-pointer flex items-center gap-1 whitespace-nowrap transition"
-            >
-              <Box className="w-3 h-3" />
-              <span>Register Box</span>
             </button>
 
             <button
@@ -1105,10 +1036,9 @@ export const AdminDashboardPage: React.FC = () => {
                 </div>
               </div>
 
-              {/* Double Column: Orders Queue + Cold Box Sensors */}
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-                {/* Active Orders Queue */}
-                <div className="lg:col-span-2 bg-[var(--ac-surface)] border border-[var(--ac-border)] rounded-md overflow-hidden">
+              {/* Active Orders Queue */}
+              <div>
+                <div className="bg-[var(--ac-surface)] border border-[var(--ac-border)] rounded-md overflow-hidden">
                   <div className="px-5 py-3 border-b border-[var(--ac-border)] flex items-center justify-between text-xs">
                     <span className="font-semibold text-[var(--ac-text-strong)]">Active Orders <span className="text-[var(--ac-muted)] font-normal">({activeQueue.length})</span></span>
                     <button
@@ -1189,58 +1119,6 @@ export const AdminDashboardPage: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Cold Box Sensors */}
-                <div className="bg-[var(--ac-surface)] border border-[var(--ac-border)] rounded-md overflow-hidden flex flex-col justify-between">
-                  <div>
-                    <div className="px-5 py-3 border-b border-[var(--ac-border)] flex items-center justify-between text-xs">
-                      <span className="font-semibold text-[var(--ac-text-strong)]">Cold Boxes</span>
-                      <span className="text-[11px] text-[var(--ac-muted)]">{activeColdBoxes} out with customers</span>
-                    </div>
-
-                    {coolers.length === 0 ? (
-                      <div className="px-5 py-8 text-center text-xs text-[var(--ac-muted)] space-y-1">
-                        <div className="font-semibold text-[var(--ac-text)]">No cold boxes registered yet</div>
-                        <div>Use "Register Box" to add your first insulated box.</div>
-                      </div>
-                    ) : (
-                      <div className="divide-y divide-[var(--ac-border)] text-xs">
-                        {coolers.slice(0, 4).map(c => {
-                          const linked = c.currentOrderId ? orders.find(o => o.id === c.currentOrderId) : undefined;
-                          const temp = typeof linked?.liveTemp === 'number' ? linked.liveTemp : null;
-                          const inRange = temp !== null && temp >= 0 && temp <= 4;
-                          return (
-                            <div key={c.id} className="px-5 py-3 flex items-center justify-between gap-3">
-                              <div className="min-w-0">
-                                <div className="font-mono font-semibold text-[var(--ac-text-strong)] truncate">{c.id}</div>
-                                <div className="text-[11px] text-[var(--ac-muted)] truncate">
-                                  {COOLER_STATUS_LABEL[c.status] || c.status}
-                                  {linked ? ` • ${linked.orderNumber || linked.id}` : ''}
-                                </div>
-                              </div>
-                              <div className={`font-mono font-bold text-sm shrink-0 ${temp === null ? 'text-[var(--ac-muted)]' : inRange ? 'text-[var(--ac-green-text)]' : 'text-[var(--ac-red-text)]'}`}>
-                                {temp === null ? 'No reading' : `${temp.toFixed(1)}${DEG}`}
-                              </div>
-                            </div>
-                          );
-                        })}
-                        {coolers.length > 4 && (
-                          <button onClick={() => setActiveTab('coolers')} className="w-full px-5 py-2.5 text-left text-[11px] text-[var(--ac-muted)] hover:text-[var(--ac-text-strong)]">
-                            +{coolers.length - 4} more boxes &rarr;
-                          </button>
-                        )}
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="p-4 border-t border-[var(--ac-border)]">
-                    <button
-                      onClick={() => setScannerOpen(true)}
-                      className="w-full py-2 bg-[var(--ac-raised)] hover:bg-[var(--ac-border)] border border-[var(--ac-border-strong)] text-[var(--ac-text-strong)] text-xs font-semibold rounded transition cursor-pointer"
-                    >
-                      Scan Cold Box QR
-                    </button>
-                  </div>
-                </div>
               </div>
             </div>
           )}
@@ -1356,7 +1234,7 @@ export const AdminDashboardPage: React.FC = () => {
                         <button
                           onClick={() => setOrderToAssignCourier(order)}
                           className="px-2.5 py-1.5 bg-[var(--ac-raised)] dark:bg-[var(--ac-raised)] hover:bg-[var(--ac-raised)] text-[var(--ac-text)] dark:text-[var(--ac-text)] border border-[var(--ac-border-strong)] dark:border-[var(--ac-border-strong)] rounded-xl font-bold text-xs flex items-center gap-1 cursor-pointer"
-                          title="Assign delivery partner & cold box"
+                          title="Assign delivery partner"
                         >
                           <Truck className="w-3.5 h-3.5" />
                           <span>Dispatch</span>
@@ -1809,240 +1687,7 @@ export const AdminDashboardPage: React.FC = () => {
         </div>
       )}
 
-      {/* ======================================================== */}
-      {/* TAB 6: COOLERS & RETURNS FLEET */}
-      {/* ======================================================== */}
-      {activeTab === 'coolers' && (() => {
-        const cm = coolerAnalytics?.metrics || coolerAnalytics || {};
-        return (
-        <div className="space-y-4">
-          {/* Sub-view switcher: cold box health check vs fleet inventory */}
-          <div className="flex items-center justify-between flex-wrap gap-2 pb-1 border-b border-[var(--ac-border)]">
-            <div className="flex items-center gap-1.5 bg-[var(--ac-raised)] border border-[var(--ac-border)]/80 p-1 rounded-xl">
-              <button
-                onClick={() => setCoolerSubView('health')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer flex items-center gap-1.5 ${
-                  coolerSubView === 'health'
-                    ? 'bg-white dark:bg-slate-700 text-[var(--ac-text-strong)] shadow-2xs'
-                    : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-[var(--ac-text-strong)]'
-                }`}
-              >
-                <Thermometer className="w-3.5 h-3.5 text-[var(--ac-text)] dark:text-[var(--ac-text)]" />
-                <span>Cold box health check</span>
-                <span className="px-1.5 py-0.2 rounded text-[11px] bg-[var(--ac-raised)] dark:bg-[var(--ac-raised)] text-[var(--ac-text)] dark:text-[var(--ac-text)] font-extrabold">Live</span>
-              </button>
-
-              <button
-                onClick={() => setCoolerSubView('inventory')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer flex items-center gap-1.5 ${
-                  coolerSubView === 'inventory'
-                    ? 'bg-white dark:bg-slate-700 text-[var(--ac-text-strong)] shadow-2xs'
-                    : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-[var(--ac-text-strong)]'
-                }`}
-              >
-                <Package className="w-3.5 h-3.5 text-[var(--ac-text)] dark:text-[var(--ac-text)]" />
-                <span>Fleet Inventory & Returns</span>
-                <span className="px-1.5 py-0.2 rounded text-[11px] bg-gray-200 dark:bg-slate-700 font-mono text-[var(--ac-text)]">{coolers.length}</span>
-              </button>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => {
-                  setScannedCoolerId(undefined);
-                  setScannerOpen(true);
-                }}
-                className="px-3 py-1.5 bg-[var(--ac-surface)] hover:bg-[var(--ac-raised)] border border-[var(--ac-border)] text-[var(--ac-text-strong)] rounded-md font-semibold text-xs flex items-center gap-1.5 cursor-pointer shadow-xs transition"
-              >
-                <Camera className="w-3.5 h-3.5" />
-                <span>Camera QR Scanner</span>
-              </button>
-              <button
-                onClick={() => setShowAddCoolerModal(true)}
-                className="px-3 py-1.5 bg-[var(--ac-surface)] hover:bg-[var(--ac-raised)] border border-[var(--ac-border)] text-[var(--ac-text-strong)] rounded-md font-semibold text-xs flex items-center gap-1 cursor-pointer shadow-xs transition"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Register Cooler</span>
-              </button>
-            </div>
-          </div>
-
-          {coolerSubView === 'health' && (
-            <CoolerHealthChecker 
-              initialQr={scannedCoolerId || ''}
-              boxes={coolers}
-              onOpenScanner={() => {
-                setScannedCoolerId(undefined);
-                setScannerOpen(true);
-              }}
-            />
-          )}
-
-          {coolerSubView === 'inventory' && (
-            <>
-              {/* Ashik's Data Analytics Suite: 5 Cold-Chain & Box Performance KPIs */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-            <div className="p-3.5 bg-[var(--ac-surface)] border border-[var(--ac-border)] rounded-xl shadow-2xs">
-              <div className="flex items-center justify-between text-[var(--ac-muted)]">
-                <span className="text-[11px] font-bold uppercase tracking-wider">Cold-Chain Compliance</span>
-                <Thermometer className="w-4 h-4 text-emerald-600" />
-              </div>
-              <div className="text-xl font-black text-emerald-600 dark:text-emerald-400 mt-1">
-                {cm.coldChainComplianceRate || cm.thermalCompliance?.compliancePercentage || 'N/A'}
-              </div>
-              <span className="text-[11px] text-gray-400 dark:text-gray-500 block mt-0.5">
-                Cold-chain active chilled trips
-              </span>
-            </div>
-
-            <div className="p-3.5 bg-[var(--ac-surface)] border border-[var(--ac-border)] rounded-xl shadow-2xs">
-              <div className="flex items-center justify-between text-[var(--ac-muted)]">
-                <span className="text-[11px] font-bold uppercase tracking-wider">Avg Return TAT</span>
-                <Clock className="w-4 h-4 text-[var(--ac-text)]" />
-              </div>
-              <div className="text-xl font-black text-[var(--ac-text)] dark:text-[var(--ac-text)] mt-1">
-                {cm.avgTatDays || cm.returnTAT?.averageTATText || (cm.avgTatHours ? `${cm.avgTatHours} hrs` : 'N/A')}
-              </div>
-              <span className="text-[11px] text-gray-400 dark:text-gray-500 block mt-0.5">
-                Delivery to hub turnaround time
-              </span>
-            </div>
-
-            <div className="p-3.5 bg-[var(--ac-surface)] border border-[var(--ac-border)] rounded-xl shadow-2xs">
-              <div className="flex items-center justify-between text-[var(--ac-muted)]">
-                <span className="text-[11px] font-bold uppercase tracking-wider">Box Recovery Rate</span>
-                <RotateCcw className="w-4 h-4 text-[var(--ac-text)]" />
-              </div>
-              <div className="text-xl font-black text-[var(--ac-text)] dark:text-[var(--ac-text)] mt-1">
-                {cm.boxRecoveryRate || cm.recoveryRate?.recoveryPercentage || 'N/A'}
-              </div>
-              <span className="text-[11px] text-gray-400 dark:text-gray-500 block mt-0.5">
-                Active reusable circular fleet
-              </span>
-            </div>
-
-            <div className="p-3.5 bg-[var(--ac-surface)] border border-[var(--ac-border)] rounded-xl shadow-2xs">
-              <div className="flex items-center justify-between text-[var(--ac-muted)]">
-                <span className="text-[11px] font-bold uppercase tracking-wider">Fleet Availability</span>
-                <Box className="w-4 h-4 text-emerald-600" />
-              </div>
-              <div className="text-xl font-black text-emerald-600 dark:text-emerald-400 mt-1">
-                {coolers.filter(c => c.status === 'available').length} / {coolers.length}
-              </div>
-              <span className="text-[11px] text-gray-400 dark:text-gray-500 block mt-0.5">
-                Boxes ready at depot vs total fleet
-              </span>
-            </div>
-
-            <div className="p-3.5 bg-[var(--ac-surface)] border border-[var(--ac-border)] rounded-xl shadow-2xs">
-              <div className="flex items-center justify-between text-[var(--ac-muted)]">
-                <span className="text-[11px] font-bold uppercase tracking-wider">Breach Anomaly</span>
-                <AlertTriangle className="w-4 h-4 text-rose-600" />
-              </div>
-              <div className="text-xl font-black text-rose-600 dark:text-rose-400 mt-1">
-                {cm.maintenanceCount ?? cm.insulationHealth?.breachesDetected ?? 0} Alerts
-              </div>
-              <span className="text-[11px] text-gray-400 dark:text-gray-500 block mt-0.5">
-                Thermal & gasket leakage diagnostics
-              </span>
-            </div>
-          </div>
-
-          <div className="bg-[var(--ac-surface)] rounded-md border border-[var(--ac-border)] overflow-hidden shadow-2xs text-xs">
-            <div className="p-4 border-b border-[var(--ac-border)] font-extrabold text-[var(--ac-text-strong)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-              <div>
-                <span className="text-sm">Insulated ThermalVault™ EPP Boxes in Fleet ({coolers.length} Boxes)</span>
-                <span className="text-[11px] font-normal text-gray-500 block">Depot inventory and active custody</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => {
-                    setScannedCoolerId(undefined);
-                    setScannerOpen(true);
-                  }}
-                  className="px-3.5 py-1.5 bg-[var(--ac-surface)] hover:bg-[var(--ac-raised)] border border-[var(--ac-border)] text-[var(--ac-text-strong)] rounded-md font-semibold text-xs flex items-center gap-1.5 cursor-pointer shadow-xs transition"
-                >
-                  <Camera className="w-3.5 h-3.5" />
-                  <QrCode className="w-3.5 h-3.5" />
-                  <span>Scan Box QR & Telemetry</span>
-                </button>
-                <button
-                  onClick={() => setShowAddCoolerModal(true)}
-                  className="px-3 py-1.5 bg-[var(--ac-surface)] hover:bg-[var(--ac-raised)] border border-[var(--ac-border)] text-[var(--ac-text-strong)] rounded-md font-semibold text-xs flex items-center gap-1 cursor-pointer shadow-xs transition"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Register Cooler</span>
-                </button>
-              </div>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left">
-                <thead className="bg-[var(--ac-raised)] text-[var(--ac-muted)] border-b border-[var(--ac-border)] text-[11px]">
-                  <tr>
-                    <th className="py-3 px-4">Box Tag</th>
-                    <th className="py-3 px-4">Model</th>
-                    <th className="py-3 px-4">Status</th>
-                    <th className="py-3 px-4">Current Holder</th>
-                    <th className="py-3 px-4">Trips Completed</th>
-                    <th className="py-3 px-4 text-right">Sanitization & Diagnostics</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[var(--ac-border)] text-[var(--ac-text)]">
-                  {coolers.map((c) => (
-                    <tr key={c.id} className="hover:bg-[var(--ac-raised)]/60 transition">
-                      <td className="py-2.5 px-4 font-mono font-bold text-[var(--ac-text-strong)]">{c.id}</td>
-                      <td className="py-2.5 px-4 text-[var(--ac-text-strong)] font-medium">{c.model}</td>
-                      <td className="py-2.5 px-4">
-                        <span className={`font-bold font-mono text-xs uppercase ${
-                          c.status === 'available' 
-                            ? 'text-[var(--ac-green-text)]' 
-                            : c.status === 'damaged'
-                            ? 'text-[var(--ac-red-text)]'
-                            : 'text-[var(--ac-amber-text)]'
-                        }`}>
-                          {c.status.replace('_', ' ')}
-                        </span>
-                      </td>
-                      <td className="py-2.5 px-4 text-[var(--ac-text)]">{c.currentUserName || 'In Central Depot'}</td>
-                      <td className="py-2.5 px-4 font-mono text-[var(--ac-text-strong)]">{c.cyclesUsed || 0} trips</td>
-                      <td className="py-2.5 px-4 text-right">
-                        <div className="flex items-center justify-end gap-1.5">
-                          <button
-                            onClick={() => {
-                              setScannedCoolerId(c.id);
-                              setScannerOpen(true);
-                            }}
-                            className="px-2 py-1 bg-[var(--ac-raised)] hover:bg-[var(--ac-raised)] dark:bg-[var(--ac-raised)] dark:hover:bg-[var(--ac-raised)] text-[var(--ac-text)] dark:text-[var(--ac-text)] rounded font-semibold text-[11px] flex items-center gap-1 cursor-pointer border border-[var(--ac-border-strong)] dark:border-[var(--ac-border-strong)] transition"
-                            title="Inspect live sensor & telemetry"
-                          >
-                            <Camera className="w-3 h-3 text-[var(--ac-text)]" />
-                            <span>Diagnostics</span>
-                          </button>
-                          {c.status === 'available' ? (
-                            <span className="text-emerald-700 dark:text-emerald-400 text-[11px] font-bold">
-                              Ready
-                            </span>
-                          ) : (
-                            <button
-                              onClick={() => handleSanitizeCooler(c.id)}
-                              className="px-2 py-1 bg-[var(--ac-surface)] hover:bg-[var(--ac-raised)] border border-[var(--ac-border)] text-[var(--ac-text-strong)] rounded font-semibold text-[11px] cursor-pointer shadow-xs transition"
-                            >
-                              UV Sanitize
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-          </>
-        )}
-        </div>
-        );
-      })()}
+      {activeTab === 'tickets' && <AdminTicketsPanel />}
 
       {/* ======================================================== */}
       {/* TAB 7: CUSTOMER MANAGEMENT DIRECTORY */}
@@ -2676,7 +2321,7 @@ export const AdminDashboardPage: React.FC = () => {
       )}
 
       {/* ======================================================== */}
-      {/* MODAL 2: ASSIGN COURIER & COLD BOX */}
+      {/* MODAL 2: ASSIGN COURIER */}
       {/* ======================================================== */}
       {orderToAssignCourier && (
         <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4">
@@ -2685,7 +2330,7 @@ export const AdminDashboardPage: React.FC = () => {
           <div className="relative w-full max-w-md bg-[var(--ac-surface)] border border-[var(--ac-border)] rounded-md p-6 text-[var(--ac-text)] z-10 space-y-4 text-xs shadow-2xl">
             <div className="flex justify-between items-center pb-2 border-b border-[var(--ac-border)]">
               <h3 className="font-extrabold text-[var(--ac-text-strong)] text-sm">
-                Assign Dispatch Courier & Cold Box
+                Assign Dispatch Courier
               </h3>
               <button onClick={() => setOrderToAssignCourier(null)} className="text-gray-400 hover:text-gray-600">
                 <X className="w-5 h-5" />
@@ -2725,22 +2370,6 @@ export const AdminDashboardPage: React.FC = () => {
                   {adminRiders.filter(r => r.approvalStatus === 'approved' && (!orderCityOf(orderToAssignCourier) || staffCityOf(r) === orderCityOf(orderToAssignCourier))).length === 0 && (
                     <option disabled value="">No approved riders found. Please approve a rider in the Fleet tab.</option>
                   )}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-[var(--ac-text)] font-bold mb-1">
-                  Attach ThermalVault™ Cold Box
-                </label>
-                <select
-                  value={assignedCoolerId || orderToAssignCourier.coolerId}
-                  onChange={(e) => setAssignedCoolerId(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-[var(--ac-raised)] border border-[var(--ac-border)] text-[var(--ac-text-strong)] font-bold focus:outline-none focus:border-[#d11243]"
-                >
-                  <option value={orderToAssignCourier.coolerId}>{orderToAssignCourier.coolerId} (Currently Linked)</option>
-                  {coolers.filter(c => c.status === 'available').map(c => (
-                    <option key={c.id} value={c.id}>{c.id} - {c.model} (Available)</option>
-                  ))}
                 </select>
               </div>
 
@@ -3022,76 +2651,6 @@ export const AdminDashboardPage: React.FC = () => {
       )}
 
       {/* ======================================================== */}
-      {/* MODAL 5: REGISTER NEW COLD BOX */}
-      {/* ======================================================== */}
-      {showAddCoolerModal && (
-        <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4">
-          <div onClick={() => setShowAddCoolerModal(false)} className="fixed inset-0 bg-black/60 backdrop-blur-xs" />
-
-          <div className="relative w-full max-w-md bg-[var(--ac-surface)] border border-[var(--ac-border)] rounded-md p-6 text-[var(--ac-text)] z-10 space-y-4 text-xs shadow-2xl">
-            <div className="flex justify-between items-center pb-2 border-b border-[var(--ac-border)]">
-              <h3 className="font-extrabold text-[var(--ac-text-strong)] text-sm">
-                Register New ThermalVault™ Box
-              </h3>
-              <button onClick={() => setShowAddCoolerModal(false)} className="text-gray-400 hover:text-gray-600">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleRegisterCooler} className="space-y-3">
-              <div>
-                <label className="block text-[var(--ac-text)] font-bold mb-1">Cooler Serial Tag</label>
-                <input
-                  type="text"
-                  required
-                  value={newCooler.id}
-                  onChange={(e) => setNewCooler({ ...newCooler, id: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl bg-[var(--ac-raised)] border border-[var(--ac-border)] text-[var(--ac-text-strong)] font-mono focus:outline-none focus:border-[#d11243]"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[var(--ac-text)] font-bold mb-1">Model & Spec</label>
-                <input
-                  type="text"
-                  required
-                  value={newCooler.model}
-                  onChange={(e) => setNewCooler({ ...newCooler, model: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl bg-[var(--ac-raised)] border border-[var(--ac-border)] text-[var(--ac-text-strong)] focus:outline-none focus:border-[#d11243]"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[var(--ac-text)] font-bold mb-1">Assigned Hub</label>
-                <input
-                  type="text"
-                  value={newCooler.assignedHub}
-                  onChange={(e) => setNewCooler({ ...newCooler, assignedHub: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl bg-[var(--ac-raised)] border border-[var(--ac-border)] text-[var(--ac-text-strong)] focus:outline-none focus:border-[#d11243]"
-                />
-              </div>
-
-              <div className="pt-2 flex items-center justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setShowAddCoolerModal(false)}
-                  className="px-3 py-2 bg-[var(--ac-raised)] border border-[var(--ac-border)] text-[var(--ac-text)] rounded-xl font-bold cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 bg-[var(--ac-surface)] hover:bg-[var(--ac-raised)] border border-[var(--ac-border)] text-[var(--ac-text-strong)] rounded-md font-semibold text-xs cursor-pointer shadow-xs transition"
-                >
-                  Register Box
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* ======================================================== */}
       {/* MODAL 6: CUSTOMER ORDER HISTORY MODAL */}
       {/* ======================================================== */}
       {selectedCustomerForOrders && (
@@ -3148,13 +2707,6 @@ export const AdminDashboardPage: React.FC = () => {
           </div>
         </div>
       )}
-
-      {/* Cold Box QR Scanner & Telemetry Modal */}
-      <ColdBoxScannerModal
-        isOpen={scannerOpen}
-        onClose={() => setScannerOpen(false)}
-        initialCoolerId={scannedCoolerId}
-      />
 
       {pwResetTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Reset password">

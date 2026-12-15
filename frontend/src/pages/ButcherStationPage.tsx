@@ -164,7 +164,6 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
   const [packedCelebration, setPackedCelebration] = useState<{
     orderNumber: string;
     weight: string;
-    coldBoxId: string;
     sealTag: string;
     refundAmount?: number;
   } | null>(null);
@@ -214,7 +213,6 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
   const [weighedGrams, setWeighedGrams] = useState<number>(500);
   const [targetGrams, setTargetGrams] = useState<number>(500);
   const [selectedBatch, setSelectedBatch] = useState<string>('LOT-SURMAI-0400AM-MNG');
-  const [coldBoxId, setColdBoxId] = useState<string>(`${REGION_CONFIG.boxPrefix}-417`);
   const [freshSealTag, setFreshSealTag] = useState<string>('');
   const [liveTemp, setLiveTemp] = useState<number>(1.2);
   const [isPacking, setIsPacking] = useState(false);
@@ -676,7 +674,6 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
     target = target * (Number(firstItem?.quantity) || 1);
     setTargetGrams(target);
     setWeighedGrams(typeof order.weighedWeight === 'number' ? order.weighedWeight : target);
-    setColdBoxId(order.coolerId || '');
     setFreshSealTag(order.sealTag || '');
     setLiveTemp(1.2);
     setPrintSuccess(false);
@@ -722,10 +719,6 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
 
   const handleCompletePrep = async () => {
     if (!selectedOrder) return;
-    if (!coldBoxId || !coldBoxId.trim()) {
-      alert('Please assign or scan a Cold Box ID before completing packing.');
-      return;
-    }
     try {
       setIsPacking(true);
       const updated = await api.updatePartnerOrderStatus(selectedOrder.id, {
@@ -734,7 +727,6 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
         weighedWeight: `${weighedGrams}g`,
         sealTag: freshSealTag || undefined,
         batchLotId: selectedBatch,
-        coolerId: coldBoxId,
         // Single-item orders use the main scale reading for that item.
         itemPrepList: lineItemChecklist.length === 1
           ? [{ ...lineItemChecklist[0], weighedGrams }]
@@ -750,7 +742,6 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
       setPackedCelebration({
         orderNumber: ordNum,
         weight: `${weighedGrams}g`,
-        coldBoxId,
         sealTag: updated.sealTag || 'Issued',
         refundAmount: updated.weightAdjustment?.amount
       });
@@ -2738,7 +2729,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
               {[
                 { icon: <Plus className="w-5 h-5" />, label: 'Add new cut', hint: 'List a product with photo and price', onClick: () => setShowAddProductModal(true) },
                 { icon: <Scale className="w-5 h-5" />, label: 'Weighing scale', hint: scaleConnectionStatus === 'hardware' ? 'USB scale connected' : 'Enter weights by hand', onClick: () => setShowScaleModal(true) },
-                { icon: <Wrench className="w-5 h-5" />, label: 'Station tare & scale', hint: 'Calibration, cold box and seal tools', onClick: () => setPartnerTab('station') },
+                { icon: <Wrench className="w-5 h-5" />, label: 'Station tare & scale', hint: 'Calibration and seal tools', onClick: () => setPartnerTab('station') },
                 { icon: <IndianRupee className="w-5 h-5" />, label: 'Earnings & payouts', hint: 'Request a payout anytime', onClick: () => setPartnerTab('earnings') },
               ].map(row => (
                 <button key={row.label} onClick={row.onClick} className="w-full flex items-center gap-3 p-4 text-left hover:bg-slate-50 cursor-pointer">
@@ -3294,12 +3285,8 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
               </div>
             </div>
 
-            {/* Fresh Seal & Cold Box ID */}
-            <div className="grid grid-cols-2 gap-3 text-xs">
-              <div className="bg-slate-50 p-3 rounded-lg border border-slate-200">
-                <span className="text-slate-500 block text-[11px] font-semibold uppercase tracking-wider">COLD BOX RFID</span>
-                <span className="font-mono text-slate-900 font-bold text-sm">{coldBoxId}</span>
-              </div>
+            {/* Fresh Seal */}
+            <div className="text-xs">
               <div className="bg-slate-50 p-3 rounded-lg border border-slate-200">
                 <span className="text-slate-500 block text-[11px] font-semibold uppercase tracking-wider">TAMPER FRESH SEAL</span>
                 <span className="font-mono text-emerald-700 font-bold text-sm">{freshSealTag}</span>
@@ -3489,10 +3476,6 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                 <span className="font-bold">{weighedGrams}g</span>
               </div>
               <div className="flex justify-between">
-                <span>BOX RFID:</span>
-                <span>{coldBoxId}</span>
-              </div>
-              <div className="flex justify-between">
                 <span>SEAL:</span>
                 <span>{freshSealTag}</span>
               </div>
@@ -3641,10 +3624,6 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
               <div className="flex justify-between">
                 <span className="text-slate-500">Weighed Net</span>
                 <span className="font-bold text-slate-900">{packedCelebration.weight}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-slate-500">Cold Box ID</span>
-                <span className="font-mono font-bold text-slate-900">{packedCelebration.coldBoxId}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-500">Seal Tag</span>

@@ -8,7 +8,12 @@ const contactSchema = new mongoose.Schema({
   category: { type: String, default: 'general' },
   orderId: { type: String, default: null, index: true },
   message: { type: String, required: true },
-  status: { type: String, default: 'OPEN', index: true }
+  status: { type: String, default: 'OPEN', index: true },
+  resolvedAt: { type: String, default: null },
+  userId: { type: String, default: null, index: true },
+  subject: { type: String, default: '' },
+  preferredContact: { type: String, default: 'phone' },
+  photoId: { type: String, default: null }
 }, {
   timestamps: true,
   strict: true

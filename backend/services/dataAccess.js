@@ -4,6 +4,7 @@ import { Product } from '../models/Product.js';
 import { Order } from '../models/Order.js';
 import { Cooler } from '../models/Cooler.js';
 import { Contact } from '../models/Contact.js';
+import { TicketPhoto } from '../models/TicketPhoto.js';
 import { PayoutRequest } from '../models/PayoutRequest.js';
 import { UserDocument } from '../models/UserDocument.js';
 import { PackPhoto } from '../models/PackPhoto.js';
@@ -236,6 +237,26 @@ export async function createContact(doc) {
     return created.toObject ? created.toObject() : created;
   }
   return db.insert('contacts', doc);
+}
+
+export async function createTicketPhoto(doc) {
+  ensureOnline();
+  if (isMongo()) return await TicketPhoto.create(doc);
+  return db.insert('ticketPhotos', doc);
+}
+
+export async function findTicketPhotoById(id) {
+  ensureOnline();
+  if (isMongo()) return await TicketPhoto.findOne({ id }).lean();
+  return (db.get('ticketPhotos') || []).find(p => p.id === id) || null;
+}
+
+export async function updateContact(id, updates) {
+  ensureOnline();
+  if (isMongo()) {
+    return await Contact.findOneAndUpdate({ id }, { $set: updates }, { new: true }).lean();
+  }
+  return db.update('contacts', id, updates);
 }
 
 // =========================================================================

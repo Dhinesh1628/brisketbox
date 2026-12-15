@@ -133,6 +133,22 @@ describe('cancellation & reschedule endpoints', () => {
     assert.match(r3.data.error, /at most 2/);
   });
 
+  it('a cash-on-delivery order can move to a pre-order day until the open pre-order limit', async (t) => {
+    const pre = farSlots.find(s => s.isPreorder);
+    if (!pre) return t.skip('no pre-order slot on offer right now');
+    const cod = { paymentMethod: 'Cash on Delivery', deliverySlotId: farSlots[0].id, deliverySlot: farSlots[0].label };
+    const first = addOrder(cod);
+    const move = () => request(`/api/orders/${first.id}/reschedule`, { method: 'POST', headers: auth(customer), body: { deliverySlotId: pre.id } });
+    const open = Array.from({ length: 5 }, () => addOrder({ paymentMethod: 'Cash on Delivery', isPreorder: true }));
+    const refused = await move();
+    assert.equal(refused.status, 400, JSON.stringify(refused.data));
+    assert.match(refused.data.error, /cash-on-delivery pre-orders/);
+    open.forEach(o => db.delete('orders', o.id));
+    const moved = await move();
+    assert.equal(moved.status, 200, JSON.stringify(moved.data));
+    assert.equal(moved.data.order.isPreorder, true);
+  });
+
   it('express orders cannot be rescheduled; strangers cannot touch the order', async () => {
     const ex = addOrder({ deliveryType: 'express' });
     const r = await request(`/api/orders/${ex.id}/reschedule`, { method: 'POST', headers: auth(customer), body: { deliverySlotId: 'x' } });

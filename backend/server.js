@@ -49,7 +49,8 @@ import { computeWeightAdjustment, splitWeightRefund, buildWeightReport, parseGra
 import { getExpressAvailability } from './services/expressDelivery.js';
 import { customerOrderPolicy } from './services/orderPolicy.js';
 import { isOtpEnabled, sendOtp, verifyOtp, normalizeIndianMobile } from './services/otpService.js';
-import { isResetAvailable, isSmsResetEnabled, isEmailResetEnabled, isEmailVerificationRequired, requestPasswordReset, verifyPasswordResetCode, sendEmailVerificationCode, verifyEmailVerificationCode } from './services/passwordResetService.js';
+import { isResetAvailable, isSmsResetEnabled, isEmailResetEnabled, isEmailVerificationRequired, requestPasswordReset, verifyPasswordResetCode, sendEmailVerificationCode, verifyEmailVerificationCode, sendSupportTicketEmail } from './services/passwordResetService.js';
+import { speechEnabled, parseAudio, transcribe, MAX_AUDIO_CHARS } from './services/speechToText.js';
 import { checkEmailDeliverable } from './services/emailCheck.js';
 import whatsappWebhookRouter from './routes/whatsappWebhook.js';
 import paymentsRouter from './routes/payments.js';
@@ -59,8 +60,8 @@ import deliveryRouter from './routes/delivery.js';
 import { handleGoogleAuth } from './routes/googleAuth.js';
 import { catchAsyncErrors } from './services/asyncErrors.js';
 import crypto from 'crypto';
-import { calculateOrderPricing } from './services/pricingService.js';
-import { recordCouponUsage } from './services/couponService.js';
+import { calculateOrderPricing, calculateItemUnitPrice } from './services/pricingService.js';
+import { recordCouponUsage, validateAndApplyCoupon } from './services/couponService.js';
 import { deductStock, releaseStock } from './services/stockService.js';
 import { Order } from './models/Order.js';
 import { User, normalizePhone } from './models/User.js';
@@ -106,6 +107,9 @@ import {
   createCooler,
   updateCooler,
   findContacts,
+  updateContact,
+  createTicketPhoto,
+  findTicketPhotoById,
   createContact,
   findPayoutRequests,
   createPayoutRequest,
@@ -966,6 +970,47 @@ app.delete('/api/products/:id', authenticate, requireAdmin, async (req, res) => 
 // ==========================================
 // 3. ORDERS
 // ==========================================
+
+// What the cart will be charged, checked against the live catalogue. Read-only: nothing is reserved.
+const quoteLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  max: isTest ? 50000 : 300,
+  skip: () => isTest,
+  standardHeaders: true,
+  legacyHeaders: false,
+  validate: { xForwardedForHeader: false, default: false }
+});
+
+app.post('/api/cart/quote', quoteLimiter, authenticateOptional, async (req, res) => {
+  const { items, couponCode } = req.body || {};
+  if (!Array.isArray(items) || items.length === 0 || items.length > 50) {
+    return res.status(400).json({ error: 'Send between 1 and 50 cart lines.' });
+  }
+  let subtotal = 0;
+  const lines = [];
+  for (const item of items) {
+    const productId = String(item?.productId || '');
+    const selectedWeight = String(item?.selectedWeight || '');
+    const quantity = Math.min(20, Math.max(1, Math.floor(Number(item?.quantity) || 1)));
+    const product = productId ? await findProductById(productId) : null;
+    if (!product || !(product.price > 0)) {
+      lines.push({ productId, selectedWeight, unitPrice: null, stock: 0 });
+      continue;
+    }
+    const unitPrice = calculateItemUnitPrice(product, selectedWeight);
+    const stock = product.inStock === false ? 0 : Math.max(0, Number(product.stock) || 0);
+    subtotal += unitPrice * quantity;
+    lines.push({ productId, selectedWeight, unitPrice, stock });
+  }
+  let discount = 0;
+  let couponError = null;
+  if (couponCode) {
+    const result = await validateAndApplyCoupon(String(couponCode).slice(0, 40), req.user, subtotal);
+    if (result.valid) discount = result.discount;
+    else couponError = result.error || 'This code cannot be applied.';
+  }
+  res.json({ subtotal, discount, couponError, lines });
+});
 
 app.post('/api/orders', authenticate, async (req, res) => {
   const {
@@ -4159,36 +4204,160 @@ app.post('/api/orders/:id/reschedule', authenticate, async (req, res) => {
 });
 
 // Customer Concierge Support & Contact Form Submission (Anti-Spam Rate Limited)
-app.post('/api/contact', contactLimiter, async (req, res) => {
-  const { name, email, phone, category, orderId, message } = req.body;
+// Ticket numbers read as date + 6 random characters (no 0/O or 1/I, so they can be read out over the phone).
+const TICKET_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+const newTicketId = () => {
+  const day = new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(2, 10).replace(/-/g, ''); // India date
+  return `TKT-${day}-${Array.from({ length: 6 }, () => TICKET_ALPHABET[crypto.randomInt(TICKET_ALPHABET.length)]).join('')}`;
+};
+
+const TICKET_PHOTO_MAX_CHARS = 900_000; // about 650 KB; the app sends ~150-300 KB
+app.post('/api/contact', contactLimiter, authenticateOptional, async (req, res) => {
+  const text = (value, max) => String(value || '').trim().slice(0, max);
+  const name = text(req.body.name, 100);
+  const phone = text(req.body.phone, 20);
+  const message = text(req.body.message, 2000);
   if (!name || !phone || !message) {
     return res.status(400).json({ error: 'Name, phone number, and message are required.' });
   }
 
-  const ticketId = `TKT-${Math.floor(10000 + Math.random() * 90000)}`;
+  const image = typeof req.body.image === 'string' ? req.body.image : '';
+  if (image && !PACK_PHOTO_DATA_URI.test(image)) return res.status(400).json({ error: 'Send the photo as a JPEG, PNG or WebP image.' });
+  if (image.length > TICKET_PHOTO_MAX_CHARS) return res.status(413).json({ error: 'The photo is too large. Please choose a smaller one.' });
+
   const ticket = {
-    id: ticketId,
+    userId: req.user?.id || null,
+    subject: text(req.body.subject, 120),
+    preferredContact: ['phone', 'whatsapp', 'email'].includes(req.body.preferredContact) ? req.body.preferredContact : 'phone',
+    photoId: image ? `tp_${crypto.randomBytes(12).toString('hex')}` : null,
     name,
-    email: email || '',
+    email: text(req.body.email, 200),
     phone,
-    category: category || 'general',
-    orderId: orderId || null,
+    category: text(req.body.category, 60) || 'general',
+    orderId: text(req.body.orderId, 80) || null,
     message,
     status: 'OPEN',
     createdAt: new Date().toISOString()
   };
 
+  // The number is only handed out once the ticket is stored under it; a clash picks another number.
+  let saved = false;
+  for (let attempt = 0; attempt < 3 && !saved; attempt++) {
+    ticket.id = newTicketId();
+    try {
+      if ((await findContacts({ id: ticket.id })).length) continue;
+      // Photo first, so a ticket is never stored pointing at a photo that was not saved.
+      if (ticket.photoId) {
+        await createTicketPhoto({ id: ticket.photoId, ticketId: ticket.id, data: image });
+      }
+      await createContact({ ...ticket });
+      saved = true;
+    } catch (e) {
+      console.error('[Support] Could not save ticket:', e.message);
+    }
+  }
+  if (!saved) {
+    return res.status(503).json({ error: 'We could not save your request. Please try again, or call support.' });
+  }
+
   try {
-    await createContact(ticket);
+    await sendSupportTicketEmail(ticket);
   } catch (e) {
-    console.warn('Could not insert to contacts table:', e.message);
+    console.warn(`[Support] Ticket ${ticket.id} saved but the email to support failed:`, e.message);
   }
 
   res.json({
     success: true,
-    ticketId,
+    ticketId: ticket.id,
     message: 'Your message has been delivered to BrisketBox Customer Support.'
   });
+});
+
+const ticketView = ({ id, name, email, phone, category, subject, orderId, message, status, preferredContact, photoId, createdAt, resolvedAt }) => ({
+  id, name, email, phone, category, subject: subject || '', orderId, message, status,
+  preferredContact: preferredContact || 'phone', photoUrl: photoId ? `/api/ticket-photos/${photoId}` : null,
+  createdAt, resolvedAt: resolvedAt || null
+});
+
+// A customer's own tickets, matched on the account that raised them (never on a typed phone or email).
+app.get('/api/support/tickets', authenticate, async (req, res) => {
+  try {
+    const tickets = (await findContacts({ userId: req.user.id }))
+      .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0))
+      .slice(0, 50)
+      .map(ticketView);
+    res.json(tickets);
+  } catch (e) {
+    console.error('[Support] Could not list a customer\'s tickets:', e.message);
+    res.status(503).json({ error: 'Could not load your tickets. Please try again.' });
+  }
+});
+
+app.get('/api/ticket-photos/:id', async (req, res) => {
+  const id = String(req.params.id || '');
+  if (!/^tp_[a-f0-9]{24}$/.test(id)) return res.status(404).json({ error: 'Photo not found' });
+  const photo = await findTicketPhotoById(id);
+  const match = typeof photo?.data === 'string' ? photo.data.match(PACK_PHOTO_DATA_URI) : null;
+  if (!match) return res.status(404).json({ error: 'Photo not found' });
+  res.set('Content-Type', match[1]);
+  res.set('Cache-Control', 'private, max-age=604800');
+  res.send(Buffer.from(match[2], 'base64'));
+});
+
+// Support tickets for the admin dashboard.
+app.get('/api/admin/tickets', authenticate, requireAdmin, async (req, res) => {
+  try {
+    const time = (t) => new Date(t.createdAt || 0).getTime();
+    const tickets = (await findContacts())
+      // Open ones first, so the limit can never hide a ticket that still needs a reply.
+      .sort((a, b) => (a.status === 'RESOLVED') - (b.status === 'RESOLVED') || time(b) - time(a))
+      .slice(0, 500)
+      .map(ticketView);
+    res.json(tickets);
+  } catch (e) {
+    console.error('[Support] Could not list tickets:', e.message);
+    res.status(503).json({ error: 'Could not load tickets. Please try again.' });
+  }
+});
+
+app.patch('/api/admin/tickets/:id', authenticate, requireAdmin, async (req, res) => {
+  const status = req.body.status;
+  if (!['OPEN', 'IN_PROGRESS', 'RESOLVED'].includes(status)) {
+    return res.status(400).json({ error: 'Status must be OPEN, IN_PROGRESS or RESOLVED.' });
+  }
+  try {
+    const updated = await updateContact(String(req.params.id), { status, resolvedAt: status === 'RESOLVED' ? new Date().toISOString() : null });
+    if (!updated) return res.status(404).json({ error: 'Ticket not found.' });
+    res.json({ success: true, id: updated.id, status: updated.status });
+  } catch (e) {
+    console.error('[Support] Could not update ticket:', e.message);
+    res.status(503).json({ error: 'Could not update the ticket. Please try again.' });
+  }
+});
+
+// Voice search: the app records a short clip and gets the words back.
+const voiceLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  max: isTest ? 50000 : 30,
+  skip: () => isTest,
+  standardHeaders: true,
+  legacyHeaders: false,
+  validate: { xForwardedForHeader: false, default: false },
+  message: { error: 'Too many voice searches. Please wait a few minutes, or type instead.' }
+});
+
+app.post('/api/voice/transcribe', voiceLimiter, async (req, res) => {
+  if (!speechEnabled()) return res.status(503).json({ error: 'Voice search is not switched on yet. Please type instead.' });
+  const audio = req.body?.audio;
+  if (typeof audio === 'string' && audio.length > MAX_AUDIO_CHARS) return res.status(413).json({ error: 'That recording is too long. Try a shorter one.' });
+  const parsed = parseAudio(audio);
+  if (!parsed) return res.status(400).json({ error: 'Send a short audio recording.' });
+  try {
+    res.json({ text: await transcribe(parsed) });
+  } catch (e) {
+    console.warn('[Voice] Transcription failed:', e.message);
+    res.status(502).json({ error: 'Could not understand that just now. Please try again or type.' });
+  }
 });
 
 // Staff Temperature Check Route

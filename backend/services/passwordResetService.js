@@ -27,18 +27,38 @@ const SMTP = {
 const HASH_SECRET = process.env.JWT_SECRET || 'brisketbox-reset';
 
 let transporter = null;
-let emailSender = async (to, code, kind = 'reset') => {
+const getTransporter = () => {
   if (!transporter) {
     transporter = nodemailer.createTransport({
       host: SMTP.host, port: SMTP.port, secure: SMTP.port === 465,
       auth: { user: SMTP.user, pass: SMTP.pass }
     });
   }
+  return transporter;
+};
+
+/** Emails a new support ticket to the support inbox, so someone sees it. Plain text: it carries customer input. */
+export async function sendSupportTicketEmail(ticket) {
+  if (!SMTP.user || !SMTP.pass || process.env.NODE_ENV === 'test') return;
+  await getTransporter().sendMail({
+    from: SMTP.from || `BrisketBox <${SMTP.user}>`,
+    to: clean(process.env.SUPPORT_EMAIL) || 'brisketbox.official@gmail.com',
+    replyTo: /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(ticket.email) ? ticket.email : undefined,
+    subject: `Support ticket ${ticket.id} (${ticket.category.replace(/\s+/g, ' ')})`,
+    text: [
+      `Ticket: ${ticket.id}`, `Name: ${ticket.name}`, `Phone: ${ticket.phone}`, `Email: ${ticket.email || '-'}`,
+      `Order: ${ticket.orderId || '-'}`, `Raised: ${ticket.createdAt}`, `Reply by: ${ticket.preferredContact}`,
+      ...(ticket.photoId ? [`Photo: https://brisketbox.vercel.app/api/ticket-photos/${ticket.photoId}`] : []),
+      '', ...(ticket.subject ? [ticket.subject, ''] : []), ticket.message
+    ].join('\n')
+  });
+}
+let emailSender = async (to, code, kind = 'reset') => {
   const what = kind === 'verify' ? 'email verification' : 'password reset';
   const ignore = kind === 'verify'
     ? "If you didn't try to create a BrisketBox account, ignore this email."
     : "If you didn't ask to reset your password, ignore this email; your password stays the same.";
-  await transporter.sendMail({
+  await getTransporter().sendMail({
     from: SMTP.from || `BrisketBox <${SMTP.user}>`,
     to,
     subject: `${code} is your BrisketBox ${what} code`,

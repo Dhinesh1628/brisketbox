@@ -62,7 +62,7 @@ export const ChefSpotlightCarousel: React.FC<Props> = ({ products, onOpenProduct
             type="button"
             onClick={() => step(-1)}
             aria-label="Previous spotlight cut"
-            className="min-w-[44px] min-h-[44px] w-11 h-11 rounded-full bg-white dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 flex items-center justify-center hover:border-[#d11243] cursor-pointer transition"
+            className="w-11 h-11 shrink-0 rounded-full bg-white dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 flex items-center justify-center hover:border-[#d11243] cursor-pointer transition"
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
@@ -90,7 +90,7 @@ export const ChefSpotlightCarousel: React.FC<Props> = ({ products, onOpenProduct
             type="button"
             onClick={() => step(1)}
             aria-label="Next spotlight cut"
-            className="min-w-[44px] min-h-[44px] w-11 h-11 rounded-full bg-white dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 flex items-center justify-center hover:border-[#d11243] cursor-pointer transition"
+            className="w-11 h-11 shrink-0 rounded-full bg-white dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 flex items-center justify-center hover:border-[#d11243] cursor-pointer transition"
           >
             <ChevronRight className="w-4 h-4" />
           </button>
@@ -103,7 +103,7 @@ export const ChefSpotlightCarousel: React.FC<Props> = ({ products, onOpenProduct
             <button
               type="button"
               onClick={() => onOpenProduct(product.id)}
-              className="min-h-[44px] inline-flex items-center text-left text-lg sm:text-xl font-black text-neutral-900 dark:text-white hover:text-[#d11243] transition cursor-pointer"
+              className="min-h-11 block text-left text-lg sm:text-xl font-black text-neutral-900 dark:text-white hover:text-[#d11243] transition cursor-pointer"
             >
               {product.name}
             </button>
@@ -123,7 +123,7 @@ export const ChefSpotlightCarousel: React.FC<Props> = ({ products, onOpenProduct
                     key={o.weight}
                     type="button"
                     onClick={() => setSelectedWeights((prev) => ({ ...prev, [product.id]: o.weight }))}
-                    className={`min-w-[44px] min-h-[44px] px-3.5 py-2 rounded-full text-xs font-bold border cursor-pointer transition ${
+                    className={`min-h-11 min-w-11 px-3 py-1 rounded-full text-xs font-bold border cursor-pointer transition ${
                       active
                         ? 'bg-[#d11243] text-white border-[#d11243]'
                         : 'bg-white dark:bg-neutral-800 text-neutral-700 dark:text-neutral-200 border-neutral-200 dark:border-neutral-700'
@@ -152,7 +152,7 @@ export const ChefSpotlightCarousel: React.FC<Props> = ({ products, onOpenProduct
                   playPopSound();
                   addItem(product, 1, product.cutStyle, activeOpt?.weight || currentWeight, price, mrp);
                 }}
-                className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-[#d11243] hover:bg-[#b80f3b] text-white text-xs font-extrabold cursor-pointer transition"
+                className="min-h-11 inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#d11243] hover:bg-[#b80f3b] text-white text-xs font-extrabold cursor-pointer transition"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Add to Box</span>
@@ -167,14 +167,21 @@ export const ChefSpotlightCarousel: React.FC<Props> = ({ products, onOpenProduct
             )}
           </div>
 
-          <div className="flex items-center gap-1.5 pt-0.5" aria-hidden="true">
+          <div className="flex flex-wrap items-center">
             {featured.map((item, i) => (
-              <span
+              <button
                 key={item.id}
-                className={`h-1.5 rounded-full transition-all ${
-                  i === safeIndex ? 'w-5 bg-[#d11243]' : 'w-1.5 bg-neutral-300 dark:bg-neutral-700'
-                }`}
-              />
+                type="button"
+                onClick={() => setIndex(i)}
+                aria-label={`Show ${item.name}`}
+                className="min-w-11 min-h-11 flex items-center justify-center cursor-pointer"
+              >
+                <span
+                  className={`block h-1.5 rounded-full transition-all ${
+                    i === safeIndex ? 'w-5 bg-[#d11243]' : 'w-1.5 bg-neutral-300 dark:bg-neutral-700'
+                  }`}
+                />
+              </button>
             ))}
           </div>
         </div>

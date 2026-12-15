@@ -152,6 +152,12 @@ export interface FreshStartCounts { orders: number; paidOrders: number; customer
 
 const productRequests = new Map<string, Promise<Product[]>>();
 
+export interface SupportTicket {
+  id: string; name: string; email: string; phone: string; category: string; orderId: string | null;
+  message: string; status: 'OPEN' | 'IN_PROGRESS' | 'RESOLVED'; createdAt: string; resolvedAt: string | null;
+  subject: string; preferredContact: 'phone' | 'whatsapp' | 'email'; photoUrl: string | null;
+}
+
 export const api = {
   /** Express availability, for the shops and riders of the pincode's city when one is given. */
   async getExpressAvailability(pincode?: string): Promise<{ available: boolean; fee: number; minutes: number; reason: string | null; promisedBy: string | null }> {
@@ -413,6 +419,14 @@ export const api = {
 
   async getSpecialDays(): Promise<SpecialDay[]> {
     return safeFetchJson<SpecialDay[]>(`${API_BASE}/special-days`, {}, 'Could not load festival days.');
+  },
+
+  async getSupportTickets(): Promise<SupportTicket[]> {
+    return safeFetchJson<SupportTicket[]>(`${API_BASE}/admin/tickets`, { headers: getHeaders() }, 'Could not load tickets.');
+  },
+
+  async setSupportTicketStatus(id: string, status: SupportTicket['status']): Promise<void> {
+    await safeFetchJson(`${API_BASE}/admin/tickets/${encodeURIComponent(id)}`, { method: 'PATCH', headers: getHeaders(), body: JSON.stringify({ status }) }, 'Could not update the ticket.');
   },
 
   async addSpecialDay(data: { date: string; name: string; maxOrdersPerSlot?: number | null }): Promise<SpecialDay> {

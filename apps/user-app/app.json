@@ -14,9 +14,13 @@
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "BrisketBox uses your location to check that we deliver to you and to fill in your delivery pincode.",
         "NSMicrophoneUsageDescription": "BrisketBox uses microphone for voice search.",
-        "UIBackgroundModes": ["remote-notification"]
+        "UIBackgroundModes": [
+          "remote-notification"
+        ]
       },
-      "associatedDomains": ["applinks:brisketbox.app"]
+      "associatedDomains": [
+        "applinks:brisketbox.app"
+      ]
     },
     "android": {
       "adaptiveIcon": {
@@ -43,6 +47,12 @@
     },
     "owner": "dineshkandukuris-team",
     "plugins": [
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "BrisketBox uses the microphone for voice search."
+        }
+      ],
       "expo-status-bar",
       "expo-web-browser",
       [
@@ -68,7 +78,8 @@
           "color": "#d11243",
           "defaultChannel": "default"
         }
-      ]
+      ],
+      "expo-asset"
     ],
     "backgroundColor": "#0D0E11"
   }
