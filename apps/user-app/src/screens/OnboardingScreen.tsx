@@ -1,99 +1,23 @@
-import React, { useEffect, useRef, useState } from 'react';
-import type { NativeScrollEvent, NativeSyntheticEvent, ImageSourcePropType } from 'react-native';
-import { View, Text, StyleSheet, Pressable, Animated, FlatList, ScrollView, Image, BackHandler, useWindowDimensions, Dimensions } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { ChevronLeft, Truck, Sparkles, Snowflake } from 'lucide-react-native';
-import { assetUrl } from '../config';
-import { ob, font } from '../config/onboardingTheme';
+import React, { Suspense, useEffect, useRef, useState } from 'react';
+import type { GestureResponderEvent } from 'react-native';
+import { Animated, BackHandler, Image, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ChevronLeft } from 'lucide-react-native';
+import { font, ob, obd } from '../config/onboardingTheme';
+import { easeOut, nativeDriver, useReducedMotion } from '../components/Motion';
+import type { ScreenProps } from '../components/onboarding/shared';
 
-// Three welcome screens with richer content and micro-interactions
-const P = '/images/products/';
-const SLIDES = [
-  {
-    key: 'fresh',
-    line1: 'Fresh Cuts.',
-    line2: 'Better Meals.',
-    body: 'Discover quality chicken, mutton and seafood, prepared fresh for your kitchen every morning.',
-    icon: Sparkles,
-    photo: { uri: assetUrl(P + 'prod_6.webp') },
-    accent: ob.redText,
-  },
-  {
-    key: 'cuts',
-    line1: 'Cut the Way',
-    line2: 'You Like.',
-    body: 'Choose from curry cuts, steaks, boneless fillets, and more. Prepared and packed with care by our partner butchers.',
-    icon: Snowflake,
-    photo: require('../../assets/onboarding/butcher.webp') as number,
-    accent: ob.sky,
-  },
-  {
-    key: 'chilled',
-    line1: 'Freshness,',
-    line2: 'Delivered.',
-    body: 'Your order travels in temperature-controlled cold boxes with real-time tracking. Doorstep handover with a 4-digit PIN.',
-    icon: Truck,
-    photo: require('../../assets/onboarding/delivery-box.webp') as number,
-    accent: ob.emerald,
-  },
-];
+// Three welcome screens that tell one story: want the food, appreciate the preparation, trust the delivery.
+// Screens 2 and 3 (and the 3D box on screen 3) are loaded only when they are about to be seen.
+const FreshScreen = React.lazy(() => import('../components/onboarding/FreshScreen'));
+const CutsScreen = React.lazy(() => import('../components/onboarding/CutsScreen'));
+const ColdChainScreen = React.lazy(() => import('../components/onboarding/ColdChainScreen'));
+const SCREENS: React.ComponentType<ScreenProps>[] = [FreshScreen, CutsScreen, ColdChainScreen];
+const LOGO = require('../../assets/logo-dark.png') as number;
 
-type Slide = (typeof SLIDES)[number];
-
-// Enhanced Hero with parallax and layered fade
-const Hero: React.FC<{ 
-  source: ImageSourcePropType; 
-  width: number; 
-  height: number;
-  scrollX: Animated.Value;
-  index: number;
-  pageWidth: number;
-}> = ({ source, width, height, scrollX, index, pageWidth }) => {
-  const input = [(index - 1) * pageWidth, index * pageWidth, (index + 1) * pageWidth];
-  
-  const parallaxX = scrollX.interpolate({
-    inputRange: input,
-    outputRange: [-width * 0.15, 0, width * 0.15],
-    extrapolate: 'clamp',
-  });
-  
-  const scale = scrollX.interpolate({
-    inputRange: input,
-    outputRange: [1.08, 1, 1.08],
-    extrapolate: 'clamp',
-  });
-
-  return (
-    <View style={{ width, height, backgroundColor: ob.surface, overflow: 'hidden' }}>
-      <Animated.Image
-        source={source}
-        style={{
-          width: width * 1.2,
-          height: height * 1.2,
-          position: 'absolute',
-          top: -height * 0.1,
-          left: -width * 0.1,
-          resizeMode: 'cover',
-          transform: [{ translateX: parallaxX }, { scale }],
-        }}
-      />
-      {/* Top gradient fade */}
-      <View style={styles.topFade} pointerEvents="none">
-        {Array.from({ length: 16 }).map((_, i) => {
-          const t = 1 - i / 15;
-          return <View key={i} style={{ flex: 1, backgroundColor: `rgba(13,14,17,${(t ** 1.5).toFixed(3)})` }} />;
-        })}
-      </View>
-      {/* Bottom gradient fade */}
-      <View style={styles.fade} pointerEvents="none">
-        {Array.from({ length: 32 }).map((_, i) => {
-          const t = i / 31;
-          return <View key={i} style={{ flex: 1, backgroundColor: `rgba(13,14,17,${(t ** 1.4).toFixed(3)})` }} />;
-        })}
-      </View>
-    </View>
-  );
-};
+const FADE_MS = 420;
+const FOOT_H = 58;
 
 interface OnboardingScreenProps {
   /** Called when the person finishes the last screen or skips. */
@@ -102,29 +26,35 @@ interface OnboardingScreenProps {
 
 export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onDone }) => {
   const { width, height } = useWindowDimensions();
-  const pageWidth = Math.min(width, ob.maxWidth);
-  const photoHeight = Math.max(220, Math.min(width >= 768 ? 460 : 500, height - 420));
-  const listRef = useRef<FlatList<Slide>>(null);
-  const [scrollX] = useState(() => new Animated.Value(0));
+  const insets = useSafeAreaInsets();
+  const still = useReducedMotion();
+  const pageW = Math.min(width, ob.maxWidth);
   const [index, setIndex] = useState(0);
-  const [ctaPressAnim] = useState(() => new Animated.Value(0));
-  const last = index === SLIDES.length - 1;
+  const [mounted, setMounted] = useState([true, false, false]);
+  const [fades] = useState(() => SCREENS.map((_, i) => new Animated.Value(i === 0 ? 1 : 0)));
+  const [prog] = useState(() => new Animated.Value(0));
+  const last = index === SCREENS.length - 1;
 
-  const goTo = (i: number) => {
-    setIndex(i);
-    listRef.current?.scrollToOffset({ offset: i * pageWidth, animated: true });
-  };
-  const next = () => {
-    // Haptic feedback would go here
-    last ? onDone() : goTo(index + 1);
-  };
-  const back = () => goTo(index - 1);
+  const top = insets.top + 56;
+  const footBottom = Math.max(insets.bottom, 14) + 14;
+  const bottom = FOOT_H + footBottom + 18;
 
-  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    scrollX.setValue(e.nativeEvent.contentOffset.x);
-    const page = Math.round(e.nativeEvent.contentOffset.x / pageWidth);
-    if (page >= 0 && page < SLIDES.length && page !== index) setIndex(page);
+  const goTo = (to: number) => {
+    if (to < 0 || to >= SCREENS.length || to === index) return;
+    setMounted((m) => m.map((v, i) => v || i === to));
+    setIndex(to);
+    const ms = still ? 0 : FADE_MS;
+    SCREENS.forEach((_, i) => Animated.timing(fades[i], { toValue: i === to ? 1 : 0, duration: ms, easing: easeOut, useNativeDriver: nativeDriver }).start());
+    Animated.timing(prog, { toValue: to, duration: ms, easing: easeOut, useNativeDriver: false }).start();
   };
+  const next = () => (last ? onDone() : goTo(index + 1));
+
+  // Once a screen is on show, the next one is prepared quietly behind it so its photographs are ready.
+  useEffect(() => {
+    if (index + 1 >= SCREENS.length) return;
+    const t = setTimeout(() => setMounted((m) => m.map((v, i) => v || i === index + 1)), 900);
+    return () => clearTimeout(t);
+  }, [index]);
 
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -132,209 +62,77 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onDone }) =>
       return false;
     });
     return () => sub.remove();
-  }, [index, pageWidth]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [index]);
 
-  // CTA press animation
-  const ctaStyle = {
-    transform: [{ scale: ctaPressAnim.interpolate({ inputRange: [0, 1], outputRange: [1, 0.96] }) }],
+  // Swipe left for next, right for back.
+  const touch = useRef({ x: 0, y: 0 });
+  const onTouchStart = (e: GestureResponderEvent) => { touch.current = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY }; };
+  const onTouchEnd = (e: GestureResponderEvent) => {
+    const dx = e.nativeEvent.pageX - touch.current.x, dy = e.nativeEvent.pageY - touch.current.y;
+    if (Math.abs(dx) > 56 && Math.abs(dx) > Math.abs(dy) * 2) goTo(index + (dx < 0 ? 1 : -1));
   };
 
+  const segW = (pageW - 48 - 2 * 6) / SCREENS.length;
+  const screenProps = { width: pageW, height, top, bottom, still };
+
   return (
-    <View style={styles.container}>
-      <SafeAreaView style={{ flex: 1, alignItems: 'center' }} edges={['top', 'bottom', 'left', 'right']}>
-        <View style={{ flex: 1, width: pageWidth }}>
-          {/* Top bar with progress */}
-          <View style={styles.topRow}>
-            <View style={styles.progress}>
-              {SLIDES.map((s, i) => (
-                <Animated.View
-                  key={s.key}
-                  style={[
-                    styles.segment,
-                    {
-                        backgroundColor: i <= index ? ob.red : ob.border,
-                        width: pageWidth / SLIDES.length - 6,
-                      },
-                  ]}
-                >
-                  <Animated.View
-                    style={{
-                      flex: 1,
-                      backgroundColor: i <= index ? ob.red : 'transparent',
-                      borderRadius: 2,
-                    }}
-                  />
-                </Animated.View>
-              ))}
-            </View>
-            <Pressable onPress={onDone} accessibilityRole="button" accessibilityLabel="Skip introduction" style={styles.skipBtn} hitSlop={6}>
-              <Text style={styles.skip}>Skip</Text>
-            </Pressable>
-          </View>
+    <View style={styles.root} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+      <StatusBar style="light" />
+      <View style={{ width: pageW, height, alignSelf: 'center', overflow: 'hidden' }}>
+        {SCREENS.map((Screen, i) => mounted[i] && (
+          <Animated.View key={i} style={[StyleSheet.absoluteFill, { opacity: fades[i] }]} pointerEvents={i === index ? 'auto' : 'none'}
+            accessibilityElementsHidden={i !== index} importantForAccessibility={i === index ? 'auto' : 'no-hide-descendants'}>
+            <Suspense fallback={null}>
+              <Screen {...screenProps} active={i === index} />
+            </Suspense>
+          </Animated.View>
+        ))}
 
-          <FlatList
-            ref={listRef}
-            data={SLIDES}
-            horizontal
-            pagingEnabled
-            style={{ flex: 1 }}
-            showsHorizontalScrollIndicator={false}
-            keyExtractor={(s) => s.key}
-            onScroll={onScroll}
-            scrollEventThrottle={16}
-            getItemLayout={(_, i) => ({ length: pageWidth, offset: pageWidth * i, index: i })}
-            renderItem={({ item, index: i }) => {
-              const input = [(i - 1) * pageWidth, i * pageWidth, (i + 1) * pageWidth];
-              const slideOpacity = scrollX.interpolate({
-                inputRange: input,
-                outputRange: [0, 1, 0],
-                extrapolate: 'clamp',
-              });
-              const slideTranslateX = scrollX.interpolate({
-                inputRange: input,
-                outputRange: [30, 0, -30],
-                extrapolate: 'clamp',
-              });
-              const iconScale = scrollX.interpolate({
-                inputRange: input,
-                outputRange: [0.8, 1, 0.8],
-                extrapolate: 'clamp',
-              });
-
-              return (
-                <ScrollView style={{ width: pageWidth }} contentContainerStyle={styles.slide} showsVerticalScrollIndicator={false}>
-                  <Animated.View
-                    style={{
-                      opacity: slideOpacity,
-                      transform: [{ translateX: slideTranslateX }],
-                    }}
-                  >
-                    <Hero 
-                      source={item.photo} 
-                      width={pageWidth} 
-                      height={photoHeight}
-                      scrollX={scrollX}
-                      index={i}
-                      pageWidth={pageWidth}
-                    />
-                    
-                    {/* Floating icon badge */}
-                    <Animated.View
-                      style={{
-                        position: 'absolute',
-                        top: photoHeight * 0.85,
-                        alignSelf: 'center',
-                        transform: [{ scale: iconScale }],
-                        opacity: slideOpacity,
-                      }}
-                    >
-                      <View style={[
-                        styles.iconBadge,
-                        { backgroundColor: item.accent + '20', borderColor: item.accent + '80' }
-                      ]}>
-                        <item.icon size={28} color={item.accent} />
-                      </View>
-                    </Animated.View>
-
-                    <View style={styles.copy}>
-                      <Animated.Text
-                        style={[
-                          styles.title,
-                          { color: slideOpacity.interpolate({ inputRange: [0, 1], outputRange: [ob.muted, ob.text] }) }
-                        ]}
-                        accessibilityRole="header"
-                      >
-                        {item.line1}{'\n'}<Text style={{ color: item.accent }}>{item.line2}</Text>
-                      </Animated.Text>
-                      <Animated.Text
-                        style={[
-                          styles.body,
-                          { opacity: slideOpacity }
-                        ]}
-                      >
-                        {item.body}
-                      </Animated.Text>
-                    </View>
-                  </Animated.View>
-                </ScrollView>
-              );
-            }}
-          />
-
-          <View style={styles.bottom}>
-            <View style={styles.dots} accessible accessibilityLabel={`Step ${index + 1} of ${SLIDES.length}`}>
-              {SLIDES.map((s, i) => (
-                <Animated.View
-                  key={s.key}
-                  style={[
-                    styles.dot,
-                    i === index && styles.dotActive,
-                    {
-                      width: i === index ? 28 : 8,
-                      backgroundColor: i === index ? ob.red : ob.border,
-                    },
-                  ]}
-                />
-              ))}
-            </View>
-            
-            <Pressable
-              style={({ pressed }) => [
-                styles.cta,
-                ctaStyle,
-                pressed && { opacity: 0.88 }
-              ]}
-              onPress={next}
-              onPressIn={() => Animated.timing(ctaPressAnim, { toValue: 1, duration: 80, useNativeDriver: true }).start()}
-              onPressOut={() => Animated.timing(ctaPressAnim, { toValue: 0, duration: 120, useNativeDriver: true }).start()}
-              accessibilityRole="button"
-            >
-              <Text style={styles.ctaText}>{last ? 'Get Started' : 'Continue'}</Text>
-              {!last && <ChevronLeft size={20} color="#ffffff" style={{ transform: [{ rotate: '180deg' }], marginLeft: 6 }} />}
-            </Pressable>
-          </View>
+        {/* top: wordmark, progress, skip */}
+        <View style={[styles.topBar, { paddingTop: insets.top + 8 }]} pointerEvents="box-none">
+          <Image source={LOGO} style={{ width: 118, height: 118 * (160 / 920) }} resizeMode="contain" accessibilityLabel="BrisketBox" />
+          <Pressable onPress={onDone} accessibilityRole="button" accessibilityLabel="Skip introduction" hitSlop={10} style={styles.skip}>
+            <Text style={styles.skipText}>Skip</Text>
+          </Pressable>
         </View>
-      </SafeAreaView>
+        <View style={[styles.progress, { top: insets.top + 46 }]} accessible accessibilityLabel={`Step ${index + 1} of ${SCREENS.length}`} pointerEvents="none">
+          {SCREENS.map((_, i) => (
+            <View key={i} style={{ width: segW, height: 2, backgroundColor: 'rgba(255,255,255,0.22)', overflow: 'hidden' }}>
+              <Animated.View style={{ height: 2, backgroundColor: obd.red, width: prog.interpolate({ inputRange: [i - 1, i], outputRange: [0, segW], extrapolate: 'clamp' }) }} />
+            </View>
+          ))}
+        </View>
+
+        {/* bottom: back and next */}
+        <View style={[styles.footer, { paddingBottom: footBottom }]}>
+          {index > 0 && (
+            <Pressable onPress={() => goTo(index - 1)} accessibilityRole="button" accessibilityLabel="Back" style={styles.back}>
+              <ChevronLeft size={22} color={obd.text} />
+            </Pressable>
+          )}
+          <Pressable
+            onPress={next}
+            accessibilityRole="button"
+            accessibilityLabel={last ? 'Explore BrisketBox' : 'Next'}
+            style={({ pressed }) => [styles.cta, pressed && { backgroundColor: obd.redDeep, transform: [{ scale: 0.985 }] }]}
+          >
+            <Text style={styles.ctaText}>{last ? 'Explore BrisketBox →' : 'Next'}</Text>
+          </Pressable>
+        </View>
+      </View>
     </View>
   );
 };
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: ob.bg },
-  topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 24, paddingTop: 10, minHeight: 56 },
-  progress: { flex: 1, flexDirection: 'row', gap: 6, alignItems: 'center' },
-  segment: { 
-    flex: 1, 
-    height: 4, 
-    borderRadius: 2, 
-    backgroundColor: ob.border,
-    overflow: 'hidden',
-  },
-  skipBtn: { minHeight: 44, minWidth: 48, alignItems: 'flex-end', justifyContent: 'center' },
-  skip: { fontSize: 15, fontFamily: font.semibold, color: ob.muted },
-  slide: { paddingTop: 14, paddingBottom: 8 },
-  topFade: { position: 'absolute', left: 0, right: 0, top: 0, height: 56 },
-  fade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 100 },
-  copy: { paddingHorizontal: 24, marginTop: -6 },
-  title: { color: ob.text, fontSize: 34, fontFamily: font.extrabold, lineHeight: 40, letterSpacing: -0.5 },
-  body: { color: ob.muted, fontSize: 16, fontFamily: font.regular, lineHeight: 25, marginTop: 12 },
-  bottom: { paddingHorizontal: 24, paddingBottom: 24, paddingTop: 16, gap: 16 },
-  dots: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginBottom: 4 },
-  dot: { height: 8, borderRadius: 4, backgroundColor: ob.border },
-  dotActive: { backgroundColor: ob.red },
-  cta: { backgroundColor: ob.red, borderRadius: 999, minHeight: 58, alignItems: 'center', justifyContent: 'center', flexDirection: 'row' },
-  ctaText: { color: '#ffffff', fontSize: 17, fontFamily: font.bold },
-  iconBadge: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1.5,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 12,
-    elevation: 6,
-  },
+  root: { flex: 1, backgroundColor: obd.bg },
+  topBar: { position: 'absolute', top: 0, left: 0, right: 0, paddingHorizontal: 24, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  skip: { minHeight: 44, minWidth: 48, alignItems: 'flex-end', justifyContent: 'center' },
+  skipText: { color: obd.text, fontFamily: font.semibold, fontSize: 14, letterSpacing: 0.4 },
+  progress: { position: 'absolute', left: 24, right: 24, flexDirection: 'row', gap: 6 },
+  footer: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 24, paddingTop: 10, flexDirection: 'row', gap: 10 },
+  back: { width: FOOT_H, height: FOOT_H, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.22)', borderRadius: 4 },
+  cta: { flex: 1, height: FOOT_H, backgroundColor: obd.red, borderRadius: 4, alignItems: 'center', justifyContent: 'center' },
+  ctaText: { color: '#FFFFFF', fontFamily: font.bold, fontSize: 16, letterSpacing: 0.3 },
 });
