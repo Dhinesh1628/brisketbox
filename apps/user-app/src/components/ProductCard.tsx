@@ -1,438 +1,131 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, Pressable } from 'react-native';
+import { Pressable, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import { Image } from 'expo-image';
-import { Plus, Minus, Snowflake, Sparkles, Tag } from 'lucide-react-native';
-import { theme } from '../theme';
-import { assetUrl } from '../config';
-import { useCart } from '../context/CartContext';
+import { Minus, Plus, Snowflake } from 'lucide-react-native';
 import type { Product } from '@brisketbox/shared';
+import { assetUrl } from '../config';
+import { discountPercent, inCategory } from '../config/catalog';
+import { font, ob } from '../config/onboardingTheme';
+import { useCart } from '../context/CartContext';
+import { haptics } from '../hooks';
+import { rupees } from './cart/ui';
 
 interface ProductCardProps {
   product: Product;
   /** Opens the product page */
   onOpen?: (product: Product) => void;
-  inGrid?: boolean;
+  style?: StyleProp<ViewStyle>;
 }
 
-export const ProductCard: React.FC<ProductCardProps> = ({ product, onOpen, inGrid = false }) => {
-  const { items, addItem, updateQuantity } = useCart();
+export const ProductCard: React.FC<ProductCardProps> = ({ product, onOpen, style }) => {
+  const { items, addItem, updateQuantity, maxQuantity } = useCart();
+  const packs = product.weightOptions?.length ? product.weightOptions : null;
+  const [picked, setPicked] = useState<string | null>(null);
+  const option = packs?.find((o) => o.weight === picked) || packs?.[0];
+  const weight = option?.weight || product.unit || '500g';
+  const price = option?.price ?? product.price;
+  const mrp = option?.mrp ?? product.mrp;
+  const off = discountPercent(price, mrp);
+  const quantity = items.find((i) => i.product.id === product.id && i.selectedWeight === weight)?.quantity || 0;
+  const soldOut = product.inStock === false || (product.stock ?? 1) <= 0;
+  const atLimit = quantity > 0 && quantity >= maxQuantity(product.id, weight);
+  const serves = product.serves ? (/^serves/i.test(product.serves) ? product.serves : `Serves ${product.serves}`) : null;
 
-  // If product has weight options, select the first one by default
-  const availableWeights = product.weightOptions && product.weightOptions.length > 0
-    ? product.weightOptions.map((o) => o.weight)
-    : [product.unit || '500g'];
-
-  const [selectedWeight, setSelectedWeight] = useState<string>(availableWeights[0]);
-
-  // Find corresponding weight option
-  const activeOption = product.weightOptions?.find((o) => o.weight === selectedWeight);
-  const activePrice = activeOption ? activeOption.price : product.price;
-  const activeMrp = activeOption ? (activeOption.mrp ?? activeOption.price) : (product.mrp ?? product.price);
-  const savings = activeMrp > activePrice ? activeMrp - activePrice : 0;
-  const discountPct = activeMrp > activePrice ? Math.round(((activeMrp - activePrice) / activeMrp) * 100) : 0;
-
-  // Find quantity for current selected weight
-  const cartItem = items.find(
-    (it) => it.product.id === product.id && it.selectedWeight === selectedWeight
-  );
-  const currentQuantity = cartItem?.quantity || 0;
-
-  const handleAdd = () => {
-    addItem(product, selectedWeight, product.cutStyle);
-  };
-
-  const handleIncrement = () => {
-    updateQuantity(product.id, selectedWeight, 1);
-  };
-
-  const handleDecrement = () => {
-    updateQuantity(product.id, selectedWeight, -1);
-  };
-
-  const imageUrl = assetUrl(product.imageUrl || product.image);
-
-  const isOutOfStock = (product.stock ?? 1) <= 0;
+  const change = (delta: number) => { haptics.buttonPress(); updateQuantity(product.id, weight, delta); };
 
   return (
-    <Pressable
-      style={[
-        styles.card,
-        inGrid && styles.cardInGrid,
-      ]}
-      onPress={() => onOpen?.(product)}
-      accessibilityRole="button"
-      accessibilityLabel={`Open ${product.name}`}
-      hitSlop={inGrid ? { bottom: 40 } : undefined}
-    >
-      {/* Image Section */}
-      <View style={styles.imageContainer}>
-        <Image
-          source={imageUrl}
-          style={styles.image}
-          contentFit="cover"
-          transition={200}
-          placeholder={theme.colors.surfaceSubtle}
-        />
-
-        {/* Discount Badge */}
-        {discountPct > 0 && (
-          <View style={styles.discountBadge}>
-            <Sparkles size={10} color={theme.colors.textOnPrimary} />
-            <Text style={styles.discountText}>{discountPct}% OFF</Text>
-          </View>
-        )}
-
-        {/* Cold Chain Badge */}
-        <View style={styles.coldBadge}>
-          <Snowflake size={10} color={theme.colors.coldChain} />
-          <Text style={styles.coldText}>Cold Box</Text>
-        </View>
-
-        {/* Featured Badge */}
-        {product.featured && (
-          <View style={styles.featuredBadge}>
-            <Tag size={10} color={theme.colors.warning} />
-            <Text style={styles.featuredText}>Featured</Text>
-          </View>
-        )}
-
-        {/* Out of Stock Overlay */}
-        {isOutOfStock && (
-          <View style={styles.outOfStockOverlay}>
-            <View style={styles.outOfStockBadge}>
-              <Text style={styles.outOfStockText}>Out of Stock</Text>
+    <View style={[styles.card, style]}>
+      {/* The picture and details open the product; the buttons sit outside, so a tap never does both. */}
+      <Pressable onPress={() => onOpen?.(product)} accessibilityRole="button" accessibilityLabel={`Open ${product.name}`} style={({ pressed }) => pressed && styles.pressed}>
+        <View style={styles.imageBox}>
+          <Image source={assetUrl(product.imageUrl || product.image)} style={styles.image} contentFit="cover" transition={200} recyclingKey={product.id} />
+          {off > 0 && (
+            <View style={styles.off}><Text style={styles.offText}>{off}% OFF</Text></View>
+          )}
+          {!inCategory(product, 'Eggs') && (
+            <View style={styles.chilled}>
+              <Snowflake size={10} color={ob.text} />
+              <Text style={styles.chilledText}>Chilled</Text>
             </View>
-          </View>
-        )}
-      </View>
-
-      {/* Content Section */}
-      <View style={styles.details}>
-        {/* Category & Origin */}
-        <View style={styles.categoryRow}>
-          <Text style={styles.categoryBadge}>{product.category.toUpperCase()}</Text>
-          {!!product.origin && (
-            <Text style={styles.originText} numberOfLines={1}>• {product.origin}</Text>
           )}
         </View>
+        <View style={styles.info}>
+          <Text style={styles.category} numberOfLines={1}>{product.category.toUpperCase()}</Text>
+          <Text style={styles.name} numberOfLines={2}>{product.name}</Text>
+          <Text style={styles.meta} numberOfLines={1}>{[weight, serves].filter(Boolean).join(' · ')}</Text>
+          <View style={styles.priceRow}>
+            <Text style={styles.price}>{rupees(price)}</Text>
+            {off > 0 && <Text style={styles.mrp} accessibilityLabel={`MRP ${rupees(mrp!)}`}>{rupees(mrp!)}</Text>}
+          </View>
+        </View>
+      </Pressable>
 
-        {/* Product Name */}
-        <Text style={styles.productName} numberOfLines={2} onPress={() => onOpen?.(product)}>
-          {product.name}
-        </Text>
-
-        {/* Weight / Serves / Pieces */}
-        <Text style={styles.productMeta} numberOfLines={1}>
-          {product.netWeight || selectedWeight}
-          {product.serves ? ` • ${/^serves/i.test(product.serves) ? product.serves : `Serves ${product.serves}`}` : ''}
-        </Text>
-
-        {/* Weight Selector Pills */}
-        {availableWeights.length > 1 && (
-          <View style={styles.weightSelector}>
-            {availableWeights.map((w) => {
-              const isSelected = w === selectedWeight;
-              return (
-                <Pressable
-                  key={w}
-                  onPress={() => setSelectedWeight(w)}
-                  style={[styles.weightPill, isSelected && styles.weightPillActive]}
-                  hitSlop={4}
-                >
-                  <Text style={[styles.weightPillText, isSelected && styles.weightPillTextActive]}>
-                    {w}
-                  </Text>
-                </Pressable>
-              );
-            })}
+      <View style={styles.actions}>
+        {packs && packs.length > 1 && (
+          <View style={styles.packs}>
+            {packs.map((o) => (
+              <Pressable key={o.weight} onPress={() => setPicked(o.weight)} style={[styles.pack, o.weight === weight && styles.packOn]} accessibilityRole="button" accessibilityState={{ selected: o.weight === weight }}>
+                <Text style={[styles.packText, o.weight === weight && styles.packTextOn]}>{o.weight}</Text>
+              </Pressable>
+            ))}
           </View>
         )}
-
-        {/* Pricing and Stepper Row */}
-        <View style={styles.bottomRow}>
-          <View style={styles.priceContainer}>
-            <View style={styles.priceRow}>
-              <Text style={styles.currentPrice}>₹{activePrice}</Text>
-              {activeMrp > activePrice && (
-                <Text style={styles.mrpText}>₹{activeMrp}</Text>
-              )}
-            </View>
-            {savings > 0 && (
-              <Text style={styles.savingsText}>Save ₹{savings}</Text>
-            )}
-          </View>
-
-          {isOutOfStock ? (
-            <View style={[styles.addBtn, styles.addBtnDisabled]}>
-              <Text style={[styles.addBtnText, styles.addBtnTextDisabled]}>Out of Stock</Text>
-            </View>
-          ) : currentQuantity === 0 ? (
-            <Pressable style={styles.addBtn} onPress={handleAdd} hitSlop={8}>
-              <Plus size={16} color={theme.colors.textOnPrimary} strokeWidth={2.5} />
+        {soldOut ? (
+          <View style={[styles.add, styles.soldOut]}><Text style={styles.soldOutText}>Sold out</Text></View>
+        ) : quantity === 0 ? (
+          <Pressable
+            onPress={() => { haptics.buttonPress(); addItem(product, weight, product.cutStyle, 1, price, mrp); }}
+            style={({ pressed }) => [styles.add, pressed && styles.addPressed]}
+            accessibilityRole="button"
+            accessibilityLabel={`Add ${product.name}, ${weight}, to cart`}
+          >
+            <Plus size={15} color="#FFFFFF" strokeWidth={2.8} />
+            <Text style={styles.addText}>Add</Text>
+          </Pressable>
+        ) : (
+          <View style={styles.stepper}>
+            <Pressable onPress={() => change(-1)} style={styles.step} accessibilityRole="button" accessibilityLabel={`Decrease quantity of ${product.name}`}>
+              <Minus size={16} color={ob.redText} strokeWidth={2.5} />
             </Pressable>
-          ) : (
-            <View style={styles.stepperContainer}>
-              <Pressable style={styles.stepperBtn} onPress={handleDecrement} hitSlop={8}>
-                <Minus size={16} color={theme.colors.primary} strokeWidth={2.5} />
-              </Pressable>
-              <Text style={styles.stepperQuantity}>{currentQuantity}</Text>
-              <Pressable style={styles.stepperBtn} onPress={handleIncrement} hitSlop={8}>
-                <Plus size={16} color={theme.colors.primary} strokeWidth={2.5} />
-              </Pressable>
-            </View>
-          )}
-        </View>
+            <Text style={styles.qty} accessibilityLiveRegion="polite">{quantity}</Text>
+            <Pressable onPress={() => change(1)} disabled={atLimit} style={[styles.step, atLimit && { opacity: 0.3 }]} accessibilityRole="button" accessibilityLabel={`Increase quantity of ${product.name}`} accessibilityState={{ disabled: atLimit }}>
+              <Plus size={16} color={ob.redText} strokeWidth={2.5} />
+            </Pressable>
+          </View>
+        )}
       </View>
-    </Pressable>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
-  card: {
-    backgroundColor: theme.colors.surface,
-    borderRadius: theme.radius.lg,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    marginHorizontal: 16,
-    marginBottom: 16,
-    overflow: 'hidden',
-    ...theme.shadow.level2,
-  },
-  cardInGrid: {
-    marginHorizontal: 0,
-    marginBottom: 0,
-    flex: 1,
-    height: '100%',
-  },
-  imageContainer: {
-    width: '100%',
-    aspectRatio: 1,
-    backgroundColor: theme.colors.surfaceSubtle,
-    overflow: 'hidden',
-    position: 'relative',
-  },
-  image: {
-    width: '100%',
-    height: '100%',
-  },
-  discountBadge: {
-    position: 'absolute',
-    top: 10,
-    left: 10,
-    backgroundColor: theme.colors.primary,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: theme.radius.sm,
-  },
-  discountText: {
-    color: theme.colors.textOnPrimary,
-    fontSize: 11,
-    lineHeight: 14,
-    fontWeight: theme.typography.weight.bold,
-  },
-  coldBadge: {
-    position: 'absolute',
-    top: 10,
-    right: 10,
-    backgroundColor: 'rgba(23, 25, 35, 0.85)',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: theme.radius.sm,
-  },
-  coldText: {
-    color: theme.colors.coldChain,
-    fontSize: 11,
-    lineHeight: 14,
-    fontWeight: theme.typography.weight.semiBold,
-  },
-  featuredBadge: {
-    position: 'absolute',
-    bottom: 10,
-    left: 10,
-    backgroundColor: 'rgba(23, 25, 35, 0.85)',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: theme.radius.sm,
-  },
-  featuredText: {
-    color: theme.colors.warning,
-    fontSize: 11,
-    lineHeight: 14,
-    fontWeight: theme.typography.weight.semiBold,
-  },
-  outOfStockOverlay: {
-    position: 'absolute',
-    inset: 0,
-    backgroundColor: 'rgba(255, 255, 255, 0.9)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    zIndex: 10,
-  },
-  outOfStockBadge: {
-    backgroundColor: theme.colors.primary,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: theme.radius.md,
-  },
-  outOfStockText: {
-    color: theme.colors.textOnPrimary,
-    fontSize: 12,
-    fontWeight: theme.typography.weight.semiBold,
-  },
-  details: {
-    padding: 14,
-    flex: 1,
-    justifyContent: 'space-between',
-    minHeight: 160,
-  },
-  categoryRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginBottom: 6,
-  },
-  categoryBadge: {
-    fontSize: 11,
-    lineHeight: 14,
-    fontWeight: theme.typography.weight.bold,
-    color: theme.colors.primary,
-    letterSpacing: 0.5,
-    backgroundColor: theme.colors.primaryLight,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: theme.radius.sm,
-  },
-  originText: {
-    fontSize: 11,
-    color: theme.colors.textTertiary,
-    flexShrink: 1,
-  },
-  productName: {
-    fontSize: 15,
-    fontWeight: theme.typography.weight.bold,
-    color: theme.colors.textPrimary,
-    lineHeight: 20,
-    marginBottom: 4,
-  },
-  productMeta: {
-    fontSize: 12,
-    color: theme.colors.textSecondary,
-    marginBottom: 8,
-  },
-  weightSelector: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
-    marginBottom: 10,
-  },
-  weightPill: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: theme.radius.sm,
-    backgroundColor: theme.colors.surfaceSubtle,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-  },
-  weightPillActive: {
-    backgroundColor: theme.colors.primaryLight,
-    borderColor: theme.colors.primary,
-  },
-  weightPillText: {
-    fontSize: 11,
-    fontWeight: theme.typography.weight.medium,
-    color: theme.colors.textSecondary,
-  },
-  weightPillTextActive: {
-    color: theme.colors.primary,
-    fontWeight: theme.typography.weight.bold,
-  },
-  bottomRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: 8,
-  },
-  priceContainer: {
-    flex: 1,
-    minWidth: 0,
-    marginRight: 8,
-  },
-  priceRow: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    flexWrap: 'wrap',
-    gap: 6,
-  },
-  currentPrice: {
-    fontSize: 18,
-    fontWeight: theme.typography.weight.extraBold,
-    color: theme.colors.textPrimary,
-    letterSpacing: -0.2,
-  },
-  mrpText: {
-    fontSize: 12,
-    color: theme.colors.textTertiary,
-    textDecorationLine: 'line-through',
-  },
-  savingsText: {
-    fontSize: 11,
-    lineHeight: 14,
-    fontWeight: theme.typography.weight.semiBold,
-    color: theme.colors.success,
-  },
-  addBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: theme.radius.full,
-    backgroundColor: theme.colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-    ...theme.shadow.primary,
-  },
-  addBtnDisabled: {
-    width: 'auto',
-    minWidth: 84,
-    height: 34,
-    paddingHorizontal: 10,
-    backgroundColor: theme.colors.border,
-  },
-  addBtnText: {
-    color: theme.colors.textOnPrimary,
-    fontSize: 12,
-    fontWeight: theme.typography.weight.bold,
-  },
-  addBtnTextDisabled: {
-    color: theme.colors.textTertiary,
-  },
-  stepperContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: theme.colors.primaryLight,
-    borderRadius: theme.radius.full,
-    borderWidth: 1,
-    borderColor: theme.colors.primary,
-    paddingHorizontal: 4,
-    paddingVertical: 2,
-    minWidth: 84,
-    height: 36,
-  },
-  stepperBtn: {
-    padding: 6,
-  },
-  stepperQuantity: {
-    paddingHorizontal: 6,
-    fontSize: 13,
-    fontWeight: theme.typography.weight.bold,
-    color: theme.colors.primary,
-  },
+  card: { backgroundColor: ob.bg, borderRadius: 16, borderWidth: 1, borderColor: ob.border, overflow: 'hidden', justifyContent: 'space-between' },
+  pressed: { opacity: 0.9, transform: [{ scale: 0.98 }] },
+  imageBox: { width: '100%', aspectRatio: 4 / 3, backgroundColor: ob.surface },
+  image: { position: 'absolute', width: '100%', height: '100%' },
+  off: { position: 'absolute', top: 8, left: 8, backgroundColor: ob.ok, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 3 },
+  offText: { fontFamily: font.bold, fontSize: 10, color: '#FFFFFF' },
+  chilled: { position: 'absolute', bottom: 6, right: 6, flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: 'rgba(255,255,255,0.92)', borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
+  chilledText: { fontFamily: font.semibold, fontSize: 9, color: ob.text },
+  info: { paddingHorizontal: 10, paddingTop: 8, gap: 2 },
+  category: { fontFamily: font.semibold, fontSize: 9, letterSpacing: 0.6, color: ob.muted },
+  name: { fontFamily: font.bold, fontSize: 14, lineHeight: 18, minHeight: 36, color: ob.text },
+  meta: { fontFamily: font.regular, fontSize: 11, color: ob.muted },
+  priceRow: { flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', columnGap: 6, marginTop: 2 },
+  price: { fontFamily: font.extrabold, fontSize: 17, color: ob.text },
+  mrp: { fontFamily: font.regular, fontSize: 12, color: ob.muted, textDecorationLine: 'line-through' },
+  actions: { padding: 10, paddingTop: 8, gap: 6 },
+  packs: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
+  pack: { minHeight: 28, justifyContent: 'center', paddingHorizontal: 8, borderRadius: 8, borderWidth: 1, borderColor: ob.border },
+  packOn: { borderColor: ob.red },
+  packText: { fontFamily: font.medium, fontSize: 11, color: ob.muted },
+  packTextOn: { color: ob.redText },
+  add: { minHeight: 40, borderRadius: 10, backgroundColor: ob.red, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 },
+  addPressed: { backgroundColor: ob.redText, transform: [{ scale: 0.96 }] },
+  addText: { fontFamily: font.bold, fontSize: 13, color: '#FFFFFF' },
+  soldOut: { backgroundColor: ob.surface },
+  soldOutText: { fontFamily: font.bold, fontSize: 12, color: ob.muted },
+  stepper: { minHeight: 40, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderRadius: 10, borderWidth: 1, borderColor: ob.red },
+  step: { width: 44, height: 38, alignItems: 'center', justifyContent: 'center' },
+  qty: { fontFamily: font.bold, fontSize: 14, color: ob.text },
 });

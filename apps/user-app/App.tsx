@@ -139,6 +139,8 @@ function MainApp() {
     return () => sub.remove();
   }, [menuOpen, isLocationModalOpen, isLoginModalOpen, passportToken, detailProduct, activeTab, chatOpen]);
 
+  const tabStyle = ({ pressed }: { pressed: boolean }) => [styles.tabBtn, pressed && styles.tabPressed];
+
   const handleOrderPlaced = (orderId: string) => {
     setActiveOrderId(orderId);
     setActiveTab('track');
@@ -286,7 +288,7 @@ function MainApp() {
       {/* Bottom Tab Bar */}
       <View style={[styles.tabBar, { paddingBottom: Math.max(insets.bottom, 8) }]}>
         {/* Home */}
-        <Pressable style={styles.tabBtn} onPress={() => setActiveTab('home')}>
+        <Pressable style={tabStyle} accessibilityRole="tab" onPress={() => setActiveTab('home')}>
           <Home
             size={24}
             color={activeTab === 'home' ? theme.colors.primary : theme.colors.textTertiary}
@@ -296,7 +298,7 @@ function MainApp() {
         </Pressable>
 
         {/* Cart */}
-        <Pressable style={styles.tabBtn} onPress={() => setActiveTab('cart')}>
+        <Pressable style={tabStyle} accessibilityRole="tab" onPress={() => setActiveTab('cart')}>
           <View style={styles.cartIconWrapper}>
             <ShoppingBag
               size={24}
@@ -313,7 +315,7 @@ function MainApp() {
         </Pressable>
 
         {/* Orders */}
-        <Pressable style={styles.tabBtn} onPress={() => setActiveTab('orders')}>
+        <Pressable style={tabStyle} accessibilityRole="tab" onPress={() => setActiveTab('orders')}>
           <Package
             size={24}
             color={activeTab === 'orders' ? theme.colors.primary : theme.colors.textTertiary}
@@ -323,7 +325,7 @@ function MainApp() {
         </Pressable>
 
         {/* Account */}
-        <Pressable style={styles.tabBtn} onPress={() => setActiveTab('account')}>
+        <Pressable style={tabStyle} accessibilityRole="tab" onPress={() => setActiveTab('account')}>
           <User
             size={24}
             color={activeTab === 'account' ? theme.colors.primary : theme.colors.textTertiary}
@@ -333,7 +335,7 @@ function MainApp() {
         </Pressable>
 
         {/* Support */}
-        <Pressable style={styles.tabBtn} onPress={() => setActiveTab('support')}>
+        <Pressable style={tabStyle} accessibilityRole="tab" onPress={() => setActiveTab('support')}>
           <HelpCircle
             size={24}
             color={activeTab === 'support' ? theme.colors.primary : theme.colors.textTertiary}
@@ -448,6 +450,7 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: theme.colors.bg,
   },
+  tabPressed: { opacity: 0.6, transform: [{ scale: 0.94 }] },
   tabBar: {
     flexDirection: 'row',
     backgroundColor: theme.colors.surface,
