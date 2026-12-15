@@ -2,6 +2,7 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { chickenMaterial, makeDrumstick, makeThigh, skinBumpTexture } from './chickenGeometry';
 import { useFrame, useLogoTexture } from './r3f';
 
 // The insulated delivery box, built from simple shapes so it stays light on phones:
@@ -72,8 +73,9 @@ export function BoxScene({ aspect, onReady, hold = false }: { aspect: number; on
     lidTop: slab(W + 0.06, 0.2, D + 0.06, 0.08), lidFoam: slab(W - 2 * WALL, 0.14, D - 2 * WALL, 0.03),
     band: slab(0.16, 0.215, D + 0.075, 0.03), handle: slab(0.07, 0.14, 0.5, 0.03),
     pack: slab(0.62, 0.17, 0.46, 0.05), hinge: new THREE.CylinderGeometry(0.05, 0.05, 0.22, 10),
-    meat: new THREE.SphereGeometry(0.19, 16, 12), bone: new THREE.CylinderGeometry(0.034, 0.034, 0.26, 8), knob: new THREE.SphereGeometry(0.05, 8, 6),
+    drumA: makeDrumstick(1), drumB: makeDrumstick(7), thighA: makeThigh(3), thighB: makeThigh(11),
   }), []);
+  const bump = useMemo(() => skinBumpTexture(), []);
   const mat = useMemo(() => ({
     shell: new THREE.MeshStandardMaterial({ color: '#2A2D33', roughness: 0.82, metalness: 0.04 }),
     foam: new THREE.MeshStandardMaterial({ color: '#C6CDD4', roughness: 0.95 }),
@@ -81,10 +83,9 @@ export function BoxScene({ aspect, onReady, hold = false }: { aspect: number; on
     red: new THREE.MeshStandardMaterial({ color: RED, roughness: 0.55, metalness: 0.05, emissive: RED, emissiveIntensity: 0.12 }),
     pack: new THREE.MeshStandardMaterial({ color: '#8E1230', roughness: 0.35 }),
     metal: new THREE.MeshStandardMaterial({ color: '#8A9099', roughness: 0.4, metalness: 0.8 }),
-    meat: new THREE.MeshStandardMaterial({ color: '#E9A39A', roughness: 0.55, metalness: 0.02, emissive: '#5A1A1A', emissiveIntensity: 0.25 }),
-    bone: new THREE.MeshStandardMaterial({ color: '#F2ECE2', roughness: 0.6 }),
+    chicken: chickenMaterial(bump),
     logo: new THREE.MeshBasicMaterial({ map: logo, transparent: true, toneMapped: false, depthWrite: false }),
-  }), [logo]);
+  }), [logo, bump]);
 
   // Where each mist puff and ice speck starts.
   const puffs = useMemo(() => Array.from({ length: MIST }, (_, i) => ({
@@ -95,16 +96,9 @@ export function BoxScene({ aspect, onReady, hold = false }: { aspect: number; on
   // Each piece is a drumstick (meat, bone and knuckle) or a plain thigh chunk, with its own throw.
   const pieces = useMemo(() => Array.from({ length: PIECES }, (_, i) => {
     const grp = new THREE.Group();
-    const size = 0.55 + rand(i + 61) * 0.35;
-    const body = new THREE.Mesh(g.meat, mat.meat);
-    body.scale.set(1.15, 0.85, 0.85);
-    grp.add(body);
-    if (i % 3 !== 2) {
-      const bone = new THREE.Mesh(g.bone, mat.bone);
-      bone.rotation.z = Math.PI / 2; bone.position.x = 0.27;
-      const knob = new THREE.Mesh(g.knob, mat.bone); knob.position.x = 0.4;
-      grp.add(bone, knob);
-    }
+    const size = 0.62 + rand(i + 61) * 0.3;
+    const kind = [g.drumA, g.thighA, g.drumB, g.drumA, g.thighB, g.drumB, g.thighA, g.drumA, g.drumB][i % 9];
+    grp.add(new THREE.Mesh(kind, mat.chicken));
     grp.scale.setScalar(0);
     return {
       grp, size, delay: THROW_AT + i * 0.06 + rand(i + 71) * 0.05,
@@ -127,8 +121,8 @@ export function BoxScene({ aspect, onReady, hold = false }: { aspect: number; on
     Object.values(g).forEach((x) => x.dispose());
     Object.values(mat).forEach((x) => x.dispose());
     puffs.forEach((p) => p.sprite.material.dispose());
-    iceGeo.dispose(); soft.dispose(); dot.dispose();
-  }, [g, mat, puffs, iceGeo, soft, dot]);
+    iceGeo.dispose(); soft.dispose(); dot.dispose(); bump.dispose();
+  }, [g, mat, puffs, iceGeo, soft, dot, bump]);
 
   useFrame((state) => {
     // The clock starts with the first drawn frame, so a slow start never skips the opening.
