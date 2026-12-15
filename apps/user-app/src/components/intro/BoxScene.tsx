@@ -41,7 +41,8 @@ function blobTexture(hard: number) {
 const MIST = 26;
 const ICE = 70;
 
-export function BoxScene({ aspect, onReady }: { aspect: number; onReady: () => void }) {
+/** `hold` keeps the opened box on screen with mist that keeps rising (used on the onboarding cold-chain screen). */
+export function BoxScene({ aspect, onReady, hold = false }: { aspect: number; onReady: () => void; hold?: boolean }) {
   const clock = useRef<number | null>(null);
   const logo = useLogoTexture() as THREE.Texture;
   const lid = useRef<THREE.Group>(null);
@@ -106,7 +107,7 @@ export function BoxScene({ aspect, onReady }: { aspect: number; onReady: () => v
 
     // The camera moves in and settles, looking slightly down into the box. A narrow phone screen needs it further back.
     // (about 3.4 units must fit across the screen at the end; fov is 32 degrees)
-    const endDist = Math.max(5.6, 3.4 / (0.5734 * Math.min(aspect, 1.2)));
+    const endDist = Math.max(5.6, 3.4 / (0.5734 * Math.min(aspect, 1.2))) * (hold ? 1.18 : 1);
     const push = ease(span(t, 0.2, 2.4));
     const dist = endDist * (1.5 - 0.5 * push);
     const cam = state.camera;
@@ -118,11 +119,11 @@ export function BoxScene({ aspect, onReady }: { aspect: number; onReady: () => v
       box.current.position.y = -0.5 * (1 - rise);
       box.current.rotation.y = -0.5 + 0.42 * ease(span(t, 0, 2.8));
       // After the logo lands the box shrinks away.
-      const away = ease(span(t, 2.85, 3.45));
+      const away = hold ? 0 : ease(span(t, 2.85, 3.45));
       box.current.scale.setScalar(1 - 0.35 * away);
     }
     if (lid.current) {
-      const open = ease(span(t, 1.15, 2.05));
+      const open = hold ? ease(span(t, 0.5, 1.7)) : ease(span(t, 1.15, 2.05));
       const settle = Math.sin(span(t, 2.05, 2.6) * Math.PI) * 0.035 * (1 - span(t, 2.05, 2.6));
       lid.current.rotation.x = -(open * 1.95 - settle);
     }
@@ -132,7 +133,7 @@ export function BoxScene({ aspect, onReady }: { aspect: number; onReady: () => v
     if (redLight.current) redLight.current.intensity = 55 * ease(span(t, 0.2, 1.8)) + 18 * ease(span(t, 2.2, 2.8));
     if (coldLight.current) coldLight.current.intensity = 8 * ease(span(t, 1.4, 2.3));
     if (glow.current) glow.current.opacity = 0.5 * ease(span(t, 0.2, 2.0));
-    if (iceMat.current) iceMat.current.opacity = 0.85 * ease(span(t, 0.1, 0.9)) * (1 - 0.7 * ease(span(t, 3.0, 3.4)));
+    if (iceMat.current) iceMat.current.opacity = 0.85 * ease(span(t, 0.1, 0.9)) * (hold ? 1 : 1 - 0.7 * ease(span(t, 3.0, 3.4)));
 
     if (ice.current) {
       const pos = ice.current.geometry.getAttribute('position') as THREE.BufferAttribute;
@@ -146,20 +147,20 @@ export function BoxScene({ aspect, onReady }: { aspect: number; onReady: () => v
 
     // Cold mist: it climbs out of the opened box, then spills over the front edge and sinks.
     puffs.forEach((p) => {
-      const k = span(t, 1.5 + p.delay, 3.5 + p.delay);
+      const k = hold ? (t < 1.0 + p.delay ? 0 : ((t - 1.0 - p.delay) % 3) / 3) : span(t, 1.5 + p.delay, 3.5 + p.delay);
       const s = p.sprite;
       if (k <= 0) { s.material.opacity = 0; return; }
       const rise = out(k * 1.4);
       s.position.set(p.x + p.drift * k, H / 2 + 0.15 + 1.25 * rise - 0.6 * ease(span(k, 0.55, 1)), p.z + 1.1 * ease(span(k, 0.3, 1)));
       const size = p.size * (0.9 + 1.8 * k);
       s.scale.set(size, size, 1);
-      s.material.opacity = 0.55 * Math.sin(Math.min(1, k) * Math.PI) * (1 - ease(span(t, 3.0, 3.4)));
+      s.material.opacity = 0.55 * Math.sin(Math.min(1, k) * Math.PI) * (hold ? 1 : 1 - ease(span(t, 3.0, 3.4)));
     });
   });
 
   return (
     <>
-      <color attach="background" args={[SCENE_COLOR]} />
+      <color attach="background" args={[hold ? '#111318' : SCENE_COLOR]} />
       <hemisphereLight args={['#9FB4C8', '#1B1D22', 0.55]} />
       <spotLight ref={keyLight} position={[2.6, 5.2, 4.2]} angle={0.55} penumbra={0.9} intensity={0} decay={2} castShadow shadow-mapSize={[512, 512]} shadow-bias={-0.0004} />
       <pointLight ref={redLight} position={[-2.2, 1.6, -2.6]} color={RED} intensity={0} decay={2} />

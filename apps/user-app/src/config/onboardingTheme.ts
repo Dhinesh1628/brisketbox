@@ -29,3 +29,14 @@ export const font = {
   bold: 'Inter_700Bold',
   extrabold: 'Inter_800ExtraBold',
 };
+
+// The dark, photo-led palette of the three welcome screens.
+export const obd = {
+  bg: '#111318',
+  red: '#E31845',
+  redDeep: '#BD1038',
+  text: '#FFFFFF',
+  muted: '#B8BEC9',
+  chill: '#87E8FF',
+  line: 'rgba(255,255,255,0.14)',
+};
