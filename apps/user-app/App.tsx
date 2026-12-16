@@ -19,6 +19,7 @@ import { OnboardingScreen } from './src/screens/OnboardingScreen';
 import { LocationScreen } from './src/screens/LocationScreen';
 import { Splash } from './src/components/Splash';
 import { IntroGate } from './src/components/intro/IntroGate';
+import { SCENE_COLOR } from './src/components/intro/colors';
 import { ob } from './src/config/onboardingTheme';
 import { useFonts, Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_600SemiBold_Italic, Inter_700Bold, Inter_800ExtraBold } from '@expo-google-fonts/inter';
 import { ChatScreen } from './src/screens/ChatScreen';
@@ -445,7 +446,8 @@ function Root() {
 
   // The app is built under the opening only once it is about to fade away, so its own entrance animations are seen.
   return (
-    <View style={{ flex: 1 }}>
+    // dark behind the opening, so the fade-out never passes over a white window
+    <View style={{ flex: 1, backgroundColor: intro === 'off' ? undefined : SCENE_COLOR }}>
       {intro !== 'playing' && screens}
       {intro !== 'off' && <IntroGate onHandoff={() => setIntro('handoff')} onDone={() => setIntro('off')} />}
     </View>
