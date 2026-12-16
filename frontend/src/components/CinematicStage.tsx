@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 
 interface Slide {
   id: string;
@@ -17,9 +17,9 @@ const css = `
 .bb-shot { opacity: 0; transform: scale(1.04); transition: opacity 900ms ease, transform 1400ms ease; }
 .bb-shot[data-active="true"] { opacity: 1; animation: bb-push 9s ease-out both; }
 @keyframes bb-push { from { transform: scale(1.04); } to { transform: scale(1.14); } }
-.bb-mist { position: absolute; border-radius: 9999px; filter: blur(34px); pointer-events: none; }
-.bb-mist-a { left: -20%; bottom: -28%; width: 85%; height: 58%; background: rgba(214, 241, 255, 0.24); animation: bb-drift-a 13s ease-in-out infinite alternate; }
-.bb-mist-b { right: -25%; bottom: -32%; width: 90%; height: 62%; background: rgba(214, 241, 255, 0.18); animation: bb-drift-b 17s ease-in-out infinite alternate; }
+.bb-mist { position: absolute; pointer-events: none; }
+.bb-mist-a { left: -20%; bottom: -28%; width: 85%; height: 58%; background: radial-gradient(closest-side, rgba(214, 241, 255, 0.34), rgba(214, 241, 255, 0)); animation: bb-drift-a 13s ease-in-out infinite alternate; }
+.bb-mist-b { right: -25%; bottom: -32%; width: 90%; height: 62%; background: radial-gradient(closest-side, rgba(214, 241, 255, 0.26), rgba(214, 241, 255, 0)); animation: bb-drift-b 17s ease-in-out infinite alternate; }
 @keyframes bb-drift-a { from { transform: translate3d(0, 6%, 0) scale(1); opacity: .55; } to { transform: translate3d(28%, -8%, 0) scale(1.18); opacity: 1; } }
 @keyframes bb-drift-b { from { transform: translate3d(0, 0, 0) scale(1.12); opacity: 1; } to { transform: translate3d(-26%, -10%, 0) scale(.95); opacity: .5; } }
 @media (prefers-reduced-motion: reduce) {
@@ -34,6 +34,9 @@ export const CinematicStage: React.FC<CinematicStageProps> = ({ slides, activeIn
   // The pointer is tracked over the whole hero, so it can be outside -1..1 relative to the stage.
   const x = Math.max(-1, Math.min(1, pointer.x));
   const y = Math.max(-1, Math.min(1, pointer.y));
+  // Only photos that have been shown are loaded, so the page starts with one picture rather than five.
+  const [seen, setSeen] = useState(() => new Set([activeIndex]));
+  if (!seen.has(activeIndex)) setSeen(new Set(seen).add(activeIndex));
 
   return (
     <div className="absolute inset-0 overflow-hidden bg-[#0B0C10]">
@@ -45,7 +48,7 @@ export const CinematicStage: React.FC<CinematicStageProps> = ({ slides, activeIn
           transition: 'transform 450ms cubic-bezier(.22,1,.36,1)',
         }}
       >
-        {slides.map((slide, i) => (
+        {slides.map((slide, i) => seen.has(i) && (
           <img
             key={slide.id}
             src={slide.src}
