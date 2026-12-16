@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   ChevronLeft,
@@ -14,8 +14,7 @@ import { useCart } from '../context/CartContext';
 import { useSound } from '../context/SoundContext';
 import { getProductWeightOptions } from '../utils/weightUtils';
 import { QuantityStepper } from './QuantityStepper';
-
-const FreshnessStudio3D = lazy(() => import('./FreshnessStudio3D'));
+import { CinematicStage } from './CinematicStage';
 
 interface HeroSectionProps {
   products: Product[];
@@ -43,31 +42,11 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ products, onExploreCat
   const [isHovered, setIsHovered] = useState(false);
   const [selectedWeights, setSelectedWeights] = useState<Record<string, string>>({});
   const [pointer, setPointer] = useState({ x: 0, y: 0 });
-  const [addToBoxTrigger, setAddToBoxTrigger] = useState(0);
   const [boxToast, setBoxToast] = useState(false);
-  const [enable3D, setEnable3D] = useState(false);
 
   const stageRef = useRef<HTMLDivElement>(null);
   const safeIndex = slides.length > 0 ? currentIndex % slides.length : 0;
   const activeProduct = slides[safeIndex];
-
-  // Progressive enhancement: load Three.js + GSAP on first user interaction so initial `/` bundle stays <= 170 KB gzipped
-  useEffect(() => {
-    if (enable3D) return;
-    const activate = () => setEnable3D(true);
-    window.addEventListener('pointermove', activate, { once: true, passive: true });
-    window.addEventListener('pointerdown', activate, { once: true, passive: true });
-    window.addEventListener('touchstart', activate, { once: true, passive: true });
-    window.addEventListener('scroll', activate, { once: true, passive: true });
-    window.addEventListener('keydown', activate, { once: true, passive: true });
-    return () => {
-      window.removeEventListener('pointermove', activate);
-      window.removeEventListener('pointerdown', activate);
-      window.removeEventListener('touchstart', activate);
-      window.removeEventListener('scroll', activate);
-      window.removeEventListener('keydown', activate);
-    };
-  }, [enable3D]);
 
   useEffect(() => {
     if (engaged || isHovered || slides.length <= 1) return;
@@ -89,7 +68,6 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ products, onExploreCat
     (i) => i.product.id === activeProduct.id && (i.selectedWeight || i.product.unit || '500g') === (activeOpt?.weight || currentWeight)
   );
   const qty = inCart?.quantity || 0;
-  const imgSrc = activeProduct.image || activeProduct.imageUrl || `/images/products/${activeProduct.id}.webp`;
 
   const goTo = (nextIdx: number) => {
     setEngaged(true);
@@ -107,7 +85,6 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ products, onExploreCat
   const handleAddToBox = () => {
     playPopSound();
     addItem(activeProduct, 1, activeProduct.cutStyle, activeOpt?.weight || currentWeight, price, mrp);
-    setAddToBoxTrigger((n) => n + 1);
     setBoxToast(true);
     window.setTimeout(() => setBoxToast(false), 1800);
   };
@@ -144,7 +121,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ products, onExploreCat
             </p>
           </div>
 
-          {/* Active 3D Product Details */}
+          {/* Active product details */}
           <div className="rounded-2xl bg-[#15171D]/90 border border-white/10 p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -244,7 +221,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ products, onExploreCat
           </div>
         </div>
 
-        {/* Right: 3D Freshness Studio Stage */}
+        {/* Right: photo stage */}
         <div ref={stageRef} className="lg:col-span-6 relative flex flex-col items-center">
           {/* Top-right Chilled Pill (no numeric temp literal) */}
           <div className="self-end mb-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#15171D]/90 border border-[#87DFFF]/40 text-[#87DFFF] text-xs font-bold">
@@ -253,40 +230,11 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ products, onExploreCat
           </div>
 
           <div className="relative w-full h-[270px] sm:h-[340px] lg:h-[400px] rounded-2xl bg-gradient-to-b from-[#15171D]/60 to-[#0B0C10] border border-white/10 overflow-hidden">
-            {enable3D ? (
-              <Suspense
-                fallback={
-                  <div className="w-full h-full flex items-center justify-center p-4">
-                    <img
-                      src={imgSrc}
-                      alt={activeProduct.name}
-                      className="w-56 h-56 sm:w-72 sm:h-72 object-cover rounded-full border-2 border-[#E31845]/50 shadow-2xl"
-                    />
-                  </div>
-                }
-              >
-                <FreshnessStudio3D
-                  productId={activeProduct.id}
-                  imageUrl={imgSrc}
-                  productName={activeProduct.name}
-                  category={activeProduct.category}
-                  addToBoxTrigger={addToBoxTrigger}
-                  pointer={pointer}
-                />
-              </Suspense>
-            ) : (
-              <div className="w-full h-full flex items-center justify-center p-4">
-                <div className="relative flex items-center justify-center">
-                  <div className="absolute -inset-6 rounded-full bg-[#E31845]/15 blur-2xl" aria-hidden="true" />
-                  <img
-                    src={imgSrc}
-                    alt={activeProduct.name}
-                    className="relative w-56 h-56 sm:w-72 sm:h-72 object-cover rounded-full border-2 border-[#E31845]/50 shadow-2xl"
-                    onError={(e) => { (e.currentTarget as HTMLImageElement).src = '/images/hero_banner_meat.webp'; }}
-                  />
-                </div>
-              </div>
-            )}
+            <CinematicStage
+              slides={slides.map((p) => ({ id: p.id, name: p.name, src: p.image || p.imageUrl || `/images/products/${p.id}.webp` }))}
+              activeIndex={safeIndex}
+              pointer={pointer}
+            />
 
             {/* Left / Right Arrows */}
             <button
