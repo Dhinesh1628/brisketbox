@@ -266,6 +266,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ products, onExploreCat
                 }
               >
                 <FreshnessStudio3D
+                  productId={activeProduct.id}
                   imageUrl={imgSrc}
                   productName={activeProduct.name}
                   category={activeProduct.category}
@@ -306,8 +307,8 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ products, onExploreCat
             </button>
           </div>
 
-          {/* Product Switcher Pills (preserves `Show ...` + `aria-pressed` for Playwright tests) */}
-          <div className="mt-3 w-full flex items-center justify-center gap-2 overflow-x-auto pb-1">
+          {/* Product Switcher Pills (wrapped cleanly, no horizontal overflow) */}
+          <div className="mt-3 w-full flex flex-wrap items-center justify-center gap-2">
             {slides.map((slide, idx) => {
               const isActive = idx === safeIndex;
               return (

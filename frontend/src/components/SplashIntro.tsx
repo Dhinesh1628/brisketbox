@@ -1,9 +1,8 @@
 import React, { useState, useEffect, useCallback } from 'react';
 
 const SPLASH_SESSION_KEY = 'brisketbox_splash_seen';
-// Short on purpose: shoppers should reach the shop in under a second.
-const FIRST_VISIT_DURATION_MS = 650;
-const FIRST_VISIT_FADE_MS = 250;
+const FIRST_VISIT_DURATION_MS = 3800;
+const FIRST_VISIT_FADE_MS = 300;
 
 const RELOAD_DURATION_MS = 350;
 const RELOAD_FADE_MS = 250;
@@ -77,49 +76,57 @@ export const SplashIntro: React.FC = () => {
       onClick={dismiss}
       role="status"
       aria-label={mode === 'reload' ? 'BrisketBox loading' : 'BrisketBox opening intro'}
-      className={`fixed inset-0 z-[9999] flex flex-col items-center justify-center select-none cursor-pointer bg-white dark:bg-[#080c14] transition-opacity duration-250 ease-in-out ${isFadingOut ? 'opacity-0 pointer-events-none' : 'opacity-100 pointer-events-auto'}`}
+      className={`fixed inset-0 z-[9999] flex flex-col items-center justify-center select-none cursor-pointer bg-[#0B0C10] text-white transition-opacity duration-350 ease-in-out ${isFadingOut ? 'opacity-0 pointer-events-none' : 'opacity-100 pointer-events-auto'}`}
     >
-      <div className="relative p-2 flex flex-col items-center text-center">
-        <div className="w-24 h-24 rounded-full overflow-hidden bg-[#fdf3ec] border border-[#d11243]/15 shadow-sm mb-3 flex items-center justify-center animate-pulse">
-          <img
-            src="/images/customer-waiting.webp"
-            alt="Customer checking watch while waiting"
-            width="96"
-            height="96"
-            fetchPriority="high"
-            className="w-full h-full object-contain scale-110 mix-blend-multiply"
-          />
-        </div>
+      {mode === 'first-visit' && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            dismiss();
+          }}
+          className="absolute top-5 right-5 min-h-[44px] min-w-[44px] px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-bold text-white transition cursor-pointer"
+        >
+          Skip Intro
+        </button>
+      )}
 
-        <img
-          src="/images/logo.webp"
-          alt="BrisketBox - Freshness, Sealed with Flavour"
-          width="200"
-          height="64"
-          fetchPriority="high"
-          className={`w-auto object-contain dark:hidden ${
-            mode === 'first-visit' ? 'h-12 sm:h-14 animate-splash-logo' : 'h-11 sm:h-12'
-          }`}
-        />
+      <div className="relative p-4 flex flex-col items-center text-center max-w-sm">
+        {/* Cold mist atmospheric glow */}
+        <div className="pointer-events-none absolute -top-6 w-56 h-32 rounded-full bg-[#87DFFF]/15 blur-2xl animate-pulse" aria-hidden="true" />
+
+        {mode === 'first-visit' ? (
+          <div className="relative mb-5 w-32 h-24 flex flex-col items-center justify-end" aria-hidden="true">
+            {/* Insulated BrisketBox lid opening */}
+            <div
+              className="w-28 h-4 rounded-t-xl bg-[#E31845] border border-white/20 shadow-lg origin-left transition-transform duration-1000"
+              style={{ transform: 'translateY(-10px) rotate(-14deg)' }}
+            />
+            {/* Insulated black box body */}
+            <div className="w-28 h-14 rounded-b-xl bg-[#15171D] border border-white/15 shadow-2xl flex items-center justify-center">
+              <div className="w-full h-2.5 bg-[#E31845]/90" />
+            </div>
+          </div>
+        ) : null}
+
         <img
           src="/images/logo-dark.webp"
-          alt="BrisketBox - Freshness, Sealed with Flavour"
-          width="200"
-          height="64"
+          alt="BrisketBox - Freshness Sealed with Flavour."
+          width="220"
+          height="68"
           fetchPriority="high"
-          className={`w-auto object-contain hidden dark:block ${
+          className={`w-auto object-contain ${
             mode === 'first-visit' ? 'h-12 sm:h-14 animate-splash-logo' : 'h-11 sm:h-12'
           }`}
         />
 
-        <p className="text-xs font-semibold tracking-wide text-gray-500 dark:text-gray-400 mt-2">
-          Brisket Box Loading...
+        <p className="text-xs sm:text-sm font-semibold tracking-wide text-[#A7AFBD] mt-3">
+          Freshness Sealed with Flavour.
         </p>
 
-        {/* Sleek Reload Progress Line (Only shown on page reload) */}
         {mode === 'reload' && (
-          <div className="w-36 h-1 bg-gray-100 dark:bg-slate-800 rounded-full overflow-hidden mt-2.5 relative">
-            <div className="h-full bg-[#d11243] rounded-full animate-reload-progress" />
+          <div className="w-36 h-1 bg-slate-800 rounded-full overflow-hidden mt-3 relative">
+            <div className="h-full bg-[#E31845] rounded-full animate-reload-progress" />
           </div>
         )}
       </div>
