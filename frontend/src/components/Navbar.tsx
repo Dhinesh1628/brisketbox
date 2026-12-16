@@ -27,9 +27,6 @@ import {
   HelpCircle,
   VolumeX,
   Bell,
-  Settings,
-  Utensils,
-  Bike,
   LayoutGrid,
   ChevronRight
 } from 'lucide-react';
@@ -41,6 +38,7 @@ import { useSound } from '../context/SoundContext';
 import { api } from '../api';
 import type { DeliveryAddress, Product } from '../types';
 import { InstallMenuItem } from './InstallMenuItem';
+import { ProfileMenu } from './ProfileMenu';
 
 interface NavbarProps {
   currentTab: string;
@@ -193,18 +191,16 @@ export const Navbar: React.FC<NavbarProps> = ({
   onSelectCategory,
   hideAnnouncementOnPhone = false
 }) => {
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const { totalItems, subtotal, setIsCartOpen, items, addItem, updateQuantity, applyCoupon, activeCoupons } = useCart();
   const { theme, toggleTheme } = useTheme();
   const { isSoundEnabled, toggleSound } = useSound();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const delivery = useDeliveryInfo(currentAddress?.pincode);
-  const [userDropdownOpen, setUserDropdownOpen] = useState(false);
 
   /** Every wallet button opens the account page directly on the wallet section, from any page
    * (including when the account page is already open). */
-  const openAccountTab = (tab: 'wallet' | 'orders') => {
-    setUserDropdownOpen(false);
+  const openAccountTab = (tab: 'wallet' | 'orders' | 'profile' | 'addresses') => {
     try { sessionStorage.setItem('brisketbox_open_tab', tab); } catch { /* storage unavailable */ }
     setCurrentTab('dashboard');
     window.dispatchEvent(new CustomEvent('brisketbox:open-dashboard-tab', { detail: tab }));
@@ -968,169 +964,14 @@ export const Navbar: React.FC<NavbarProps> = ({
 
             {/* User Profile or Explicit Login Button */}
             {user ? (
-              <div className="hidden sm:block relative shrink-0">
-                <button
-                  onClick={() => setUserDropdownOpen(!userDropdownOpen)}
-                  className="h-10 px-2.5 rounded-xl hover:bg-gray-100 dark:hover:bg-slate-800 text-xs font-semibold text-gray-800 dark:text-gray-200 border border-gray-200 dark:border-slate-700 cursor-pointer flex items-center gap-1.5"
-                >
-                  {user.avatar ? (
-                    <img 
-                      src={user.avatar} 
-                      alt={user.name} 
-                      className="w-6 h-6 rounded-full object-cover border border-gray-300 dark:border-slate-600"
-                      referrerPolicy="no-referrer"
-                    />
-                  ) : (
-                    <div className="w-6 h-6 rounded-full bg-neutral-800 dark:bg-neutral-200 text-white dark:text-neutral-900 flex items-center justify-center font-bold text-xs">
-                      {user.name.charAt(0)}
-                    </div>
-                  )}
-                  <span className="hidden sm:inline truncate max-w-[80px]">{user.name.split(' ')[0]}</span>
-                  <ChevronDown className="w-3.5 h-3.5 text-gray-400 shrink-0" />
-                </button>
-
-                {userDropdownOpen && (
-                  <div 
-                    onClick={() => setUserDropdownOpen(false)}
-                    className="absolute right-0 mt-1 w-64 rounded-xl bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 shadow-xl py-2 z-50 text-xs text-gray-700 dark:text-gray-200"
-                  >
-                    <div className="px-3 py-2 border-b border-gray-100 dark:border-slate-800">
-                      <div className="flex items-center gap-2 mb-1">
-                        {user.avatar ? (
-                          <img 
-                            src={user.avatar} 
-                            alt={user.name} 
-                            className="w-7 h-7 rounded-full object-cover border border-gray-200 dark:border-slate-700 shadow-2xs" 
-                            referrerPolicy="no-referrer"
-                          />
-                        ) : (
-                          <div className="w-7 h-7 rounded-full bg-neutral-800 dark:bg-neutral-200 text-white dark:text-neutral-900 flex items-center justify-center font-bold text-xs">
-                            {user.name.charAt(0)}
-                          </div>
-                        )}
-                        <div className="overflow-hidden">
-                          <p className="font-bold text-gray-900 dark:text-white truncate">{user.name}</p>
-                          <p className="text-gray-500 dark:text-gray-400 text-xs truncate">{user.email}</p>
-                        </div>
-                      </div>
-                      {user.authProvider === 'google' && (
-                        <div className="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-xs font-semibold">
-                          <svg className="w-3 h-3 text-emerald-600" viewBox="0 0 20 20" fill="currentColor">
-                            <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.857-9.809a.75.75 0 00-1.214-.882l-3.483 4.79-1.88-1.88a.75.75 0 10-1.06 1.061l2.5 2.5a.75.75 0 001.137-.089l4-5.5z" clipRule="evenodd" />
-                          </svg>
-                          <span>Verified with Google</span>
-                        </div>
-                      )}
-                      <p className="text-gray-600 dark:text-gray-400 text-xs mt-1">
-                        Role: <strong className="text-gray-900 dark:text-white uppercase font-semibold">{user.role}</strong>
-                      </p>
-                      <p className="text-gray-600 dark:text-gray-400 text-xs">
-                        BrisketBox Wallet: <strong className="text-emerald-700 dark:text-emerald-400 font-extrabold">₹{user.walletBalance || 0}</strong>
-                        <span className="ml-1 text-xs bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 px-1 py-0.5 rounded font-semibold">Store Credit</span>
-                      </p>
-                      
-                    </div>
-
-                    <button
-                      onClick={openWallet}
-                      className="w-full text-left px-3 py-2 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 font-semibold flex items-center justify-between cursor-pointer"
-                    >
-                      <span className="flex items-center gap-1.5">
-                        <Wallet className="w-3.5 h-3.5 text-emerald-600" />
-                        BrisketBox Vault Wallet
-                      </span>
-                      <span className="px-1.5 py-0.5 bg-emerald-100 dark:bg-emerald-900 text-emerald-700 dark:text-emerald-200 rounded text-xs font-bold">₹{user.walletBalance || 0}</span>
-                    </button>
-
-                    <button
-                      onClick={() => openAccountTab('orders')}
-                      className="w-full text-left px-3 py-2 hover:bg-neutral-100 dark:hover:bg-slate-800 hover:text-black dark:hover:text-white font-bold flex items-center justify-between cursor-pointer"
-                    >
-                      <span>Your orders</span>
-                      <span className="px-1.5 py-0.5 bg-neutral-100 dark:bg-neutral-800 text-neutral-800 dark:text-neutral-200 rounded text-xs font-semibold border border-neutral-200 dark:border-neutral-700">Dashboard</span>
-                    </button>
-
-                    
-
-                    <button
-                      onClick={() => setCurrentTab('tracking')}
-                      className="w-full text-left px-3 py-2 hover:bg-neutral-100 dark:hover:bg-slate-800 hover:text-black dark:hover:text-white cursor-pointer"
-                    >
-                      Order & Temperature Status
-                    </button>
-
-                    {user.role === 'admin' && (
-                      <div className="border-t border-gray-100 dark:border-slate-800 my-1 pt-1">
-                        <button
-                          onClick={() => {
-                            handleAdminTabClick();
-                            setUserDropdownOpen(false);
-                          }}
-                          className="w-full text-left px-3 py-2 hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-900 dark:text-neutral-100 font-semibold flex items-center justify-between cursor-pointer"
-                        >
-                          <span className="flex items-center gap-1.5">
-                            <Settings className="w-3.5 h-3.5 text-neutral-600 dark:text-neutral-400" />
-                            <span>Admin portal</span>
-                          </span>
-                          <span className="px-1.5 py-0.5 rounded bg-neutral-100 dark:bg-neutral-800 text-neutral-800 dark:text-neutral-200 text-xs font-bold border border-neutral-300 dark:border-neutral-700">
-                            Admin
-                          </span>
-                        </button>
-                      </div>
-                    )}
-
-                    {(user.role === 'partner' || user.role === 'admin') && (
-                      <div className="border-t border-gray-100 dark:border-slate-800 my-1 pt-1">
-                        <button
-                          onClick={() => {
-                            setCurrentTab('butcher');
-                            setUserDropdownOpen(false);
-                          }}
-                          className="w-full text-left px-3 py-2 hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-900 dark:text-neutral-100 font-semibold flex items-center justify-between cursor-pointer"
-                        >
-                          <span className="flex items-center gap-1.5">
-                            <Utensils className="w-3.5 h-3.5 text-neutral-600 dark:text-neutral-400" />
-                            <span>Butcher Station KDS</span>
-                          </span>
-                          <span className="px-1.5 py-0.5 rounded bg-neutral-100 dark:bg-neutral-800 text-neutral-800 dark:text-neutral-200 text-xs font-bold border border-neutral-300 dark:border-neutral-700">
-                            Station
-                          </span>
-                        </button>
-                      </div>
-                    )}
-
-                    {(user.role === 'rider' || user.role === 'admin') && (
-                      <div className="border-t border-gray-100 dark:border-slate-800 my-1 pt-1">
-                        <button
-                          onClick={() => {
-                            setCurrentTab('rider');
-                            setUserDropdownOpen(false);
-                          }}
-                          className="w-full text-left px-3 py-2 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 text-emerald-900 dark:text-emerald-300 font-semibold flex items-center justify-between cursor-pointer"
-                        >
-                          <span className="flex items-center gap-1.5">
-                            <Bike className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                            <span>Rider Deliveries</span>
-                          </span>
-                          <span className="px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-900/60 text-emerald-900 dark:text-emerald-200 text-xs font-bold">
-                            Fleet
-                          </span>
-                        </button>
-                      </div>
-                    )}
-
-                    <div className="border-t border-gray-100 dark:border-slate-800 my-1"></div>
-
-                    <button
-                      onClick={logout}
-                      className="w-full text-left px-3 py-1.5 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/50 flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <LogOut className="w-3.5 h-3.5" />
-                      Sign Out
-                    </button>
-                  </div>
-                )}
-              </div>
+              <ProfileMenu
+                user={user}
+                onOpenAccountTab={openAccountTab}
+                onTrack={() => setCurrentTab('tracking')}
+                onOpenAdmin={handleAdminTabClick}
+                onOpenButcher={() => setCurrentTab('butcher')}
+                onOpenRider={() => setCurrentTab('rider')}
+              />
             ) : (
               <button
                 onClick={() => onOpenAuth('customer')}
@@ -1141,14 +982,17 @@ export const Navbar: React.FC<NavbarProps> = ({
               </button>
             )}
 
-            <button
-              type="button"
-              onClick={() => (user ? openAccountTab('orders') : onOpenAuth('customer'))}
-              aria-label={user ? 'My account' : 'Sign in'}
-              className="sm:hidden min-h-[44px] min-w-[44px] h-10 w-10 flex items-center justify-center rounded-xl text-gray-700 dark:text-gray-200 cursor-pointer shrink-0"
-            >
-              <UserIcon className="w-5 h-5" />
-            </button>
+            {/* Signed in, the avatar above is the account button on phones too */}
+            {!user && (
+              <button
+                type="button"
+                onClick={() => onOpenAuth('customer')}
+                aria-label="Sign in"
+                className="sm:hidden min-h-[44px] min-w-[44px] h-10 w-10 flex items-center justify-center rounded-xl text-gray-700 dark:text-gray-200 cursor-pointer shrink-0"
+              >
+                <UserIcon className="w-5 h-5" />
+              </button>
+            )}
 
             {/* Cart Button: ALWAYS ACCESSIBLE */}
             <button
