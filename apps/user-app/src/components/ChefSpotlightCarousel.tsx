@@ -119,6 +119,7 @@ export const ChefSpotlightCarousel: React.FC<Props> = ({ products, onOpenProduct
               <Pressable
                 key={o.weight}
                 style={[styles.weightPill, active && styles.weightPillActive]}
+                hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
                 onPress={() => {
                   haptics.buttonPress();
                   setSelectedWeights((prev) => ({ ...prev, [product.id]: o.weight }));
@@ -155,6 +156,7 @@ export const ChefSpotlightCarousel: React.FC<Props> = ({ products, onOpenProduct
           <View style={styles.stepper}>
             <Pressable
               style={styles.stepBtn}
+              hitSlop={8}
               onPress={() => {
                 haptics.buttonPress();
                 updateQuantity(product.id, activeOpt?.weight || currentWeight, -1);
@@ -165,6 +167,7 @@ export const ChefSpotlightCarousel: React.FC<Props> = ({ products, onOpenProduct
             <Text style={styles.stepQty}>{qty}</Text>
             <Pressable
               style={styles.stepBtn}
+              hitSlop={8}
               onPress={() => {
                 haptics.buttonPress();
                 updateQuantity(product.id, activeOpt?.weight || currentWeight, 1);
@@ -196,19 +199,19 @@ const styles = StyleSheet.create({
   kicker: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   kickerText: { fontSize: 12, lineHeight: 16, fontWeight: '800', color: theme.colors.primary, textTransform: 'uppercase', letterSpacing: 0.6 },
   coldPill: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#e0f2fe', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
-  coldText: { fontSize: 11, lineHeight: 14, fontWeight: '700', color: '#0369a1' },
+  coldText: { fontSize: 12, lineHeight: 16, fontWeight: '700', color: '#0369a1' },
   stage: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 4 },
   arrowBtn: { width: 36, height: 36, borderRadius: 18, backgroundColor: '#ffffff', borderWidth: 1, borderColor: theme.colors.border, alignItems: 'center', justifyContent: 'center' },
   platterWrap: { alignItems: 'center', justifyContent: 'center', position: 'relative' },
   platterRing: { width: 118, height: 118, borderRadius: 59, padding: 4, backgroundColor: '#ffffff', borderWidth: 2, borderColor: '#fde8ea', ...theme.shadow.card },
   platterImg: { width: '100%', height: '100%', borderRadius: 55 },
   offPill: { position: 'absolute', bottom: -6, backgroundColor: theme.colors.primary, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999 },
-  offText: { color: '#ffffff', fontSize: 11, lineHeight: 14, fontWeight: '800' },
+  offText: { color: '#ffffff', fontSize: 12, lineHeight: 16, fontWeight: '800' },
   dotsRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 2 },
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: 'rgba(15, 23, 42, 0.18)' },
   dotActive: { width: 18, backgroundColor: theme.colors.primary },
   infoBlock: { alignItems: 'center', gap: 2 },
-  catLabel: { fontSize: 11, lineHeight: 14, fontWeight: '800', color: theme.colors.primary, letterSpacing: 0.6 },
+  catLabel: { fontSize: 12, lineHeight: 16, fontWeight: '800', color: theme.colors.primary, letterSpacing: 0.6 },
   title: { fontSize: 17, lineHeight: 22, fontWeight: '900', color: theme.colors.textPrimary, textAlign: 'center' },
   meta: { fontSize: 12, lineHeight: 16, color: theme.colors.textSecondary, textAlign: 'center' },
   weightRow: { flexDirection: 'row', justifyContent: 'center', gap: 8 },
@@ -226,13 +229,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  ctaSub: { fontSize: 11, lineHeight: 14, color: 'rgba(255,255,255,0.72)', fontWeight: '600' },
+  ctaSub: { fontSize: 12, lineHeight: 16, color: 'rgba(255,255,255,0.72)', fontWeight: '600' },
   priceLine: { flexDirection: 'row', alignItems: 'baseline', gap: 6 },
   ctaPrice: { fontSize: 18, lineHeight: 22, fontWeight: '900', color: '#ffffff' },
   ctaMrp: { fontSize: 12, lineHeight: 16, color: 'rgba(255,255,255,0.55)', textDecorationLine: 'line-through' },
-  addBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: theme.colors.primary, paddingHorizontal: 14, paddingVertical: 9, borderRadius: 999 },
+  addBtn: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: theme.colors.primary, paddingHorizontal: 14, paddingVertical: 9, borderRadius: 999 },
   addBtnText: { fontSize: 13, lineHeight: 17, fontWeight: '800', color: '#ffffff' },
-  stepper: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: theme.colors.primary, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999 },
-  stepBtn: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  stepper: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: theme.colors.primary, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999 },
+  stepBtn: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   stepQty: { fontSize: 14, lineHeight: 18, fontWeight: '900', color: '#ffffff', minWidth: 16, textAlign: 'center' },
 });

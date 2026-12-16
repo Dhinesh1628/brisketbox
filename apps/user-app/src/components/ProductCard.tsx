@@ -64,7 +64,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onOpen, style
         {packs && packs.length > 1 && (
           <View style={styles.packs}>
             {packs.map((o) => (
-              <Pressable key={o.weight} onPress={() => setPicked(o.weight)} style={[styles.pack, o.weight === weight && styles.packOn]} accessibilityRole="button" accessibilityState={{ selected: o.weight === weight }}>
+              <Pressable key={o.weight} onPress={() => setPicked(o.weight)} hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }} style={[styles.pack, o.weight === weight && styles.packOn]} accessibilityRole="button" accessibilityState={{ selected: o.weight === weight }}>
                 <Text style={[styles.packText, o.weight === weight && styles.packTextOn]}>{o.weight}</Text>
               </Pressable>
             ))}
@@ -104,13 +104,13 @@ const styles = StyleSheet.create({
   imageBox: { width: '100%', aspectRatio: 4 / 3, backgroundColor: ob.surface },
   image: { position: 'absolute', width: '100%', height: '100%' },
   off: { position: 'absolute', top: 8, left: 8, backgroundColor: ob.ok, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 3 },
-  offText: { fontFamily: font.bold, fontSize: 10, color: '#FFFFFF' },
+  offText: { fontFamily: font.bold, fontSize: 12, color: '#FFFFFF' },
   chilled: { position: 'absolute', bottom: 6, right: 6, flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: 'rgba(255,255,255,0.92)', borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
-  chilledText: { fontFamily: font.semibold, fontSize: 9, color: ob.text },
+  chilledText: { fontFamily: font.semibold, fontSize: 12, color: ob.text },
   info: { paddingHorizontal: 10, paddingTop: 8, gap: 2 },
-  category: { fontFamily: font.semibold, fontSize: 9, letterSpacing: 0.6, color: ob.muted },
+  category: { fontFamily: font.semibold, fontSize: 12, letterSpacing: 0.6, color: ob.muted },
   name: { fontFamily: font.bold, fontSize: 14, lineHeight: 18, minHeight: 36, color: ob.text },
-  meta: { fontFamily: font.regular, fontSize: 11, color: ob.muted },
+  meta: { fontFamily: font.regular, fontSize: 12, color: ob.muted },
   priceRow: { flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', columnGap: 6, marginTop: 2 },
   price: { fontFamily: font.extrabold, fontSize: 17, color: ob.text },
   mrp: { fontFamily: font.regular, fontSize: 12, color: ob.muted, textDecorationLine: 'line-through' },
@@ -118,14 +118,14 @@ const styles = StyleSheet.create({
   packs: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
   pack: { minHeight: 28, justifyContent: 'center', paddingHorizontal: 8, borderRadius: 8, borderWidth: 1, borderColor: ob.border },
   packOn: { borderColor: ob.red },
-  packText: { fontFamily: font.medium, fontSize: 11, color: ob.muted },
+  packText: { fontFamily: font.medium, fontSize: 12, color: ob.muted },
   packTextOn: { color: ob.redText },
-  add: { minHeight: 40, borderRadius: 10, backgroundColor: ob.red, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 },
+  add: { minHeight: 44, borderRadius: 10, backgroundColor: ob.red, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 },
   addPressed: { backgroundColor: ob.redText, transform: [{ scale: 0.96 }] },
   addText: { fontFamily: font.bold, fontSize: 13, color: '#FFFFFF' },
   soldOut: { backgroundColor: ob.surface },
   soldOutText: { fontFamily: font.bold, fontSize: 12, color: ob.muted },
-  stepper: { minHeight: 40, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderRadius: 10, borderWidth: 1, borderColor: ob.red },
-  step: { width: 44, height: 38, alignItems: 'center', justifyContent: 'center' },
+  stepper: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderRadius: 10, borderWidth: 1, borderColor: ob.red },
+  step: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   qty: { fontFamily: font.bold, fontSize: 14, color: ob.text },
 });

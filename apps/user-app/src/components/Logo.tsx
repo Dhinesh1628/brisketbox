@@ -13,7 +13,7 @@ export default function Logo({ width = 180, onDark = false }: { width?: number; 
       style={{ width, height: width / RATIO }}
       resizeMode="contain"
       accessibilityRole="image"
-      accessibilityLabel="BrisketBox - Freshness, sealed with flavour"
+      accessibilityLabel="BrisketBox - Freshness Sealed with Flavour."
     />
   );
 }

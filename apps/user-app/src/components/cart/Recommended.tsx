@@ -62,8 +62,8 @@ const styles = StyleSheet.create({
   card: { width: 148, borderRadius: 16, borderWidth: 1, borderColor: ob.border, backgroundColor: ob.bg, padding: 8, gap: 4 },
   image: { width: '100%', height: 100, borderRadius: 10, backgroundColor: ob.surface },
   name: { fontFamily: font.semibold, fontSize: 13, lineHeight: 17, minHeight: 34, color: ob.text },
-  weight: { fontFamily: font.regular, fontSize: 11, color: ob.muted },
+  weight: { fontFamily: font.regular, fontSize: 12, color: ob.muted },
   bottom: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   price: { fontFamily: font.extrabold, fontSize: 14, color: ob.text },
-  add: { width: 40, height: 40, borderRadius: 12, backgroundColor: ob.red, alignItems: 'center', justifyContent: 'center' },
+  add: { width: 44, height: 44, borderRadius: 12, backgroundColor: ob.red, alignItems: 'center', justifyContent: 'center' },
 });

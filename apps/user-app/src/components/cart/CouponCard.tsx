@@ -102,6 +102,6 @@ const styles = StyleSheet.create({
   code: { fontFamily: font.bold, fontSize: 13, color: ob.text },
   sub: { fontFamily: font.regular, fontSize: 12, color: ob.muted },
   error: { fontFamily: font.medium, fontSize: 12, color: ob.error },
-  textBtn: { minHeight: 40, justifyContent: 'center', paddingHorizontal: 4 },
+  textBtn: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 },
   textBtnText: { fontFamily: font.bold, fontSize: 13, color: ob.redText },
 });

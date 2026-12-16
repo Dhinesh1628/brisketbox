@@ -1,4 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as SecureStore from 'expo-secure-store';
+import { Platform } from 'react-native';
 import type { SavedAddress } from '@brisketbox/shared';
 import { config } from '../config';
 
@@ -67,7 +69,20 @@ class ApiService {
 
   async initToken(): Promise<string | null> {
     try {
-      this.token = await AsyncStorage.getItem(TOKEN_KEY);
+      if (Platform.OS === 'web') {
+        this.token = await AsyncStorage.getItem(TOKEN_KEY);
+      } else {
+        let token = await SecureStore.getItemAsync(TOKEN_KEY);
+        if (token === null) {
+          const legacyToken = await AsyncStorage.getItem(TOKEN_KEY);
+          if (legacyToken) {
+            await SecureStore.setItemAsync(TOKEN_KEY, legacyToken);
+            await AsyncStorage.removeItem(TOKEN_KEY);
+            token = legacyToken;
+          }
+        }
+        this.token = token;
+      }
       return this.token;
     } catch {
       return null;
@@ -76,10 +91,19 @@ class ApiService {
 
   async setToken(token: string | null) {
     this.token = token;
-    if (token) {
-      await AsyncStorage.setItem(TOKEN_KEY, token);
+    if (Platform.OS === 'web') {
+      if (token) {
+        await AsyncStorage.setItem(TOKEN_KEY, token);
+      } else {
+        await AsyncStorage.removeItem(TOKEN_KEY);
+      }
     } else {
-      await AsyncStorage.removeItem(TOKEN_KEY);
+      if (token) {
+        await SecureStore.setItemAsync(TOKEN_KEY, token);
+      } else {
+        await SecureStore.deleteItemAsync(TOKEN_KEY);
+        await AsyncStorage.removeItem(TOKEN_KEY);
+      }
     }
   }
 
@@ -311,7 +335,7 @@ class ApiService {
   }
 
   async getOrderById(id: string) {
-    return this.request<any>(`/orders/${id}`);
+    return this.request<any>(`/orders/${encodeURIComponent(id)}`);
   }
 
   async createOrder(payload: any) {

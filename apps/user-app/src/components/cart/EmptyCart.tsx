@@ -51,5 +51,5 @@ const styles = StyleSheet.create({
   cta: { alignSelf: 'stretch', marginTop: 6 },
   trust: { flexDirection: 'row', gap: 8 },
   trustItem: { flex: 1, alignItems: 'center', gap: 6, backgroundColor: ob.bg, borderRadius: 14, borderWidth: 1, borderColor: ob.border, paddingVertical: 12, paddingHorizontal: 6 },
-  trustText: { fontFamily: font.semibold, fontSize: 11, lineHeight: 15, color: ob.text, textAlign: 'center' },
+  trustText: { fontFamily: font.semibold, fontSize: 12, lineHeight: 16, color: ob.text, textAlign: 'center' },
 });

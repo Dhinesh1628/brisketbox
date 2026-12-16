@@ -73,7 +73,7 @@ function MainApp() {
     const initNotifications = async () => {
       await setupNotificationCategories();
       const token = await registerForPushNotificationsAsync();
-      if (token) {
+      if (token && __DEV__) {
         console.log('Push token registered:', token);
       }
     };
@@ -84,10 +84,10 @@ function MainApp() {
       // Set up listeners
       const cleanup = setupNotificationListeners(
         (notification) => {
-          console.log('Notification received:', notification);
+          if (__DEV__) console.log('Notification received:', notification);
         },
         (response) => {
-          console.log('Notification response:', response);
+          if (__DEV__) console.log('Notification response:', response);
         }
       );
       
@@ -152,6 +152,7 @@ function MainApp() {
   };
 
   return (
+    <View style={{ flex: 1, backgroundColor: theme.colors.bg }}>
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']} onStartShouldSetResponderCapture={rememberTouch}>
       <StatusBar style="dark" />
       <Animated.View style={[{ flex: 1 }, behindAuth]}>
@@ -352,11 +353,6 @@ function MainApp() {
 
       </Animated.View>
 
-      {/* Login / sign up, opened from the header or when an order needs an account */}
-      {isLoginModalOpen && (
-        <AuthFlow initial="login" presence={authPresence} onDone={() => setIsLoginModalOpen(false)} />
-      )}
-
       {/* Delivery location picker, opened from the header location pill */}
       <Modal
         visible={isLocationModalOpen}
@@ -368,6 +364,12 @@ function MainApp() {
         </View>
       </Modal>
     </SafeAreaView>
+
+      {/* Login / sign up, opened from the header or when an order needs an account */}
+      {isLoginModalOpen && (
+        <AuthFlow initial="login" presence={authPresence} onDone={() => setIsLoginModalOpen(false)} />
+      )}
+    </View>
   );
 }
 
@@ -499,24 +501,24 @@ const styles = StyleSheet.create({
   badge: {
     position: 'absolute',
     top: -6,
-    right: -6,
+    right: -8,
     backgroundColor: theme.colors.primary,
     borderRadius: 10,
-    minWidth: 18,
-    height: 18,
+    minWidth: 20,
+    height: 20,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 3,
+    paddingHorizontal: 4,
     borderWidth: 2,
     borderColor: theme.colors.surface,
   },
   badgeText: {
     color: theme.colors.textOnPrimary,
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: theme.typography.weight.bold,
   },
   tabLabel: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: theme.typography.weight.medium,
     color: theme.colors.textTertiary,
   },

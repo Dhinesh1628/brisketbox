@@ -86,7 +86,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenLogin, onOpenAccount, onOp
           onPress={onOpenLocation}
           accessibilityRole="button"
           accessibilityLabel="Change delivery location"
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
         >
           <MapPin size={14} color={theme.colors.primary} strokeWidth={2.2} />
           <Text style={styles.locationText} numberOfLines={1}>
@@ -95,7 +95,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenLogin, onOpenAccount, onOp
           <ChevronDown size={14} color={theme.colors.textSecondary} />
         </Pressable>
         {!!nextSlot && (
-          <Pressable style={styles.slotBadge} onPress={onOpenLocation} hitSlop={6}>
+          <Pressable style={styles.slotBadge} onPress={onOpenLocation} hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}>
             <Clock size={12} color={theme.colors.primary} />
             <Text style={styles.slotBadgeText} numberOfLines={1}>{nextSlot.replace(/:00/g, '')}</Text>
           </Pressable>
@@ -207,7 +207,7 @@ const styles = StyleSheet.create({
     maxWidth: '52%',
   },
   slotBadgeText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: theme.typography.weight.bold,
     color: theme.colors.primary,
   },
