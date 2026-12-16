@@ -15,7 +15,7 @@ import { Canvas } from './r3f';
 //   1.8 - 3.2 chicken, mutton and fish float out of the box in slow motion, turning
 //   3.2 - 3.7 the food bursts into particles and everything else, the box included, fades to an empty dark screen
 //   3.2 - 4.3 the particles stream into the letters of the logo, in the centre of the screen, in its own white and red
-//   4.3 - 5.5 the real logo is solid, a light sweeps across it and the slogan appears; a short hold
+//   4.3 - 5.5 the real logo is solid and a light sweeps across it; a short hold
 //   5.5 - 6.0 the logo flies up to the header and the app appears underneath
 const TOTAL = 6.0;
 const HANDOFF = 5.5;
@@ -98,10 +98,11 @@ export default function LaunchIntro({ onHandoff, onDone }: { onHandoff: () => vo
   const clamp = (pts: [number, number][]) => progress.interpolate({ inputRange: pts.map((p) => p[0]), outputRange: pts.map((p) => p[1]), extrapolate: 'clamp' });
 
   const headerLogo = width < 380 ? 140 : width < 420 ? 162 : 235;
-  const bigLogo = Math.min(280, width * 0.66);
+  const bigLogo = Math.min(440, width * 0.9);
   const headerY = insets.top + 6 + 22; // centre of the logo in the app's header
-  const startY = height * 0.5; // the wordmark forms in the middle of an empty screen
+  // The artwork's letters occupy 81 of its 160 rows, 3.5 rows above its middle, so the image is nudged to put the letters on the screen's centre line.
   const logoH = bigLogo / LOGO_RATIO;
+  const startY = height * 0.5 + logoH * (3.5 / 160); // where the middle of the image sits
   const logoOpacity = clamp([[0, 0], [3.9, 0], [4.3, 1], [5.6, 1], [6.0, 0]]);
   const logoMove = clamp([[0, 0], [5.5, 0], [6.0, 1]]);
   // the light sweep: a narrow window that travels across the logo and shows a bright copy of it, so only the letters catch the light
@@ -112,7 +113,7 @@ export default function LaunchIntro({ onHandoff, onDone }: { onHandoff: () => vo
   return (
     <Animated.View
       style={[StyleSheet.absoluteFill, styles.root, { opacity: Animated.multiply(clamp([[0, 1], [5.5, 1], [6.0, 0]]), leave) }]}
-      accessibilityLabel="BrisketBox. Freshness Sealed with Flavour."
+      accessibilityLabel="BrisketBox"
       accessible
     >
       <StatusBar style="light" />
@@ -163,17 +164,6 @@ export default function LaunchIntro({ onHandoff, onDone }: { onHandoff: () => vo
         </Animated.View>
       </Animated.View>
 
-      <Animated.Text
-        pointerEvents="none"
-        style={[styles.slogan, {
-          top: startY + logoH / 2 + 22,
-          opacity: clamp([[0, 0], [4.55, 0], [5.0, 1], [5.4, 1], [5.7, 0]]),
-          transform: [{ translateY: clamp([[0, 8], [4.55, 8], [5.0, 0]]) }],
-        }]}
-      >
-        Freshness Sealed with Flavour.
-      </Animated.Text>
-
       <Animated.View style={[styles.skip, { top: insets.top + 8, opacity: clamp([[0, 0], [0.5, 0], [0.8, 0.8], [3.2, 0.8], [3.4, 0]]) }]} pointerEvents="none">
         <Text style={styles.skipText}>Tap to skip</Text>
       </Animated.View>
@@ -200,7 +190,6 @@ function PlainGlow({ progress, width, height }: { progress: Animated.Value; widt
 }
 
 const styles = StyleSheet.create({
-  slogan: { position: 'absolute', alignSelf: 'center', fontFamily: font.medium, fontSize: 14, letterSpacing: 1.6, color: '#D9DCE3' },
   root: { backgroundColor: SCENE_COLOR, zIndex: 50 },
   logoBox: { position: 'absolute', alignSelf: 'center' },
   skip: { position: 'absolute', right: 16 },
