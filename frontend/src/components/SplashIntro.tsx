@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useCallback } from 'react';
 
 const SPLASH_SESSION_KEY = 'brisketbox_splash_seen';
-const FIRST_VISIT_DURATION_MS = 3800;
-const FIRST_VISIT_FADE_MS = 300;
+// Short on purpose: shoppers should reach the shop in under a second.
+const FIRST_VISIT_DURATION_MS = 650;
+const FIRST_VISIT_FADE_MS = 250;
 
 const RELOAD_DURATION_MS = 350;
 const RELOAD_FADE_MS = 250;
