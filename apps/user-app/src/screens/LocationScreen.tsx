@@ -14,6 +14,13 @@ interface Props {
 }
 
 // Asks where to deliver, and says honestly whether BrisketBox delivers there.
+/** "Also delivering in A and B", leaving out the city the customer is already in. */
+const alsoLine = (city?: string | null) => {
+  const others = SERVICE_CITY_LIST.replace(' and ', ', ').split(', ').filter((c) => c.toLowerCase() !== (city || '').toLowerCase());
+  if (!others.length) return '';
+  return `Also delivering in ${others.length > 1 ? `${others.slice(0, -1).join(', ')} and ${others[others.length - 1]}` : others[0]}`;
+};
+
 export const LocationScreen: React.FC<Props> = ({ onDone }) => {
   const { width } = useWindowDimensions();
   const keyboard = useKeyboardInset();
@@ -207,7 +214,8 @@ export const LocationScreen: React.FC<Props> = ({ onDone }) => {
               </Animated.View>
             )}
 
-            {/* Result Card with Spring Animation */}
+            {/* Result Card with Spring Animation. Mounted only when there is a result, so it leaves no gap and no hidden text. */}
+            {result && (
             <Animated.View
               style={[
                 styles.note,
@@ -236,13 +244,14 @@ export const LocationScreen: React.FC<Props> = ({ onDone }) => {
                   : NOT_SERVICEABLE_MESSAGE}
               </Text>
             </Animated.View>
+            )}
 
             {/* Serviceable cities hint */}
-            {result?.serviceable && (
+            {result?.serviceable && !!alsoLine(result.city) && (
               <View style={styles.citiesHint}>
                 <Sparkles size={14} color={ob.sky} />
                 <Text style={styles.citiesHintText}>
-                  Also delivering in {SERVICE_CITY_LIST}
+                  {alsoLine(result.city)}
                 </Text>
               </View>
             )}
@@ -332,6 +341,7 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   citiesHintText: {
+    flexShrink: 1,
     color: ob.sky,
     fontSize: 13,
     fontFamily: font.medium,
