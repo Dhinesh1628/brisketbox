@@ -37,7 +37,7 @@ export const CategorySection: React.FC<CategorySectionProps> = ({ onSelectCatego
   const six = CATEGORIES.slice(0, 6);
 
   return (
-    <section aria-label="Shop by category" className="space-y-3">
+    <section className="space-y-3">
       <div className="flex items-center justify-between">
         <h2 className="text-lg sm:text-xl font-black text-neutral-900 dark:text-white tracking-tight">
           Shop by Category
@@ -52,7 +52,7 @@ export const CategorySection: React.FC<CategorySectionProps> = ({ onSelectCatego
         </button>
       </div>
 
-      <nav className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+      <nav aria-label="Shop by category" className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
         {six.map((cat) => (
           <button
             key={cat.id}
