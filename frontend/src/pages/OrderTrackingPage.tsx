@@ -48,7 +48,10 @@ export const OrderTrackingPage: React.FC<OrderTrackingPageProps> = ({ onNavigate
       const data = await api.getOrders();
       if (data && data.length > 0) {
         setOrders(data);
-        setSelectedOrder(data[0]);
+        // The account menu can ask for one particular order.
+        let wanted: string | null = null;
+        try { wanted = sessionStorage.getItem('brisketbox_track_order'); sessionStorage.removeItem('brisketbox_track_order'); } catch { /* storage unavailable */ }
+        setSelectedOrder(data.find(o => o.id === wanted) || data[0]);
       } else {
         setOrders([]);
         setSelectedOrder(null);
@@ -61,6 +64,19 @@ export const OrderTrackingPage: React.FC<OrderTrackingPageProps> = ({ onNavigate
       setLoading(false);
     }
   };
+
+  // Already on this page when the account menu asks for an order.
+  useEffect(() => {
+    const onTrack = (e: Event) => {
+      const id = (e as CustomEvent<string>).detail;
+      const match = orders.find(o => o.id === id);
+      if (!match) return;
+      setSelectedOrder(match);
+      try { sessionStorage.removeItem('brisketbox_track_order'); } catch { /* storage unavailable */ }
+    };
+    window.addEventListener('brisketbox:track-order', onTrack);
+    return () => window.removeEventListener('brisketbox:track-order', onTrack);
+  }, [orders]);
 
   useEffect(() => {
     // Orders belong to an account: nothing to ask for until someone is signed in.
