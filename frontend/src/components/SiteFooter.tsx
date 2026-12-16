@@ -29,8 +29,8 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({ onOpenLegal, onOpenConta
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
         <div className="grid grid-cols-2 md:grid-cols-4 gap-x-4 gap-y-6">
           <div className="col-span-2 space-y-2">
-            <img src="/images/logo.webp" alt="BrisketBox - Freshness, Sealed with Flavour" className="h-10 w-auto max-w-[190px] object-contain dark:hidden" />
-            <img src="/images/logo-dark.webp" alt="BrisketBox - Freshness, Sealed with Flavour" className="h-10 w-auto max-w-[190px] object-contain hidden dark:block" />
+            <img src="/images/logo.webp" alt="BrisketBox - Freshness Sealed with Flavour." className="h-10 w-auto max-w-[190px] object-contain dark:hidden" />
+            <img src="/images/logo-dark.webp" alt="BrisketBox - Freshness Sealed with Flavour." className="h-10 w-auto max-w-[190px] object-contain hidden dark:block" />
             <p className="text-xs leading-relaxed text-neutral-600 dark:text-neutral-400 max-w-sm">Meat, seafood and eggs, delivered to your door in a cold box.</p>
           </div>
           {columns.map(col => (

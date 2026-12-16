@@ -718,27 +718,27 @@ export const Navbar: React.FC<NavbarProps> = ({
         <div className="flex items-center justify-between h-13 sm:h-16 gap-1.5 sm:gap-2.5 lg:gap-3">
           
           {/* Brand Logo & Location */}
-          <div className="flex items-center gap-1.5 sm:gap-2.5 lg:gap-3 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 lg:gap-3 min-w-0 shrink">
             <div 
               onClick={() => setCurrentTab('catalog')} 
               className="flex items-center cursor-pointer shrink-0 py-1"
             >
               <img 
                 src="/images/logo.webp" 
-                alt="BrisketBox - Freshness, Sealed with Flavour" 
-                className="h-9 lg:h-10 w-auto max-w-[150px] min-[390px]:max-w-[170px] lg:max-w-[200px] object-contain hover:opacity-95 transition dark:hidden" 
+                alt="BrisketBox - Freshness Sealed with Flavour." 
+                className="h-9 lg:h-10 w-auto max-w-[130px] sm:max-w-[140px] lg:max-w-[190px] object-contain hover:opacity-95 transition dark:hidden" 
               />
               <img 
                 src="/images/logo-dark.webp" 
-                alt="BrisketBox - Freshness, Sealed with Flavour" 
-                className="h-9 lg:h-10 w-auto max-w-[150px] min-[390px]:max-w-[170px] lg:max-w-[200px] object-contain hover:opacity-95 transition hidden dark:block" 
+                alt="BrisketBox - Freshness Sealed with Flavour." 
+                className="h-9 lg:h-10 w-auto max-w-[130px] sm:max-w-[140px] lg:max-w-[190px] object-contain hover:opacity-95 transition hidden dark:block" 
               />
             </div>
 
             {/* Location Selector Button (Visible on sm+ screens; on mobile it has a dedicated row below) */}
             <button
               onClick={onOpenLocationModal}
-              className="hidden sm:flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1 min-h-[44px] rounded-xl bg-white dark:bg-slate-800/90 border border-gray-200 dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-700 text-xs transition cursor-pointer text-left group shrink-0 max-w-[250px] xl:max-w-[340px] shadow-2xs"
+              className="hidden sm:flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1 min-h-[44px] rounded-xl bg-white dark:bg-slate-800/90 border border-gray-200 dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-700 text-xs transition cursor-pointer text-left group min-w-0 max-w-[155px] md:max-w-[210px] xl:max-w-[300px] shadow-2xs"
               title="Click to enter custom delivery address or detect location"
               type="button"
             >
@@ -756,7 +756,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
 
           {/* Swiggy-Grade Search Bar - Center Zone */}
-          <div ref={searchContainerRef} className="hidden sm:flex flex-1 min-w-[140px] sm:min-w-[160px] md:min-w-[180px] lg:min-w-[200px] max-w-xl mx-1 sm:mx-2 lg:mx-3 relative z-10">
+          <div ref={searchContainerRef} className="hidden sm:flex flex-1 min-w-[110px] sm:min-w-[120px] md:min-w-[160px] lg:min-w-[200px] max-w-xl mx-1 sm:mx-2 lg:mx-3 relative z-10">
             <div className="relative w-full">
               <Search className={`w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none transition-colors z-10 ${
                 isSearchFocused ? 'text-neutral-900 dark:text-white' : 'text-gray-500 dark:text-gray-400'

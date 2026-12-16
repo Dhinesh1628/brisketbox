@@ -217,36 +217,35 @@ export const GlassmorphicLoginGate: React.FC<GlassmorphicLoginGateProps> = ({
         className="relative z-10 w-full max-w-[420px] mx-4 animate-in fade-in zoom-in-95 duration-300 focus:outline-none"
       >
         
-        {/* The Glass Card Body */}
+        {/* The Card Body */}
         <div className={roleHint === 'admin'
           ? 'relative rounded-md bg-[#18181c] border border-[#26262c] border-t-2 border-t-[#d11243] shadow-2xl p-7 pt-9 text-white overflow-hidden'
-          : 'relative rounded-3xl bg-slate-900/40 backdrop-blur-2xl border border-white/25 shadow-2xl p-7 pt-9 text-white overflow-hidden'}>
+          : 'relative rounded-3xl bg-white border border-[#E6E8ED] shadow-2xl p-7 pt-10 text-[#171923] overflow-hidden'}>
 
-          {/* Subtle Glass Sheen Gradient (customer sign-in only) */}
-          {roleHint !== 'admin' && (
-            <div className="absolute inset-0 bg-gradient-to-br from-white/15 via-transparent to-black/30 pointer-events-none" />
-          )}
-
-          {/* Top Pill Tab ("Login" / "Register") matching Reference Image */}
+          {/* Top Pill Tab ("Login" / "Register") */}
           <div className="absolute top-0 left-1/2 -translate-x-1/2">
-            <div className={`${roleHint === 'admin' ? 'bg-[#26262c] rounded-b-md border-[#33333b]' : 'bg-[#4a6370]/90 backdrop-blur-md rounded-b-2xl border-white/30'} px-6 py-1.5 border-b border-x text-white font-extrabold text-xs tracking-wider shadow-md`}>
-              {roleHint === 'admin' ? 'Admin login' : mode === 'login' ? 'Login' : 'Register'}
+            <div className={`${roleHint === 'admin' ? 'bg-[#26262c] rounded-b-md border-[#33333b] text-white' : 'bg-[#d11243] rounded-b-2xl border-[#b80f3b] text-white'} px-6 py-1.5 border-b border-x font-extrabold text-xs tracking-wider shadow-sm`}>
+              {roleHint === 'admin' ? 'Admin login' : mode === 'login' ? 'Welcome back!' : 'Join BrisketBox'}
             </div>
           </div>
 
           {/* Brand Header */}
           <div className="text-center mt-2 mb-6">
             <div className="inline-flex items-center gap-2 mb-1">
-              <img src="/images/logo-dark.webp" alt="BrisketBox" className="h-7 w-auto object-contain drop-shadow-md" />
+              <img
+                src={roleHint === 'admin' ? '/images/logo-dark.webp' : '/images/logo.webp'}
+                alt="BrisketBox"
+                className="h-8 w-auto object-contain"
+              />
             </div>
-            <p className="text-[11px] text-slate-300/90 font-medium">
-              {roleHint === 'admin' ? 'Operations hub: staff only' : 'Freshness, sealed with flavour. • Chilled Cold Chain'}
+            <p className={`text-xs font-medium ${roleHint === 'admin' ? 'text-slate-300/90' : 'text-[#687386]'}`}>
+              {roleHint === 'admin' ? 'Operations hub: staff only' : 'Freshness Sealed with Flavour.'}
             </p>
           </div>
 
           {/* Error Message */}
           {error && (
-            <div className="mb-4 p-2.5 rounded-xl bg-rose-500/30 border border-rose-400/40 text-rose-100 text-xs text-center backdrop-blur-xs animate-shake">
+            <div className={`mb-4 p-2.5 rounded-xl text-xs text-center ${roleHint === 'admin' ? 'bg-rose-500/30 border border-rose-400/40 text-rose-100' : 'bg-rose-50 border border-rose-200 text-[#D92D3E]'}`}>
               {error}
             </div>
           )}
@@ -263,9 +262,11 @@ export const GlassmorphicLoginGate: React.FC<GlassmorphicLoginGateProps> = ({
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
                   placeholder="Username or Email"
-                  className="w-full pl-5 pr-12 py-3 rounded-full bg-white/10 hover:bg-white/15 focus:bg-white/20 border border-white/30 focus:border-white text-white placeholder-slate-300 text-xs transition outline-none shadow-inner"
+                  className={roleHint === 'admin'
+                    ? 'w-full min-h-[48px] pl-5 pr-12 py-3 rounded-full bg-white/10 hover:bg-white/15 focus:bg-white/20 border border-white/30 focus:border-white text-white placeholder-slate-300 text-xs transition outline-none shadow-inner'
+                    : 'w-full min-h-[48px] pl-5 pr-12 py-3 rounded-xl bg-[#F7F8FA] hover:bg-white focus:bg-white border border-[#E6E8ED] focus:border-[#d11243] text-[#171923] placeholder-[#687386] text-xs transition outline-none'}
                 />
-                <div className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-300 pointer-events-none">
+                <div className={`absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none ${roleHint === 'admin' ? 'text-slate-300' : 'text-[#687386]'}`}>
                   <UserIcon className="w-4 h-4" />
                 </div>
               </div>
@@ -278,44 +279,49 @@ export const GlassmorphicLoginGate: React.FC<GlassmorphicLoginGateProps> = ({
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Password"
-                  className="w-full pl-5 pr-12 py-3 rounded-full bg-white/10 hover:bg-white/15 focus:bg-white/20 border border-white/30 focus:border-white text-white placeholder-slate-300 text-xs transition outline-none shadow-inner"
+                  className={roleHint === 'admin'
+                    ? 'w-full min-h-[48px] pl-5 pr-12 py-3 rounded-full bg-white/10 hover:bg-white/15 focus:bg-white/20 border border-white/30 focus:border-white text-white placeholder-slate-300 text-xs transition outline-none shadow-inner'
+                    : 'w-full min-h-[48px] pl-5 pr-12 py-3 rounded-xl bg-[#F7F8FA] hover:bg-white focus:bg-white border border-[#E6E8ED] focus:border-[#d11243] text-[#171923] placeholder-[#687386] text-xs transition outline-none'}
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-300 hover:text-white transition"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  className={`absolute right-1.5 top-1/2 -translate-y-1/2 min-h-[44px] min-w-[44px] flex items-center justify-center transition cursor-pointer ${roleHint === 'admin' ? 'text-slate-300 hover:text-white' : 'text-[#687386] hover:text-[#171923]'}`}
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Lock className="w-4 h-4" />}
                 </button>
               </div>
 
               {/* Remember Me Checkbox Row */}
-              <div className="flex items-center justify-between text-[11px] text-slate-200 px-2 pt-0.5">
-                <label className="flex items-center gap-2 cursor-pointer select-none">
+              <div className={`flex items-center justify-between text-xs px-1 pt-0.5 ${roleHint === 'admin' ? 'text-slate-200' : 'text-[#687386]'}`}>
+                <label className="flex items-center gap-2 min-h-[44px] cursor-pointer select-none">
                   <input
                     type="checkbox"
                     checked={rememberMe}
                     onChange={(e) => setRememberMe(e.target.checked)}
-                    className="w-3.5 h-3.5 rounded bg-white/20 border-white/40 text-[#d11243] focus:ring-0 cursor-pointer"
+                    className="w-4 h-4 rounded border-neutral-300 text-[#d11243] focus:ring-0 cursor-pointer"
                   />
                   <span>Remember me</span>
                 </label>
                 <button
                   type="button"
                   onClick={() => setForgotOpen(true)}
-                  className="font-bold text-white underline underline-offset-2 hover:text-rose-200 cursor-pointer"
+                  className={`min-h-[44px] flex items-center font-bold underline underline-offset-2 cursor-pointer ${roleHint === 'admin' ? 'text-white hover:text-rose-200' : 'text-[#d11243] hover:text-[#b80f3b]'}`}
                 >
                   Forgot password?
                 </button>
               </div>
 
-              {/* Main Pill Login Button (Exact Reference Styling) */}
+              {/* Main Pill Login Button */}
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full py-3 rounded-full bg-white hover:bg-slate-100 text-slate-900 font-extrabold text-xs uppercase tracking-wider shadow-lg hover:shadow-xl hover:scale-[1.01] active:scale-98 transition duration-150 cursor-pointer mt-2"
+                className={roleHint === 'admin'
+                  ? 'w-full min-h-[48px] py-3 rounded-full bg-white hover:bg-slate-100 text-slate-900 font-extrabold text-xs uppercase tracking-wider shadow-lg hover:shadow-xl active:scale-98 transition duration-150 cursor-pointer mt-1'
+                  : 'w-full min-h-[48px] py-3 rounded-xl bg-[#d11243] hover:bg-[#b80f3b] text-white font-extrabold text-xs uppercase tracking-wider shadow-md hover:shadow-lg active:scale-98 transition duration-150 cursor-pointer mt-1'}
               >
-                {loading ? 'Authenticating...' : 'Login'}
+                {loading ? 'Authenticating...' : 'Sign In'}
               </button>
             </form>
           ) : (
@@ -328,7 +334,9 @@ export const GlassmorphicLoginGate: React.FC<GlassmorphicLoginGateProps> = ({
                   value={regName}
                   onChange={(e) => setRegName(e.target.value)}
                   placeholder="Full Name"
-                  className="w-full px-5 py-2.5 rounded-full bg-white/10 border border-white/30 text-white placeholder-slate-300 text-xs outline-none"
+                  className={roleHint === 'admin'
+                    ? 'w-full min-h-[44px] px-5 py-2.5 rounded-full bg-white/10 border border-white/30 text-white placeholder-slate-300 text-xs outline-none'
+                    : 'w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-[#F7F8FA] border border-[#E6E8ED] focus:border-[#d11243] text-[#171923] placeholder-[#687386] text-xs outline-none'}
                 />
               </div>
 
@@ -339,11 +347,13 @@ export const GlassmorphicLoginGate: React.FC<GlassmorphicLoginGateProps> = ({
                   value={regEmail}
                   onChange={(e) => setRegEmail(e.target.value)}
                   placeholder="Email Address"
-                  className="w-full px-5 py-2.5 rounded-full bg-white/10 border border-white/30 text-white placeholder-slate-300 text-xs outline-none"
+                  className={roleHint === 'admin'
+                    ? 'w-full min-h-[44px] px-5 py-2.5 rounded-full bg-white/10 border border-white/30 text-white placeholder-slate-300 text-xs outline-none'
+                    : 'w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-[#F7F8FA] border border-[#E6E8ED] focus:border-[#d11243] text-[#171923] placeholder-[#687386] text-xs outline-none'}
                 />
               </div>
 
-              <EmailCodeField email={regEmail} code={regEmailCode} onCodeChange={setRegEmailCode} tone="glass" />
+              <EmailCodeField email={regEmail} code={regEmailCode} onCodeChange={setRegEmailCode} tone={roleHint === 'admin' ? 'glass' : 'light'} />
 
               <div className="relative">
                 <input
@@ -352,7 +362,9 @@ export const GlassmorphicLoginGate: React.FC<GlassmorphicLoginGateProps> = ({
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Create Password"
-                  className="w-full px-5 py-2.5 rounded-full bg-white/10 border border-white/30 text-white placeholder-slate-300 text-xs outline-none"
+                  className={roleHint === 'admin'
+                    ? 'w-full min-h-[44px] px-5 py-2.5 rounded-full bg-white/10 border border-white/30 text-white placeholder-slate-300 text-xs outline-none'
+                    : 'w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-[#F7F8FA] border border-[#E6E8ED] focus:border-[#d11243] text-[#171923] placeholder-[#687386] text-xs outline-none'}
                 />
               </div>
 
@@ -362,14 +374,18 @@ export const GlassmorphicLoginGate: React.FC<GlassmorphicLoginGateProps> = ({
                   value={regPhone}
                   onChange={(e) => setRegPhone(e.target.value)}
                   placeholder="10-digit Phone Number"
-                  className="w-full px-5 py-2.5 rounded-full bg-white/10 border border-white/30 text-white placeholder-slate-300 text-xs outline-none"
+                  className={roleHint === 'admin'
+                    ? 'w-full min-h-[44px] px-5 py-2.5 rounded-full bg-white/10 border border-white/30 text-white placeholder-slate-300 text-xs outline-none'
+                    : 'w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-[#F7F8FA] border border-[#E6E8ED] focus:border-[#d11243] text-[#171923] placeholder-[#687386] text-xs outline-none'}
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full py-3 rounded-full bg-white hover:bg-slate-100 text-slate-900 font-extrabold text-xs uppercase tracking-wider shadow-lg transition cursor-pointer mt-1"
+                className={roleHint === 'admin'
+                  ? 'w-full min-h-[48px] py-3 rounded-full bg-white hover:bg-slate-100 text-slate-900 font-extrabold text-xs uppercase tracking-wider shadow-lg transition cursor-pointer mt-1'
+                  : 'w-full min-h-[48px] py-3 rounded-xl bg-[#d11243] hover:bg-[#b80f3b] text-white font-extrabold text-xs uppercase tracking-wider shadow-md transition cursor-pointer mt-1'}
               >
                 {loading ? 'Creating Account...' : 'Complete Registration'}
               </button>
@@ -378,11 +394,11 @@ export const GlassmorphicLoginGate: React.FC<GlassmorphicLoginGateProps> = ({
 
           {/* Divider */}
           <div className="relative flex py-2 items-center my-3">
-            <div className="flex-grow border-t border-white/20"></div>
-            <span className="flex-shrink mx-3 text-[11px] uppercase tracking-wider text-slate-300 font-bold">
+            <div className={`flex-grow border-t ${roleHint === 'admin' ? 'border-white/20' : 'border-[#E6E8ED]'}`}></div>
+            <span className={`flex-shrink mx-3 text-xs uppercase tracking-wider font-bold ${roleHint === 'admin' ? 'text-slate-300' : 'text-[#687386]'}`}>
               Or Continue With
             </span>
-            <div className="flex-grow border-t border-white/20"></div>
+            <div className={`flex-grow border-t ${roleHint === 'admin' ? 'border-white/20' : 'border-[#E6E8ED]'}`}></div>
           </div>
 
           {/* Genuine Google OAuth Button */}
@@ -407,23 +423,23 @@ export const GlassmorphicLoginGate: React.FC<GlassmorphicLoginGateProps> = ({
               server; the first OTP login with a new number creates the customer account. */}
           {roleHint !== 'admin' && (
             <div className="mt-3">
-              <OtpLoginForm role="customer" tone="dark" onSuccess={() => { if (onCloseModal) onCloseModal(); }} />
+              <OtpLoginForm role="customer" tone="light" onSuccess={() => { if (onCloseModal) onCloseModal(); }} />
             </div>
           )}
 
           {/* Toggle Register / Login Link (not shown on the staff-only admin login) */}
           {roleHint !== 'admin' && (
-          <div className="mt-4 text-center text-xs text-slate-300 space-y-2">
+          <div className="mt-4 text-center text-xs text-[#687386] space-y-1">
             <div>
               {mode === 'login' ? (
                 <span>
-                  Don't have an account?{' '}
+                  New to BrisketBox?{' '}
                   <button
                     type="button"
                     onClick={() => { setMode('register'); setError(null); }}
-                    className="text-white font-bold underline hover:text-rose-200 transition"
+                    className="min-h-[44px] inline-flex items-center text-[#d11243] font-bold underline hover:text-[#b80f3b] transition cursor-pointer"
                   >
-                    Register
+                    Create an account
                   </button>
                 </span>
               ) : (
@@ -432,9 +448,9 @@ export const GlassmorphicLoginGate: React.FC<GlassmorphicLoginGateProps> = ({
                   <button
                     type="button"
                     onClick={() => { setMode('login'); setError(null); }}
-                    className="text-white font-bold underline hover:text-rose-200 transition"
+                    className="min-h-[44px] inline-flex items-center text-[#d11243] font-bold underline hover:text-[#b80f3b] transition cursor-pointer"
                   >
-                    Login
+                    Sign In
                   </button>
                 </span>
               )}
@@ -445,7 +461,7 @@ export const GlassmorphicLoginGate: React.FC<GlassmorphicLoginGateProps> = ({
               <button
                 type="button"
                 onClick={onUnlockGuest}
-                className="text-[11px] text-slate-300 hover:text-white underline font-medium flex items-center justify-center gap-1 mx-auto transition"
+                className="min-h-[44px] text-xs text-[#687386] hover:text-[#171923] underline font-medium flex items-center justify-center gap-1 mx-auto transition cursor-pointer"
               >
                 <span>Continue as Guest (Explore Store)</span>
                 <ArrowRight className="w-3 h-3" />

@@ -67,7 +67,7 @@ export const WhatsAppButton: React.FC<WhatsAppButtonProps> = ({
 
   return (
     <>
-      <div className={`fixed ${isElevated ? 'bottom-20 sm:bottom-5' : 'bottom-4 sm:bottom-5'} right-3 sm:right-6 z-40 hidden sm:flex flex-col items-end gap-2 transition-all duration-300 pointer-events-auto`}>
+      <div className={`fixed ${isElevated ? 'bottom-20 sm:bottom-4' : 'bottom-3 sm:bottom-4'} right-3 sm:right-4 z-40 hidden sm:flex flex-col items-end gap-2 transition-all duration-300 pointer-events-auto`}>
         
         {/* Quick WhatsApp Action Menu */}
         {isMenuOpen && (
@@ -136,10 +136,10 @@ export const WhatsAppButton: React.FC<WhatsAppButtonProps> = ({
             onClick={() => setIsMenuOpen(!isMenuOpen)}
             data-testid="chat-support-button"
             aria-label="Chat & Support"
-            className="group min-h-[48px] min-w-[48px] justify-center flex items-center gap-2 bg-white dark:bg-neutral-900 hover:bg-neutral-50 dark:hover:bg-neutral-800 text-neutral-800 dark:text-neutral-200 border border-neutral-300 dark:border-neutral-700 sm:px-4 sm:py-2.5 rounded-full shadow-md hover:shadow-lg transition-all cursor-pointer"
+            className="group min-h-[48px] min-w-[48px] justify-center flex items-center gap-2 bg-white dark:bg-neutral-900 hover:bg-neutral-50 dark:hover:bg-neutral-800 text-neutral-800 dark:text-neutral-200 border border-neutral-300 dark:border-neutral-700 sm:px-3 xl:px-4 sm:py-2.5 rounded-full shadow-md hover:shadow-lg transition-all cursor-pointer"
           >
             <MessageCircle className="w-4 h-4 text-neutral-700 dark:text-neutral-300" />
-            <span className="hidden sm:inline font-semibold text-xs tracking-wide">
+            <span className="hidden xl:inline font-semibold text-xs tracking-wide">
               Chat & Support
             </span>
           </button>
