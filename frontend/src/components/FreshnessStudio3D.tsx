@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import gsap from 'gsap';
+import { createChickenPiece3D } from './chicken3d';
 
 export interface FreshnessStudio3DProps {
   productId: string;
@@ -334,10 +335,28 @@ const FreshnessStudio3D: React.FC<FreshnessStudio3DProps> = ({
     gsap.to(refs.rimLight.color, { r: rimColor.r, g: rimColor.g, b: rimColor.b, duration: 0.65 });
 
     let cancelled = false;
+    let chickenCleanup: (() => void) | null = null;
     while (refs.modelHolder.children.length > 0) {
       refs.modelHolder.remove(refs.modelHolder.children[0]);
     }
     setHasGlbModel(false);
+
+    const mountProceduralChickenIfMatch = () => {
+      const isChicken =
+        productId === 'prod_6' ||
+        productId === 'prod_5' ||
+        category.toLowerCase().includes('chicken');
+      if (!isChicken) return false;
+      const { group, dispose } = createChickenPiece3D();
+      chickenCleanup = dispose;
+      group.position.y = 0.28;
+      refs.modelHolder.add(group);
+      setHasGlbModel(true);
+      if (!refs.reducedMotion) {
+        gsap.fromTo(group.scale, { x: 0.85, y: 0.85, z: 0.85 }, { x: 1, y: 1, z: 1, duration: 0.6, ease: 'back.out(1.2)' });
+      }
+      return true;
+    };
 
     const loader = new GLTFLoader();
     loader.load(
@@ -365,6 +384,7 @@ const FreshnessStudio3D: React.FC<FreshnessStudio3DProps> = ({
       undefined,
       () => {
         if (cancelled) return;
+        if (mountProceduralChickenIfMatch()) return;
         setHasGlbModel(false);
         if (photoRef.current && !refs.reducedMotion) {
           gsap.fromTo(
@@ -378,6 +398,7 @@ const FreshnessStudio3D: React.FC<FreshnessStudio3DProps> = ({
 
     return () => {
       cancelled = true;
+      if (chickenCleanup) chickenCleanup();
     };
   }, [productId, category]);
 

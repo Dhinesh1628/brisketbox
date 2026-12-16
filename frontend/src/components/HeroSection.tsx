@@ -23,7 +23,7 @@ interface HeroSectionProps {
   pincode?: string;
 }
 
-const HERO_PICK_IDS = ['prod_1', 'prod_4', 'prod_6', 'prod_3', 'prod_2'];
+const HERO_PICK_IDS = ['prod_6', 'prod_1', 'prod_4', 'prod_3', 'prod_2'];
 const SLIDE_MS = 5500;
 
 export const HeroSection: React.FC<HeroSectionProps> = ({ products, onExploreCategory }) => {
