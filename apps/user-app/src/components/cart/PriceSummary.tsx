@@ -41,5 +41,5 @@ const styles = StyleSheet.create({
   good: { color: ob.ok },
   total: { borderTopWidth: 1, borderTopColor: ob.border, paddingTop: 10, alignItems: 'center' },
   totalText: { fontFamily: font.extrabold, fontSize: 17, color: ob.text },
-  fine: { fontFamily: font.regular, fontSize: 11, color: ob.muted },
+  fine: { fontFamily: font.regular, fontSize: 12, color: ob.muted },
 });

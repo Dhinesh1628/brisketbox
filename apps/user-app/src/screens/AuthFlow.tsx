@@ -666,14 +666,14 @@ export const AuthFlow: React.FC<Props> = ({ initial = 'choice', onDone, allowGue
                         autoComplete: 'current-password',
                         accessibilityLabel: 'Password',
                       },
-                      <Pressable onPress={() => setShowPassword((s) => !s)} hitSlop={8} accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}>
+                      <Pressable onPress={() => setShowPassword((s) => !s)} style={styles.eyeBtn} hitSlop={8} accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}>
                         {showPassword ? <EyeOff size={18} color={ob.muted} /> : <Eye size={18} color={ob.muted} />}
                       </Pressable>
                     )}
                     </Reveal>
 
                     <Reveal delay={190} style={styles.forgotLinkWrap}>
-                    <Pressable onPress={() => go('forgot')} hitSlop={8}>
+                    <Pressable onPress={() => go('forgot')} style={styles.forgotLinkBtn} hitSlop={8}>
                       <Text style={styles.forgotLink}>Forgot password?</Text>
                     </Pressable>
                     </Reveal>
@@ -771,7 +771,7 @@ export const AuthFlow: React.FC<Props> = ({ initial = 'choice', onDone, allowGue
                         autoComplete: 'new-password',
                         accessibilityLabel: 'Password',
                       },
-                      <Pressable onPress={() => setShowPassword((s) => !s)} hitSlop={8} accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}>
+                      <Pressable onPress={() => setShowPassword((s) => !s)} style={styles.eyeBtn} hitSlop={8} accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}>
                         {showPassword ? <EyeOff size={18} color={ob.muted} /> : <Eye size={18} color={ob.muted} />}
                       </Pressable>
                     )}
@@ -789,7 +789,7 @@ export const AuthFlow: React.FC<Props> = ({ initial = 'choice', onDone, allowGue
                         autoComplete: 'new-password',
                         accessibilityLabel: 'Confirm password',
                       },
-                      <Pressable onPress={() => setShowConfirmPassword((s) => !s)} hitSlop={8} accessibilityLabel={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}>
+                      <Pressable onPress={() => setShowConfirmPassword((s) => !s)} style={styles.eyeBtn} hitSlop={8} accessibilityLabel={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}>
                         {showConfirmPassword ? <EyeOff size={18} color={ob.muted} /> : <Eye size={18} color={ob.muted} />}
                       </Pressable>
                     )}
@@ -918,7 +918,7 @@ export const AuthFlow: React.FC<Props> = ({ initial = 'choice', onDone, allowGue
                         autoComplete: 'new-password',
                         accessibilityLabel: 'New password',
                       },
-                      <Pressable onPress={() => setShowNewPassword((s) => !s)} hitSlop={8} accessibilityLabel={showNewPassword ? 'Hide password' : 'Show password'}>
+                      <Pressable onPress={() => setShowNewPassword((s) => !s)} style={styles.eyeBtn} hitSlop={8} accessibilityLabel={showNewPassword ? 'Hide password' : 'Show password'}>
                         {showNewPassword ? <EyeOff size={18} color={ob.muted} /> : <Eye size={18} color={ob.muted} />}
                       </Pressable>
                     )}
@@ -936,7 +936,7 @@ export const AuthFlow: React.FC<Props> = ({ initial = 'choice', onDone, allowGue
                         autoComplete: 'new-password',
                         accessibilityLabel: 'Confirm new password',
                       },
-                      <Pressable onPress={() => setShowConfirmPassword((s) => !s)} hitSlop={8} accessibilityLabel={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}>
+                      <Pressable onPress={() => setShowConfirmPassword((s) => !s)} style={styles.eyeBtn} hitSlop={8} accessibilityLabel={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}>
                         {showConfirmPassword ? <EyeOff size={18} color={ob.muted} /> : <Eye size={18} color={ob.muted} />}
                       </Pressable>
                     )}
@@ -1038,8 +1038,8 @@ const styles = StyleSheet.create({
   brandSlogan: {
     marginTop: 6,
     marginBottom: 2,
-    fontSize: 11,
-    lineHeight: 15,
+    fontSize: 12,
+    lineHeight: 16,
     fontFamily: font.semiboldItalic,
     color: ob.text,
   },
@@ -1116,7 +1116,9 @@ const styles = StyleSheet.create({
     height: 28,
   },
   ccText: { color: ob.text, fontSize: 15, fontFamily: font.semibold },
+  eyeBtn: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', marginRight: -10 },
   forgotLinkWrap: { alignSelf: 'flex-end', marginTop: -4 },
+  forgotLinkBtn: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 },
   forgotLink: { color: ob.red, fontSize: 13, lineHeight: 18, fontFamily: font.semibold },
   primary: {
     backgroundColor: ob.red,
@@ -1160,7 +1162,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   googleText: { fontSize: 15, lineHeight: 20, fontFamily: font.semibold, color: ob.text },
-  switchWrap: { alignItems: 'center', paddingVertical: 6 },
+  switchWrap: { alignItems: 'center', justifyContent: 'center', minHeight: 44, paddingVertical: 6 },
   switch: { color: ob.muted, fontSize: 14, lineHeight: 20, fontFamily: font.regular },
   switchLink: { color: ob.red, fontFamily: font.bold, fontSize: 14 },
   guestBtn: { alignItems: 'center', justifyContent: 'center', minHeight: 44 },

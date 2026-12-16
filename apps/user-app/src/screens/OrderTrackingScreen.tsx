@@ -38,14 +38,17 @@ export const OrderTrackingScreen: React.FC<OrderTrackingScreenProps> = ({
 }) => {
   const [order, setOrder] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   const fetchOrder = useCallback(async () => {
     try {
+      setError(null);
       // Without a specific order, show the latest one
       const data = orderId ? await api.getOrderById(orderId) : (await api.getMyOrders())?.[0];
       if (data) setOrder(data);
     } catch (err) {
-      console.log('Error fetching order:', err);
+      if (__DEV__) console.log('Error fetching order:', err);
+      setError('Could not load your order. Please check your connection and try again.');
     } finally {
       setLoading(false);
     }
@@ -58,8 +61,15 @@ export const OrderTrackingScreen: React.FC<OrderTrackingScreenProps> = ({
   useEffect(() => {
     let live = true;
     (orderId ? api.getOrderById(orderId) : api.getMyOrders().then((list) => list?.[0]))
-      .then((data) => { if (live && data) setOrder(data); })
-      .catch((err) => console.log('Error fetching order:', err))
+      .then((data) => {
+        if (!live) return;
+        setError(null);
+        if (data) setOrder(data);
+      })
+      .catch((err) => {
+        if (__DEV__) console.log('Error fetching order:', err);
+        if (live) setError('Could not load your order. Please check your connection and try again.');
+      })
       .finally(() => { if (live) setLoading(false); });
     return () => { live = false; };
   }, [orderId]);
@@ -101,6 +111,30 @@ export const OrderTrackingScreen: React.FC<OrderTrackingScreenProps> = ({
     );
   }
 
+  if (error && !order) {
+    return (
+      <View style={styles.centerContainer}>
+        <Truck size={32} color={theme.colors.textMuted} />
+        <Text style={styles.loadingText}>{error}</Text>
+        <Pressable
+          style={[styles.homeBtn, { marginTop: 16, paddingHorizontal: 24, minHeight: 44, justifyContent: 'center' }]}
+          onPress={() => {
+            setLoading(true);
+            fetchOrder();
+          }}
+        >
+          <Text style={styles.homeBtnText}>Retry</Text>
+        </Pressable>
+        <Pressable
+          style={[styles.homeBtn, { marginTop: 10, paddingHorizontal: 20, minHeight: 44, justifyContent: 'center' }]}
+          onPress={onBackToHome}
+        >
+          <Text style={styles.homeBtnText}>Back to Fresh Cuts</Text>
+        </Pressable>
+      </View>
+    );
+  }
+
   if (!order) {
     return (
       <View style={styles.centerContainer}>
@@ -121,7 +155,7 @@ export const OrderTrackingScreen: React.FC<OrderTrackingScreenProps> = ({
         {/* Header Summary */}
         <View style={styles.headerCard}>
           <View style={styles.headerTop}>
-            <View>
+            <View style={styles.headerTextWrap}>
               <Text style={styles.orderNumber}>
                 Order #{order?.orderNumber || order?.id}
               </Text>
@@ -304,6 +338,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
+  headerTextWrap: {
+    flex: 1,
+    minWidth: 0,
+    marginRight: 8,
+  },
   orderNumber: {
     fontSize: 14,
     color: theme.colors.textSecondary,
@@ -316,6 +355,10 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   refreshBtn: {
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
     padding: 8,
     backgroundColor: theme.colors.surfaceSubtle,
     borderRadius: theme.radius.md,
@@ -343,7 +386,7 @@ const styles = StyleSheet.create({
   pinMeta: {},
   pinTitle: {
     color: '#94a3b8',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: theme.typography.weightBold,
     letterSpacing: 1,
   },
@@ -384,9 +427,9 @@ const styles = StyleSheet.create({
   },
   pinNoticeText: {
     color: '#a7f3d0',
-    fontSize: 11,
+    fontSize: 12,
     flex: 1,
-    lineHeight: 15,
+    lineHeight: 16,
   },
   vaultCard: {
     backgroundColor: '#f0f9ff',
@@ -419,7 +462,7 @@ const styles = StyleSheet.create({
     color: '#0369a1',
   },
   vaultSub: {
-    fontSize: 11,
+    fontSize: 12,
     color: '#0284c7',
   },
   liveBadge: {
@@ -438,8 +481,8 @@ const styles = StyleSheet.create({
     backgroundColor: '#16a34a',
   },
   liveText: {
-    fontSize: 11,
-    lineHeight: 14,
+    fontSize: 12,
+    lineHeight: 15,
     fontWeight: theme.typography.weightBold,
     color: '#15803d',
   },
@@ -464,7 +507,7 @@ const styles = StyleSheet.create({
   },
   tempStatusText: {
     color: '#15803d',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: theme.typography.weightBold,
   },
   boxDepositInfo: {
@@ -477,10 +520,10 @@ const styles = StyleSheet.create({
     borderTopColor: '#e0f2fe',
   },
   boxDepositInfoText: {
-    fontSize: 11,
+    fontSize: 12,
     color: '#0369a1',
     flex: 1,
-    lineHeight: 15,
+    lineHeight: 16,
   },
   partnerCard: {
     backgroundColor: theme.colors.surface,
@@ -515,12 +558,12 @@ const styles = StyleSheet.create({
     color: theme.colors.navy,
   },
   riderRole: {
-    fontSize: 11,
+    fontSize: 12,
     color: theme.colors.textMuted,
   },
   riderVehicle: {
-    fontSize: 11,
-    lineHeight: 15,
+    fontSize: 12,
+    lineHeight: 16,
     color: theme.colors.textSecondary,
     marginTop: 2,
   },
@@ -528,7 +571,10 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.emerald,
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 6,
+    minWidth: 44,
+    minHeight: 44,
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: theme.radius.md,
@@ -602,9 +648,9 @@ const styles = StyleSheet.create({
     fontWeight: theme.typography.weightMedium,
   },
   stepDesc: {
-    fontSize: 11,
+    fontSize: 12,
     color: theme.colors.textSecondary,
-    lineHeight: 15,
+    lineHeight: 16,
   },
   homeBtn: {
     backgroundColor: theme.colors.surface,

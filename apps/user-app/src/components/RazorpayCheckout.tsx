@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, Pressable, Modal, Platform, SafeAreaView } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { X, FlaskConical, ShieldCheck } from 'lucide-react-native';
@@ -31,7 +31,7 @@ const checkoutHtml = (p: Pick<Props, 'keyId' | 'razorpayOrderId' | 'amountInPais
 </head><body><div id="m">Opening secure checkout...</div>
 <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
 <script>
-function send(o){var s=JSON.stringify(o);if(window.ReactNativeWebView){window.ReactNativeWebView.postMessage(s);}else{window.parent.postMessage(s,'*');}}
+function send(o){var s=JSON.stringify(o);if(window.ReactNativeWebView){window.ReactNativeWebView.postMessage(s);}else{window.parent.postMessage(s,window.origin);}}
 window.onload=function(){
   if(!window.Razorpay){send({type:'error',message:'Could not load the payment page. Check your connection.'});return;}
   var rzp=new Razorpay({
@@ -54,6 +54,7 @@ window.onload=function(){
 export const RazorpayCheckout: React.FC<Props> = (props) => {
   const { visible, keyId, onSuccess, onDismiss } = props;
   const test = isTestKey(keyId);
+  const iframeRef = useRef<HTMLIFrameElement | null>(null);
 
   const handleMessage = (raw: string) => {
     let msg: any;
@@ -66,7 +67,11 @@ export const RazorpayCheckout: React.FC<Props> = (props) => {
   // In a browser the checkout runs in an iframe and talks back with window messages.
   useEffect(() => {
     if (Platform.OS !== 'web' || !visible) return;
-    const onMsg = (e: MessageEvent) => { if (typeof e.data === 'string') handleMessage(e.data); };
+    const onMsg = (e: MessageEvent) => {
+      if (e.origin !== window.location.origin) return;
+      if (!iframeRef.current?.contentWindow || e.source !== iframeRef.current.contentWindow) return;
+      if (typeof e.data === 'string') handleMessage(e.data);
+    };
     window.addEventListener('message', onMsg);
     return () => window.removeEventListener('message', onMsg);
   });
@@ -101,7 +106,7 @@ export const RazorpayCheckout: React.FC<Props> = (props) => {
         <View style={{ flex: 1 }}>
           {Platform.OS === 'web' ? (
             // @ts-ignore: iframe exists only in the browser build
-            <iframe title="Razorpay checkout" srcDoc={html} style={{ border: 0, width: '100%', height: '100%' }} />
+            <iframe ref={iframeRef} title="Razorpay checkout" srcDoc={html} style={{ border: 0, width: '100%', height: '100%' }} />
           ) : (
             <WebView
               originWhitelist={['*']}

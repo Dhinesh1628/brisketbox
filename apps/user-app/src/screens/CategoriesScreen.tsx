@@ -133,7 +133,7 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
     borderRadius: theme.radius.full,
   },
-  countText: { fontSize: 11, fontWeight: '700', color: theme.colors.primary },
+  countText: { fontSize: 12, fontWeight: '700', color: theme.colors.primary },
   cardSub: { fontSize: 12, color: theme.colors.textSecondary, lineHeight: 16 },
   section: { gap: 10 },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: 6 },

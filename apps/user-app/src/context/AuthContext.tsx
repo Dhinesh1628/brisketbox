@@ -39,14 +39,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
       const storedToken = await api.initToken();
       if (storedToken) {
-        setToken(storedToken);
         const me = accountFrom(await api.getMe());
         if (me) {
+          setToken(storedToken);
           setUser(me);
+        } else {
+          await api.setToken(null);
+          setToken(null);
+          setUser(null);
         }
       }
     } catch (e) {
-      console.log('Session restore error or server unreachable:', e);
+      setToken(null);
+      setUser(null);
+      if (__DEV__) {
+        console.log('Session restore error or server unreachable:', e);
+      }
     } finally {
       setIsLoading(false);
     }
@@ -55,7 +63,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   // A saved login the server no longer accepts: sign out instead of leaving a half-working session.
   useEffect(() => {
-    api.onUnauthorized = () => { api.setToken(null); setToken(null); setUser(null); };
+    api.onUnauthorized = async () => {
+      await api.setToken(null);
+      setToken(null);
+      setUser(null);
+    };
     return () => { api.onUnauthorized = null; };
   }, []);
 
@@ -106,7 +118,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setUser(me);
       }
     } catch (e) {
-      console.log('Error refreshing user profile:', e);
+      if (__DEV__) {
+        console.log('Error refreshing user profile:', e);
+      }
     }
   };
 

@@ -83,7 +83,7 @@ export function ChipRow({ options, selected, onSelect, small }: { options: strin
       {options.map((o) => {
         const on = o === selected;
         return (
-          <Pressable key={o} onPress={() => { haptics.buttonPress(); onSelect(o); }} style={({ pressed }) => [styles.chip, small && styles.chipSmall, on && styles.chipOn, pressed && styles.pressed]} accessibilityRole="button" accessibilityState={{ selected: on }}>
+          <Pressable key={o} onPress={() => { haptics.buttonPress(); onSelect(o); }} hitSlop={small ? { top: 6, bottom: 6, left: 2, right: 2 } : undefined} style={({ pressed }) => [styles.chip, small && styles.chipSmall, on && styles.chipOn, pressed && styles.pressed]} accessibilityRole="button" accessibilityState={{ selected: on }}>
             <Text style={[styles.chipText, on && styles.chipTextOn]}>{o}</Text>
           </Pressable>
         );
@@ -146,7 +146,7 @@ const styles = StyleSheet.create({
   heroPhoto: { position: 'absolute', right: 0, top: 0, width: '72%', height: '100%' },
   heroBody: { padding: 18, gap: 8, width: '78%', alignItems: 'flex-start' },
   indicator: { flexDirection: 'row', alignItems: 'center', gap: 4, borderWidth: 1, borderColor: 'rgba(255,255,255,0.3)', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 },
-  indicatorText: { fontFamily: font.semibold, fontSize: 10, color: '#FFFFFF' },
+  indicatorText: { fontFamily: font.semibold, fontSize: 12, color: '#FFFFFF' },
   heroTitle: { fontFamily: font.extrabold, fontSize: 25, lineHeight: 30, color: '#FFFFFF' },
   heroText: { fontFamily: font.regular, fontSize: 12, lineHeight: 17, color: '#D9DCE3' },
   heroCta: { marginTop: 4, minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 12, backgroundColor: ob.red },
@@ -158,17 +158,17 @@ const styles = StyleSheet.create({
   tile: { aspectRatio: 4 / 3, borderRadius: 16, overflow: 'hidden', backgroundColor: ob.surface, justifyContent: 'flex-end' },
   tileText: { padding: 10, fontFamily: font.bold, fontSize: 15, color: '#FFFFFF' },
   chips: { gap: 8, paddingRight: 4 },
-  chip: { minHeight: 40, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: ob.border, backgroundColor: ob.bg },
+  chip: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: ob.border, backgroundColor: ob.bg },
   chipSmall: { minHeight: 34, paddingHorizontal: 12, backgroundColor: ob.surface },
   chipOn: { borderColor: ob.red, backgroundColor: '#FDECF0' },
   chipText: { fontFamily: font.medium, fontSize: 13, color: ob.text },
   chipTextOn: { fontFamily: font.bold, color: ob.redText },
   toolbar: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   toolbarLabel: { flex: 1, fontFamily: font.semibold, fontSize: 13, color: ob.muted },
-  tool: { minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1, borderColor: ob.border },
+  tool: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1, borderColor: ob.border },
   toolText: { fontFamily: font.semibold, fontSize: 12, color: ob.text },
   rowHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  seeAll: { minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 2 },
+  seeAll: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 2 },
   seeAllText: { fontFamily: font.bold, fontSize: 13, color: ob.redText },
   rowContent: { gap: 10, paddingRight: 4 },
   rowCard: { width: 166 },

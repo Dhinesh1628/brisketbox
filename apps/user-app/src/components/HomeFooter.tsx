@@ -33,7 +33,7 @@ export const HomeFooter: React.FC<Props> = ({ onOpenGroups, onOpenChat }) => {
 
       <Text style={[styles.h2, { marginTop: 24 }]}>Before you order</Text>
       <Text style={styles.sub}>Straight answers about your food and your delivery.</Text>
-      <Pressable onPress={onOpenChat} style={{ marginBottom: 8 }}><Text style={styles.ask}>Ask us something else</Text></Pressable>
+      <Pressable onPress={onOpenChat} style={styles.askBtn}><Text style={styles.ask}>Ask us something else</Text></Pressable>
       <View style={styles.faq}>
         {FAQ.map((f, i) => (
           <View key={f.q} style={i > 0 && styles.faqBorder}>
@@ -48,7 +48,7 @@ export const HomeFooter: React.FC<Props> = ({ onOpenGroups, onOpenChat }) => {
 
       <View style={styles.footer}>
         <Text style={styles.brand}>Brisket<Text style={{ color: theme.colors.primary }}>Box</Text></Text>
-        <Text style={styles.tag}>Freshness, Sealed with Flavour</Text>
+        <Text style={styles.tag}>Freshness Sealed with Flavour.</Text>
         <Text style={styles.sub}>Meat, seafood and eggs, delivered to your door in a cold box.</Text>
 
         <View style={styles.cols}>
@@ -92,6 +92,7 @@ const styles = StyleSheet.create({
   wrap: { paddingHorizontal: 16, paddingTop: 24 },
   h2: { fontSize: 20, fontWeight: '900', color: theme.colors.navy },
   sub: { fontSize: 13, color: theme.colors.textSecondary, marginTop: 2, lineHeight: 19 },
+  askBtn: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start', marginBottom: 8 },
   ask: { fontSize: 13, fontWeight: '800', color: theme.colors.primary, textDecorationLine: 'underline', paddingVertical: 6 },
   why: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 12, paddingVertical: 12, borderTopWidth: 1, borderBottomWidth: 1, borderColor: theme.colors.border },
   whyItem: { width: '50%', paddingRight: 12, paddingVertical: 8, gap: 2 },
@@ -112,5 +113,5 @@ const styles = StyleSheet.create({
   link: { minHeight: 36, justifyContent: 'center' },
   linkText: { fontSize: 12, color: theme.colors.navyMuted, textDecorationLine: 'underline' },
   legal: { marginTop: 12, paddingTop: 10, borderTopWidth: 1, borderTopColor: theme.colors.border, gap: 4 },
-  legalText: { fontSize: 11, color: theme.colors.textSecondary, lineHeight: 16 },
+  legalText: { fontSize: 12, color: theme.colors.textSecondary, lineHeight: 17 },
 });

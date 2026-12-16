@@ -294,7 +294,7 @@ const styles = StyleSheet.create({
   },
   trackBtnText: {
     color: '#ffffff',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
   },
 });
