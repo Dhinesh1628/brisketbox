@@ -1,431 +1,341 @@
-import { thumbOf } from '../utils/images';
-import React, { useState, useEffect, useMemo } from 'react';
-import { ArrowRight, Check, ChevronLeft, ChevronRight, Clock } from 'lucide-react';
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ArrowRight,
+  ChevronLeft,
+  ChevronRight,
+  Plus,
+  ShieldCheck,
+  Snowflake,
+  Sparkles,
+  Truck,
+} from 'lucide-react';
+import type { Product } from '../types';
 import { useCart } from '../context/CartContext';
 import { useSound } from '../context/SoundContext';
-import type { Product } from '../types';
-import { getProductWeightOptions, netLabel } from '../utils/weightUtils';
-import { useDeliveryInfo } from '../hooks/useDeliveryInfo';
+import { getProductWeightOptions } from '../utils/weightUtils';
 import { QuantityStepper } from './QuantityStepper';
 
+const FreshnessStudio3D = lazy(() => import('./FreshnessStudio3D'));
+
 interface HeroSectionProps {
+  products: Product[];
   onExploreCategory: (category: string) => void;
-  /** Live catalogue: banner prices, discounts and stock come from here, never from the static copy. */
-  products?: Product[];
   pincode?: string;
 }
 
-interface BannerSlide {
-  id: string;
-  shortCategory: string;
-  shortTitle: string;
-  line: string;
-  price: number;
-  mrp: number;
-  unit: string;
-  rawImage: string;
-  cookedImage: string;
-  cookedTitle: string;
-  cutTag: string;
-  productData: Product;
-}
-
-/** Where "explore" leads from each featured product. */
-const SLIDE_CATEGORY: Record<string, { value: string; label: string }> = {
-  prod_1: { value: 'Fish & Seafood', label: 'fish and seafood' },
-  prod_3: { value: 'Fish & Seafood', label: 'fish and seafood' },
-  prod_4: { value: 'Tender Mutton', label: 'mutton' },
-  prod_6: { value: 'Fresh Chicken', label: 'chicken' }
-};
-
-const SLIDE_THUMB: Record<string, string> = { prod_1: 'Surmai', prod_3: 'Prawns', prod_4: 'Mutton', prod_6: 'Chicken' };
-
-const HERO_SLIDES: BannerSlide[] = [
-  {
-    id: 'prod_1',
-    line: 'Thick centre-cut steaks for fry or curry.',
-    shortCategory: 'Sea fish · Steaks',
-    shortTitle: 'Surmai Steaks',
-    price: 649,
-    mrp: 699,
-    unit: '500g',
-    rawImage: '/images/products/prod_1.webp',
-    cookedImage: '/images/products/cooked_surmai_tawa_fry.webp',
-    cookedTitle: 'Crispy Coastal Tawa Fry',
-    cutTag: 'Center Cut Steaks',
-    productData: {
-      id: 'prod_1',
-      name: 'Surmai (Seer Fish) Steaks',
-      category: 'fish',
-      description: 'Fresh coastal seer fish, center cut into thick steaks. Cleaned and ready for tawa fry.',
-      price: 649,
-      mrp: 699,
-      unit: '500g',
-      chillingMethod: 'Cold box',
-      cutStyle: 'Center-cut steaks',
-      stock: 35,
-      image: '/images/products/prod_1.webp'
-    }
-  },
-  {
-    id: 'prod_4',
-    line: 'Bone-in pieces for curry or biryani.',
-    shortCategory: 'Mutton · Curry cut',
-    shortTitle: 'Mutton Curry Cut',
-    price: 549,
-    mrp: 599,
-    unit: '500g',
-    rawImage: '/images/products/prod_4.webp',
-    cookedImage: '/images/products/cooked_mutton_rogan_josh.webp',
-    cookedTitle: 'Velvety Rogan Josh',
-    cutTag: 'Bone-in Curry Cut',
-    productData: {
-      id: 'prod_4',
-      name: 'Mutton Rogan Josh',
-      category: 'mutton',
-      description: 'Tender goat cuts with rib and shoulder pieces.',
-      price: 549,
-      mrp: 599,
-      unit: '500g',
-      chillingMethod: 'Cold box',
-      cutStyle: 'Bone-in curry cut',
-      stock: 22,
-      image: '/images/products/prod_4.webp'
-    }
-  },
-  {
-    id: 'prod_6',
-    line: 'Lean country chicken in curry pieces.',
-    shortCategory: 'Country chicken · Curry cut',
-    shortTitle: 'Country Chicken',
-    price: 389,
-    mrp: 429,
-    unit: '500g',
-    rawImage: '/images/products/prod_6.webp',
-    cookedImage: '/images/products/cooked_nati_koli.webp',
-    cookedTitle: 'Spiced Pepper Roast',
-    cutTag: 'Traditional Curry Cut',
-    productData: {
-      id: 'prod_6',
-      name: 'Country Chicken Curry Cut',
-      category: 'chicken',
-      description: 'Country chicken cut into curry pieces with firm meat and rich flavor.',
-      price: 389,
-      mrp: 429,
-      unit: '500g',
-      chillingMethod: 'Cold box',
-      cutStyle: 'Curry cut',
-      stock: 45,
-      image: '/images/products/prod_6.webp'
-    }
-  },
-  {
-    id: 'prod_3',
-    line: 'Tail-on, deveined and ready to cook.',
-    shortCategory: 'Prawns · Cleaned',
-    shortTitle: 'Jumbo Prawns',
-    price: 599,
-    mrp: 679,
-    unit: '350g',
-    rawImage: '/images/products/prod_3.webp',
-    cookedImage: '/images/products/cooked_tiger_prawns.webp',
-    cookedTitle: 'Garlic Butter Prawns',
-    cutTag: 'Tail-on Deveined',
-    productData: {
-      id: 'prod_3',
-      name: 'Jumbo Prawns',
-      category: 'fish',
-      description: 'Peeled and deveined prawns with tail-on.',
-      price: 599,
-      mrp: 679,
-      unit: '350g',
-      chillingMethod: 'Cold box',
-      cutStyle: 'Tail-on deveined',
-      stock: 28,
-      image: '/images/products/prod_3.webp'
-    }
-  }
-];
-
+const HERO_PICK_IDS = ['prod_1', 'prod_4', 'prod_6', 'prod_3', 'prod_2'];
 const SLIDE_MS = 5500;
 
-export const HeroSection: React.FC<HeroSectionProps> = ({
-  onExploreCategory,
-  products = [],
-  pincode
-}) => {
-  // Banner copy and photos are fixed, but price, MRP and stock always come from the live product.
-  // Slides whose product isn't in the live catalogue are not shown.
-  const slides = useMemo(() => {
-    const merged = HERO_SLIDES.flatMap(s => {
-      const live = products.find(p => p.id === s.id);
-      if (!live) return [];
-      const price = Number(live.price) || 0;
-      const mrp = Number(live.mrp) > price ? Number(live.mrp) : price;
-      return [{ ...s, price, mrp, productData: live, inStock: (live.stock ?? 0) > 0 }];
-    });
-    return merged;
-  }, [products]);
-  const { addItem } = useCart();
+export const HeroSection: React.FC<HeroSectionProps> = ({ products, onExploreCategory }) => {
+  const { items, addItem, updateQuantity } = useCart();
   const { playPopSound } = useSound();
+
+  const slides = useMemo(() => {
+    const picked = HERO_PICK_IDS
+      .map((id) => products.find((p) => p.id === id))
+      .filter((p): p is Product => Boolean(p));
+    const list = picked.length > 0 ? picked : products.slice(0, 5);
+    return list;
+  }, [products]);
+
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [viewCooked, setViewCooked] = useState(false);
-  const [pack, setPack] = useState<string | null>(null);
-  const [addedCutId, setAddedCutId] = useState<string | null>(null);
-  const [isHovered, setIsHovered] = useState(false);
-  const [touchStart, setTouchStart] = useState<{ x: number; y: number } | null>(null);
-
-  const delivery = useDeliveryInfo(pincode);
-  const [quantity, setQuantity] = useState(1);
-  // Once someone touches the banner it stops rotating, so it never changes under their finger.
   const [engaged, setEngaged] = useState(false);
+  const [isHovered, setIsHovered] = useState(false);
+  const [selectedWeights, setSelectedWeights] = useState<Record<string, string>>({});
+  const [pointer, setPointer] = useState({ x: 0, y: 0 });
+  const [addToBoxTrigger, setAddToBoxTrigger] = useState(0);
+  const [boxToast, setBoxToast] = useState(false);
+  const [enable3D, setEnable3D] = useState(false);
 
-  const currentSlide = slides[Math.min(currentIndex, Math.max(0, slides.length - 1))];
+  const stageRef = useRef<HTMLDivElement>(null);
+  const safeIndex = slides.length > 0 ? currentIndex % slides.length : 0;
+  const activeProduct = slides[safeIndex];
 
-  // Reset cooked view whenever slide changes
+  // Progressive enhancement: load Three.js + GSAP on first user interaction so initial `/` bundle stays <= 170 KB gzipped
   useEffect(() => {
-    setViewCooked(false);
-    setPack(null);
-    setQuantity(1);
-  }, [currentIndex]);
-
-  // Move to the next cut every 5.5s. One timer per slide: the progress line is drawn by CSS, so the
-  // banner isn't re-rendered while it waits.
-  useEffect(() => {
-    if (isHovered || engaged || slides.length < 2) return;
-    const timer = setTimeout(() => setCurrentIndex((current) => (current + 1) % slides.length), SLIDE_MS);
-    return () => clearTimeout(timer);
-  }, [isHovered, engaged, currentIndex, slides.length]);
-
-  const handleNext = () => {
-    setCurrentIndex((prev) => (slides.length ? (prev + 1) % slides.length : 0));
-  };
-
-  const handlePrev = () => {
-    setCurrentIndex((prev) => slides.length ? (prev - 1 + slides.length) % slides.length : 0);
-  };
-
-  // Keyboard navigation
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      const activeTag = (document.activeElement?.tagName || '').toLowerCase();
-      if (activeTag === 'input' || activeTag === 'textarea' || (document.activeElement as HTMLElement)?.isContentEditable) {
-        return;
-      }
-
-      if (e.key === 'ArrowRight') {
-        e.preventDefault();
-        handleNext();
-      } else if (e.key === 'ArrowLeft') {
-        e.preventDefault();
-        handlePrev();
-      }
+    if (enable3D) return;
+    const activate = () => setEnable3D(true);
+    window.addEventListener('pointermove', activate, { once: true, passive: true });
+    window.addEventListener('pointerdown', activate, { once: true, passive: true });
+    window.addEventListener('touchstart', activate, { once: true, passive: true });
+    window.addEventListener('scroll', activate, { once: true, passive: true });
+    window.addEventListener('keydown', activate, { once: true, passive: true });
+    return () => {
+      window.removeEventListener('pointermove', activate);
+      window.removeEventListener('pointerdown', activate);
+      window.removeEventListener('touchstart', activate);
+      window.removeEventListener('scroll', activate);
+      window.removeEventListener('keydown', activate);
     };
+  }, [enable3D]);
 
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+  useEffect(() => {
+    if (engaged || isHovered || slides.length <= 1) return;
+    const timer = window.setInterval(() => {
+      setCurrentIndex((prev) => (prev + 1) % slides.length);
+    }, SLIDE_MS);
+    return () => window.clearInterval(timer);
+  }, [engaged, isHovered, slides.length]);
 
-  const handleTouchStart = (e: React.TouchEvent) => {
-    setTouchStart({ x: e.targetTouches[0].clientX, y: e.targetTouches[0].clientY });
-  };
+  if (!activeProduct) return null;
 
-  const handleTouchEnd = (e: React.TouchEvent) => {
-    if (touchStart === null) return;
-    const dx = touchStart.x - e.changedTouches[0].clientX;
-    const dy = touchStart.y - e.changedTouches[0].clientY;
-    setTouchStart(null);
-    // A mostly vertical movement is the page scrolling, not a swipe.
-    if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy)) return;
+  const options = getProductWeightOptions(activeProduct);
+  const currentWeight = selectedWeights[activeProduct.id] || options[0]?.weight || activeProduct.unit || '500g';
+  const activeOpt = options.find((o) => o.weight === currentWeight) || options[0];
+  const price = activeOpt ? activeOpt.price : activeProduct.price;
+  const mrp = activeOpt ? activeOpt.mrp : activeProduct.mrp || 0;
+  const off = mrp > price ? Math.round(((mrp - price) / mrp) * 100) : 0;
+  const inCart = items.find(
+    (i) => i.product.id === activeProduct.id && (i.selectedWeight || i.product.unit || '500g') === (activeOpt?.weight || currentWeight)
+  );
+  const qty = inCart?.quantity || 0;
+  const imgSrc = activeProduct.image || activeProduct.imageUrl || `/images/products/${activeProduct.id}.webp`;
+
+  const goTo = (nextIdx: number) => {
     setEngaged(true);
-    if (dx > 0) handleNext();
-    else handlePrev();
+    setCurrentIndex((nextIdx + slides.length) % slides.length);
   };
 
-  const handleAddToCart = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (!currentSlide?.inStock) return;
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const rect = stageRef.current?.getBoundingClientRect();
+    if (!rect || rect.width === 0 || rect.height === 0) return;
+    const x = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
+    const y = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
+    setPointer({ x, y });
+  };
+
+  const handleAddToBox = () => {
     playPopSound();
-    addItem(currentSlide.productData, quantity, currentSlide.productData.cutStyle, option.weight, option.price, option.mrp);
-    setAddedCutId(currentSlide.id);
-    setTimeout(() => setAddedCutId(null), 1800);
+    addItem(activeProduct, 1, activeProduct.cutStyle, activeOpt?.weight || currentWeight, price, mrp);
+    setAddToBoxTrigger((n) => n + 1);
+    setBoxToast(true);
+    window.setTimeout(() => setBoxToast(false), 1800);
   };
-
-  // No banner products in the live catalogue (or still loading): show nothing rather than made-up prices.
-  if (!currentSlide) return null;
-
-  const options = getProductWeightOptions(currentSlide.productData);
-  const option = options.find(o => o.weight === pack) || options[0];
-  const discount = option.mrp > option.price ? Math.round(((option.mrp - option.price) / option.mrp) * 100) : 0;
-  const category = SLIDE_CATEGORY[currentSlide.id];
-  const added = addedCutId === currentSlide.id;
 
   return (
-    <div>
-      {/* Featured cut: swipe the photo or tap a name under it to switch */}
-      <section
-        aria-label="Meat & Seafood Showcase"
-        onMouseEnter={() => setIsHovered(true)}
-        onMouseLeave={() => setIsHovered(false)}
-        onClickCapture={() => setEngaged(true)}
-        className="w-full rounded-2xl md:rounded-3xl overflow-hidden bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 shadow-2xs"
-      >
-        <div className="grid grid-cols-1 md:grid-cols-2 md:items-center">
-          <div className="md:p-3">
-            <div
-              data-testid="hero-photo"
-              onTouchStart={handleTouchStart}
-              onTouchEnd={handleTouchEnd}
-              className="relative aspect-16/10 md:aspect-4/3 overflow-hidden md:rounded-2xl bg-neutral-100 dark:bg-neutral-800 touch-pan-y"
-            >
-              <img
-                key={`${currentSlide.id}-${viewCooked}`}
-                src={viewCooked ? currentSlide.cookedImage : currentSlide.rawImage}
-                alt={viewCooked ? `Serving idea: ${currentSlide.cookedTitle}` : currentSlide.shortTitle}
-                width={640}
-                height={480}
-                draggable={false}
-                className="w-full h-full object-cover animate-hero-in"
-                fetchPriority="high"
-              />
-              <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/50 to-transparent px-3 md:px-5 pt-10 pb-2.5 md:pb-4">
-                <p className="text-lg md:text-3xl font-black tracking-tight leading-tight text-white">
-                  Cut to order. <span className="block md:inline">Packed in a cold box.</span>
-                </p>
-              </div>
-            </div>
-            {/* Photo thumbnails (wider screens). The cooked dish is a serving idea, not something you can order. */}
-            <div className="hidden md:flex gap-2 pt-2">
-              {[{ cooked: false, label: 'The cut', src: currentSlide.rawImage }, { cooked: true, label: 'Serving idea', src: currentSlide.cookedImage }].map(v => (
-                <button
-                  key={v.label}
-                  type="button"
-                  aria-pressed={viewCooked === v.cooked}
-                  onClick={() => setViewCooked(v.cooked)}
-                  className={`flex items-center gap-2 min-h-[44px] p-1 pr-3 rounded-lg border text-xs font-bold text-neutral-800 dark:text-neutral-200 cursor-pointer ${viewCooked === v.cooked ? 'border-neutral-900 dark:border-white' : 'border-neutral-200 dark:border-neutral-700'}`}
-                >
-                  <img src={thumbOf(v.src)} alt="" loading="lazy" className="w-12 h-9 rounded-md object-cover" />
-                  {v.label}
-                </button>
-              ))}
-            </div>
+    <section
+      onMouseEnter={() => setIsHovered(true)}
+      onMouseLeave={() => {
+        setIsHovered(false);
+        setPointer({ x: 0, y: 0 });
+      }}
+      onPointerMove={handlePointerMove}
+      className="relative overflow-hidden rounded-3xl bg-[#0B0C10] border border-white/10 shadow-2xl text-white"
+    >
+      {/* Atmospheric crimson & chilled-blue studio glow */}
+      <div className="pointer-events-none absolute -top-24 -left-24 w-80 h-80 rounded-full bg-[#E31845]/20 blur-3xl" aria-hidden="true" />
+      <div className="pointer-events-none absolute -bottom-24 right-0 w-96 h-96 rounded-full bg-[#87DFFF]/10 blur-3xl" aria-hidden="true" />
+
+      <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center p-5 sm:p-8 lg:p-10">
+        {/* Left: Editorial Copy & Product Controls */}
+        <div className="lg:col-span-6 space-y-4 sm:space-y-5">
+          <div className="inline-flex items-center gap-2 text-xs font-extrabold uppercase tracking-[0.16em] text-[#FF6B8A]">
+            <Sparkles className="w-4 h-4" />
+            <span>Chef&apos;s Spotlight</span>
           </div>
 
-          {/* Other featured cuts: right under the photo on phones, along the bottom on wider screens */}
-          <div className="flex items-center gap-2 border-b md:border-b-0 md:border-t border-neutral-200 dark:border-neutral-800 p-1.5 md:p-2 md:order-last md:col-span-2">
-            <button type="button" onClick={handlePrev} aria-label="Previous culinary cut" className="hidden md:flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-neutral-200 dark:border-neutral-700 text-neutral-700 dark:text-neutral-300 cursor-pointer">
-              <ChevronLeft className="w-5 h-5" />
-            </button>
-            <div className="flex-1 grid grid-cols-4 gap-1 md:gap-2">
-              {slides.map((slide, idx) => {
-                const isActive = slide.id === currentSlide.id;
-                return (
-                  <button
-                    key={slide.id}
-                    type="button"
-                    aria-label={`Show ${slide.shortTitle}`}
-                    aria-pressed={isActive}
-                    onClick={() => setCurrentIndex(idx)}
-                    className={`relative min-w-0 min-h-[44px] flex items-center justify-center md:justify-start gap-1 md:gap-2 px-0.5 py-1 md:p-1 rounded-xl overflow-hidden cursor-pointer transition ${isActive ? 'bg-neutral-100 dark:bg-neutral-800' : ''}`}
-                  >
-                    <img src={thumbOf(slide.rawImage)} alt="" className={`shrink-0 w-6 h-6 md:w-11 md:h-11 rounded-lg object-cover border-2 ${isActive ? 'border-emerald-600' : 'border-transparent'}`} />
-                    <span className="min-w-0 truncate text-xs font-bold text-neutral-700 dark:text-neutral-300">{SLIDE_THUMB[slide.id]}</span>
-                    {isActive && !engaged && (
-                      <span key={`${currentIndex}-${isHovered}`} className="absolute bottom-0 left-0 h-0.5 w-full origin-left bg-emerald-600 md:hidden animate-slide-progress" aria-hidden="true" style={{ animationDuration: `${SLIDE_MS}ms`, animationPlayState: isHovered ? 'paused' : 'running' }} />
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-            <button type="button" onClick={handleNext} aria-label="Next culinary cut" className="hidden md:flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-neutral-200 dark:border-neutral-700 text-neutral-700 dark:text-neutral-300 cursor-pointer">
-              <ChevronRight className="w-5 h-5" />
-            </button>
+          <div>
+            <h1 className="text-3xl sm:text-5xl font-black tracking-tight leading-[1.06]">
+              <span className="text-white block">Fresh Cuts.</span>
+              <span className="text-[#E31845] block">Better Meals.</span>
+            </h1>
+            <p className="mt-2.5 text-sm sm:text-base text-[#A7AFBD] max-w-lg leading-relaxed">
+              {activeProduct.description || 'Premium-quality meat and seafood, prepared fresh for your kitchen.'}
+            </p>
           </div>
 
-          <div className="p-3 md:p-8">
-            <div className="space-y-3 md:max-w-md md:mx-auto">
+          {/* Active 3D Product Details */}
+          <div className="rounded-2xl bg-[#15171D]/90 border border-white/10 p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">{currentSlide.shortCategory}</p>
-                <h1 className="text-xl md:text-4xl font-black text-neutral-900 dark:text-white tracking-tight leading-tight md:mt-1">
-                  {currentSlide.shortTitle}
-                </h1>
-                <p className="text-sm md:text-base text-neutral-600 dark:text-neutral-300 mt-1 line-clamp-1 md:line-clamp-2">{currentSlide.line}</p>
+                <p className="text-xs font-bold uppercase tracking-wider text-[#87DFFF]">{activeProduct.category}</p>
+                <h2 className="text-lg sm:text-xl font-extrabold text-white">{activeProduct.name}</h2>
               </div>
-
-              <div className="flex flex-wrap items-baseline gap-x-2">
-                <span className="text-2xl md:text-3xl font-black text-neutral-900 dark:text-white">₹{option.price}</span>
-                {discount > 0 && (
-                  <>
-                    <span className="text-sm text-neutral-600 dark:text-neutral-400 line-through">₹{option.mrp}</span>
-                    <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400">{discount}% OFF</span>
-                  </>
+              <div className="text-right">
+                <div className="flex items-baseline gap-2 justify-end">
+                  <span className="text-xl sm:text-2xl font-black text-white">₹{price}</span>
+                  {mrp > price && <span className="text-xs text-[#A7AFBD] line-through">₹{mrp}</span>}
+                </div>
+                {off > 0 && (
+                  <span className="inline-block mt-0.5 px-2 py-0.5 rounded-full bg-[#E31845] text-white text-xs font-extrabold">
+                    {off}% OFF
+                  </span>
                 )}
-                <span className="text-xs font-semibold text-neutral-600 dark:text-neutral-400">{netLabel(option.netWeight)}</span>
               </div>
+            </div>
 
-              {options.length > 1 && (
-                <div className="flex gap-2" role="group" aria-label="Pack size">
-                  {options.map(o => (
+            {options.length > 1 && (
+              <div className="flex flex-wrap gap-2">
+                {options.slice(0, 3).map((o) => {
+                  const selected = o.weight === (activeOpt?.weight || currentWeight);
+                  return (
                     <button
                       key={o.weight}
                       type="button"
-                      aria-pressed={o.weight === option.weight}
-                      onClick={() => setPack(o.weight)}
-                      className={`min-h-[44px] flex-1 rounded-lg border text-xs font-bold cursor-pointer transition ${
-                        o.weight === option.weight
-                          ? 'border-neutral-900 dark:border-white bg-neutral-900 dark:bg-white text-white dark:text-neutral-900'
-                          : 'border-neutral-300 dark:border-neutral-700 text-neutral-800 dark:text-neutral-200'
+                      onClick={() => {
+                        setEngaged(true);
+                        setSelectedWeights((prev) => ({ ...prev, [activeProduct.id]: o.weight }));
+                      }}
+                      className={`min-h-[44px] min-w-[44px] px-3.5 py-2 rounded-full text-xs font-bold border transition cursor-pointer ${
+                        selected
+                          ? 'bg-[#E31845] text-white border-[#E31845]'
+                          : 'bg-[#0B0C10] text-[#A7AFBD] border-white/15 hover:border-white/40'
                       }`}
                     >
-                      {o.weight} pack
+                      {o.weight}
                     </button>
-                  ))}
-                </div>
-              )}
+                  );
+                })}
+              </div>
+            )}
 
-              <div className="flex items-center gap-2">
-                <div className="hidden md:block shrink-0">
-                  <QuantityStepper
-                    quantity={quantity}
-                    min={1}
-                    itemName={currentSlide.shortTitle}
-                    onIncrement={() => setQuantity(q => q + 1)}
-                    onDecrement={() => setQuantity(q => Math.max(1, q - 1))}
-                  />
-                </div>
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              {qty === 0 ? (
                 <button
                   type="button"
-                  onClick={handleAddToCart}
-                  disabled={!currentSlide.inStock}
-                  className={`btn-buy-primary flex-1 min-h-[48px] rounded-xl font-bold text-sm flex items-center justify-center gap-2 shadow-xs cursor-pointer active:scale-95 disabled:opacity-60 ${added ? 'bg-emerald-700 hover:bg-emerald-800' : ''}`}
+                  onClick={handleAddToBox}
+                  className="min-h-[44px] px-5 py-2.5 rounded-full bg-[#E31845] hover:bg-[#c8133b] active:scale-95 text-white text-xs sm:text-sm font-extrabold inline-flex items-center gap-2 shadow-lg shadow-[#E31845]/25 transition cursor-pointer"
                 >
-                  {!currentSlide.inStock ? 'Out of stock' : added ? (
-                    <><Check className="w-4 h-4 stroke-[3]" /><span>Added to Cart</span></>
-                  ) : (
-                    <><span>Add to Cart</span><ArrowRight className="w-4 h-4" /></>
-                  )}
+                  <Plus className="w-4 h-4" />
+                  <span>Add to Box</span>
                 </button>
-              </div>
-
-              {/* Phones already show the slot in the location bar */}
-              {delivery.nextSlot && (
-                <p className="hidden md:flex items-center gap-1.5 text-sm text-neutral-700 dark:text-neutral-300" data-testid="hero-next-slot">
-                  <Clock className="w-4 h-4 shrink-0" /> Next delivery slot: {delivery.nextSlot}
-                </p>
+              ) : (
+                <QuantityStepper
+                  quantity={qty}
+                  onIncrement={() => updateQuantity(inCart!.id || activeProduct.id, qty + 1)}
+                  onDecrement={() => updateQuantity(inCart!.id || activeProduct.id, qty - 1)}
+                  itemName={activeProduct.name}
+                />
               )}
 
               <button
                 type="button"
-                onClick={() => onExploreCategory(category?.value || 'All')}
-                className="w-full min-h-[44px] text-sm font-bold text-neutral-800 dark:text-neutral-200 underline underline-offset-4 cursor-pointer"
+                onClick={() => onExploreCategory(activeProduct.category)}
+                className="min-h-[44px] px-5 py-2.5 rounded-full bg-white/10 hover:bg-white/15 border border-white/15 text-white text-xs sm:text-sm font-bold inline-flex items-center gap-2 transition cursor-pointer"
               >
-                Explore all {category?.label || 'cuts'}
+                <span>Explore Fresh Cuts</span>
+                <ArrowRight className="w-4 h-4" />
               </button>
+
+              {boxToast && (
+                <span className="text-xs font-bold text-[#87DFFF]" role="status">
+                  Added to box
+                </span>
+              )}
             </div>
           </div>
-        </div>
-      </section>
 
-    </div>
+          {/* Trust Strip */}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-semibold text-[#A7AFBD] pt-1">
+            <span className="inline-flex items-center gap-1.5">
+              <Snowflake className="w-3.5 h-3.5 text-[#87DFFF]" />
+              Chilled Delivery
+            </span>
+            <span className="hidden sm:inline text-white/20">|</span>
+            <span className="inline-flex items-center gap-1.5">
+              <ShieldCheck className="w-3.5 h-3.5 text-[#E31845]" />
+              Freshly Prepared
+            </span>
+            <span className="hidden sm:inline text-white/20">|</span>
+            <span className="inline-flex items-center gap-1.5">
+              <Truck className="w-3.5 h-3.5 text-[#87DFFF]" />
+              Scheduled Slots
+            </span>
+          </div>
+        </div>
+
+        {/* Right: 3D Freshness Studio Stage */}
+        <div ref={stageRef} className="lg:col-span-6 relative flex flex-col items-center">
+          {/* Top-right Chilled Pill (no numeric temp literal) */}
+          <div className="self-end mb-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#15171D]/90 border border-[#87DFFF]/40 text-[#87DFFF] text-xs font-bold">
+            <Snowflake className="w-3.5 h-3.5" />
+            <span>CHILLED COLD BOX</span>
+          </div>
+
+          <div className="relative w-full h-[270px] sm:h-[340px] lg:h-[400px] rounded-2xl bg-gradient-to-b from-[#15171D]/60 to-[#0B0C10] border border-white/10 overflow-hidden">
+            {enable3D ? (
+              <Suspense
+                fallback={
+                  <div className="w-full h-full flex items-center justify-center p-4">
+                    <img
+                      src={imgSrc}
+                      alt={activeProduct.name}
+                      className="w-56 h-56 sm:w-72 sm:h-72 object-cover rounded-full border-2 border-[#E31845]/50 shadow-2xl"
+                    />
+                  </div>
+                }
+              >
+                <FreshnessStudio3D
+                  imageUrl={imgSrc}
+                  productName={activeProduct.name}
+                  category={activeProduct.category}
+                  addToBoxTrigger={addToBoxTrigger}
+                  pointer={pointer}
+                />
+              </Suspense>
+            ) : (
+              <div className="w-full h-full flex items-center justify-center p-4">
+                <div className="relative flex items-center justify-center">
+                  <div className="absolute -inset-6 rounded-full bg-[#E31845]/15 blur-2xl" aria-hidden="true" />
+                  <img
+                    src={imgSrc}
+                    alt={activeProduct.name}
+                    className="relative w-56 h-56 sm:w-72 sm:h-72 object-cover rounded-full border-2 border-[#E31845]/50 shadow-2xl"
+                    onError={(e) => { (e.currentTarget as HTMLImageElement).src = '/images/hero_banner_meat.webp'; }}
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* Left / Right Arrows */}
+            <button
+              type="button"
+              onClick={() => goTo(safeIndex - 1)}
+              aria-label="Previous culinary cut"
+              className="absolute left-3 top-1/2 -translate-y-1/2 min-h-[44px] min-w-[44px] w-11 h-11 rounded-full bg-[#15171D]/85 border border-white/15 hover:border-[#E31845] flex items-center justify-center text-white transition cursor-pointer"
+            >
+              <ChevronLeft className="w-5 h-5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => goTo(safeIndex + 1)}
+              aria-label="Next culinary cut"
+              className="absolute right-3 top-1/2 -translate-y-1/2 min-h-[44px] min-w-[44px] w-11 h-11 rounded-full bg-[#15171D]/85 border border-white/15 hover:border-[#E31845] flex items-center justify-center text-white transition cursor-pointer"
+            >
+              <ChevronRight className="w-5 h-5" />
+            </button>
+          </div>
+
+          {/* Product Switcher Pills (preserves `Show ...` + `aria-pressed` for Playwright tests) */}
+          <div className="mt-3 w-full flex items-center justify-center gap-2 overflow-x-auto pb-1">
+            {slides.map((slide, idx) => {
+              const isActive = idx === safeIndex;
+              return (
+                <button
+                  key={slide.id}
+                  type="button"
+                  onClick={() => goTo(idx)}
+                  aria-label={`Show ${slide.name}`}
+                  aria-pressed={isActive}
+                  className={`min-h-[44px] px-3 py-1.5 rounded-full text-xs font-bold border whitespace-nowrap transition cursor-pointer inline-flex items-center gap-2 ${
+                    isActive
+                      ? 'bg-[#E31845] text-white border-[#E31845]'
+                      : 'bg-[#15171D] text-[#A7AFBD] border-white/10 hover:border-white/30 hover:text-white'
+                  }`}
+                >
+                  <img
+                    src={slide.image || slide.imageUrl || `/images/products/${slide.id}.webp`}
+                    alt=""
+                    className="w-6 h-6 rounded-full object-cover shrink-0"
+                    onError={(e) => { (e.currentTarget as HTMLImageElement).src = '/images/hero_banner_meat.webp'; }}
+                  />
+                  <span>{slide.name.split('(')[0].trim()}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    </section>
   );
 };
