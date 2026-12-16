@@ -32,7 +32,9 @@ export default function ColdChainScreen({ active, width, height, top, bottom, st
   const [mode, setMode] = useState<'3d' | 'flat'>(() => (ENABLED && webglWorks() ? '3d' : 'flat'));
   const [ready, setReady] = useState(false);
   const [canvasIn] = useState(() => new Animated.Value(0));
-  const sceneH = Math.round(Math.min(height * 0.42, 340));
+  // The copy sits at the bottom; on a short screen the box area gives way so the two never meet.
+  const [copyH, setCopyH] = useState(0);
+  const sceneH = Math.round(Math.min(height * 0.42, 340, copyH ? Math.max(150, height - copyH - 6) : 340));
   const use3d = active && mode === '3d' && !still;
 
   // The flat box stays until the 3D one has drawn its first frame; if that takes too long, the flat one is kept.
@@ -71,7 +73,7 @@ export default function ColdChainScreen({ active, width, height, top, bottom, st
         <Hud width={width} sceneH={sceneH} top={top} p={p} active={active} still={still} />
       </View>
 
-      <View style={[styles.copy, { paddingBottom: bottom }]}>
+      <View style={[styles.copy, { paddingBottom: bottom }]} onLayout={(e) => setCopyH(Math.round(e.nativeEvent.layout.height))}>
         <Rise p={p} a={0.1} b={0.6} rise={14}>
           <Text style={[eyebrowStyle, { fontFamily: font.bold }]}>03  THE COLD CHAIN</Text>
         </Rise>
@@ -216,9 +218,9 @@ const styles = StyleSheet.create({
   body: { color: obd.muted, fontSize: 15, lineHeight: 22, fontFamily: font.regular },
   temp: { position: 'absolute', right: 24, top: 10, alignItems: 'flex-end' },
   tempText: { color: obd.chill, fontFamily: font.extrabold, fontSize: 22, letterSpacing: -0.4, marginTop: 2 },
-  tempSub: { color: obd.chill, fontFamily: font.bold, fontSize: 10, letterSpacing: 2, opacity: 0.8 },
+  tempSub: { color: obd.chill, fontFamily: font.bold, fontSize: 12, letterSpacing: 2, opacity: 0.9 },
   pin: { position: 'absolute', left: 24, top: 10 },
-  hudLabel: { color: '#8C93A3', fontFamily: font.bold, fontSize: 10, letterSpacing: 1.8 },
+  hudLabel: { color: '#8C93A3', fontFamily: font.bold, fontSize: 12, letterSpacing: 1.6 },
   slot: { width: 22, height: 28, borderWidth: 1, borderColor: 'rgba(135,232,255,0.45)', alignItems: 'center', justifyContent: 'center', borderRadius: 2 },
   slotDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: obd.chill },
   track: { position: 'absolute', left: 24 },

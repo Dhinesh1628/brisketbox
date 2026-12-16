@@ -114,7 +114,7 @@ const styles = StyleSheet.create({
   frame: { alignSelf: 'flex-end', marginTop: 18, overflow: 'hidden', backgroundColor: '#1A1D24' },
   caption: { position: 'absolute', left: 18, right: 18, bottom: 14, height: 20, zIndex: 5 },
   captionText: { color: obd.text, fontFamily: font.semibold, fontSize: 13, letterSpacing: 0.4 },
-  tabNo: { color: '#6F7686', fontFamily: font.bold, fontSize: 11, letterSpacing: 1.6 },
+  tabNo: { color: '#6F7686', fontFamily: font.bold, fontSize: 12, letterSpacing: 1.6 },
   tabName: { color: '#8C93A3', fontFamily: font.bold, fontSize: 15, marginTop: 2 },
   body: { color: obd.muted, fontSize: 15, lineHeight: 22, fontFamily: font.regular },
   support: { color: obd.text, fontSize: 15, lineHeight: 22, fontFamily: font.semibold, marginTop: 8 },

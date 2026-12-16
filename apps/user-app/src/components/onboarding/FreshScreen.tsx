@@ -34,7 +34,7 @@ export default function FreshScreen({ active, width, height, top, bottom, still 
         accessible
         accessibilityLabel="Boneless chicken fillets"
         style={[styles.inset, {
-          width: insetW, height: insetH, top: heroH - insetH * 0.7, right: 0,
+          width: insetW, height: insetH, top: heroH - insetH + 6, right: 0, // bottom edge just past the image, so it never reaches the title
           opacity: insetReveal,
           transform: [{ translateX: insetReveal.interpolate({ inputRange: [0, 1], outputRange: [40, 0] }) }],
         }]}
