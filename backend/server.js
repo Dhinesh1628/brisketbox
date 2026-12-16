@@ -245,8 +245,11 @@ const defaultOrigins = [
   'http://localhost:8081',
   'http://127.0.0.1:8081'
 ];
+// The live website. It is served by Cloudflare, which forwards /api here with the browser's Origin header,
+// so these are allowed whatever ALLOWED_ORIGINS says: without them nobody can sign in or order.
+const siteOrigins = ['https://brisketbox.cv', 'https://www.brisketbox.cv'];
 const envOrigins = (process.env.ALLOWED_ORIGINS || '').split(',').map(o => o.trim()).filter(Boolean);
-const allowedOrigins = envOrigins.length > 0 ? envOrigins : defaultOrigins;
+const allowedOrigins = [...siteOrigins, ...(envOrigins.length > 0 ? envOrigins : defaultOrigins)];
 
 app.use(cors({
   origin: (origin, callback) => {
