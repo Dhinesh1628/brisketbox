@@ -262,6 +262,14 @@ class ApiService {
       params.push(`search=${encodeURIComponent(search.trim())}`);
     }
     const query = params.length > 0 ? `?${params.join('&')}` : '';
+    // A single dropped request should not leave the shop empty. Reading the catalogue is safe to repeat.
+    for (const delay of [800, 2000]) {
+      try {
+        return await this.request<any[]>(`/products${query}`);
+      } catch {
+        await new Promise((resolve) => setTimeout(resolve, delay));
+      }
+    }
     return this.request<any[]>(`/products${query}`);
   }
 
