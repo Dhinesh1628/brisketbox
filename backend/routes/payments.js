@@ -39,10 +39,11 @@ const getUserFromReq = async (req) => {
   }
 };
 
+const cleanEnv = (v) => String(v ?? '').trim().replace(/^["']|["']$/g, '');
 const isProd = process.env.NODE_ENV === 'production';
-const RAZORPAY_KEY_ID = process.env.RAZORPAY_KEY_ID || process.env.VITE_RAZORPAY_KEY_ID || (isProd ? '' : 'rzp_test_placeholder');
-const RAZORPAY_KEY_SECRET = process.env.RAZORPAY_KEY_SECRET || (isProd ? '' : 'test_secret_placeholder');
-const RAZORPAY_WEBHOOK_SECRET = process.env.RAZORPAY_WEBHOOK_SECRET || (isProd ? '' : 'test_webhook_placeholder');
+const RAZORPAY_KEY_ID = cleanEnv(process.env.RAZORPAY_KEY_ID || process.env.VITE_RAZORPAY_KEY_ID) || (isProd ? '' : 'rzp_test_placeholder');
+const RAZORPAY_KEY_SECRET = cleanEnv(process.env.RAZORPAY_KEY_SECRET) || (isProd ? '' : 'test_secret_placeholder');
+const RAZORPAY_WEBHOOK_SECRET = cleanEnv(process.env.RAZORPAY_WEBHOOK_SECRET) || (isProd ? '' : 'test_webhook_placeholder');
 
 // Initialize Razorpay instance
 let razorpayInstance = null;
