@@ -23,20 +23,35 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [loading, setLoading] = useState<boolean>(true);
 
   const refreshUser = async () => {
+    const savedToken = getSavedToken();
     try {
-      const savedToken = getSavedToken();
-      if (savedToken) {
-        const currentUser = await api.getCurrentUser();
-        setUser(currentUser);
-      } else {
+      if (!savedToken) {
         setUser(null);
+        return;
       }
-    } catch (err) {
-      console.warn('Session expired or not authenticated:', err);
-      localStorage.removeItem('brisketbox_token');
-      localStorage.removeItem('frost_token');
-      setToken(null);
-      setUser(null);
+      // A network drop or server error says nothing about the sign-in, so try again before giving up.
+      for (const wait of [1000, 3000, null]) {
+        try {
+          setUser(await api.getCurrentUser());
+          return;
+        } catch (err) {
+          const status = (err as { status?: number }).status;
+          if (status === 401 || status === 403) {
+            console.warn('Session expired or not authenticated:', err);
+            localStorage.removeItem('brisketbox_token');
+            localStorage.removeItem('frost_token');
+            setToken(null);
+            setUser(null);
+            return;
+          }
+          if (wait === null) {
+            console.warn('Could not check the session, keeping the saved sign-in:', err);
+            return;
+          }
+          await new Promise(resolve => setTimeout(resolve, wait));
+          if (getSavedToken() !== savedToken) return; // signed out or in again meanwhile
+        }
+      }
     } finally {
       setLoading(false);
     }

@@ -1,141 +1,127 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
-import { deliveryApi } from '../services/api';
-import { getOrderDeliveryPin } from '@brisketbox/shared';
-import { config } from '../config';
-
-interface RiderMetrics {
-  deliveredCount: number;
-  coolersCollected: number;
-  totalEarnings: number;
-  rating: number;
-}
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { deliveryApi, RiderProfile } from '../services/api';
 
 interface RiderContextType {
+  /** null while the saved sign-in is being read. */
+  signedIn: boolean | null;
+  login: (emailOrPhone: string, password: string) => Promise<void>;
+  logout: () => Promise<void>;
+  profile: RiderProfile | null;
   isOnline: boolean;
-  toggleDuty: () => void;
+  toggleDuty: () => Promise<void>;
   orders: any[];
   loading: boolean;
-  metrics: RiderMetrics;
+  /** Why the last refresh failed, or null. */
+  error: string | null;
   fetchOrders: () => Promise<void>;
+  markArrived: (orderId: string) => Promise<void>;
   verifyAndDeliver: (
     orderId: string,
     enteredPin: string,
-    coolerReturned: boolean
+    coolerReturned: boolean,
+    cashAmount?: number
   ) => Promise<{ success: boolean; message?: string }>;
-  markCoolerCollectedOnly: (coolerId: string, customerPhone?: string) => Promise<void>;
 }
 
 const RiderContext = createContext<RiderContextType | undefined>(undefined);
 
 export const RiderProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [isOnline, setIsOnline] = useState(true);
+  const [signedIn, setSignedIn] = useState<boolean | null>(null);
+  const [profile, setProfile] = useState<RiderProfile | null>(null);
   const [orders, setOrders] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  const [metrics, setMetrics] = useState<RiderMetrics>({
-    deliveredCount: 4,
-    coolersCollected: 3,
-    totalEarnings: 4 * config.riderPerDropIncentive + 3 * config.coolerReturnIncentive + 60, // incl tips
-    rating: 4.95,
-  });
+  const clearData = useCallback(() => {
+    setSignedIn(false);
+    setProfile(null);
+    setOrders([]);
+    setError(null);
+    setLoading(true);
+  }, []);
 
-  const fetchOrders = async () => {
+  useEffect(() => {
+    deliveryApi.onSignedOut = clearData;
+    deliveryApi.initToken().then((token) => setSignedIn(Boolean(token)));
+  }, [clearData]);
+
+  const fetchOrders = useCallback(async () => {
     try {
-      const list = await deliveryApi.getAssignedOrders();
-      setOrders(list || []);
-    } catch (err) {
-      console.log('Error fetching rider deliveries:', err);
+      const [list, me] = await Promise.all([deliveryApi.getAssignedOrders(), deliveryApi.getProfile()]);
+      setOrders(list);
+      setProfile(me);
+      setError(null);
+    } catch (err: any) {
+      setError(err.message || 'Could not refresh deliveries.');
     } finally {
       setLoading(false);
     }
-  };
-
-  useEffect(() => {
-    fetchOrders();
-
-    // Swiggy-grade live order dispatch polling
-    const interval = setInterval(() => {
-      fetchOrders();
-    }, 4000);
-
-    return () => clearInterval(interval);
   }, []);
 
-  const toggleDuty = () => {
-    setIsOnline((prev) => !prev);
+  useEffect(() => {
+    if (!signedIn) return;
+    fetchOrders();
+    const interval = setInterval(fetchOrders, 10000);
+    return () => clearInterval(interval);
+  }, [signedIn, fetchOrders]);
+
+  const login = async (emailOrPhone: string, password: string) => {
+    await deliveryApi.login(emailOrPhone, password);
+    setSignedIn(true);
   };
 
+  const logout = async () => {
+    await deliveryApi.setToken(null);
+    clearData();
+  };
+
+  const isOnline = Boolean(profile?.online ?? profile?.isOnline);
+
+  const toggleDuty = async () => {
+    try {
+      await deliveryApi.setOnline(!isOnline);
+      await fetchOrders();
+    } catch (err: any) {
+      setError(err.message || 'Could not change your duty status.');
+    }
+  };
+
+  const markArrived = async (orderId: string) => {
+    await deliveryApi.markArrived(orderId);
+    await fetchOrders();
+  };
+
+  // An order counts as delivered only when the server says so.
   const verifyAndDeliver = async (
     orderId: string,
     enteredPin: string,
-    coolerReturned: boolean
+    coolerReturned: boolean,
+    cashAmount?: number
   ): Promise<{ success: boolean; message?: string }> => {
-    const targetOrder = orders.find((o) => (o.id || o.orderNumber) === orderId) || { id: orderId };
-    const expectedPin = targetOrder.deliveryPin || getOrderDeliveryPin(targetOrder);
-
-    // 1. PIN verification
-    if (enteredPin.trim() !== String(expectedPin).trim()) {
-      return {
-        success: false,
-        message: `Incorrect Handover PIN. Ask the customer to check their BrisketBox App screen.`,
-      };
-    }
-
-    // 2. Transition order status on backend
     try {
-      await deliveryApi.confirmHandover(orderId, enteredPin.trim(), coolerReturned);
-    } catch (err) {
-      console.log('API update notice (proceeding locally):', err);
+      await deliveryApi.confirmHandover(orderId, enteredPin.trim(), coolerReturned, cashAmount);
+    } catch (err: any) {
+      return { success: false, message: err.message || 'Could not confirm the delivery. Please try again.' };
     }
-
-    // 3. Update metrics
-    setMetrics((prev) => ({
-      ...prev,
-      deliveredCount: prev.deliveredCount + 1,
-      coolersCollected: coolerReturned ? prev.coolersCollected + 1 : prev.coolersCollected,
-      totalEarnings:
-        prev.totalEarnings +
-        config.riderPerDropIncentive +
-        (coolerReturned ? config.coolerReturnIncentive : 0),
-    }));
-
-    // 4. Update orders state
-    setOrders((prev) =>
-      prev.map((o) =>
-        (o.id || o.orderNumber) === orderId
-          ? { ...o, status: 'delivered', coolerReturned }
-          : o
-      )
-    );
-
+    await fetchOrders();
     return { success: true };
-  };
-
-  const markCoolerCollectedOnly = async (coolerId: string, customerPhone?: string) => {
-    try {
-      await deliveryApi.recordCoolerCollection(coolerId, customerPhone);
-    } catch (err) {
-      console.log('API notice:', err);
-    }
-
-    setMetrics((prev) => ({
-      ...prev,
-      coolersCollected: prev.coolersCollected + 1,
-      totalEarnings: prev.totalEarnings + config.coolerReturnIncentive,
-    }));
   };
 
   return (
     <RiderContext.Provider
       value={{
+        signedIn,
+        login,
+        logout,
+        profile,
         isOnline,
         toggleDuty,
         orders,
         loading,
-        metrics,
+        error,
         fetchOrders,
+        markArrived,
         verifyAndDeliver,
-        markCoolerCollectedOnly,
       }}
     >
       {children}

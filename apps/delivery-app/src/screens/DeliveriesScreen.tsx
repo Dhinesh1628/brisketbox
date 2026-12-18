@@ -8,6 +8,7 @@ import {
   Linking,
   ActivityIndicator,
   RefreshControl,
+  Alert,
 } from 'react-native';
 import {
   MapPin,
@@ -17,15 +18,15 @@ import {
   Snowflake,
   Box,
   CheckCircle2,
-  Clock,
-  ShieldCheck,
 } from 'lucide-react-native';
 import { theme } from '../theme';
 import { useRider } from '../context/RiderContext';
 import { PinVerificationModal } from '../components/PinVerificationModal';
+import { amountDue, isActiveOrder, isCashOrder, orderStage } from '../order';
 
 export const DeliveriesScreen: React.FC = () => {
-  const { orders, loading, fetchOrders, isOnline } = useRider();
+  const { orders, loading, error, fetchOrders, markArrived, isOnline } = useRider();
+  const activeOrders = orders.filter(isActiveOrder);
   const [selectedOrderForPin, setSelectedOrderForPin] = useState<any | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -36,66 +37,21 @@ export const DeliveriesScreen: React.FC = () => {
   };
 
   const handleCall = (phone: string) => {
-    Linking.openURL(`tel:${phone || '9876543210'}`);
+    Linking.openURL(`tel:${phone}`);
   };
 
   const handleNavigate = (address: string) => {
-    const encoded = encodeURIComponent(address || 'Indiranagar Bangalore');
+    const encoded = encodeURIComponent(address);
     Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${encoded}`);
   };
 
-  // If rider is offline
-  if (!isOnline) {
-    return (
-      <View style={styles.offlineContainer}>
-        <View style={styles.offlineIcon}>
-          <Clock size={40} color={theme.colors.textMuted} />
-        </View>
-        <Text style={styles.offlineTitle}>You are Currently OFF DUTY</Text>
-        <Text style={styles.offlineSub}>
-          Tap 'OFF DUTY' at the top to go Online and start receiving cold-chain deliveries.
-        </Text>
-      </View>
-    );
-  }
-
-  // Active runs list
-  const activeOrders = orders.length > 0 ? orders : [
-    {
-      id: 'ORD-88219',
-      customerName: 'Ananya Sharma',
-      customerPhone: '9876543210',
-      shippingAddress: {
-        address: 'Flat 402, Prestige Palms, 100ft Road, Indiranagar',
-        city: 'Bengaluru',
-      },
-      total: 749,
-      depositAmount: 250,
-      paymentMethod: 'razorpay',
-      paymentStatus: 'paid',
-      coolerId: 'CLR-EPP-104',
-      itemsCount: 3,
-      status: 'out_for_delivery',
-      currentTemp: 2.3,
-    },
-    {
-      id: 'ORD-88220',
-      customerName: 'Karthik Raja',
-      customerPhone: '9876500112',
-      shippingAddress: {
-        address: 'Villa 12, Windmills of Your Mind, Whitefield',
-        city: 'Bengaluru',
-      },
-      total: 1250,
-      depositAmount: 250,
-      paymentMethod: 'upi',
-      paymentStatus: 'paid',
-      coolerId: 'CLR-EPP-118',
-      itemsCount: 4,
-      status: 'out_for_delivery',
-      currentTemp: 2.1,
-    },
-  ];
+  const handleArrived = async (orderId: string) => {
+    try {
+      await markArrived(orderId);
+    } catch (err: any) {
+      Alert.alert('Not updated', err.message || 'Please try again.');
+    }
+  };
 
   return (
     <View style={styles.container}>
@@ -105,94 +61,109 @@ export const DeliveriesScreen: React.FC = () => {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Active Cold Deliveries ({activeOrders.length})</Text>
-          <View style={styles.liveTag}>
-            <View style={styles.liveDot} />
-            <Text style={styles.liveText}>GPS ACTIVE</Text>
-          </View>
+          <Text style={styles.sectionTitle}>Active Deliveries ({activeOrders.length})</Text>
         </View>
+
+        {!isOnline && !loading && (
+          <Text style={styles.notice}>You are off duty. Go on duty at the top to receive new orders.</Text>
+        )}
+        {!!error && <Text style={styles.errorText}>{error}</Text>}
 
         {loading && !refreshing ? (
           <View style={styles.centerContainer}>
             <ActivityIndicator size="large" color={theme.colors.primary} />
-            <Text style={styles.loadingText}>Syncing Fleet Dispatch...</Text>
+            <Text style={styles.loadingText}>Loading deliveries...</Text>
+          </View>
+        ) : activeOrders.length === 0 ? (
+          <View style={styles.centerContainer}>
+            <Text style={styles.loadingText}>No deliveries to show. Pull down to refresh.</Text>
           </View>
         ) : (
-          activeOrders.map((order: any, idx: number) => {
-            const isDelivered = order.status === 'delivered';
+          activeOrders.map((order: any) => {
+            const stage = orderStage(order);
             const customerName = order.customerName || 'Customer';
-            const customerPhone = order.customerPhone || '9876543210';
-            const address = order.shippingAddress?.address || order.address || 'Indiranagar 100ft Road';
-            const coolerId = order.coolerId || `CLR-EPP-${order.id?.slice(-3) || '102'}`;
-            const temp = order.currentTemp || 2.3;
+            const customerPhone = order.customerPhone || order.addressDetails?.phone || '';
+            const address = order.deliveryAddress || '';
+            const coolerId = order.coolerId;
+            const temp = order.currentTemp;
 
             return (
-              <View key={order.id || idx} style={[styles.orderCard, isDelivered && styles.orderCardDelivered]}>
+              <View key={order.id} style={styles.orderCard}>
                 {/* Top Row: Order ID & Temp */}
                 <View style={styles.cardHeaderRow}>
                   <View style={styles.orderIdBadge}>
-                    <Text style={styles.orderIdText}>#{order.id || order.orderNumber}</Text>
+                    <Text style={styles.orderIdText}>#{order.orderNumber || order.id}</Text>
                   </View>
 
-                  <View style={styles.tempBadge}>
-                    <Snowflake size={12} color={theme.colors.sky} />
-                    <Text style={styles.tempText}>{temp.toFixed(1)}°C Probe</Text>
-                  </View>
+                  {typeof temp === 'number' && (
+                    <View style={styles.tempBadge}>
+                      <Snowflake size={12} color={theme.colors.sky} />
+                      <Text style={styles.tempText}>{temp.toFixed(1)}°C Probe</Text>
+                    </View>
+                  )}
 
-                  <View style={styles.coolerBadge}>
-                    <Box size={12} color="#ffffff" />
-                    <Text style={styles.coolerText}>{coolerId}</Text>
-                  </View>
+                  {!!coolerId && (
+                    <View style={styles.coolerBadge}>
+                      <Box size={12} color="#ffffff" />
+                      <Text style={styles.coolerText}>{coolerId}</Text>
+                    </View>
+                  )}
                 </View>
 
                 {/* Customer Details */}
                 <View style={styles.customerRow}>
                   <View style={styles.customerInfo}>
                     <Text style={styles.customerName}>{customerName}</Text>
-                    <Text style={styles.customerPhoneText}>{customerPhone}</Text>
+                    <Text style={styles.customerPhoneText}>{customerPhone || 'No phone number'}</Text>
                   </View>
 
-                  <Pressable style={styles.callButton} onPress={() => handleCall(customerPhone)}>
-                    <Phone size={14} color="#ffffff" />
-                    <Text style={styles.callButtonText}>Call</Text>
-                  </Pressable>
+                  {!!customerPhone && (
+                    <Pressable style={styles.callButton} onPress={() => handleCall(customerPhone)}>
+                      <Phone size={14} color="#ffffff" />
+                      <Text style={styles.callButtonText}>Call</Text>
+                    </Pressable>
+                  )}
                 </View>
 
                 {/* Delivery Address */}
                 <View style={styles.addressRow}>
                   <MapPin size={16} color={theme.colors.primary} style={styles.pinIcon} />
                   <Text style={styles.addressText} numberOfLines={2}>
-                    {address}
+                    {address || 'No address on this order'}
                   </Text>
-                  <Pressable style={styles.navButton} onPress={() => handleNavigate(address)}>
-                    <Navigation size={14} color="#ffffff" />
-                  </Pressable>
+                  {!!address && (
+                    <Pressable style={styles.navButton} onPress={() => handleNavigate(address)}>
+                      <Navigation size={14} color="#ffffff" />
+                    </Pressable>
+                  )}
                 </View>
 
-                {/* Payment & Items Meta */}
+                {/* Payment */}
                 <View style={styles.metaRow}>
                   <Text style={styles.metaText}>
-                    Amount: <Text style={styles.metaBold}>₹{order.total || 499}</Text> • {order.paymentStatus === 'paid' ? 'Paid Online' : 'Cash on Delivery'}
+                    {isCashOrder(order) ? 'Collect cash: ' : 'Paid online: '}
+                    <Text style={styles.metaBold}>₹{amountDue(order)}</Text>
                   </Text>
-                  <Text style={styles.depositNote}>₹250 Box Protected</Text>
                 </View>
 
-                {/* Main Action */}
-                {isDelivered ? (
-                  <View style={styles.deliveredPill}>
+                {/* Next step */}
+                {stage === 'OUT_FOR_DELIVERY' && (
+                  <Pressable style={styles.secondaryBtn} onPress={() => handleArrived(order.id)}>
                     <CheckCircle2 size={16} color="#ffffff" />
-                    <Text style={styles.deliveredPillText}>Handover Complete (Delivered)</Text>
-                  </View>
-                ) : (
-                  <Pressable
-                    style={styles.verifyActionBtn}
-                    onPress={() => setSelectedOrderForPin(order)}
-                  >
-                    <KeyRound size={16} color="#ffffff" />
-                    <Text style={styles.verifyActionBtnText}>
-                      Verify 4-Digit Handover PIN
-                    </Text>
+                    <Text style={styles.verifyActionBtnText}>I have arrived</Text>
                   </Pressable>
+                )}
+                {stage === 'OUT_FOR_DELIVERY' || stage === 'ARRIVED' ? (
+                  <Pressable style={styles.verifyActionBtn} onPress={() => setSelectedOrderForPin(order)}>
+                    <KeyRound size={16} color="#ffffff" />
+                    <Text style={styles.verifyActionBtnText}>Verify 4-Digit Handover PIN</Text>
+                  </Pressable>
+                ) : (
+                  <Text style={styles.notice}>
+                    {order.pickupCode
+                      ? `Give pickup code ${order.pickupCode} to the shop when you collect this order.`
+                      : 'Waiting for the shop to hand over this order.'}
+                  </Text>
                 )}
               </View>
             );
@@ -233,26 +204,6 @@ const styles = StyleSheet.create({
     fontWeight: theme.typography.weightBold,
     color: '#ffffff',
   },
-  liveTag: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: '#064e3b',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: theme.radius.full,
-  },
-  liveDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#10b981',
-  },
-  liveText: {
-    fontSize: 10,
-    fontWeight: theme.typography.weightBold,
-    color: '#a7f3d0',
-  },
   orderCard: {
     backgroundColor: theme.colors.fleetCard,
     borderRadius: theme.radius.lg,
@@ -260,10 +211,6 @@ const styles = StyleSheet.create({
     borderColor: theme.colors.fleetBorder,
     padding: theme.spacing.md,
     ...theme.shadow.card,
-  },
-  orderCardDelivered: {
-    opacity: 0.75,
-    borderColor: theme.colors.emerald,
   },
   cardHeaderRow: {
     flexDirection: 'row',
@@ -382,10 +329,15 @@ const styles = StyleSheet.create({
     color: '#ffffff',
     fontWeight: theme.typography.weightBold,
   },
-  depositNote: {
-    fontSize: 11,
-    color: theme.colors.emerald,
-    fontWeight: theme.typography.weightSemi,
+  secondaryBtn: {
+    backgroundColor: theme.colors.surfaceSubtle,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 12,
+    borderRadius: theme.radius.md,
+    marginBottom: 8,
   },
   verifyActionBtn: {
     backgroundColor: theme.colors.primary,
@@ -401,19 +353,14 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: theme.typography.weightBold,
   },
-  deliveredPill: {
-    backgroundColor: theme.colors.emerald,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 10,
-    borderRadius: theme.radius.md,
-  },
-  deliveredPillText: {
-    color: '#ffffff',
+  notice: {
+    color: theme.colors.textSecondary,
     fontSize: 13,
-    fontWeight: theme.typography.weightBold,
+    lineHeight: 18,
+  },
+  errorText: {
+    color: '#fca5a5',
+    fontSize: 13,
   },
   centerContainer: {
     paddingVertical: 48,
@@ -424,33 +371,5 @@ const styles = StyleSheet.create({
     color: theme.colors.textMuted,
     fontSize: 12,
     marginTop: 10,
-  },
-  offlineContainer: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 32,
-    backgroundColor: theme.colors.bg,
-  },
-  offlineIcon: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    backgroundColor: theme.colors.fleetCard,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 16,
-  },
-  offlineTitle: {
-    fontSize: 18,
-    fontWeight: theme.typography.weightBold,
-    color: '#ffffff',
-    marginBottom: 6,
-  },
-  offlineSub: {
-    fontSize: 13,
-    color: theme.colors.textMuted,
-    textAlign: 'center',
-    lineHeight: 18,
   },
 });
