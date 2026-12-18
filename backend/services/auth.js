@@ -61,11 +61,12 @@ export function getAuthTokenFromReq(req) {
 
 export function setAuthCookie(res, token) {
   const isProd = process.env.NODE_ENV === 'production';
+  const { iat, exp } = jwt.decode(token);
   const cookieOptions = [
     `token=${token}`,
     'HttpOnly',
     'Path=/',
-    `Max-Age=${2 * 60 * 60}`, // 2 hours
+    `Max-Age=${exp - iat}`, // the cookie lasts as long as the token
     'SameSite=Lax'
   ];
   if (isProd) {
@@ -100,7 +101,8 @@ export function createToken(user, options = {}) {
   };
 
   return jwt.sign(payload, getJwtSecret(), {
-    expiresIn: options.expiresIn || '2h' // Shorter-lived tokens for production hardening
+    // Short-lived for production hardening. Riders get a full shift, so they are not signed out mid-delivery.
+    expiresIn: options.expiresIn || (user.role === 'rider' ? '12h' : '2h')
   });
 }
 

@@ -1,11 +1,11 @@
 import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
-import { Truck, Power, Star } from 'lucide-react-native';
+import { Truck, Power, Star, LogOut } from 'lucide-react-native';
 import { theme } from '../theme';
 import { useRider } from '../context/RiderContext';
 
 export const RiderHeader: React.FC = () => {
-  const { isOnline, toggleDuty, metrics } = useRider();
+  const { isOnline, toggleDuty, profile, logout } = useRider();
 
   return (
     <View style={styles.header}>
@@ -16,9 +16,9 @@ export const RiderHeader: React.FC = () => {
           </View>
           <View>
             <Text style={styles.brandTitle}>
-              Go<Text style={styles.brandAccent}>Meat</Text> Fleet
+              Brisket<Text style={styles.brandAccent}>Box</Text> Fleet
             </Text>
-            <Text style={styles.hubLocation}>Indiranagar Hub #04</Text>
+            <Text style={styles.hubLocation}>{profile?.name || ''}</Text>
           </View>
         </View>
 
@@ -29,29 +29,28 @@ export const RiderHeader: React.FC = () => {
           <Power size={14} color="#ffffff" />
           <Text style={styles.dutyText}>{isOnline ? 'ON DUTY' : 'OFF DUTY'}</Text>
         </Pressable>
+
+        <Pressable onPress={logout} hitSlop={12} accessibilityLabel="Sign out">
+          <LogOut size={18} color={theme.colors.textMuted} />
+        </Pressable>
       </View>
 
       {/* Metrics Bar */}
       <View style={styles.metricsBar}>
         <View style={styles.metricItem}>
-          <Text style={styles.metricValue}>{metrics.deliveredCount}</Text>
-          <Text style={styles.metricLabel}>Drops</Text>
+          <Text style={styles.metricValue}>{profile?.deliveriesToday ?? '—'}</Text>
+          <Text style={styles.metricLabel}>Drops today</Text>
         </View>
         <View style={styles.metricDivider} />
         <View style={styles.metricItem}>
-          <Text style={styles.metricValue}>{metrics.coolersCollected}</Text>
-          <Text style={styles.metricLabel}>Boxes Ret.</Text>
-        </View>
-        <View style={styles.metricDivider} />
-        <View style={styles.metricItem}>
-          <Text style={styles.metricValue}>₹{metrics.totalEarnings}</Text>
-          <Text style={styles.metricLabel}>Earnings</Text>
+          <Text style={styles.metricValue}>{profile ? `₹${profile.earningsToday ?? 0}` : '—'}</Text>
+          <Text style={styles.metricLabel}>Earned today</Text>
         </View>
         <View style={styles.metricDivider} />
         <View style={styles.metricItem}>
           <View style={styles.ratingRow}>
             <Star size={12} color="#f59e0b" fill="#f59e0b" />
-            <Text style={styles.metricValue}>{metrics.rating}</Text>
+            <Text style={styles.metricValue}>{profile?.rating ?? 'New'}</Text>
           </View>
           <Text style={styles.metricLabel}>Rating</Text>
         </View>

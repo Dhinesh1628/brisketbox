@@ -1,19 +1,11 @@
-import { Platform } from 'react-native';
+// Expo fills process.env.EXPO_PUBLIC_* in at build time.
+declare const process: { env: Record<string, string | undefined> };
 
-const LAN_IP = '192.168.29.228';
-const PORT = '5000';
-
-function getApiBaseUrl(): string {
-  if (Platform.OS === 'web') {
-    return `http://localhost:${PORT}/api`;
-  }
-  return `http://${LAN_IP}:${PORT}/api`;
-}
+// The app talks to the live BrisketBox server. To test against a server on your own computer, set
+// EXPO_PUBLIC_API_URL (for example http://192.168.1.10:5000/api) before starting Expo.
+const LIVE_API = 'https://brisketbox.vercel.app/api';
 
 export const config = {
-  apiBaseUrl: getApiBaseUrl(),
+  apiBaseUrl: (process.env.EXPO_PUBLIC_API_URL || LIVE_API).replace(/\/+$/, ''),
   appName: 'BrisketBox Fleet',
-  riderPerDropIncentive: 45,
-  coolerReturnIncentive: 15,
-  coldSafeTempMax: 4.0,
 };

@@ -2,19 +2,29 @@ import React, { useState } from 'react';
 import { StyleSheet, View, Text, Pressable, Platform } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import { Navigation, RotateCcw, Wallet, Truck } from 'lucide-react-native';
+import { Wallet, Truck } from 'lucide-react-native';
 
 import { theme } from './src/theme';
-import { RiderProvider } from './src/context/RiderContext';
+import { RiderProvider, useRider } from './src/context/RiderContext';
 import { RiderHeader } from './src/components/RiderHeader';
 import { DeliveriesScreen } from './src/screens/DeliveriesScreen';
-import { CoolerIntakeScreen } from './src/screens/CoolerIntakeScreen';
+import { LoginScreen } from './src/screens/LoginScreen';
 import { EarningsScreen } from './src/screens/EarningsScreen';
 
-type RiderTab = 'deliveries' | 'intake' | 'earnings';
+type RiderTab = 'deliveries' | 'earnings';
 
 function RiderApp() {
   const [activeTab, setActiveTab] = useState<RiderTab>('deliveries');
+  const { signedIn } = useRider();
+
+  if (!signedIn) {
+    return (
+      <SafeAreaView style={styles.safeArea}>
+        <StatusBar style="light" />
+        {signedIn === false && <LoginScreen />}
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
@@ -26,7 +36,6 @@ function RiderApp() {
       {/* Screen Body */}
       <View style={styles.screenContainer}>
         {activeTab === 'deliveries' && <DeliveriesScreen />}
-        {activeTab === 'intake' && <CoolerIntakeScreen />}
         {activeTab === 'earnings' && <EarningsScreen />}
       </View>
 
@@ -48,25 +57,6 @@ function RiderApp() {
             ]}
           >
             Deliveries
-          </Text>
-        </Pressable>
-
-        <Pressable
-          style={styles.tabBtn}
-          onPress={() => setActiveTab('intake')}
-        >
-          <RotateCcw
-            size={22}
-            color={activeTab === 'intake' ? theme.colors.emerald : theme.colors.textMuted}
-            strokeWidth={activeTab === 'intake' ? 2.5 : 2}
-          />
-          <Text
-            style={[
-              styles.tabLabel,
-              activeTab === 'intake' && styles.tabLabelActiveGreen,
-            ]}
-          >
-            Box Intake
           </Text>
         </Pressable>
 
@@ -134,10 +124,6 @@ const styles = StyleSheet.create({
   },
   tabLabelActive: {
     color: theme.colors.primary,
-    fontWeight: theme.typography.weightBold,
-  },
-  tabLabelActiveGreen: {
-    color: theme.colors.emerald,
     fontWeight: theme.typography.weightBold,
   },
 });

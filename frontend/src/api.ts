@@ -52,22 +52,24 @@ async function safeFetchJson<T = any>(url: string, init?: RequestInit, fallbackE
   }
 
   if (!res.ok) {
+    // The status travels with the error so callers can tell a rejected sign-in from a server hiccup.
+    const fail = (message: string) => Object.assign(new Error(message), { status: res.status });
     if (data && typeof data.error === 'string') {
-      throw new Error(data.error);
+      throw fail(data.error);
     }
     if (res.status === 401) {
-      throw new Error('Invalid credentials or session expired. Please sign in again.');
+      throw fail('Invalid credentials or session expired. Please sign in again.');
     }
     if (res.status === 403) {
-      throw new Error('Access denied. You do not have permission.');
+      throw fail('Access denied. You do not have permission.');
     }
     if (res.status === 429) {
-      throw new Error('Too many requests. Please wait a few moments and try again.');
+      throw fail('Too many requests. Please wait a few moments and try again.');
     }
     if (res.status >= 500) {
-      throw new Error('BrisketBox cloud service is initializing. Please try again in a few moments.');
+      throw fail('BrisketBox cloud service is initializing. Please try again in a few moments.');
     }
-    throw new Error(fallbackError);
+    throw fail(fallbackError);
   }
 
   if (data === null && text && text.trim().length > 0) {

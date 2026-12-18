@@ -13,11 +13,11 @@ import {
   X,
   Box,
   AlertTriangle,
-  RotateCcw,
-  Sparkles,
+  Banknote,
 } from 'lucide-react-native';
 import { theme } from '../theme';
 import { useRider } from '../context/RiderContext';
+import { amountDue, isCashOrder } from '../order';
 
 interface PinVerificationModalProps {
   order: any;
@@ -32,12 +32,20 @@ export const PinVerificationModal: React.FC<PinVerificationModalProps> = ({
 }) => {
   const { verifyAndDeliver } = useRider();
   const [pinDigits, setPinDigits] = useState<string[]>([]);
-  const [coolerReturned, setCoolerReturned] = useState(true);
+  const [coolerReturned, setCoolerReturned] = useState(false);
+  const [cashCollected, setCashCollected] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSuccess, setIsSuccess] = useState(false);
 
+  const isCash = isCashOrder(order);
+
   const handleKeyPress = (val: string) => {
+    if (loading) return;
+    if (isCash && !cashCollected) {
+      setErrorMessage(`Collect ₹${amountDue(order)} and tick the cash box first.`);
+      return;
+    }
     setErrorMessage(null);
     if (val === 'C') {
       setPinDigits([]);
@@ -60,8 +68,7 @@ export const PinVerificationModal: React.FC<PinVerificationModalProps> = ({
     setLoading(true);
     setErrorMessage(null);
 
-    const orderId = order.id || order.orderNumber;
-    const res = await verifyAndDeliver(orderId, fullPin, coolerReturned);
+    const res = await verifyAndDeliver(order.id, fullPin, coolerReturned, isCash ? amountDue(order) : undefined);
 
     setLoading(false);
     if (res.success) {
@@ -93,7 +100,7 @@ export const PinVerificationModal: React.FC<PinVerificationModalProps> = ({
             </View>
             <View>
               <Text style={styles.headerTitle}>Verify Handover PIN</Text>
-              <Text style={styles.orderLabel}>Order #{order.id || order.orderNumber || 'ORD-88219'}</Text>
+              <Text style={styles.orderLabel}>Order #{order.orderNumber || order.id}</Text>
             </View>
           </View>
           <Pressable style={styles.closeBtn} onPress={onClose}>
@@ -109,16 +116,8 @@ export const PinVerificationModal: React.FC<PinVerificationModalProps> = ({
             </View>
             <Text style={styles.successTitle}>Handover Verified!</Text>
             <Text style={styles.successSubtitle}>
-              Order marked Delivered. Sub-4°C Cold Chain completed.
+              Order marked Delivered.
             </Text>
-            {coolerReturned && (
-              <View style={styles.bonusBadge}>
-                <Sparkles size={14} color="#ffffff" />
-                <Text style={styles.bonusText}>
-                  +₹15 Cooler Return Bonus Credited!
-                </Text>
-              </View>
-            )}
           </View>
         ) : (
           /* KEYPAD VERIFICATION VIEW */
@@ -154,46 +153,49 @@ export const PinVerificationModal: React.FC<PinVerificationModalProps> = ({
               </Text>
             )}
 
-            {/* COOLER RETURN TOGGLE */}
-            <Pressable
-              style={[
-                styles.coolerToggleCard,
-                coolerReturned && styles.coolerToggleCardActive,
-              ]}
-              onPress={() => setCoolerReturned(!coolerReturned)}
-            >
-              <View style={styles.coolerToggleLeft}>
-                <Box
-                  size={18}
-                  color={coolerReturned ? theme.colors.emerald : theme.colors.textMuted}
-                />
-                <View style={styles.coolerToggleTexts}>
-                  <Text style={styles.coolerToggleTitle}>
-                    Customer Returned EPP Cold Box?
-                  </Text>
-                  <Text style={styles.coolerToggleSub}>
-                    {coolerReturned
-                      ? '✓ Customer gets ₹250 refund • You earn +₹15 bonus'
-                      : 'No box returned (Customer kept cooler for ₹250)'}
-                  </Text>
-                </View>
-              </View>
-              <View
-                style={[
-                  styles.toggleRadio,
-                  coolerReturned && styles.toggleRadioActive,
-                ]}
+            {isCash && (
+              <Pressable
+                style={[styles.coolerToggleCard, cashCollected && styles.coolerToggleCardActive]}
+                onPress={() => {
+                  setCashCollected(!cashCollected);
+                  setErrorMessage(null);
+                }}
               >
-                {coolerReturned && <View style={styles.toggleRadioDot} />}
-              </View>
-            </Pressable>
+                <View style={styles.coolerToggleLeft}>
+                  <Banknote size={18} color={cashCollected ? theme.colors.emerald : theme.colors.textMuted} />
+                  <View style={styles.coolerToggleTexts}>
+                    <Text style={styles.coolerToggleTitle}>I collected ₹{amountDue(order)} in cash</Text>
+                  </View>
+                </View>
+                <View style={[styles.toggleRadio, cashCollected && styles.toggleRadioActive]}>
+                  {cashCollected && <View style={styles.toggleRadioDot} />}
+                </View>
+              </Pressable>
+            )}
+
+            {!!order.coolerId && (
+              <Pressable
+                style={[styles.coolerToggleCard, coolerReturned && styles.coolerToggleCardActive]}
+                onPress={() => setCoolerReturned(!coolerReturned)}
+              >
+                <View style={styles.coolerToggleLeft}>
+                  <Box size={18} color={coolerReturned ? theme.colors.emerald : theme.colors.textMuted} />
+                  <View style={styles.coolerToggleTexts}>
+                    <Text style={styles.coolerToggleTitle}>Customer returned the cold box</Text>
+                  </View>
+                </View>
+                <View style={[styles.toggleRadio, coolerReturned && styles.toggleRadioActive]}>
+                  {coolerReturned && <View style={styles.toggleRadioDot} />}
+                </View>
+              </Pressable>
+            )}
 
             {/* TACTILE NUMERIC KEYPAD */}
             <View style={styles.keypadContainer}>
               {loading ? (
                 <View style={styles.keypadLoader}>
                   <ActivityIndicator size="large" color={theme.colors.primary} />
-                  <Text style={styles.keypadLoaderText}>Verifying Handover Token...</Text>
+                  <Text style={styles.keypadLoaderText}>Confirming delivery...</Text>
                 </View>
               ) : (
                 keypad.map((row, rIdx) => (
@@ -359,11 +361,6 @@ const styles = StyleSheet.create({
     fontWeight: theme.typography.weightBold,
     color: '#ffffff',
   },
-  coolerToggleSub: {
-    fontSize: 11,
-    color: theme.colors.textMuted,
-    marginTop: 2,
-  },
   toggleRadio: {
     width: 20,
     height: 20,
@@ -447,19 +444,5 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     paddingHorizontal: 20,
     marginBottom: 16,
-  },
-  bonusBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: theme.colors.primary,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: theme.radius.full,
-  },
-  bonusText: {
-    color: '#ffffff',
-    fontSize: 12,
-    fontWeight: theme.typography.weightBold,
   },
 });
