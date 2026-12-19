@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import { db } from '../db.js';
 import { Product } from '../models/Product.js';
 import { validateAndApplyCoupon } from './couponService.js';
+import { activeMembership, freeDeliveriesLeft } from './membershipService.js';
 
 /**
  * Single tested canonical function to calculate unit price based on pack size or weight.
@@ -121,9 +122,22 @@ export async function calculateOrderPricing({
     }
   }
 
+  // Member benefits come from the buyer's own paid membership, never from the request.
+  // They stack with a coupon; together they never exceed the value of the food.
+  const membership = await activeMembership(user?.id);
+  let memberDiscount = 0;
+  if (membership?.discountPercent > 0) {
+    memberDiscount = Math.min(Math.round(subtotal * membership.discountPercent / 100), membership.maxDiscount, subtotal - discountAmount);
+    discountAmount += memberDiscount;
+  }
+
   // 2. Shipping Fees
   const standardFee = typeof groupDeliveryFee === 'number' && groupDeliveryFee >= 0 ? Math.min(40, groupDeliveryFee) : 40;
-  const shippingFee = subtotal >= 499 ? 0 : standardFee;
+  // Only a delivery that would otherwise be charged uses up one of the member's free ones.
+  const memberFreeDelivery = subtotal < 499 && standardFee > 0
+    && typeof membership?.freeDeliveryMin === 'number' && subtotal >= membership.freeDeliveryMin
+    && (await freeDeliveriesLeft(membership)) !== 0;
+  const shippingFee = subtotal >= 499 || memberFreeDelivery ? 0 : standardFee;
   const MAX_TIP_INR = Number(process.env.MAX_TIP_INR) || 200;
   const rawTip = Number(tipAmount) || 0;
   if (rawTip > MAX_TIP_INR) {
@@ -153,6 +167,8 @@ export async function calculateOrderPricing({
   return {
     subtotal,
     discountAmount,
+    memberDiscount,
+    memberFreeDelivery,
     couponCode: appliedCoupon?.code || null,
     appliedCoupon,
     shippingFee,

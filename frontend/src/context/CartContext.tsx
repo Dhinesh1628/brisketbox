@@ -3,6 +3,8 @@ import type { Product, CartItem } from '../types';
 import { useSound } from './SoundContext';
 import { useToast } from './ToastContext';
 import { api } from '../api';
+import { useAuth } from './AuthContext';
+import { membershipApi, type MembershipRecord } from '../membershipApi';
 
 export interface ActiveCoupon {
   code: string;
@@ -38,6 +40,8 @@ interface CartContextType {
   shippingFee: number;
   couponCode: string | null;
   couponDiscount: number;
+  memberDiscount: number;
+  memberFreeDelivery: boolean;
   applyCoupon: (code: string) => { success: boolean; message: string };
   removeCoupon: () => void;
   activeCoupons: ActiveCoupon[];
@@ -222,10 +226,25 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, [appliedCoupon, qualifies, items.length, showToast]);
 
-  // Free delivery threshold: ₹499 (Swiggy style)
-  const shippingFee = items.length === 0 ? 0 : (subtotal >= 499 ? 0 : 40);
+  // A member's benefits, shown the same way the server prices the order.
+  const { user } = useAuth();
+  const [member, setMember] = useState<MembershipRecord | null>(null);
+  const hasItems = items.length > 0;
+  useEffect(() => {
+    if (!user?.id || !hasItems) { setMember(null); return; }
+    let live = true;
+    membershipApi.mine().then(m => { if (live) setMember(m.active); }).catch(() => {});
+    return () => { live = false; };
+  }, [user?.id, hasItems]);
+
   const effectiveDiscount = appliedCoupon && qualifies ? couponDiscountFor(appliedCoupon, subtotal) : 0;
-  const total = Math.max(0, subtotal - effectiveDiscount + shippingFee);
+  const memberDiscount = member?.discountPercent
+    ? Math.min(Math.round(subtotal * member.discountPercent / 100), member.maxDiscount || 0, subtotal - effectiveDiscount)
+    : 0;
+  const memberFreeDelivery = typeof member?.freeDeliveryMin === 'number' && subtotal >= member.freeDeliveryMin && member.freeDeliveriesLeft !== 0;
+  // Free delivery threshold: ₹499 (Swiggy style)
+  const shippingFee = items.length === 0 || subtotal >= 499 || memberFreeDelivery ? 0 : 40;
+  const total = Math.max(0, subtotal - effectiveDiscount - memberDiscount + shippingFee);
   const totalItems = items.reduce((sum, item) => sum + item.quantity, 0);
 
   return (
@@ -245,6 +264,8 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
         shippingFee,
         couponCode,
         couponDiscount: effectiveDiscount,
+        memberDiscount,
+        memberFreeDelivery,
         applyCoupon,
         removeCoupon,
         activeCoupons,

@@ -11,6 +11,8 @@ import { Order } from '../models/Order.js';
 import { Cooler } from '../models/Cooler.js';
 import { Refund } from '../models/Refund.js';
 import { authenticate, authenticateOptional, requireAdmin, getAuthTokenFromReq, verifyToken } from '../services/auth.js';
+import { activateMembership } from '../services/membershipService.js';
+import { Membership } from '../models/Membership.js';
 import { calculateOrderPricing } from '../services/pricingService.js';
 import { recordCouponUsage } from '../services/couponService.js';
 import { debitWallet, creditWallet } from '../services/walletService.js';
@@ -337,6 +339,7 @@ router.post('/create-order', guestCreateOrderLimiter, async (req, res) => {
       const assignedRider = await assignFleetRiderForOrder(null, dispatchPrefs.rider);
       const assignedPartner = await assignPartnerForOrder(null, dispatchPrefs.partner);
       const order = await createOrderRecord({
+        memberFreeDelivery: pricing.memberFreeDelivery,
         orderNumber,
         user,
         processedItems,
@@ -439,6 +442,7 @@ router.post('/create-order', guestCreateOrderLimiter, async (req, res) => {
       const assignedRider = await assignFleetRiderForOrder(null, dispatchPrefs.rider);
       const assignedPartner = await assignPartnerForOrder(null, dispatchPrefs.partner);
       const order = await createOrderRecord({
+        memberFreeDelivery: pricing.memberFreeDelivery,
         orderNumber,
         user,
         processedItems,
@@ -538,6 +542,7 @@ router.post('/create-order', guestCreateOrderLimiter, async (req, res) => {
     }
 
     const order = await createOrderRecord({
+        memberFreeDelivery: pricing.memberFreeDelivery,
       orderNumber,
       user,
       processedItems,
@@ -816,6 +821,15 @@ router.post('/webhook', async (req, res) => {
       }
 
       if (!order) {
+        // A membership payment has no order behind it.
+        const membership = isMongo ? await Membership.findOne({ razorpayOrderId: orderId }).lean() : null;
+        if (membership) {
+          if (payment.currency !== 'INR' || payment.amount !== membership.amount * 100) {
+            return res.status(400).json({ error: 'Payment does not match the membership' });
+          }
+          await activateMembership(orderId, payment.id);
+          return res.status(200).json({ status: 'ok', received: true });
+        }
         return res.status(404).json({ error: 'Order not found for captured payment' });
       }
 
@@ -1052,7 +1066,8 @@ async function createOrderRecord(params) {
     subtotal,
     discount,
     couponCode,
-    shippingFee,
+    memberFreeDelivery,
+  shippingFee,
     tipAmount,
     deliveryPin,
     totalAmount,
@@ -1130,6 +1145,7 @@ async function createOrderRecord(params) {
     subtotal,
     discountAmount: discount || 0,
     couponCode: couponCode || null,
+    memberFreeDelivery: Boolean(memberFreeDelivery),
     shippingFee: shippingFee || 0,
     tipAmount: Number(tipAmount || 0),
     deliveryPin: deliveryPin || crypto.randomInt(1000, 10000).toString(),

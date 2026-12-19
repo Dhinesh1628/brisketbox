@@ -30,7 +30,7 @@
       "destination": "/api/index.js"
     },
     {
-      "source": "/(privacy|terms|refund-policy|delivery|about|contact|faq|blog|careers|partners|testimonials)",
+      "source": "/(privacy|terms|refund-policy|delivery|about|contact|faq|blog|careers|partners|testimonials|membership)",
       "has": [
         {
           "type": "header",
@@ -45,7 +45,7 @@
       "destination": "/index.html"
     },
     {
-      "source": "/(rider|partner|butcher|admin|dashboard|catalog|privacy|terms|refund-policy|delivery|about|contact|faq|blog|careers|partners|testimonials|group|tracking)",
+      "source": "/(rider|partner|butcher|admin|dashboard|catalog|privacy|terms|refund-policy|delivery|about|contact|faq|blog|careers|partners|testimonials|membership|group|tracking)",
       "destination": "/index.html"
     },
     {
