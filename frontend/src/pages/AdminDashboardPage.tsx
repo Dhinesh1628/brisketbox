@@ -51,6 +51,7 @@ import AdminSpecialDaysPanel from '../components/AdminSpecialDaysPanel';
 import AdminFreshStartPanel from '../components/AdminFreshStartPanel';
 import AdminBackupPanel from '../components/AdminBackupPanel';
 import AdminTicketsPanel from '../components/AdminTicketsPanel';
+import AdminSitePanel from '../components/AdminSitePanel';
 import { SwipeConfirmModal } from '../components/SwipeConfirmModal';
 import { PortalRoleLogo } from '../components/PortalRoleLogo';
 import { SERVICE_CITIES, serviceCityFromName, orderCityOf, staffCityOf } from '../utils/serviceArea';
@@ -58,7 +59,7 @@ import { escapeHtml } from '../utils/invoiceHtml';
 
 const DEG = '°C';
 
-type AdminTab = 'overview' | 'orders' | 'products' | 'inventory' | 'payments' | 'customers' | 'riders' | 'partners' | 'analytics' | 'tickets';
+type AdminTab = 'overview' | 'orders' | 'products' | 'inventory' | 'payments' | 'customers' | 'riders' | 'partners' | 'analytics' | 'tickets' | 'website';
 
 const NAV_GROUPS: { label: string; items: { id: AdminTab; label: string; icon: React.ComponentType<{ className?: string }> }[] }[] = [
   { label: 'Fulfillment', items: [
@@ -71,6 +72,9 @@ const NAV_GROUPS: { label: string; items: { id: AdminTab; label: string; icon: R
     { id: 'products', label: 'Products', icon: ShoppingBag },
     { id: 'partners', label: 'Partner Butchers', icon: Store },
     { id: 'inventory', label: 'Inventory', icon: Layers },
+  ] },
+  { label: 'Website', items: [
+    { id: 'website', label: 'Website Content', icon: FileText },
   ] },
   { label: 'Money & Data', items: [
     { id: 'payments', label: 'Payments & Refunds', icon: CreditCard },
@@ -1688,6 +1692,8 @@ export const AdminDashboardPage: React.FC = () => {
       )}
 
       {activeTab === 'tickets' && <AdminTicketsPanel />}
+
+      {activeTab === 'website' && <AdminSitePanel canManageEditors />}
 
       {/* ======================================================== */}
       {/* TAB 7: CUSTOMER MANAGEMENT DIRECTORY */}

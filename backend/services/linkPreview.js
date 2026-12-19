@@ -14,6 +14,10 @@ export const PAGE_META = {
   '/delivery': ['Delivery Information', 'Where BrisketBox delivers, delivery fees, and how your order arrives.'],
   '/about': ['About BrisketBox', 'What BrisketBox does and who is behind it.'],
   '/contact': ['Contact us', 'How to reach BrisketBox support.'],
+  '/blog': ['Blog and insights', 'News and articles from BrisketBox.'],
+  '/careers': ['Careers', 'Open roles and internships at BrisketBox.'],
+  '/partners': ['Clients and partners', 'The businesses BrisketBox works with.'],
+  '/testimonials': ['Customer reviews', 'What customers say about BrisketBox.'],
   '/faq': ['Frequently asked questions', 'Answers about delivery, cancellations, refunds, payment and cooking.']
 };
 

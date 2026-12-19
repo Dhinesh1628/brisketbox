@@ -83,6 +83,9 @@ export const LegalBody: React.FC<{ type: LegalType; className?: string }> = ({ t
             <p>
               <strong>6. Voice search:</strong> If you use voice search in the app, your short recording is sent to a third-party speech service to turn it into text. BrisketBox does not store the recording. You can type your search instead.
             </p>
+            <p>
+              <strong>7. Job applications:</strong> If you apply for a role, we keep your name, email, phone number, message and résumé link so we can consider your application. Contact us to have it deleted.
+            </p>
           </div>
         )
 );

@@ -158,7 +158,7 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({ user, onOpenAccountTab
   const verified = user.emailVerified === true || user.authProvider === 'google';
   const amount = balance ?? user.walletBalance ?? 0;
   const staff = [
-    user.role === 'admin' && { icon: Settings, label: 'Admin portal', action: onOpenAdmin },
+    (user.role === 'admin' || user.role === 'editor') && { icon: Settings, label: user.role === 'editor' ? 'Website content' : 'Admin portal', action: onOpenAdmin },
     (user.role === 'partner' || user.role === 'admin') && { icon: Utensils, label: 'Butcher Station', action: onOpenButcher },
     (user.role === 'rider' || user.role === 'admin') && { icon: Bike, label: 'Rider deliveries', action: onOpenRider },
   ].filter(Boolean) as Array<{ icon: LucideIcon; label: string; action: () => void }>;

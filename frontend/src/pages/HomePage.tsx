@@ -10,6 +10,8 @@ import { TrustSection } from '../components/TrustSection';
 import { CRAVINGS, groupIntoAisles } from '../utils/cravings';
 import { DEFAULT_HONEST_PRODUCTS } from '../data/honestProducts';
 
+import { HomeContent } from '../components/SiteBlocks';
+
 interface HomePageProps {
   onNavigateToCatalog: (category?: string) => void;
   onNavigateToProduct: (productId: string) => void;
@@ -51,6 +53,8 @@ export const HomePage: React.FC<HomePageProps> = ({
         <HeroSection products={products} onExploreCategory={openCategory} pincode={pincode} />
         <CategorySection onSelectCategory={openCategory} />
       </div>
+
+      <HomeContent />
 
       <div data-testid="homepage-product-grid" className="space-y-5 sm:space-y-8">
         <CravingBar

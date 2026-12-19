@@ -3,6 +3,7 @@ import { LegalBody, SECTIONS } from '../components/LegalModals';
 import { POLICY_PATHS, POLICY_TITLES, type PolicyKind } from '../config/policyPages';
 import { BUSINESS_DETAILS, SUPPORT_EMAIL, SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY } from '../config/support';
 import { SERVICE_CITY_LIST } from '../utils/serviceArea';
+import { AboutContent, ContactDetails, ExtraFaq, Paragraphs, useSiteContent } from '../components/SiteBlocks';
 
 // Every answer repeats the published policy text (LegalModals.tsx). Nothing new is promised here.
 const refund = Object.fromEntries(SECTIONS.refund);
@@ -27,6 +28,9 @@ interface PolicyPageProps {
 export const PolicyPage: React.FC<PolicyPageProps> = ({ kind, onOpenContactForm, onNavigate }) => {
   const showBusiness = kind === 'about' || kind === 'contact';
   const hasDirectContact = Boolean(SUPPORT_EMAIL || SUPPORT_PHONE);
+  // a policy the admin published replaces the built-in wording
+  const { items } = useSiteContent('section');
+  const override = kind === 'privacy' || kind === 'tos' ? items?.find(i => i.key === kind && i.body) : undefined;
 
   return (
     <article className="max-w-2xl mx-auto py-4 sm:py-8 space-y-4" data-testid={`policy-page-${kind}`}>
@@ -41,9 +45,12 @@ export const PolicyPage: React.FC<PolicyPageProps> = ({ kind, onOpenContactForm,
             </div>
           ))}
         </dl>
+      ) : override ? (
+        <div className="space-y-3"><Paragraphs text={override.body} /></div>
       ) : kind === 'contact' ? (
         <div className="space-y-3 text-sm leading-relaxed text-neutral-700 dark:text-neutral-300">
           <p>Questions about an order, a refund or your data? Send us a message and we will reply.</p>
+          <ContactDetails />
           {hasDirectContact && (
             <ul className="space-y-1">
               {SUPPORT_EMAIL && <li>Email: <a className="font-semibold underline" href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a></li>}
@@ -61,6 +68,9 @@ export const PolicyPage: React.FC<PolicyPageProps> = ({ kind, onOpenContactForm,
       ) : (
         <LegalBody type={kind} className="text-sm leading-relaxed text-neutral-700 dark:text-neutral-300" />
       )}
+
+      {kind === 'faq' && <ExtraFaq />}
+      {kind === 'about' && <AboutContent />}
 
       {showBusiness && BUSINESS_DETAILS.length > 0 && (
         <dl className="pt-3 border-t border-neutral-200 dark:border-neutral-800 space-y-1 text-sm text-neutral-700 dark:text-neutral-300" data-testid="business-details">
