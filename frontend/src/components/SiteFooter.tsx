@@ -8,15 +8,20 @@ interface SiteFooterProps {
   onGroupOrder: () => void;
   onRider: () => void;
   onPartner: () => void;
+  onOpenPage: (path: string) => void;
 }
 
 const linkClass = 'min-h-[44px] min-w-[44px] sm:min-h-[32px] flex items-center text-left text-xs text-neutral-700 dark:text-neutral-300 hover:text-neutral-950 dark:hover:text-white hover:underline underline-offset-4 cursor-pointer';
 
-export const SiteFooter: React.FC<SiteFooterProps> = ({ onOpenLegal, onOpenContact, onGroupOrder, onRider, onPartner }) => {
+export const SiteFooter: React.FC<SiteFooterProps> = ({ onOpenLegal, onOpenContact, onGroupOrder, onRider, onPartner, onOpenPage }) => {
   const columns: Array<{ title: string; links: Array<[string, () => void]> }> = [
     {
       title: 'BrisketBox',
       links: [['About us', () => onOpenLegal('about')], ['Contact', onOpenContact], ['Help and support', onOpenContact], ['Order with your building', onGroupOrder]]
+    },
+    {
+      title: 'Explore',
+      links: [['Blog and insights', () => onOpenPage('/blog')], ['Careers', () => onOpenPage('/careers')], ['Clients and partners', () => onOpenPage('/partners')], ['Customer reviews', () => onOpenPage('/testimonials')], ['FAQs', () => onOpenPage('/faq')]]
     },
     {
       title: 'Policies',
@@ -28,7 +33,7 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({ onOpenLegal, onOpenConta
     <footer className="border-t border-neutral-200 dark:border-slate-800 bg-white dark:bg-slate-950 mt-8 sm:mt-16 pb-24">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
         <div className="grid grid-cols-2 md:grid-cols-4 gap-x-4 gap-y-6">
-          <div className="col-span-2 space-y-2">
+          <div className="col-span-2 md:col-span-1 space-y-2">
             <img src="/images/logo.webp" alt="BrisketBox - Freshness Sealed with Flavour." className="h-10 w-auto max-w-[190px] object-contain dark:hidden" />
             <img src="/images/logo-dark.webp" alt="BrisketBox - Freshness Sealed with Flavour." className="h-10 w-auto max-w-[190px] object-contain hidden dark:block" />
             <p className="text-xs leading-relaxed text-neutral-600 dark:text-neutral-400 max-w-sm">Meat, seafood and eggs, delivered to your door in a cold box.</p>

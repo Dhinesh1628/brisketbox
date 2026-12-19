@@ -14,6 +14,7 @@ import { CartDrawer } from './components/CartDrawer';
 import { FloatingBottomCartBar } from './components/FloatingBottomCartBar';
 import { CartConfirmation } from './components/CartConfirmation';
 import { SiteFooter } from './components/SiteFooter';
+import type { SitePageKind } from './pages/SitePage';
 import type { LegalType } from './components/LegalModals';
 import { SEOHead } from './components/SEOHead';
 import { SplashIntro } from './components/SplashIntro';
@@ -29,6 +30,8 @@ const ButcherStationPage = lazy(() => import('./pages/ButcherStationPage').then(
 const CustomerDashboardPage = lazy(() => import('./pages/CustomerDashboardPage').then(m => ({ default: m.CustomerDashboardPage })));
 const OrderTrackingPage = lazy(() => import('./pages/OrderTrackingPage').then(m => ({ default: m.OrderTrackingPage })));
 const PassportPage = lazy(() => import('./pages/PassportPage').then(m => ({ default: m.PassportPage })));
+const AdminSitePanel = lazy(() => import('./components/AdminSitePanel'));
+const SitePage = lazy(() => import('./pages/SitePage').then(m => ({ default: m.SitePage })));
 const PolicyPage = lazy(() => import('./pages/PolicyPage').then(m => ({ default: m.PolicyPage })));
 const GroupOrderPage = lazy(() => import('./pages/GroupOrderPage').then(m => ({ default: m.GroupOrderPage })));
 
@@ -61,7 +64,9 @@ const PageLoadingSpinner = () => (
 );
 
 interface RouteState {
-  page: 'home' | 'catalog' | 'tracking' | 'dashboard' | 'admin' | 'rider' | 'butcher' | 'product' | 'passport' | 'group' | 'policy' | 'notfound';
+  page: 'home' | 'catalog' | 'tracking' | 'dashboard' | 'admin' | 'rider' | 'butcher' | 'product' | 'passport' | 'group' | 'policy' | 'site' | 'notfound';
+  sitePage?: SitePageKind;
+  slug?: string;
   category?: string;
   productId?: string;
   orderId?: string;
@@ -109,6 +114,13 @@ const parseCurrentRoute = (): RouteState => {
 
   if (pathname === '/catalog' || hash === 'catalog') {
     return { page: 'catalog' };
+  }
+
+  if (['/blog', '/careers', '/partners', '/testimonials'].includes(pathname)) {
+    return { page: 'site', sitePage: pathname.slice(1) as SitePageKind };
+  }
+  if (pathname.startsWith('/blog/')) {
+    return { page: 'site', sitePage: 'post', slug: decodeURIComponent(pathname.slice('/blog/'.length)) };
   }
 
   // Anything else is a mistyped or stale link, not the home page.
@@ -317,6 +329,13 @@ const MainApp: React.FC = () => {
           path={POLICY_PATHS[route.policy]}
         />
       ) : route.page === 'product' ? null
+      : route.page === 'site' ? (
+        <SEOHead
+          title={`${{ blog: 'Blog and insights', post: 'Blog', careers: 'Careers', partners: 'Clients and partners', testimonials: 'Customer reviews' }[route.sitePage!]} | BrisketBox`}
+          description="News, careers, partners and customer reviews from BrisketBox."
+          path={route.slug ? `/blog/${route.slug}` : `/${route.sitePage}`}
+        />
+      )
       : route.page === 'catalog' && selectedCategory && selectedCategory !== 'All' ? (
         <SEOHead 
           title={`Fresh ${selectedCategory} Cut Daily | BrisketBox`}
@@ -390,6 +409,12 @@ const MainApp: React.FC = () => {
               <button type="button" onClick={() => navigate('/catalog')} className="min-h-[48px] px-6 rounded-xl border border-neutral-300 dark:border-neutral-700 text-sm font-bold text-neutral-900 dark:text-white cursor-pointer">See all products</button>
             </div>
           </div>
+        )}
+
+        {route.page === 'site' && route.sitePage && (
+          <Suspense fallback={<PageLoadingSpinner />}>
+            <SitePage kind={route.sitePage} slug={route.slug} onNavigate={(to) => { navigate(to); window.scrollTo(0, 0); }} />
+          </Suspense>
         )}
 
         {route.page === 'policy' && route.policy && (
@@ -483,6 +508,11 @@ const MainApp: React.FC = () => {
               </div>
             ) : user?.role === 'admin' ? (
               <AdminDashboardPage />
+            ) : user?.role === 'editor' ? (
+              <div className="admin-carbon admin-light max-w-4xl mx-auto p-4 space-y-3 rounded-md">
+                <h1 className="text-lg font-black text-neutral-900 dark:text-white">Website content</h1>
+                <Suspense fallback={<PageLoadingSpinner />}><AdminSitePanel /></Suspense>
+              </div>
             ) : (
               <div className="min-h-screen w-full bg-[#0d0d0f] flex items-center justify-center p-6">
                 <div className="w-full max-w-sm bg-[#18181c] border border-[#26262c] border-t-2 border-t-[#d11243] rounded-md p-6 space-y-5 text-xs text-[#d4d4d8]">
@@ -530,6 +560,7 @@ const MainApp: React.FC = () => {
         <SiteFooter
           onOpenLegal={handleOpenLegalModal}
           onOpenContact={() => { navigate(POLICY_PATHS.contact); window.scrollTo(0, 0); }}
+          onOpenPage={(path) => { navigate(path); window.scrollTo(0, 0); }}
           onGroupOrder={() => navigate('/group')}
           onRider={() => handleTabChange('rider')}
           onPartner={() => handleTabChange('butcher')}

@@ -24,7 +24,7 @@ export interface User {
   savedAddresses?: Array<{ id: string; type: 'home' | 'work' | 'other'; text: string; isDefault?: boolean }>;
   name: string;
   email: string;
-  role: 'customer' | 'admin' | 'rider' | 'partner' | 'delivery';
+  role: 'customer' | 'admin' | 'rider' | 'partner' | 'delivery' | 'editor';
   approvalStatus?: 'approved' | 'rejected' | 'suspended' | 'pending_approval';
   shopId?: string;
   shopName?: string;
