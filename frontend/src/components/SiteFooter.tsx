@@ -21,7 +21,7 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({ onOpenLegal, onOpenConta
     },
     {
       title: 'Explore',
-      links: [['Blog and insights', () => onOpenPage('/blog')], ['Careers', () => onOpenPage('/careers')], ['Clients and partners', () => onOpenPage('/partners')], ['Customer reviews', () => onOpenPage('/testimonials')], ['FAQs', () => onOpenPage('/faq')]]
+      links: [['Membership', () => onOpenPage('/membership')], ['Blog and insights', () => onOpenPage('/blog')], ['Careers', () => onOpenPage('/careers')], ['Clients and partners', () => onOpenPage('/partners')], ['Customer reviews', () => onOpenPage('/testimonials')], ['FAQs', () => onOpenPage('/faq')]]
     },
     {
       title: 'Policies',

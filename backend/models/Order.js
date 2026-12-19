@@ -36,6 +36,7 @@ const orderSchema = new mongoose.Schema({
   discountAmount: { type: Number, default: 0, min: 0 },
   couponCode: { type: String, default: null },
   shippingFee: { type: Number, default: 0, min: 0 },
+  memberFreeDelivery: { type: Boolean, default: false }, // counts against the monthly allowance
   tipAmount: { type: Number, default: 0, min: 0 },
   walletDeduction: { type: Number, default: 0, min: 0 },
   total: { type: Number, required: true, min: 0 },

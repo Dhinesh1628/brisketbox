@@ -23,6 +23,8 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ onCheckout }) => {
     shippingFee,
     couponCode,
     couponDiscount,
+    memberDiscount,
+    memberFreeDelivery,
     applyCoupon,
     removeCoupon,
     activeCoupons,
@@ -30,7 +32,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ onCheckout }) => {
   } = useCart();
   // Building group orders pay the lower group delivery fee (same rule as checkout and the server).
   const activeGroup = useActiveGroup();
-  const deliveryFee = activeGroup ? groupShippingFee(activeGroup, subtotal) : shippingFee;
+  const deliveryFee = memberFreeDelivery ? 0 : activeGroup ? groupShippingFee(activeGroup, subtotal) : shippingFee;
   const total = cartTotal - shippingFee + deliveryFee;
 
   useFocusTrap(isCartOpen, drawerRef, () => setIsCartOpen(false));
@@ -372,6 +374,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ onCheckout }) => {
                     <span className="font-semibold text-gray-900 dark:text-white">₹{subtotal}</span>
                   </div>
                   
+                  {memberDiscount > 0 && <div className="flex justify-between"><span>Member discount</span><span>-₹{memberDiscount}</span></div>}
                   {couponDiscount > 0 && (
                     <div className="flex justify-between text-emerald-700 dark:text-emerald-400 font-bold">
                       <span>Coupon Discount ({couponCode}):</span>

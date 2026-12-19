@@ -60,7 +60,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
 }) => {
   const modalRef = useRef<HTMLDivElement>(null);
   useFocusTrap(isOpen, modalRef, onClose);
-  const { items, subtotal, shippingFee, couponCode, couponDiscount, total, clearCart } = useCart();
+  const { items, subtotal, shippingFee, couponCode, couponDiscount, total, clearCart, memberDiscount, memberFreeDelivery } = useCart();
   const { user, refreshUser } = useAuth();
 
   // Contact Info State
@@ -167,7 +167,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   const isWalletEligible = userWalletBalance > 0;
   const expressFee = slotMode === 'express' && expressAvailable ? (expressInfo?.fee || 0) : 0;
   // Same rule as the server: group orders pay the group fee (still free above ₹499).
-  const deliveryFee = activeGroup ? groupShippingFee(activeGroup, subtotal) : shippingFee;
+  const deliveryFee = memberFreeDelivery ? 0 : activeGroup ? groupShippingFee(activeGroup, subtotal) : shippingFee;
   const orderTotal = total - shippingFee + deliveryFee;
   const grossPayableWithTip = orderTotal + tipAmount + expressFee;
   const walletDeduction = (useWallet && isWalletEligible) ? Math.min(userWalletBalance, grossPayableWithTip) : 0;
@@ -1306,6 +1306,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                   <span className="font-bold text-gray-900 dark:text-white">₹{subtotal}</span>
                 </div>
 
+                {memberDiscount > 0 && <div className="flex justify-between"><span>Member discount</span><span>-₹{memberDiscount}</span></div>}
                 {couponDiscount > 0 && (
                   <div className="flex justify-between text-emerald-700 dark:text-emerald-400 font-bold">
                     <span>Coupon Applied ({couponCode}):</span>

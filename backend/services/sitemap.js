@@ -17,6 +17,7 @@ const STATIC_PAGES = [
   { path: '/privacy', changefreq: 'monthly', priority: '0.3' },
   { path: '/about', changefreq: 'monthly', priority: '0.5' },
   { path: '/contact', changefreq: 'monthly', priority: '0.5' },
+  { path: '/membership', changefreq: 'weekly', priority: '0.6' },
   { path: '/blog', changefreq: 'weekly', priority: '0.5' },
   { path: '/careers', changefreq: 'weekly', priority: '0.5' },
   { path: '/partners', changefreq: 'weekly', priority: '0.5' },

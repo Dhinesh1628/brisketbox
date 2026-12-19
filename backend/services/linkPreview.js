@@ -14,6 +14,7 @@ export const PAGE_META = {
   '/delivery': ['Delivery Information', 'Where BrisketBox delivers, delivery fees, and how your order arrives.'],
   '/about': ['About BrisketBox', 'What BrisketBox does and who is behind it.'],
   '/contact': ['Contact us', 'How to reach BrisketBox support.'],
+  '/membership': ['BrisketBox membership', 'Membership plans for meat, seafood and egg deliveries.'],
   '/blog': ['Blog and insights', 'News and articles from BrisketBox.'],
   '/careers': ['Careers', 'Open roles and internships at BrisketBox.'],
   '/partners': ['Clients and partners', 'The businesses BrisketBox works with.'],

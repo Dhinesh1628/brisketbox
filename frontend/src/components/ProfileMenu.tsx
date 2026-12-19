@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import {
+import { Crown,
   BadgeCheck, Bike, ChevronDown, ChevronRight, LogOut, MapPin, Package,
   Settings, Truck, UserRound, Utensils, Wallet, type LucideIcon,
 } from 'lucide-react';
@@ -158,6 +158,7 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({ user, onOpenAccountTab
   const verified = user.emailVerified === true || user.authProvider === 'google';
   const amount = balance ?? user.walletBalance ?? 0;
   const staff = [
+    { icon: Crown, label: 'Membership', action: () => window.location.assign('/membership') },
     (user.role === 'admin' || user.role === 'editor') && { icon: Settings, label: user.role === 'editor' ? 'Website content' : 'Admin portal', action: onOpenAdmin },
     (user.role === 'partner' || user.role === 'admin') && { icon: Utensils, label: 'Butcher Station', action: onOpenButcher },
     (user.role === 'rider' || user.role === 'admin') && { icon: Bike, label: 'Rider deliveries', action: onOpenRider },

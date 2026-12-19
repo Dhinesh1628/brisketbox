@@ -31,6 +31,7 @@ const CustomerDashboardPage = lazy(() => import('./pages/CustomerDashboardPage')
 const OrderTrackingPage = lazy(() => import('./pages/OrderTrackingPage').then(m => ({ default: m.OrderTrackingPage })));
 const PassportPage = lazy(() => import('./pages/PassportPage').then(m => ({ default: m.PassportPage })));
 const AdminSitePanel = lazy(() => import('./components/AdminSitePanel'));
+const MembershipPage = lazy(() => import('./pages/MembershipPage'));
 const SitePage = lazy(() => import('./pages/SitePage').then(m => ({ default: m.SitePage })));
 const PolicyPage = lazy(() => import('./pages/PolicyPage').then(m => ({ default: m.PolicyPage })));
 const GroupOrderPage = lazy(() => import('./pages/GroupOrderPage').then(m => ({ default: m.GroupOrderPage })));
@@ -64,7 +65,7 @@ const PageLoadingSpinner = () => (
 );
 
 interface RouteState {
-  page: 'home' | 'catalog' | 'tracking' | 'dashboard' | 'admin' | 'rider' | 'butcher' | 'product' | 'passport' | 'group' | 'policy' | 'site' | 'notfound';
+  page: 'home' | 'catalog' | 'tracking' | 'dashboard' | 'admin' | 'rider' | 'butcher' | 'product' | 'passport' | 'group' | 'policy' | 'site' | 'membership' | 'notfound';
   sitePage?: SitePageKind;
   slug?: string;
   category?: string;
@@ -122,6 +123,10 @@ const parseCurrentRoute = (): RouteState => {
   if (pathname.startsWith('/blog/')) {
     return { page: 'site', sitePage: 'post', slug: decodeURIComponent(pathname.slice('/blog/'.length)) };
   }
+
+  if (pathname === '/membership') return { page: 'membership' };
+
+  if (pathname === '/membership') return { page: 'membership' };
 
   // Anything else is a mistyped or stale link, not the home page.
   const policy = (Object.keys(POLICY_PATHS) as PolicyKind[]).find(k => POLICY_PATHS[k] === pathname);
@@ -329,6 +334,9 @@ const MainApp: React.FC = () => {
           path={POLICY_PATHS[route.policy]}
         />
       ) : route.page === 'product' ? null
+      : route.page === 'membership' ? (
+        <SEOHead title="Membership | BrisketBox" description="Membership plans for meat, seafood and egg deliveries." path="/membership" />
+      )
       : route.page === 'site' ? (
         <SEOHead
           title={`${{ blog: 'Blog and insights', post: 'Blog', careers: 'Careers', partners: 'Clients and partners', testimonials: 'Customer reviews' }[route.sitePage!]} | BrisketBox`}
@@ -409,6 +417,12 @@ const MainApp: React.FC = () => {
               <button type="button" onClick={() => navigate('/catalog')} className="min-h-[48px] px-6 rounded-xl border border-neutral-300 dark:border-neutral-700 text-sm font-bold text-neutral-900 dark:text-white cursor-pointer">See all products</button>
             </div>
           </div>
+        )}
+
+        {route.page === 'membership' && (
+          <Suspense fallback={<PageLoadingSpinner />}>
+            <MembershipPage onOpenAuth={() => handleOpenAuth('customer')} />
+          </Suspense>
         )}
 
         {route.page === 'site' && route.sitePage && (

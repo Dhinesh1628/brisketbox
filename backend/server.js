@@ -35,6 +35,7 @@ import mongoose from 'mongoose';
 import cors from 'cors';
 import helmet from 'helmet';
 import siteRouter from './routes/site.js';
+import membershipRouter from './routes/membership.js';
 import rateLimit from 'express-rate-limit';
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
@@ -413,6 +414,7 @@ app.post('/api/chatbot/chat', (req, res, next) => {
 });
 app.use('/api/analytics', authenticate, requireAdmin, analyticsRouter);
 app.use('/api/site', siteRouter);
+app.use('/api/membership', membershipRouter);
 app.use('/api/coupons', couponsRouter);
 app.use('/api/delivery', deliveryRouter);
 
@@ -491,7 +493,7 @@ app.get('/product/:id', async (req, res) => {
   }
 });
 
-app.get(['/privacy', '/terms', '/refund-policy', '/delivery', '/about', '/contact', '/faq', '/blog', '/careers', '/partners', '/testimonials'], async (req, res) => {
+app.get(['/privacy', '/terms', '/refund-policy', '/delivery', '/about', '/contact', '/faq', '/blog', '/careers', '/partners', '/testimonials', '/membership'], async (req, res) => {
   try {
     await sendPreview(req, res, pagePreview(req.path));
   } catch (err) {
@@ -1212,6 +1214,7 @@ app.post('/api/orders', authenticate, async (req, res) => {
     discountAmount,
     couponCode: couponCode || null,
     shippingFee,
+    memberFreeDelivery: pricing.memberFreeDelivery,
     tipAmount: pricing.tipAmount,
     walletDeduction,
     stockDeducted: true,

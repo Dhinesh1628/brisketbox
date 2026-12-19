@@ -52,6 +52,7 @@ import AdminFreshStartPanel from '../components/AdminFreshStartPanel';
 import AdminBackupPanel from '../components/AdminBackupPanel';
 import AdminTicketsPanel from '../components/AdminTicketsPanel';
 import AdminSitePanel from '../components/AdminSitePanel';
+import AdminMembershipPanel from '../components/AdminMembershipPanel';
 import { SwipeConfirmModal } from '../components/SwipeConfirmModal';
 import { PortalRoleLogo } from '../components/PortalRoleLogo';
 import { SERVICE_CITIES, serviceCityFromName, orderCityOf, staffCityOf } from '../utils/serviceArea';
@@ -59,7 +60,7 @@ import { escapeHtml } from '../utils/invoiceHtml';
 
 const DEG = '°C';
 
-type AdminTab = 'overview' | 'orders' | 'products' | 'inventory' | 'payments' | 'customers' | 'riders' | 'partners' | 'analytics' | 'tickets' | 'website';
+type AdminTab = 'overview' | 'orders' | 'products' | 'inventory' | 'payments' | 'customers' | 'riders' | 'partners' | 'analytics' | 'tickets' | 'website' | 'memberships';
 
 const NAV_GROUPS: { label: string; items: { id: AdminTab; label: string; icon: React.ComponentType<{ className?: string }> }[] }[] = [
   { label: 'Fulfillment', items: [
@@ -79,6 +80,7 @@ const NAV_GROUPS: { label: string; items: { id: AdminTab; label: string; icon: R
   { label: 'Money & Data', items: [
     { id: 'payments', label: 'Payments & Refunds', icon: CreditCard },
     { id: 'customers', label: 'Customers', icon: Users },
+    { id: 'memberships', label: 'Memberships', icon: CreditCard },
     { id: 'analytics', label: 'Fleet Reports', icon: FileText },
   ] },
 ];
@@ -1692,6 +1694,8 @@ export const AdminDashboardPage: React.FC = () => {
       )}
 
       {activeTab === 'tickets' && <AdminTicketsPanel />}
+
+      {activeTab === 'memberships' && <AdminMembershipPanel />}
 
       {activeTab === 'website' && <AdminSitePanel canManageEditors />}
 
