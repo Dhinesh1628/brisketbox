@@ -44,7 +44,7 @@ describe('Membership', () => {
     await connectMongoDB();
     for (const u of [admin, buyer]) {
       db.insert('users', u);
-      await mongoose.connection.collection('users').insertOne({ ...u });
+      await mongoose.connection.collection('users').updateOne({ id: u.id }, { $set: { ...u } }, { upsert: true }); // db.insert may have saved it already
     }
     db.insert('products', product);
     setRazorpayClient({

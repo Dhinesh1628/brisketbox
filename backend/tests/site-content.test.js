@@ -32,7 +32,7 @@ describe('Website content', () => {
     await connectMongoDB();
     for (const u of [admin, customer]) {
       db.insert('users', u);
-      await mongoose.connection.collection('users').insertOne({ ...u });
+      await mongoose.connection.collection('users').updateOne({ id: u.id }, { $set: { ...u } }, { upsert: true }); // db.insert may have saved it already
     }
   });
   after(async () => {
