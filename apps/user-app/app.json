@@ -6,7 +6,7 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "brisketbox",
-    "userInterfaceStyle": "dark",
+    "userInterfaceStyle": "light",
     "primaryColor": "#d11243",
     "ios": {
       "supportsTablet": true,
@@ -60,7 +60,7 @@
         {
           "image": "./assets/splash-icon.png",
           "imageWidth": 160,
-          "backgroundColor": "#0D0E11"
+          "backgroundColor": "#ffffff"
         }
       ],
       [
@@ -79,8 +79,9 @@
           "defaultChannel": "default"
         }
       ],
-      "expo-asset"
+      "expo-asset",
+      "expo-secure-store"
     ],
-    "backgroundColor": "#0D0E11"
+    "backgroundColor": "#ffffff"
   }
 }

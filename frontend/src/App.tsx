@@ -14,6 +14,8 @@ import { CartDrawer } from './components/CartDrawer';
 import { FloatingBottomCartBar } from './components/FloatingBottomCartBar';
 import { CartConfirmation } from './components/CartConfirmation';
 import { SiteFooter } from './components/SiteFooter';
+import { ConsentBanner } from './components/ConsentBanner';
+import { pageView, track } from './utils/analytics';
 import type { SitePageKind } from './pages/SitePage';
 import type { LegalType } from './components/LegalModals';
 import { SEOHead } from './components/SEOHead';
@@ -196,6 +198,9 @@ const MainApp: React.FC = () => {
     setIsLocationModalOpen(true);
   };
 
+  // one count for every page a visitor lands on
+  useEffect(() => { pageView(window.location.pathname); }, [route]);
+
   // Synchronize browser history popstate
   useEffect(() => {
     const handlePopState = () => {
@@ -286,6 +291,7 @@ const MainApp: React.FC = () => {
       handleOpenAuth('customer');
       return;
     }
+    track('begin_checkout');
     window.history.pushState({ type: 'modal', name: 'checkout' }, '');
     setIsCheckoutOpen(true);
   };
@@ -314,6 +320,7 @@ const MainApp: React.FC = () => {
   };
 
   const handleOrderSuccess = (newOrder: Order) => {
+    track('purchase', { transaction_id: newOrder.id, value: Number((newOrder as any).totalAmount ?? (newOrder as any).total) || 0, currency: 'INR' });
     setConfirmedOrder(newOrder);
     window.history.pushState({ type: 'modal', name: 'order-confirmation' }, '');
     setIsConfirmationOpen(true);
@@ -590,6 +597,8 @@ const MainApp: React.FC = () => {
         onViewCart={() => setIsCartOpen(true)}
         isHidden={route.page === 'product' || ['rider', 'butcher', 'admin'].includes(currentTab) || isCartOpen || isCheckoutOpen || isConfirmationOpen || isLocationModalOpen || isAiButcherOpen}
       />
+
+      {!['rider', 'butcher', 'admin'].includes(currentTab) && <ConsentBanner onOpenPrivacy={() => handleOpenLegalModal('privacy')} />}
 
       {/* Cart Drawer */}
       <CartDrawer onCheckout={handleProceedToCheckout} />

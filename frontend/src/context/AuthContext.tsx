@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import type { User } from '../types';
 import { api } from '../api';
+import { track } from '../utils/analytics';
 
 interface AuthContextType {
   user: User | null;
@@ -78,6 +79,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const register = async (data: { name: string; email: string; password: string; phone?: string; address?: string; emailCode?: string }) => {
     const res = await api.register(data);
+    track('sign_up', { method: 'email' });
     localStorage.setItem('brisketbox_token', res.token);
     setToken(res.token);
     setUser(res.user);

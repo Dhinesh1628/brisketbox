@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
 import type { Product } from '../types';
 
-export const SITE_URL = (import.meta.env.VITE_SITE_URL || 'https://brisketbox.vercel.app').replace(/\/$/, '');
+export const SITE_URL = (import.meta.env.VITE_SITE_URL || 'https://brisketbox.cv').replace(/\/$/, '');
 
 interface SEOHeadProps {
   title?: string;

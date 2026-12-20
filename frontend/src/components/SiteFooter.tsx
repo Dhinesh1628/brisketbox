@@ -1,4 +1,6 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { FeedbackDialog } from './FeedbackDialog';
+import { PRIVACY_CHOICES_EVENT } from './ConsentBanner';
 import type { LegalType } from './LegalModals';
 import { BUSINESS_DETAILS, LEGAL_NAME } from '../config/support';
 
@@ -14,10 +16,11 @@ interface SiteFooterProps {
 const linkClass = 'min-h-[44px] min-w-[44px] sm:min-h-[32px] flex items-center text-left text-xs text-neutral-700 dark:text-neutral-300 hover:text-neutral-950 dark:hover:text-white hover:underline underline-offset-4 cursor-pointer';
 
 export const SiteFooter: React.FC<SiteFooterProps> = ({ onOpenLegal, onOpenContact, onGroupOrder, onRider, onPartner, onOpenPage }) => {
+  const [feedback, setFeedback] = useState(false);
   const columns: Array<{ title: string; links: Array<[string, () => void]> }> = [
     {
       title: 'BrisketBox',
-      links: [['About us', () => onOpenLegal('about')], ['Contact', onOpenContact], ['Help and support', onOpenContact], ['Order with your building', onGroupOrder]]
+      links: [['About us', () => onOpenLegal('about')], ['Contact', onOpenContact], ['Help and support', onOpenContact], ['Order with your building', onGroupOrder], ['Give feedback', () => setFeedback(true)]]
     },
     {
       title: 'Explore',
@@ -25,7 +28,7 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({ onOpenLegal, onOpenConta
     },
     {
       title: 'Policies',
-      links: [['Delivery information', () => onOpenLegal('delivery')], ['Refunds and cancellation', () => onOpenLegal('refund')], ['Terms and conditions', () => onOpenLegal('tos')], ['Privacy policy', () => onOpenLegal('privacy')]]
+      links: [['Delivery information', () => onOpenLegal('delivery')], ['Refunds and cancellation', () => onOpenLegal('refund')], ['Terms and conditions', () => onOpenLegal('tos')], ['Privacy policy', () => onOpenLegal('privacy')], ['Cookie choices', () => window.dispatchEvent(new Event(PRIVACY_CHOICES_EVENT))]]
     }
   ];
 
@@ -60,6 +63,7 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({ onOpenLegal, onOpenConta
           </div>
         </div>
       </div>
+      {feedback && <FeedbackDialog onClose={() => setFeedback(false)} />}
     </footer>
   );
 };

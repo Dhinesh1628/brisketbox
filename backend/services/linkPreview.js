@@ -5,7 +5,7 @@
  * right title, description and picture for that page. People never reach this path.
  */
 
-export const SITE_URL = (process.env.SITE_URL || 'https://brisketbox.vercel.app').replace(/\/$/, '');
+export const SITE_URL = (process.env.SITE_URL || 'https://brisketbox.cv').replace(/\/$/, '');
 
 export const PAGE_META = {
   '/privacy': ['Privacy Policy', 'What BrisketBox collects, why, and how you can have it deleted.'],

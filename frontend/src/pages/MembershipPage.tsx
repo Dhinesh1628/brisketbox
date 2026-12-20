@@ -5,6 +5,7 @@ import { Hero3D } from '../components/membership/Hero3D';
 import { Calculator } from '../components/membership/Calculator';
 import { Account } from '../components/membership/Account';
 import { day, Emblem, inr, Money, Reveal, Tick, type Tier } from '../components/membership/parts';
+import { track } from '../utils/analytics';
 import './membership.css';
 
 type Billing = 'monthly' | 'yearly';
@@ -114,6 +115,7 @@ export const MembershipPage: React.FC<{ onOpenAuth: () => void }> = ({ onOpenAut
         handler: async (response: Record<string, string>) => {
           try {
             await membershipApi.verify(response);
+            track('membership_purchase', { transaction_id: response.razorpay_payment_id, value: order.amount / 100, currency: 'INR' });
             await loadMine();
             setNotice(`Welcome to ${order.planName}. Your membership is active.`);
             scrollTo('mb-status');

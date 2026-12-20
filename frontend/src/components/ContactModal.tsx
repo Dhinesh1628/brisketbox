@@ -15,6 +15,7 @@ import {
   ShieldCheck
 } from 'lucide-react';
 import { api } from '../api';
+import { track } from '../utils/analytics';
 
 interface ContactModalProps {
   isOpen: boolean;
@@ -61,6 +62,7 @@ export const ContactModal: React.FC<ContactModalProps> = ({ isOpen, onClose, ini
 
       if (!res.ticketId) throw new Error('Your message could not be saved. Please try again.');
       setTicketNumber(res.ticketId);
+      track('contact');
     } catch (err: any) {
       // Never show a made-up ticket number: tell the customer it did not go through.
       setError(err?.message || 'Your message could not be sent. Please try again.');

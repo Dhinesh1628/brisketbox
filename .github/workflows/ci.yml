@@ -86,6 +86,9 @@ jobs:
       - name: Install frontend dependencies
         run: npm --prefix frontend ci
 
+      - name: Install backend dependencies (for Playwright API proxy)
+        run: npm --prefix backend ci
+
       - name: Audit frontend dependencies
         run: npm --prefix frontend audit --audit-level=high
 
@@ -101,11 +104,39 @@ jobs:
       - name: Verify bundle size budget and code isolation (<= 170 KB gzipped)
         run: node scripts/check-bundle-size.js
 
+      - name: Start backend server for Playwright tests
+        env:
+          NODE_ENV: test
+          MONGOMS_VERSION: '7.0.14'
+          JWT_SECRET: ci_test_fake_jwt_secret_32bytes_value_12345
+          RAZORPAY_KEY_ID: rzp_test_ci_placeholder_key_id
+          RAZORPAY_KEY_SECRET: ci_fake_razorpay_secret_placeholder
+          RAZORPAY_WEBHOOK_SECRET: ci_fake_webhook_secret_placeholder
+        run: |
+          cd backend
+          node server.js &
+          echo $! > backend.pid
+          # Wait for server to be ready
+          for i in {1..30}; do
+            if curl -sf http://localhost:5000/api/health > /dev/null; then
+              echo "Backend server ready"
+              break
+            fi
+            sleep 1
+          done
+
       - name: Run Playwright smoke and route tests
         run: npx playwright test
 
       - name: Run Lighthouse CI audits
         run: npx lhci autorun
+
+      - name: Stop backend server
+        if: always()
+        run: |
+          if [ -f backend/backend.pid ]; then
+            kill $(cat backend/backend.pid) || true
+          fi
 
   gitleaks:
     name: Secret Scanning (Gitleaks)

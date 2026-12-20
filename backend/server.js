@@ -29,6 +29,8 @@ import {
   verifyToken
 } from './services/auth.js';
 import { buildSitemapXml } from './services/sitemap.js';
+import insightsRouter from './routes/insights.js';
+import { recordError } from './services/insights.js';
 import { renderPreviewHtml, productPreview, pagePreview, loadIndexHtml, SITE_URL } from './services/linkPreview.js';
 import express from 'express';
 import mongoose from 'mongoose';
@@ -328,7 +330,7 @@ const clientErrorLimiter = rateLimit({
   legacyHeaders: false,
   validate: { xForwardedForHeader: false, default: false }
 });
-app.post('/api/client-errors', clientErrorLimiter, express.json({ limit: '8kb' }), (req, res) => {
+app.post('/api/client-errors', clientErrorLimiter, express.json({ limit: '8kb' }), async (req, res) => {
   const body = req.body && typeof req.body === 'object' ? req.body : {};
   const clip = (value, max) => String(value ?? '').replace(/[\r\n]+/g, ' ').slice(0, max);
   console.error('[client-error]', JSON.stringify({
@@ -338,6 +340,7 @@ app.post('/api/client-errors', clientErrorLimiter, express.json({ limit: '8kb' }
     stack: clip(body.stack, 800),
     userAgent: clip(req.get('user-agent'), 160)
   }));
+  await recordError('browser', clip(body.message, 300), clip(body.page, 200));
   res.status(204).end();
 });
 
@@ -384,6 +387,18 @@ app.use((req, res, next) => {
   next();
 });
 
+// Server faults show up in Admin > Reports. Only the route pattern is kept, never ids or tokens.
+app.use((req, res, next) => {
+  const send = res.json.bind(res);
+  res.json = (body) => {
+    if (res.statusCode < 500 || req.path === '/api/health') return send(body);
+    // saved before replying: a serverless function can be frozen once the reply has gone
+    recordError('server', `${req.method} ${req.baseUrl}${req.route?.path || ''} returned ${res.statusCode}`).finally(() => send(body));
+    return res;
+  };
+  next();
+});
+
 // Ensure MongoDB connection is established for serverless / cold-start requests
 if (process.env.VERCEL || (process.env.NODE_ENV === 'production' && process.env.NODE_ENV !== 'test')) {
   app.use(async (req, res, next) => {
@@ -415,6 +430,7 @@ app.post('/api/chatbot/chat', (req, res, next) => {
 app.use('/api/analytics', authenticate, requireAdmin, analyticsRouter);
 app.use('/api/site', siteRouter);
 app.use('/api/membership', membershipRouter);
+app.use('/api/insights', insightsRouter);
 app.use('/api/coupons', couponsRouter);
 app.use('/api/delivery', deliveryRouter);
 
@@ -458,7 +474,10 @@ app.post('/api/iot/coldchain-ping', (req, res) => {
 
 // Health & Database Status check
 app.get('/api/health', (req, res) => {
-  res.json({ status: 'ok', name: 'BrisketBox API' });
+  res.set('Cache-Control', 'no-store');
+  // the uptime monitor must notice a lost database, not only a dead server
+  const down = Boolean(process.env.MONGODB_URI) && mongoose.connection.readyState !== 1;
+  res.status(down ? 503 : 200).json({ status: down ? 'degraded' : 'ok', name: 'BrisketBox API' });
 });
 // sitemap.xml, built from the live catalog so every product is listed.
 app.get('/sitemap.xml', async (req, res) => {

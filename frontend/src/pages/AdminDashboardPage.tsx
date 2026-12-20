@@ -53,6 +53,7 @@ import AdminBackupPanel from '../components/AdminBackupPanel';
 import AdminTicketsPanel from '../components/AdminTicketsPanel';
 import AdminSitePanel from '../components/AdminSitePanel';
 import AdminMembershipPanel from '../components/AdminMembershipPanel';
+import AdminInsightsPanel from '../components/AdminInsightsPanel';
 import { SwipeConfirmModal } from '../components/SwipeConfirmModal';
 import { PortalRoleLogo } from '../components/PortalRoleLogo';
 import { SERVICE_CITIES, serviceCityFromName, orderCityOf, staffCityOf } from '../utils/serviceArea';
@@ -60,11 +61,12 @@ import { escapeHtml } from '../utils/invoiceHtml';
 
 const DEG = '°C';
 
-type AdminTab = 'overview' | 'orders' | 'products' | 'inventory' | 'payments' | 'customers' | 'riders' | 'partners' | 'analytics' | 'tickets' | 'website' | 'memberships';
+type AdminTab = 'overview' | 'orders' | 'products' | 'inventory' | 'payments' | 'customers' | 'riders' | 'partners' | 'analytics' | 'tickets' | 'website' | 'memberships' | 'insights';
 
 const NAV_GROUPS: { label: string; items: { id: AdminTab; label: string; icon: React.ComponentType<{ className?: string }> }[] }[] = [
   { label: 'Fulfillment', items: [
     { id: 'overview', label: 'Overview', icon: Activity },
+    { id: 'insights', label: 'Reports & Insights', icon: FileText },
     { id: 'orders', label: 'Orders', icon: Package },
     { id: 'riders', label: 'Riders', icon: Bike },
     { id: 'tickets', label: 'Support Tickets', icon: Headphones },
@@ -1696,6 +1698,8 @@ export const AdminDashboardPage: React.FC = () => {
       {activeTab === 'tickets' && <AdminTicketsPanel />}
 
       {activeTab === 'memberships' && <AdminMembershipPanel />}
+
+      {activeTab === 'insights' && <AdminInsightsPanel />}
 
       {activeTab === 'website' && <AdminSitePanel canManageEditors />}
 
