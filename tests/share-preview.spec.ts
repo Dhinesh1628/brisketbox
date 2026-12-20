@@ -4,8 +4,8 @@ import fs from 'node:fs';
 test('the link preview shown in WhatsApp is the BrisketBox logo card', () => {
   const html = fs.readFileSync('frontend/index.html', 'utf8');
   const image = html.match(/property="og:image" content="([^"]+)"/)?.[1] ?? '';
-  expect(image).toBe('https://brisketbox.vercel.app/og-image.png');
-  expect(html).toContain('name="twitter:image" content="https://brisketbox.vercel.app/og-image.png"');
+  expect(image).toBe('https://brisketbox.cv/og-image.png');
+  expect(html).toContain('name="twitter:image" content="https://brisketbox.cv/og-image.png"');
 
   const png = fs.readFileSync('frontend/public/og-image.png');
   expect(png.subarray(1, 4).toString()).toBe('PNG');

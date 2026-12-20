@@ -5,6 +5,7 @@ import { useToast } from './ToastContext';
 import { api } from '../api';
 import { useAuth } from './AuthContext';
 import { membershipApi, type MembershipRecord } from '../membershipApi';
+import { track } from '../utils/analytics';
 
 export interface ActiveCoupon {
   code: string;
@@ -130,6 +131,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   ) => {
     // Play soft pop sound on add to cart
     playPopSound();
+    track('add_to_cart', { currency: 'INR', value: (unitPrice || product.price) * quantity, items: [{ item_id: product.id, item_name: product.name, quantity }] });
 
     const weight = selectedWeight || product.netWeight || product.unit || '500g';
     const cut = selectedCutStyle || product.cutStyle || 'Default';

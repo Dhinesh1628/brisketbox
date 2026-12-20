@@ -86,6 +86,9 @@ export const LegalBody: React.FC<{ type: LegalType; className?: string }> = ({ t
             <p>
               <strong>7. Job applications:</strong> If you apply for a role, we keep your name, email, phone number, message and résumé link so we can consider your application. Contact us to have it deleted.
             </p>
+            <p>
+              <strong>8. Website statistics and feedback:</strong> We count page views, visits and steps such as adding to the cart as daily totals, without cookies or anything that identifies you. If you allow it, Google Analytics also sets cookies to measure how the website is used; you can change that choice under "Cookie choices" at the bottom of the page. Feedback you send, and crash reports from your browser, are stored so we can fix problems.
+            </p>
           </div>
         )
 );

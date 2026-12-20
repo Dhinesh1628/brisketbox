@@ -1,0 +1,32 @@
+# Checks the live site every 15 minutes. A failed run makes GitHub email the person who last edited this file.
+name: Uptime
+
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Website, database and sitemap respond
+        run: |
+          failed=0
+          check() {
+            # three tries, so one network blip does not raise an alarm
+            for attempt in 1 2 3; do
+              body=$(curl -sS --max-time 30 -w '\n%{http_code}' "https://brisketbox.cv$1") && [ "${body##*$'\n'}" = 200 ] && grep -q "$2" <<<"$body" && { echo "OK   $1"; return; }
+              sleep 20
+            done
+            echo "::error::https://brisketbox.cv$1 is not responding correctly"
+            failed=1
+          }
+          check / 'id="root"'
+          check /api/health '"status":"ok"'
+          check /api/products '"id"'
+          check /sitemap.xml '<urlset'
+          exit $failed

@@ -66,7 +66,7 @@ export default function RecipePlanner({ product }: { product: Product }) {
               key={r.id}
               type="button"
               onClick={() => setRecipeId(r.id)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${recipeId === r.id ? 'bg-neutral-900 dark:bg-white text-white dark:text-neutral-900' : 'border border-neutral-300 dark:border-neutral-700 text-neutral-700 dark:text-neutral-300'}`}
+              className={`min-h-[44px] px-3 py-2 rounded-lg text-xs font-semibold cursor-pointer ${recipeId === r.id ? 'bg-neutral-900 dark:bg-white text-white dark:text-neutral-900' : 'border border-neutral-300 dark:border-neutral-700 text-neutral-700 dark:text-neutral-300'}`}
             >
               {r.title}
             </button>
@@ -84,7 +84,7 @@ export default function RecipePlanner({ product }: { product: Product }) {
             role="radio"
             aria-checked={people === n}
             onClick={() => setPeople(n)}
-            className={`w-10 h-9 rounded-lg text-xs font-bold cursor-pointer ${people === n ? 'bg-neutral-900 dark:bg-white text-white dark:text-neutral-900' : 'border border-neutral-300 dark:border-neutral-700 text-neutral-700 dark:text-neutral-300'}`}
+            className={`min-w-[44px] min-h-[44px] px-3 rounded-lg text-xs font-bold cursor-pointer ${people === n ? 'bg-neutral-900 dark:bg-white text-white dark:text-neutral-900' : 'border border-neutral-300 dark:border-neutral-700 text-neutral-700 dark:text-neutral-300'}`}
           >
             {n}
           </button>

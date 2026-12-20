@@ -8,4 +8,4 @@ Disallow: /partner
 Disallow: /butcher
 Disallow: /dashboard
 
-Sitemap: https://brisketbox.vercel.app/sitemap.xml
+Sitemap: https://brisketbox.cv/sitemap.xml

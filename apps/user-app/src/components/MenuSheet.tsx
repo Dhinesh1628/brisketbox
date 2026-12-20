@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, Image, StyleSheet, Pressable, Modal, ScrollView, Linking, Animated, Easing, useWindowDimensions } from 'react-native';
+import { View, Text, Image, StyleSheet, Pressable, Modal, ScrollView, Linking, Animated, Easing, useWindowDimensions, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Constants from 'expo-constants';
 import {
@@ -281,6 +281,35 @@ export const MenuSheet: React.FC<Props> = ({ visible, current, currentCategory, 
                 <Text style={styles.legal}>App Version {Constants.expoConfig?.version || '1.0.0'}</Text>
                 <Text style={styles.legal}>© 2026 BrisketBox. Operated by {LEGAL_NAME}.</Text>
                 <Text style={styles.legal} selectable>GSTIN: {GSTIN}</Text>
+                {__DEV__ && (
+                  <Pressable
+                    style={styles.debugBtn}
+                    onPress={() => {
+                      Alert.alert('Debug', 'Reset intro animation?', [
+                        { text: 'Cancel', style: 'cancel' },
+                        { text: 'Reset Intro', onPress: async () => {
+                            const AsyncStorage = (await import('@react-native-async-storage/async-storage')).default;
+                            await AsyncStorage.removeItem('brisketbox_intro_seen_v1');
+                            Alert.alert('Done', 'Intro reset. Restart app to see it again.');
+                          }
+                        },
+                      ]);
+                    }}
+                    onLongPress={() => {
+                      Alert.alert('Debug', 'Force intro on next launch?', [
+                        { text: 'Cancel', style: 'cancel' },
+                        { text: 'Enable', onPress: async () => {
+                            const AsyncStorage = (await import('@react-native-async-storage/async-storage')).default;
+                            await AsyncStorage.removeItem('brisketbox_intro_seen_v1');
+                            Alert.alert('Done', 'Intro will play on next launch.');
+                          }
+                        },
+                      ]);
+                    }}
+                  >
+                    <Text style={styles.debugBtnText}>🔧 Debug: Reset Intro (tap/hold)</Text>
+                  </Pressable>
+                )}
               </View>
             </ScrollView>
           </SafeAreaView>
@@ -323,21 +352,23 @@ const styles = StyleSheet.create({
   vaultBottom: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 },
   vaultLink: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   vaultLinkText: { fontSize: 12, fontFamily: font.semibold, color: '#ffffff' },
-  section: { fontSize: 11, letterSpacing: 0.8, fontFamily: font.bold, color: ob.muted, paddingHorizontal: 20, marginTop: 20, marginBottom: 4 },
+  section: { fontSize: 12, letterSpacing: 0.8, fontFamily: font.bold, color: ob.muted, paddingHorizontal: 20, marginTop: 20, marginBottom: 4 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: 8, paddingHorizontal: 12, minHeight: 46, paddingVertical: 4, borderRadius: 12 },
   indent: { paddingLeft: 36 },
   rowActive: { backgroundColor: '#FDEDF1' },
   activeBar: { position: 'absolute', left: 0, top: 10, bottom: 10, width: 3, borderRadius: 2, backgroundColor: ob.red },
   rowLabel: { fontSize: 14, lineHeight: 20, fontFamily: font.semibold, color: ob.text },
   count: { minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, backgroundColor: ob.red, alignItems: 'center', justifyContent: 'center' },
-  countText: { fontSize: 11, fontFamily: font.bold, color: '#ffffff' },
+  countText: { fontSize: 12, fontFamily: font.bold, color: '#ffffff' },
   group: { marginHorizontal: 12, marginTop: 16, padding: 12, gap: 12, borderRadius: 16, backgroundColor: '#FDEDF1', borderWidth: 1, borderColor: '#F9D5DD' },
   groupTop: { flexDirection: 'row', gap: 12 },
   groupIcon: { width: 36, height: 36, borderRadius: 12, backgroundColor: ob.bg, alignItems: 'center', justifyContent: 'center' },
-  groupTag: { fontSize: 11, letterSpacing: 0.8, fontFamily: font.bold, color: '#BD1038' },
+  groupTag: { fontSize: 12, letterSpacing: 0.8, fontFamily: font.bold, color: '#BD1038' },
   primary: { minHeight: 44, marginTop: 4, borderRadius: 12, backgroundColor: ob.red, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   primaryText: { fontSize: 13, fontFamily: font.semibold, color: '#ffffff' },
   divider: { height: 1, backgroundColor: ob.border, marginHorizontal: 20, marginVertical: 8 },
   footer: { alignItems: 'center', gap: 4, marginTop: 16, paddingHorizontal: 20 },
-  legal: { fontSize: 11, lineHeight: 16, fontFamily: font.regular, color: ob.muted, textAlign: 'center' },
+  legal: { fontSize: 12, lineHeight: 16, fontFamily: font.regular, color: ob.muted, textAlign: 'center' },
+  debugBtn: { marginTop: 8, minHeight: 44, justifyContent: 'center', paddingVertical: 8, paddingHorizontal: 12, borderRadius: 8, backgroundColor: '#F5F5F5', borderWidth: 1, borderColor: '#E0E0E0' },
+  debugBtnText: { fontSize: 12, fontFamily: font.medium, color: '#666', textAlign: 'center' },
 });
