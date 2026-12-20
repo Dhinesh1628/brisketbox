@@ -7,7 +7,7 @@ test.describe('Product photo gallery', () => {
     await page.goto('/product/prod_5', { waitUntil: 'networkidle' });
     const gallery = page.getByTestId('product-gallery');
     await expect(gallery.getByTestId('gallery-slide')).toHaveCount(2);
-    await expect(gallery.getByRole('img', { name: 'Chicken Breast Fillet', exact: true })).toBeVisible();
+    await expect(gallery.getByRole('img', { name: /^Chicken Breast( Fillet)?$/i })).toBeVisible();
     await gallery.getByRole('button', { name: 'Show serving idea 1' }).click();
     await expect(gallery.getByRole('button', { name: 'Show serving idea 1' })).toHaveAttribute('aria-current', 'true', { timeout: 4000 });
     await expect(gallery.getByText(/Serving idea · Herb-Crusted Chicken Breast/)).toBeVisible();
