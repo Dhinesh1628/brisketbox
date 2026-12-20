@@ -31,18 +31,22 @@ function gtag(..._args: unknown[]) {
   (window as any).dataLayer.push(arguments);
 }
 
+/** The address Google sees: no order numbers or other query values, only the campaign tags. */
 const pageParams = () => {
   const path = safePath(window.location.pathname);
-  return { page_path: path, page_location: window.location.origin + path, page_title: document.title };
+  const campaign = new URLSearchParams([...new URLSearchParams(window.location.search)].filter(([key]) => /^(utm_\w+|gclid)$/.test(key))).toString();
+  return { page_path: path, page_location: window.location.origin + path + (campaign ? `?${campaign}` : ''), page_title: document.title };
 };
 
 function startGoogle() {
   if (loaded || !gaId || consent() !== 'yes' || STAFF.test(window.location.pathname)) return;
   loaded = true;
   (window as any).dataLayer = (window as any).dataLayer || [];
+  // Google's tag counts the first page by itself, even with send_page_view off, so we do not count it
+  // again. 'set' must come first, or that automatic hit carries the full address.
+  gtag('set', pageParams());
   gtag('js', new Date());
-  gtag('config', gaId, { send_page_view: false, ...pageParams() });
-  gtag('event', 'page_view', pageParams());
+  gtag('config', gaId, { send_page_view: false });
   const script = document.createElement('script');
   script.async = true;
   script.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(gaId)}`;
@@ -94,8 +98,9 @@ export function pageView(path: string) {
     referrer: newVisit ? document.referrer.split('?')[0] : '',
     campaign: newVisit ? new URLSearchParams(window.location.search).get('utm_source') || '' : ''
   });
-  if (loaded) gtag('event', 'page_view', pageParams());
-  else startGoogle();
+  if (!loaded) return startGoogle();
+  gtag('set', pageParams());
+  gtag('event', 'page_view', pageParams());
 }
 
 export function track(event: string, params: Params = {}) {
