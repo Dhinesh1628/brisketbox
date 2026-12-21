@@ -36,6 +36,17 @@ test.describe('Opening Splash Intro & Reload Loading Animation', () => {
     await expect(page.locator('[aria-label="BrisketBox opening intro"]')).toHaveCount(0);
   });
 
+  test('?intro=replay plays the 3D opening again even for a returning visitor', async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('brisketbox_intro_seen', 'true');
+      sessionStorage.setItem('brisketbox_splash_seen', 'true');
+    });
+    await page.goto('/?intro=replay');
+    await expect(page.locator('[data-intro="cinematic"], [aria-label="BrisketBox opening intro"]').first()).toBeVisible();
+    await page.getByRole('button', { name: 'Skip Intro' }).click();
+    await expect(page.locator('[aria-label="BrisketBox opening intro"]')).toHaveCount(0, { timeout: 2000 });
+  });
+
   test('does not reappear full opening splash on reload in the same session', async ({ page }) => {
     // Seed session storage
     await page.addInitScript(() => {
