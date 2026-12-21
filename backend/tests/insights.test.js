@@ -20,7 +20,7 @@ process.env.MONGODB_URI = replSet.getUri();
 const { default: app } = await import('../server.js');
 const { connectMongoDB } = await import('../mongo.js');
 const { db } = await import('../db.js');
-const { recordError } = await import('../services/insights.js');
+const { recordError, sourceName } = await import('../services/insights.js');
 
 const run = Date.now().toString(36);
 const admin = { id: `ins_a_${run}`, name: 'Admin', email: `ins.a.${run}@x.in`, role: 'admin', approvalStatus: 'approved' };
@@ -69,6 +69,21 @@ describe('Reports and monitoring', () => {
     assert.deepEqual(r.pages, { home: 1, product: 1, other: 1 });
     assert.deepEqual(r.sources, { google: 1 });
     assert.deepEqual(r.events, { add_to_cart: 1 });
+  });
+
+  it('tells the phone app apart from the website', () => {
+    assert.equal(sourceName('brisketbox-app', ''), 'app');
+    assert.equal(sourceName('https://www.google.com/', ''), 'google');
+    assert.equal(sourceName('', ''), 'direct');
+    assert.equal(sourceName('https://brisketbox.cv/', ''), 'direct');
+  });
+
+  it('counts a phone app visit under its own source', async () => {
+    const before = (await report()).sources.app || 0;
+    await hit({ path: '/membership', newVisit: true, referrer: 'brisketbox-app' }, 'BrisketBoxApp/1.0');
+    const r = await report();
+    assert.equal(r.sources.app, before + 1);
+    assert.ok(r.pages.membership >= 1);
   });
 
   it('reports sign-ups, real orders, first buyers and ratings', async () => {

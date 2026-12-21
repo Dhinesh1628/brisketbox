@@ -19,6 +19,7 @@ import { api, type CartQuote, type DeliverySlot } from '../services/api';
 import { getDeliveryLocation } from '../services/deliveryLocation';
 import { useActiveGroup, clearActiveGroup, groupShippingFee } from '../services/group';
 import { RazorpayCheckout, RazorpayResult, isTestKey } from '../components/RazorpayCheckout';
+import { track } from '../services/analytics';
 import { CartLine } from '../components/cart/CartLine';
 import { CouponCard } from '../components/cart/CouponCard';
 import { EmptyCart } from '../components/cart/EmptyCart';
@@ -213,6 +214,7 @@ export const CartScreen: React.FC<CartScreenProps> = ({
       return;
     }
 
+    track('begin_checkout');
     setIsPlacingOrder(true);
     try {
       const fullAddress = `${address.trim()}, ${city.trim()} ${pincode.trim()}`;

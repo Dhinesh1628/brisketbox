@@ -5,6 +5,7 @@ import Constants from 'expo-constants';
 import {
   X, User as UserIcon, ShoppingBag, ShoppingCart, Wallet, Users, Truck, MapPin, MessageCircle, Phone, LogIn, LogOut,
   ChevronRight, ChevronDown, BadgeCheck, LayoutGrid, Drumstick, Beef, Fish, Egg, CookingPot, Gift, Info, ArrowRight,
+  Crown, MessageSquareHeart,
 } from 'lucide-react-native';
 import Logo from './Logo';
 import { ConfirmDialog } from './ConfirmDialog';
@@ -16,7 +17,8 @@ import { api } from '../services/api';
 import { PAGES, SITE_URL, SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY, LEGAL_NAME, GSTIN } from '../config/support';
 import { ob, font } from '../config/onboardingTheme';
 
-export type MenuTarget = 'home' | 'cart' | 'orders' | 'track' | 'vault' | 'chat' | 'profile' | 'addresses' | 'group';
+export type MenuTarget = 'home' | 'cart' | 'orders' | 'track' | 'vault' | 'chat' | 'profile' | 'addresses' | 'group'
+  | 'membership' | 'feedback' | 'blog' | 'careers' | 'partners' | 'testimonials';
 
 interface Props {
   visible: boolean;
@@ -38,6 +40,14 @@ const CATEGORIES = [
   { name: 'Eggs', icon: Egg },
   { name: 'Ready to Cook', icon: CookingPot },
   { name: 'Combos', icon: Gift },
+];
+
+// Pages the team writes in the admin site editor, read inside the app.
+const MORE: [string, MenuTarget][] = [
+  ['Blog & Insights', 'blog'],
+  ['Careers', 'careers'],
+  ['Clients & Partners', 'partners'],
+  ['Customer Reviews', 'testimonials'],
 ];
 
 const ABOUT: [string, string][] = [
@@ -216,6 +226,7 @@ export const MenuSheet: React.FC<Props> = ({ visible, current, currentCategory, 
               <Row icon={ShoppingBag} label="My Orders" active={current === 'orders'} onPress={() => go('orders')} />
               <Row icon={Truck} label="Track Order" active={current === 'track'} onPress={() => go('track')} />
               <Row icon={Wallet} label="BrisketBox Vault" active={current === 'vault'} onPress={() => go('vault')} />
+              <Row icon={Crown} label="Membership" active={current === 'membership'} onPress={() => go('membership')} />
               <Row icon={MapPin} label="Saved Addresses" onPress={() => go('addresses')} />
 
               <Text style={styles.section}>SHOP</Text>
@@ -255,6 +266,7 @@ export const MenuSheet: React.FC<Props> = ({ visible, current, currentCategory, 
               <Text style={styles.section}>HELP & SUPPORT</Text>
               <Row icon={MessageCircle} label="Chat with BrisketBox" hint="Ask about orders or products" onPress={() => go('chat')} />
               <Row icon={Phone} label="Call Support" hint={SUPPORT_PHONE_DISPLAY} onPress={() => open(`tel:${SUPPORT_PHONE}`)} />
+              <Row icon={MessageSquareHeart} label="Give feedback" hint="Tell us how we are doing" onPress={() => go('feedback')} />
 
               <View style={styles.divider} />
               <Row icon={Info} label="About BrisketBox" expanded={aboutOpen} onPress={() => setAboutOpen((v) => !v)} />
@@ -262,6 +274,9 @@ export const MenuSheet: React.FC<Props> = ({ visible, current, currentCategory, 
                 <Reveal delay={0} duration={180} rise={-4}>
                   {ABOUT.map(([label, path]) => (
                     <Row key={label} indent label={label} onPress={() => open(`${SITE_URL}${path}`)} />
+                  ))}
+                  {MORE.map(([label, target]) => (
+                    <Row key={target} indent label={label} active={current === target} onPress={() => go(target)} />
                   ))}
                 </Reveal>
               )}

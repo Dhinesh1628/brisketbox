@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { ActivityIndicator, Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Ban, CheckCircle2, ChevronRight, Clock, Headphones, PackageOpen, RotateCcw, Truck, Users } from 'lucide-react-native';
+import { Ban, CalendarClock, CheckCircle2, ChevronRight, Clock, FileText, Headphones, PackageOpen, RotateCcw, Star, Truck, Users } from 'lucide-react-native';
 import { orderStatusLabel } from '@brisketbox/shared';
 import { Reveal } from '../Motion';
 import { Button, press } from './ui';
+import { canRate } from '../RateDeliverySheet';
 import { assetUrl } from '../../config';
 import { ob, font } from '../../config/onboardingTheme';
 
@@ -37,10 +38,13 @@ interface Props {
   onReorder: (order: any) => void;
   onCancel: (order: any) => void;
   onHelp: (order: any) => void;
+  onInvoice: (order: any) => void;
+  onReschedule: (order: any) => void;
+  onRate: (order: any) => void;
   onOpenGroups?: () => void;
 }
 
-export function OrdersList({ orders, loading, error, refreshing, reordering, onRefresh, onBrowse, onTrack, onReorder, onCancel, onHelp, onOpenGroups }: Props) {
+export function OrdersList({ orders, loading, error, refreshing, reordering, onRefresh, onBrowse, onTrack, onReorder, onCancel, onHelp, onInvoice, onReschedule, onRate, onOpenGroups }: Props) {
   const [filter, setFilter] = useState<'All' | 'Active' | 'Past'>('All');
   const active = orders.filter((o) => !ENDED.includes(statusOf(o)));
   const shown = filter === 'All' ? orders : filter === 'Active' ? active : orders.filter((o) => ENDED.includes(statusOf(o)));
@@ -91,6 +95,8 @@ export function OrdersList({ orders, loading, error, refreshing, reordering, onR
             const items: any[] = o.items || [];
             const policy = o.customerPolicy;
             const canCancel = policy ? policy.canCancel : !ended && !['PACKED', 'OUT_FOR_DELIVERY'].includes(status);
+            const canReschedule = Boolean(policy?.canReschedule) && !ended;
+            const rateable = canRate(o);
             const step = STEP_OF[status] ?? 0;
             const note = paymentNote(o, status);
             return (
@@ -137,6 +143,22 @@ export function OrdersList({ orders, loading, error, refreshing, reordering, onR
                   </View>
 
                   <View style={styles.actions}>
+                    <Pressable style={(s) => [styles.ghost, press(s)]} onPress={() => onInvoice(o)} accessibilityRole="button" accessibilityLabel="Invoice">
+                      <FileText size={16} color={ob.text} />
+                      <Text style={styles.ghostText}>Invoice</Text>
+                    </Pressable>
+                    {canReschedule && (
+                      <Pressable style={(s) => [styles.ghost, press(s)]} onPress={() => onReschedule(o)} accessibilityRole="button">
+                        <CalendarClock size={16} color={ob.text} />
+                        <Text style={styles.ghostText}>Reschedule</Text>
+                      </Pressable>
+                    )}
+                    {rateable && (
+                      <Pressable style={(s) => [styles.ghost, press(s)]} onPress={() => onRate(o)} accessibilityRole="button">
+                        <Star size={16} color="#F5A524" fill="#F5A524" />
+                        <Text style={styles.ghostText}>Rate</Text>
+                      </Pressable>
+                    )}
                     <Pressable style={(s) => [styles.ghost, press(s)]} onPress={() => onHelp(o)} accessibilityRole="button">
                       <Headphones size={16} color={ob.text} />
                       <Text style={styles.ghostText}>Help</Text>
@@ -192,7 +214,7 @@ const styles = StyleSheet.create({
   totalRow: { flexDirection: 'row', alignItems: 'center', borderTopWidth: 1, borderTopColor: ob.border, paddingTop: 12 },
   total: { fontSize: 18, lineHeight: 24, fontFamily: font.bold, color: ob.text },
   number: { fontSize: 12, lineHeight: 17, fontFamily: font.regular, color: ob.muted },
-  actions: { flexDirection: 'row', gap: 8 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   ghost: { minHeight: 44, paddingHorizontal: 16, borderRadius: 12, borderWidth: 1, borderColor: ob.border, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   ghostText: { fontSize: 13, fontFamily: font.semibold, color: ob.text },
   main: { flex: 1, minHeight: 44, borderRadius: 12, backgroundColor: ob.red, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },

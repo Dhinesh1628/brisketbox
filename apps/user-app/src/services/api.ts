@@ -44,6 +44,7 @@ export interface DeliverySlot {
   isFull: boolean;
   isPastCutoff: boolean;
   isPreorder?: boolean;
+  event?: string;
   availableCapacity: number;
 }
 
@@ -62,6 +63,24 @@ export interface GroupView {
   deliveryFee: number;
   freeDeliveryAbove: number;
   isOrganiser?: boolean;
+}
+
+export interface MembershipPlan {
+  id: string; name: string; description: string; monthlyPrice: number; yearlyPrice: number; benefits: string[];
+  freeDeliveryMin: number | null; freeDeliveries: number | null; discountPercent: number; maxDiscount: number;
+  popular: boolean; enabled: boolean; order: number;
+}
+export interface MembershipRecord {
+  id: string; planId: string; planName: string; billing: 'monthly' | 'yearly'; amount: number;
+  startsAt: string; expiresAt: string; cancelledAt: string | null; freeDeliveriesLeft?: number | null;
+}
+export interface MembershipPlanList { plans: MembershipPlan[]; salesOpen: boolean; paymentsAvailable: boolean }
+export interface MyMembership { active: MembershipRecord | null; history: MembershipRecord[] }
+
+export type SiteType = 'post' | 'job' | 'client' | 'testimonial';
+export interface SiteItem {
+  id: string; type: string; key: string; title: string; summary: string; body: string; image: string; link: string;
+  location: string; tag: string; rating: number; createdAt: string;
 }
 
 class ApiService {
@@ -374,6 +393,50 @@ class ApiService {
       method: 'POST',
       body: JSON.stringify(payload),
     });
+  }
+
+  // Rating and rescheduling a delivered or upcoming order (the server checks who may do it).
+  async rateOrder(orderId: string, rating: { riderRating?: number; shopRating?: number; comment?: string }) {
+    return this.request<{ success: boolean; order: any }>(`/orders/${encodeURIComponent(orderId)}/rate`, { method: 'POST', body: JSON.stringify(rating) });
+  }
+
+  async rescheduleOrder(orderId: string, deliverySlotId: string) {
+    return this.request<{ success: boolean; order: any }>(`/orders/${encodeURIComponent(orderId)}/reschedule`, { method: 'POST', body: JSON.stringify({ deliverySlotId }) });
+  }
+
+  // Membership. Plans are public; the rest need a signed-in customer.
+  async getMembershipPlans() {
+    return this.request<MembershipPlanList>('/membership/plans');
+  }
+
+  async getMyMembership() {
+    return this.request<MyMembership>('/membership/me');
+  }
+
+  async startMembershipCheckout(planId: string, billing: 'monthly' | 'yearly') {
+    return this.request<{ keyId: string; razorpayOrderId: string; amount: number; currency: string; planName: string }>('/membership/checkout', { method: 'POST', body: JSON.stringify({ planId, billing }) });
+  }
+
+  async verifyMembershipPayment(payload: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) {
+    return this.request<any>('/membership/verify', { method: 'POST', body: JSON.stringify(payload) });
+  }
+
+  async cancelMembership() {
+    return this.request<any>('/membership/cancel', { method: 'POST' });
+  }
+
+  // Blog, careers, partners and reviews, written in the admin site editor.
+  async getSiteContent(...types: SiteType[]) {
+    return this.request<SiteItem[]>(`/site?types=${types.join(',')}`);
+  }
+
+  async applyForJob(body: { jobId: string; name: string; email: string; phone: string; resumeLink?: string; message?: string }) {
+    return this.request<{ success: boolean }>('/site/applications', { method: 'POST', body: JSON.stringify(body) });
+  }
+
+  // General feedback about BrisketBox (not about one delivery).
+  async sendFeedback(rating: number, comment: string, page: string) {
+    return this.request<{ success: boolean }>('/insights/feedback', { method: 'POST', body: JSON.stringify({ rating, comment, page }) });
   }
 
   // Wallet
