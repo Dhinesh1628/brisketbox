@@ -4,6 +4,12 @@ import type { BoxScene } from './boxScene';
 const POSTER = '/images/membership/box-open.webp';
 const clamp = (v: number) => Math.min(1, Math.max(0, v));
 
+/** Phones with little memory or few cores, and people saving data, keep the picture. */
+const lowPower = () => {
+  const nav = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
+  return Boolean(nav.connection?.saveData) || (nav.deviceMemory ?? 8) <= 2 || (nav.hardwareConcurrency ?? 8) <= 2;
+};
+
 /**
  * The 3D box. A still picture stands in while the 3D code loads, and stays for people who prefer
  * reduced motion or whose browser cannot draw 3D.
@@ -14,7 +20,7 @@ export const Hero3D: React.FC = () => {
   const scene = useRef<BoxScene | null>(null);
   const scrolled = useRef(0);
   const [state, setState] = useState<'poster' | 'loading' | 'ready'>(() =>
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'poster' : 'loading');
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches || lowPower() ? 'poster' : 'loading');
   const [held, setHeld] = useState(false);
   const heldRef = useRef(false);
 
@@ -43,16 +49,20 @@ export const Hero3D: React.FC = () => {
     window.addEventListener('pointermove', move, { passive: true });
     document.addEventListener('visibilitychange', run);
 
-    import('./boxScene')
+    // the picture is already showing, so the heavy 3D code waits until the page has settled
+    const start = () => import('./boxScene')
       .then(({ createBoxScene }) => {
         if (gone || !canvas.current) return;
         scene.current = createBoxScene(canvas.current, () => !gone && setState('ready'));
         measure();
       })
       .catch(() => !gone && setState('poster'));
+    const idle = (window as any).requestIdleCallback as undefined | ((cb: () => void, o?: { timeout: number }) => number);
+    const timer = idle ? idle(() => { void start(); }, { timeout: 2500 }) : window.setTimeout(() => { void start(); }, 1500);
 
     return () => {
       gone = true;
+      if (idle) (window as any).cancelIdleCallback?.(timer); else window.clearTimeout(timer);
       watcher.disconnect();
       window.removeEventListener('scroll', measure);
       window.removeEventListener('pointermove', move);

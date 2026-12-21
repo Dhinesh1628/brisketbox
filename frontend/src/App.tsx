@@ -369,6 +369,12 @@ const MainApp: React.FC = () => {
           description="Order fresh meat with your neighbours: one rider, one slot, lower delivery fee."
           path={route.groupCode ? `/group/${route.groupCode}` : '/group'}
         />
+      ) : route.page === 'catalog' ? (
+        <SEOHead
+          title="Shop fresh chicken, mutton and seafood | BrisketBox"
+          description="Fresh chicken, mutton, fish, prawns and eggs, cut daily and delivered chilled."
+          path="/catalog"
+        />
       ) : route.page === 'tracking' ? (
         <SEOHead 
           title="Order Tracking | BrisketBox"
@@ -427,7 +433,7 @@ const MainApp: React.FC = () => {
         )}
 
         {route.page === 'membership' && (
-          <Suspense fallback={<PageLoadingSpinner />}>
+          <Suspense fallback={<div className="min-h-[250vh] bg-[#0e0d0d]"><PageLoadingSpinner /></div>}>
             <MembershipPage onOpenAuth={() => handleOpenAuth('customer')} />
           </Suspense>
         )}

@@ -185,7 +185,7 @@ export const MembershipPage: React.FC<{ onOpenAuth: () => void }> = ({ onOpenAut
   ];
 
   return (
-    <div className="mb" data-testid="membership-page" ref={root}>
+    <div className="mb" data-testid="membership-page" data-loading={!list && !error ? 'true' : undefined} ref={root}>
       <header className="mb-hero">
         <div className="mb-copy">
           <p className="mb-tagline">Freshness Sealed with Flavour.</p>
