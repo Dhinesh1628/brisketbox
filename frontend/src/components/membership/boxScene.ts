@@ -18,7 +18,7 @@ const clamp = (v: number) => Math.min(1, Math.max(0, v));
 const ease = (v: number) => v * v * (3 - 2 * v);
 
 /** A canvas texture painted by `draw`; used for marbling, shell stripes and fish skin. */
-function paint(draw: (ctx: CanvasRenderingContext2D, size: number) => void, size = 256) {
+export function paint(draw: (ctx: CanvasRenderingContext2D, size: number) => void, size = 256) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
   draw(canvas.getContext('2d')!, size);
@@ -29,7 +29,7 @@ function paint(draw: (ctx: CanvasRenderingContext2D, size: number) => void, size
 }
 
 // the same "random" numbers on every visit
-function seeded(seed: number) {
+export function seeded(seed: number) {
   return () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 }
 
@@ -88,7 +88,7 @@ const fishTexture = () => paint((ctx, s) => {
   }
 });
 
-const softDot = () => paint((ctx, s) => {
+export const softDot = () => paint((ctx, s) => {
   const g = ctx.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
   g.addColorStop(0, 'rgba(255,255,255,.55)');
   g.addColorStop(1, 'rgba(255,255,255,0)');
@@ -96,14 +96,14 @@ const softDot = () => paint((ctx, s) => {
   ctx.fillRect(0, 0, s, s);
 }, 128);
 
-const material = (options: THREE.MeshPhysicalMaterialParameters) => new THREE.MeshPhysicalMaterial(options);
-const mesh = (geometry: THREE.BufferGeometry, mat: THREE.Material) => {
+export const material = (options: THREE.MeshPhysicalMaterialParameters) => new THREE.MeshPhysicalMaterial(options);
+export const mesh = (geometry: THREE.BufferGeometry, mat: THREE.Material) => {
   const m = new THREE.Mesh(geometry, mat);
   m.castShadow = m.receiveShadow = true;
   return m;
 };
 
-function steak(seed: number) {
+export function steak(seed: number) {
   const shape = new THREE.Shape();
   shape.moveTo(-0.62, -0.05);
   shape.bezierCurveTo(-0.68, 0.42, -0.2, 0.55, 0.12, 0.4);

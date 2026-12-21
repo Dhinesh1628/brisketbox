@@ -166,6 +166,13 @@
   background: #475569;
 }
 
+/* Cinematic intro loader */
+@keyframes introLine {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(200%); }
+}
+.intro-line { animation: introLine 1.3s cubic-bezier(0.4, 0, 0.2, 1) infinite; }
+
 /* Opening Splash Animation */
 @keyframes splashLogoReveal {
   0% {

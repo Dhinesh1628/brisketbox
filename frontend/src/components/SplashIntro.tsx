@@ -1,6 +1,12 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, lazy, Suspense } from 'react';
+import { IntroLoader } from './IntroLoader';
+
+// the 3D opening (three.js + gsap) is only downloaded when it is going to play
+const CinematicIntro = lazy(() => import('./CinematicIntro'));
 
 const SPLASH_SESSION_KEY = 'brisketbox_splash_seen';
+// Set once the 3D opening has played (or been skipped) on this device, so it never repeats.
+const INTRO_SEEN_KEY = 'brisketbox_intro_seen';
 // Short on purpose: shoppers should reach the shop in under a second.
 const FIRST_VISIT_DURATION_MS = 650;
 const FIRST_VISIT_FADE_MS = 250;
@@ -8,7 +14,24 @@ const FIRST_VISIT_FADE_MS = 250;
 const RELOAD_DURATION_MS = 350;
 const RELOAD_FADE_MS = 250;
 
-type SplashMode = 'first-visit' | 'reload' | 'disabled';
+type SplashMode = 'cinematic' | 'first-visit' | 'reload' | 'disabled';
+
+/** The 3D opening needs WebGL, a normal (non-automated) browser and no data-saver request. */
+function canPlayCinematic(forced: boolean): boolean {
+  try {
+    if (!forced) {
+      if (navigator.webdriver) return false;
+      if ((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return false;
+    }
+    const probe = document.createElement('canvas');
+    const gl = (probe.getContext('webgl2') || probe.getContext('webgl')) as WebGLRenderingContext | null;
+    if (!gl) return false;
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 export const SplashIntro: React.FC = () => {
   const [mode, setMode] = useState<SplashMode>(() => {
@@ -31,7 +54,15 @@ export const SplashIntro: React.FC = () => {
       }
 
       const hasSeenInitial = sessionStorage.getItem(SPLASH_SESSION_KEY) === 'true';
-      return hasSeenInitial ? 'reload' : 'first-visit';
+      if (hasSeenInitial) return 'reload';
+      // ?intro=cinematic lets automated browsers play the 3D opening (for testing)
+      const forced = new URLSearchParams(window.location.search).get('intro') === 'cinematic';
+      // A returning visitor goes straight to the shop
+      if (localStorage.getItem(INTRO_SEEN_KEY) === 'true') {
+        sessionStorage.setItem(SPLASH_SESSION_KEY, 'true');
+        return 'disabled';
+      }
+      return canPlayCinematic(forced) ? 'cinematic' : 'first-visit';
     } catch {
       return 'disabled';
     }
@@ -57,8 +88,18 @@ export const SplashIntro: React.FC = () => {
     return () => clearTimeout(timer);
   }, [fadeMs]);
 
+  const finishCinematic = useCallback(() => {
+    try {
+      sessionStorage.setItem(SPLASH_SESSION_KEY, 'true');
+      localStorage.setItem(INTRO_SEEN_KEY, 'true');
+    } catch {
+      // Ignore storage errors in private browsing modes
+    }
+    setMode('disabled');
+  }, []);
+
   useEffect(() => {
-    if (mode === 'disabled' || isFadingOut) return;
+    if (mode === 'disabled' || mode === 'cinematic' || isFadingOut) return;
 
     // Closes by itself; a tap or any key closes it sooner
     const displayTimer = setTimeout(dismiss, durationMs);
@@ -71,6 +112,14 @@ export const SplashIntro: React.FC = () => {
   }, [mode, durationMs, dismiss, isFadingOut]);
 
   if (mode === 'disabled') return null;
+
+  if (mode === 'cinematic') {
+    return (
+      <Suspense fallback={<IntroLoader onSkip={finishCinematic} />}>
+        <CinematicIntro onDone={finishCinematic} />
+      </Suspense>
+    );
+  }
 
   return (
     <div
