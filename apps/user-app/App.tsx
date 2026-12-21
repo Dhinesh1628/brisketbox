@@ -30,6 +30,10 @@ import { api } from './src/services/api';
 import { ErrorBoundary } from './src/components/ErrorBoundary';
 import { MenuSheet } from './src/components/MenuSheet';
 import { PassportScreen } from './src/screens/PassportScreen';
+import { MembershipScreen } from './src/screens/MembershipScreen';
+import { SiteScreen, type SiteKind } from './src/screens/SiteScreen';
+import { FeedbackSheet } from './src/components/FeedbackSheet';
+import { screenView, track } from './src/services/analytics';
 import { ProductDetailScreen } from './src/screens/ProductDetailScreen';
 import type { Product } from '@brisketbox/shared';
 import { QueryProvider } from './src/providers/QueryProvider';
@@ -43,7 +47,7 @@ const INTRO_SEEN_KEY = 'brisketbox_intro_seen_v1';
 let introPlayedThisSession = false;
 
 // New tab structure: Home, Cart, Orders, Account, Support
-type Tab = 'home' | 'cart' | 'orders' | 'account' | 'support' | 'profile' | 'track' | 'group' | 'chat' | 'vault';
+type Tab = 'home' | 'cart' | 'orders' | 'account' | 'support' | 'profile' | 'track' | 'group' | 'chat' | 'vault' | 'membership' | 'site';
 
 function MainApp() {
   const [activeTab, setTab] = useState<Tab>('home');
@@ -54,6 +58,8 @@ function MainApp() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [passportToken, setPassportToken] = useState<string | null>(null);
   const [chatOpen, setChatOpen] = useState(false);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [siteKind, setSiteKind] = useState<SiteKind>('blog');
   
   // Choosing a tab leaves the product page and the passport
   const [categoryRequest, setCategoryRequest] = useState<{ name: string; ts: number } | null>(null);
@@ -111,6 +117,7 @@ function MainApp() {
         case 'group': setActiveTab('group'); break;
         case 'help': setChatOpen(true); break;
         case 'support': setActiveTab('support'); break;
+        case 'membership': setActiveTab('membership'); break;
         case 'passport': if (id) setPassportToken(id); break;
         case 'track': setActiveOrderId(id || undefined); setActiveTab('track'); break;
         default: break;
@@ -144,9 +151,18 @@ function MainApp() {
     return () => sub.remove();
   }, [menuOpen, isLocationModalOpen, isLoginModalOpen, passportToken, detailProduct, activeTab, chatOpen]);
 
+  // one anonymous count for each screen opened, under the website's address for the same page
+  useEffect(() => {
+    const path = detailProduct ? `/product/${detailProduct.id}`
+      : passportToken ? '/passport'
+      : ({ home: '/', cart: '/cart', orders: '/dashboard', account: '/dashboard', profile: '/dashboard', vault: '/dashboard', track: '/tracking', group: '/group', support: '/contact', membership: '/membership', chat: '/', site: `/${siteKind}` } as Record<string, string>)[activeTab];
+    if (path) screenView(path);
+  }, [activeTab, detailProduct, passportToken, siteKind]);
+
   const tabStyle = ({ pressed }: { pressed: boolean }) => [styles.tabBtn, pressed && styles.tabPressed];
 
   const handleOrderPlaced = (orderId: string) => {
+    track('purchase');
     setActiveOrderId(orderId);
     setActiveTab('track');
   };
@@ -219,6 +235,8 @@ function MainApp() {
             onOpenSupport={() => setActiveTab('support')}
           />
         )}
+        {activeTab === 'membership' && <MembershipScreen onRequireLogin={() => setIsLoginModalOpen(true)} />}
+        {activeTab === 'site' && <SiteScreen kind={siteKind} />}
         {activeTab === 'group' && (
           <GroupOrderScreen onBrowse={() => setActiveTab('home')} onRequireLogin={() => setIsLoginModalOpen(true)} />
         )}
@@ -256,6 +274,15 @@ function MainApp() {
             setChatOpen(true);
             return;
           }
+          if (t === 'feedback') {
+            setFeedbackOpen(true);
+            return;
+          }
+          if (t === 'blog' || t === 'careers' || t === 'partners' || t === 'testimonials') {
+            setSiteKind(t);
+            setActiveTab('site');
+            return;
+          }
           if (t === 'addresses') {
             setActiveTab('profile');
             setAddressRequest(Date.now());
@@ -266,6 +293,8 @@ function MainApp() {
         onCategory={(name) => { setActiveTab('home'); setCategoryRequest({ name, ts: Date.now() }); }}
         onLogin={() => setIsLoginModalOpen(true)}
       />
+
+      {feedbackOpen && <FeedbackSheet onClose={() => setFeedbackOpen(false)} />}
 
       {/* Ask Assistant Modal */}
       {chatOpen && (

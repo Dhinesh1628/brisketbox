@@ -45,3 +45,4 @@ export const FAQ = [
     a: 'Contact support as soon as it arrives, with your order number. If you cancel a prepaid order in time, a refund is started.',
   },
 ];
+export const BUSINESS_ADDRESS = 'Ground Floor, 172/7, Picnic Garden Road, Kolkata, West Bengal 700039';

@@ -8,6 +8,7 @@ import { Banner, Button, Field } from './account/ui';
 import { api } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { haptics } from '../hooks/useHaptics';
+import { track } from '../services/analytics';
 import { ob, font } from '../config/onboardingTheme';
 
 const CATEGORIES = ['Order issue', 'Delivery issue', 'Product quality', 'Payment issue', 'Wallet issue', 'Other'];
@@ -91,6 +92,7 @@ export function TicketSheet({ orderNumber, orders = [], onClose, onCreated }: Pr
       });
       if (!res?.ticketId) throw new Error('Your ticket could not be saved. Please try again.');
       haptics.paymentSuccess();
+      track('contact');
       setTicketId(res.ticketId);
       onCreated?.();
     } catch (e: any) {

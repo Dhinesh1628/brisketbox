@@ -4,6 +4,7 @@ import { getProductWeightOptions } from '@brisketbox/shared';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { config } from '../config';
 import { api } from '../services/api';
+import { track } from '../services/analytics';
 
 // A coupon as the server lists it (GET /coupons/active). The server re-checks it when the order is placed.
 export interface ServerCoupon {
@@ -121,6 +122,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [lastAdded, setLastAdded] = useState<{ image?: string; at: number } | null>(null);
 
   const addItem = (product: Product, weight?: string, cutStyle?: string, quantity = 1, priceOverride?: number, mrpOverride?: number) => {
+    track('add_to_cart');
     const selectedWeight = weight || product.unit || '500g';
     const selectedCut = cutStyle || product.cutStyle || 'Standard Curry Cut';
     

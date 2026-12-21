@@ -18,12 +18,18 @@ import {
   RefreshCw,
   MapPin,
   Navigation,
+  FileText,
+  CalendarClock,
+  Star,
 } from 'lucide-react-native';
 import { theme } from '../theme';
 import { api } from '../services/api';
 import { getOrderDeliveryPin, orderStatusLabel } from '@brisketbox/shared';
 import { SUPPORT_PHONE } from '../config/support';
 import { RiderTrackingMap } from '../components/RiderTrackingMap';
+import { RateDeliverySheet, canRate } from '../components/RateDeliverySheet';
+import { RescheduleSheet } from '../components/RescheduleSheet';
+import { InvoiceSheet } from '../components/InvoiceSheet';
 
 interface OrderTrackingScreenProps {
   orderId?: string;
@@ -39,6 +45,7 @@ export const OrderTrackingScreen: React.FC<OrderTrackingScreenProps> = ({
   const [order, setOrder] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [sheet, setSheet] = useState<'rate' | 'reschedule' | 'invoice' | null>(null);
 
   const fetchOrder = useCallback(async () => {
     try {
@@ -207,6 +214,31 @@ export const OrderTrackingScreen: React.FC<OrderTrackingScreenProps> = ({
         </View>
         )}
 
+        {/* THINGS TO DO WITH THIS ORDER: invoice, move the delivery, rate it */}
+        {!!order && !isCancelled && (
+          <View style={styles.orderActions}>
+            <Pressable style={styles.orderAction} onPress={() => setSheet('invoice')} accessibilityRole="button">
+              <FileText size={16} color="#0f172a" />
+              <Text style={styles.orderActionText}>Invoice</Text>
+            </Pressable>
+            {!isFinished && !!order?.customerPolicy?.canReschedule && (
+              <Pressable style={styles.orderAction} onPress={() => setSheet('reschedule')} accessibilityRole="button">
+                <CalendarClock size={16} color="#0f172a" />
+                <Text style={styles.orderActionText}>Reschedule</Text>
+              </Pressable>
+            )}
+            {canRate(order) && (
+              <Pressable style={styles.orderAction} onPress={() => setSheet('rate')} accessibilityRole="button">
+                <Star size={16} color="#F5A524" fill="#F5A524" />
+                <Text style={styles.orderActionText}>Rate delivery</Text>
+              </Pressable>
+            )}
+          </View>
+        )}
+        {sheet === 'invoice' && <InvoiceSheet order={order} onClose={() => setSheet(null)} />}
+        {sheet === 'reschedule' && <RescheduleSheet order={order} onClose={() => setSheet(null)} onDone={(o) => { setOrder((prev: any) => ({ ...prev, ...o })); setSheet(null); }} />}
+        {sheet === 'rate' && <RateDeliverySheet order={order} onClose={() => setSheet(null)} onDone={(o) => { setOrder((prev: any) => ({ ...prev, ...o })); setSheet(null); }} />}
+
         {/* DELIVERY PARTNER CARD */}
         <View style={styles.partnerCard}>
           <View style={styles.partnerInfo}>
@@ -303,6 +335,9 @@ export const OrderTrackingScreen: React.FC<OrderTrackingScreenProps> = ({
 };
 
 const styles = StyleSheet.create({
+  orderActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
+  orderAction: { minHeight: 44, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1, borderColor: '#e2e8f0', backgroundColor: '#ffffff', flexDirection: 'row', alignItems: 'center', gap: 6 },
+  orderActionText: { fontSize: 13, fontWeight: '600', color: '#0f172a' },
   container: {
     flex: 1,
     backgroundColor: theme.colors.bg,

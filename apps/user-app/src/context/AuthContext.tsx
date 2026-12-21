@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 import { api } from '../services/api';
 import { consumeWebGoogleCallback } from '../services/googleSignIn';
 import type { User } from '@brisketbox/shared';
+import { track } from '../services/analytics';
 
 // GET /auth/me answers with the account itself (not wrapped in `user`, unlike sign-in).
 const accountFrom = (res: any): User | null => res?.user ?? (res?.id ? res : null);
@@ -84,6 +85,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const register = async (payload: { name: string; email: string; password: string; phone?: string; emailCode?: string }) => {
     const res = await api.register(payload);
     if (res.token) {
+      track('sign_up');
       setToken(res.token);
       setUser(res.user);
     }

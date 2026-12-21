@@ -10,6 +10,9 @@ import { ProfileTab } from '../components/account/ProfileTab';
 import { SettingsTab } from '../components/account/SettingsTab';
 import { OrdersList } from '../components/account/OrdersList';
 import { TicketSheet } from '../components/TicketSheet';
+import { RateDeliverySheet } from '../components/RateDeliverySheet';
+import { RescheduleSheet } from '../components/RescheduleSheet';
+import { InvoiceSheet } from '../components/InvoiceSheet';
 import { ob, font } from '../config/onboardingTheme';
 import { WalletScreen } from './WalletScreen';
 
@@ -45,6 +48,9 @@ export const AccountScreen: React.FC<Props> = ({ section, onBrowse, onTrackOrder
   const [confirmLogout, setConfirmLogout] = useState(false);
   const [cancelling, setCancelling] = useState<any>(null);
   const [helpFor, setHelpFor] = useState<any>(null);
+  const [invoiceFor, setInvoiceFor] = useState<any>(null);
+  const [rescheduleFor, setRescheduleFor] = useState<any>(null);
+  const [rateFor, setRateFor] = useState<any>(null);
 
   // Put the items of a past order back in the cart at today's prices, skipping anything sold out.
   const reorder = async (o: any) => {
@@ -190,6 +196,9 @@ export const AccountScreen: React.FC<Props> = ({ section, onBrowse, onTrackOrder
           onReorder={reorder}
           onCancel={setCancelling}
           onHelp={setHelpFor}
+          onInvoice={setInvoiceFor}
+          onReschedule={setRescheduleFor}
+          onRate={setRateFor}
           onOpenGroups={onOpenGroups}
         />
         )
@@ -210,6 +219,21 @@ export const AccountScreen: React.FC<Props> = ({ section, onBrowse, onTrackOrder
       </Reveal>
 
       {helpFor && <TicketSheet orderNumber={helpFor.orderNumber || helpFor.id} orders={orders} onClose={() => setHelpFor(null)} />}
+      {invoiceFor && <InvoiceSheet order={invoiceFor} onClose={() => setInvoiceFor(null)} />}
+      {rescheduleFor && (
+        <RescheduleSheet
+          order={rescheduleFor}
+          onClose={() => setRescheduleFor(null)}
+          onDone={(o) => { setOrders((list) => list.map((x) => (x.id === o.id ? { ...x, ...o } : x))); setRescheduleFor(null); Alert.alert('Delivery moved', `Your order is now set for ${o.deliverySlot}.`); }}
+        />
+      )}
+      {rateFor && (
+        <RateDeliverySheet
+          order={rateFor}
+          onClose={() => setRateFor(null)}
+          onDone={(o) => { setOrders((list) => list.map((x) => (x.id === o.id ? { ...x, ...o } : x))); setRateFor(null); Alert.alert('Thank you', 'Your rating has been saved.'); }}
+        />
+      )}
       <ConfirmDialog
         visible={!!cancelling}
         title="Cancel this order?"

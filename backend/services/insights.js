@@ -16,7 +16,7 @@ export const istDay = (date) => new Date(new Date(date).getTime() + IST_MS).toIS
 
 // Only these names are ever stored, so a visitor cannot write their own keys into the database.
 const PAGES = ['home', 'catalog', 'product', 'membership', 'blog', 'careers', 'partners', 'testimonials', 'faq', 'about', 'contact',
-  'privacy', 'terms', 'refund-policy', 'delivery', 'group', 'tracking', 'dashboard', 'passport'];
+  'privacy', 'terms', 'refund-policy', 'delivery', 'group', 'tracking', 'dashboard', 'passport', 'app'];
 export const EVENTS = ['add_to_cart', 'begin_checkout', 'purchase', 'sign_up', 'membership_purchase', 'contact'];
 
 export function pageName(path) {
@@ -28,7 +28,7 @@ export function pageName(path) {
 export function sourceName(referrer, campaign) {
   const text = `${campaign || ''} ${referrer || ''}`.toLowerCase();
   if (!text.trim() || /brisketbox\.(cv|vercel)/.test(text)) return 'direct';
-  const known = [['google', /google/], ['instagram', /instagram/], ['facebook', /facebook|fb\./], ['whatsapp', /whatsapp|wa\.me/], ['youtube', /youtu/], ['bing', /bing/], ['x', /twitter|t\.co\b/], ['linkedin', /linkedin|lnkd/]];
+  const known = [['app', /brisketbox-app/], ['google', /google/], ['instagram', /instagram/], ['facebook', /facebook|fb\./], ['whatsapp', /whatsapp|wa\.me/], ['youtube', /youtu/], ['bing', /bing/], ['x', /twitter|t\.co\b/], ['linkedin', /linkedin|lnkd/]];
   return known.find(([, pattern]) => pattern.test(text))?.[0] || 'other';
 }
 
