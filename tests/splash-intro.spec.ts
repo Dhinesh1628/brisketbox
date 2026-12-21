@@ -17,6 +17,25 @@ test.describe('Opening Splash Intro & Reload Loading Animation', () => {
     await expect(splash).not.toBeVisible({ timeout: 1000 });
   });
 
+  test('3D opening: shows a Skip Intro button straight away and skipping reveals the shop at once', async ({ page }) => {
+    await page.goto('/?intro=cinematic');
+    const intro = page.locator('[aria-label="BrisketBox opening intro"]');
+    await expect(intro).toBeVisible();
+    const skip = page.getByRole('button', { name: 'Skip Intro' });
+    await expect(skip).toBeVisible();
+    await skip.click();
+    await expect(intro).toHaveCount(0, { timeout: 2000 });
+    expect(await page.evaluate(() => localStorage.getItem('brisketbox_intro_seen'))).toBe('true');
+    await expect(page.locator('header, nav').first()).toBeVisible();
+  });
+
+  test('3D opening does not play again for a returning visitor', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('brisketbox_intro_seen', 'true'));
+    await page.goto('/?intro=cinematic');
+    await page.waitForLoadState('domcontentloaded');
+    await expect(page.locator('[aria-label="BrisketBox opening intro"]')).toHaveCount(0);
+  });
+
   test('does not reappear full opening splash on reload in the same session', async ({ page }) => {
     // Seed session storage
     await page.addInitScript(() => {
