@@ -53,10 +53,14 @@ export const SplashIntro: React.FC = () => {
         return 'disabled';
       }
 
+      // ?intro=replay plays the 3D opening again whatever was saved before (for showing it to
+      // others); ?intro=cinematic lets automated browsers play it (for testing)
+      const introParam = new URLSearchParams(window.location.search).get('intro');
+      const replay = introParam === 'replay';
+      const forced = replay || introParam === 'cinematic';
+      if (replay) return canPlayCinematic(true) ? 'cinematic' : 'first-visit';
       const hasSeenInitial = sessionStorage.getItem(SPLASH_SESSION_KEY) === 'true';
       if (hasSeenInitial) return 'reload';
-      // ?intro=cinematic lets automated browsers play the 3D opening (for testing)
-      const forced = new URLSearchParams(window.location.search).get('intro') === 'cinematic';
       // A returning visitor goes straight to the shop
       if (localStorage.getItem(INTRO_SEEN_KEY) === 'true') {
         sessionStorage.setItem(SPLASH_SESSION_KEY, 'true');
