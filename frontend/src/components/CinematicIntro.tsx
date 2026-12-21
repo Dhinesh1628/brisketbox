@@ -2,8 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { SkipButton } from './IntroLoader';
 
 /**
- * The first-visit opening: dark → red light → box → lid opens → steak rises → logo → push into
- * the box and the shop appears. About 5.9 seconds, skippable at any moment. Scrolling or
+ * The first-visit opening: dark → red seam light → box emerges → lid lifts on cold light and mist →
+ * logo → push into the light and the shop appears. About 5 seconds, skippable at any moment. Scrolling or
  * swiping moves the story forward; the pointer tilts the scene. The 3D code is loaded only here.
  */
 const TAGLINE = 'Freshness Sealed with Flavour.';
@@ -56,16 +56,15 @@ const CinematicIntro: React.FC<{ onDone: () => void }> = ({ onDone }) => {
         const s = scene.state;
         const timeline = gsap.timeline({ paused: true, onComplete: finish });
         timeline
-          .to(s, { red: 1, duration: 1.7, ease: 'sine.inOut' }, 0)
-          .to(s, { box: 1, duration: 1.7, ease: 'power2.out' }, 0.5)
-          .to(s, { lid: 1, duration: 1.3, ease: 'power2.inOut' }, 1.9)
-          .to(s, { food: 1, duration: 1.7, ease: 'power2.out' }, 2.5)
-          .to(s, { settle: 1, duration: 0.9, ease: 'power2.inOut' }, 4.0)
+          .to(s, { red: 1, duration: 1.6, ease: 'sine.inOut' }, 0)
+          .to(s, { box: 1, duration: 1.8, ease: 'power2.out' }, 0.4)
+          .to(s, { lid: 1, duration: 1.5, ease: 'power2.inOut' }, 2.0)
+          .to(s, { settle: 1, duration: 0.9, ease: 'power2.inOut' }, 3.2)
           // the logo (wordmark and tagline are one artwork) is revealed with a soft left-to-right wipe
-          .fromTo(brand.current, { opacity: 1, clipPath: 'inset(0 100% 0 0)', filter: 'blur(6px)', y: 10 }, { clipPath: 'inset(0 0% 0 0)', filter: 'blur(0px)', y: 0, duration: 1.1, ease: 'power3.out' }, 4.1)
-          .to(brand.current, { opacity: 0, duration: 0.35, ease: 'power1.in' }, 5.15)
-          .to(s, { dolly: 1, duration: 1.0, ease: 'power2.in' }, 4.95)
-          .to(root.current, { opacity: 0, duration: 0.55, ease: 'power1.inOut' }, 5.4);
+          .fromTo(brand.current, { opacity: 1, clipPath: 'inset(0 100% 0 0)', filter: 'blur(6px)', y: 10 }, { clipPath: 'inset(0 0% 0 0)', filter: 'blur(0px)', y: 0, duration: 1.1, ease: 'power3.out' }, 3.4)
+          .to(brand.current, { opacity: 0, duration: 0.35, ease: 'power1.in' }, 4.55)
+          .to(s, { dolly: 1, duration: 1.0, ease: 'power2.in' }, 4.35)
+          .to(root.current, { opacity: 0, duration: 0.55, ease: 'power1.inOut' }, 4.8);
 
         setStarted(true);
         gsap.to(loader.current, { opacity: 0, duration: 0.6, ease: 'power1.out', onComplete: () => { if (loader.current) loader.current.style.display = 'none'; } });
