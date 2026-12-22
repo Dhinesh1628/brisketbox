@@ -1003,7 +1003,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               <ShoppingBag className="w-4 h-4 text-white" />
               <span className="hidden sm:inline">Cart</span>
               {totalItems > 0 && (
-                <span className="px-1.5 py-0.5 bg-white text-[#d11243] rounded-full text-xs font-extrabold leading-none">
+                <span key={totalItems} className="bb-bump px-1.5 py-0.5 bg-white text-[#d11243] rounded-full text-xs font-extrabold leading-none">
                   {totalItems}
                 </span>
               )}

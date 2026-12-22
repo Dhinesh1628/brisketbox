@@ -50,7 +50,16 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ onCheckout }) => {
     }
   }, [isCartOpen]);
 
-  if (!isCartOpen) return null;
+  // keep the drawer on screen while it slides out
+  const [mounted, setMounted] = useState(isCartOpen);
+  useEffect(() => {
+    if (isCartOpen) { setMounted(true); return; }
+    const t = window.setTimeout(() => setMounted(false), 260);
+    return () => window.clearTimeout(t);
+  }, [isCartOpen]);
+
+  if (!isCartOpen && !mounted) return null;
+  const leaving = !isCartOpen;
 
   const freeThreshold = 499;
   const diffToFree = Math.max(0, freeThreshold - subtotal);
@@ -85,11 +94,11 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ onCheckout }) => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-hidden">
+    <div className={`fixed inset-0 z-50 overflow-hidden ${leaving ? 'pointer-events-none' : ''}`}>
       {/* Backdrop */}
       <div 
         onClick={() => setIsCartOpen(false)}
-        className="absolute inset-0 bg-black/60 backdrop-blur-xs transition-opacity"
+        className={`absolute inset-0 bg-black/60 backdrop-blur-xs ${leaving ? 'bb-backdrop-out' : 'bb-backdrop-in'}`}
       />
 
       <div className="fixed inset-y-0 right-0 max-w-full w-full md:w-auto flex pl-0 md:pl-10">
@@ -99,7 +108,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ onCheckout }) => {
           aria-modal="true"
           aria-label="Shopping Cart"
           tabIndex={-1}
-          className="w-full md:w-screen md:max-w-md bg-white dark:bg-slate-900 border-l border-gray-200 dark:border-slate-800 shadow-2xl flex flex-col text-gray-800 dark:text-gray-100 h-full focus:outline-none overflow-x-hidden"
+          className={`${leaving ? 'bb-drawer-out' : 'bb-drawer-in'} w-full md:w-screen md:max-w-md bg-white dark:bg-slate-900 border-l border-gray-200 dark:border-slate-800 shadow-2xl flex flex-col text-gray-800 dark:text-gray-100 h-full focus:outline-none overflow-x-hidden`}
         >
           
           {/* Header */}

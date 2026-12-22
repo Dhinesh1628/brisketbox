@@ -1,9 +1,17 @@
 import React, { useRef } from 'react';
-import { CheckCircle2, Clock, PackageCheck, ArrowRight, X, ShieldCheck, MapPin, RotateCcw, ShoppingBag } from 'lucide-react';
+import { Clock, PackageCheck, ArrowRight, X, ShieldCheck, RotateCcw } from 'lucide-react';
 import type { Order, Product } from '../types';
 import { useFocusTrap } from '../hooks/useFocusTrap';
 import { useCart } from '../context/CartContext';
 import { useToast } from '../context/ToastContext';
+
+// a short, restrained burst of brand-coloured specks around the tick
+const CONFETTI = [
+  { x: '-46px', y: '-40px', r: '40deg', c: '#d11243' }, { x: '0px', y: '-56px', r: '-30deg', c: '#16a34a' },
+  { x: '46px', y: '-38px', r: '70deg', c: '#f59e0b' }, { x: '56px', y: '4px', r: '-50deg', c: '#d11243' },
+  { x: '42px', y: '44px', r: '30deg', c: '#16a34a' }, { x: '-2px', y: '58px', r: '-70deg', c: '#f59e0b' },
+  { x: '-44px', y: '42px', r: '55deg', c: '#d11243' }, { x: '-58px', y: '2px', r: '-35deg', c: '#16a34a' },
+];
 
 interface OrderConfirmationModalProps {
   order: Order | null;
@@ -88,11 +96,20 @@ export const OrderConfirmationModal: React.FC<OrderConfirmationModalProps> = ({
 
         {/* Celebratory Checkmark Icon */}
         <div className="text-center space-y-3">
-          <div className="w-16 h-16 rounded-full bg-emerald-100 dark:bg-emerald-950/70 border-4 border-emerald-50 dark:border-emerald-900/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto shadow-sm animate-bounce">
-            <CheckCircle2 className="w-9 h-9" />
+          <div className="relative w-16 h-16 mx-auto">
+            <span aria-hidden="true" className="bb-check-halo absolute inset-0 rounded-full bg-emerald-400/40" />
+            <span aria-hidden="true" className="bb-confetti absolute inset-0 pointer-events-none">
+              {CONFETTI.map((c, i) => <i key={i} style={{ '--x': c.x, '--y': c.y, '--r': c.r, '--c': c.c } as React.CSSProperties} />)}
+            </span>
+          <div className="bb-check w-16 h-16 rounded-full bg-emerald-100 dark:bg-emerald-950/70 border-4 border-emerald-50 dark:border-emerald-900/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto shadow-sm animate-bounce">
+            <svg viewBox="0 0 52 52" className="w-9 h-9" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <circle className="bb-ring" cx="26" cy="26" r="24" />
+              <path className="bb-tick" d="M15 27l8 8 15-17" />
+            </svg>
+          </div>
           </div>
 
-          <div>
+          <div className="bb-rise" style={{ '--i': 0 } as React.CSSProperties}>
             <h2 id="order-confirmation-title" className="text-2xl sm:text-3xl font-black text-gray-950 dark:text-white tracking-tight">
               Order Confirmed!
             </h2>
@@ -103,7 +120,7 @@ export const OrderConfirmationModal: React.FC<OrderConfirmationModalProps> = ({
         </div>
 
         {/* Order Details Highlight Card */}
-        <div className="mt-6 p-4 sm:p-5 rounded-2xl bg-gray-50 dark:bg-slate-800/70 border border-gray-200 dark:border-slate-700 space-y-3 shadow-xs">
+        <div style={{ '--i': 1 } as React.CSSProperties} className="bb-rise mt-6 p-4 sm:p-5 rounded-2xl bg-gray-50 dark:bg-slate-800/70 border border-gray-200 dark:border-slate-700 space-y-3 shadow-xs">
           {/* Order ID */}
           <div className="flex items-center justify-between py-1 border-b border-gray-200 dark:border-slate-700">
             <span className="text-xs font-semibold text-gray-500 dark:text-gray-400 flex items-center gap-1.5">

@@ -8,6 +8,7 @@ export interface Toast {
   message: string;
   type: ToastType;
   duration?: number;
+  leaving?: boolean;
 }
 
 interface ToastContextType {
@@ -21,7 +22,9 @@ export const ToastProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   const [toasts, setToasts] = useState<Toast[]>([]);
 
   const hideToast = useCallback((id: string) => {
-    setToasts((prev) => prev.filter((t) => t.id !== id));
+    // drift out first, then remove
+    setToasts((prev) => prev.map((t) => (t.id === id ? { ...t, leaving: true } : t)));
+    window.setTimeout(() => setToasts((prev) => prev.filter((t) => t.id !== id)), 220);
   }, []);
 
   const showToast = useCallback((message: string, type: ToastType = 'info', duration: number = 3200) => {
@@ -47,7 +50,7 @@ export const ToastProvider: React.FC<{ children: ReactNode }> = ({ children }) =
             key={toast.id}
             role="status"
             aria-live="polite"
-            className="pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-2xl bg-neutral-900/95 dark:bg-neutral-800/95 text-white border border-neutral-700/80 shadow-xl backdrop-blur-md transition-all duration-300 animate-slide-up"
+            className={`pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-2xl bg-neutral-900/95 dark:bg-neutral-800/95 text-white border border-neutral-700/80 shadow-xl backdrop-blur-md ${toast.leaving ? 'bb-toast-out' : 'bb-toast-in'}`}
           >
             {toast.type === 'success' && (
               <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" aria-hidden="true" />
