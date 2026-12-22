@@ -67,6 +67,7 @@ import crypto from 'crypto';
 import { calculateOrderPricing, calculateItemUnitPrice } from './services/pricingService.js';
 import { recordCouponUsage, validateAndApplyCoupon } from './services/couponService.js';
 import { deductStock, releaseStock } from './services/stockService.js';
+import { orderIdempotency } from './services/orderIdempotency.js';
 import { Order } from './models/Order.js';
 import { User, normalizePhone } from './models/User.js';
 import { Cooler } from './models/Cooler.js';
@@ -269,7 +270,7 @@ app.use(cors({
   },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'Accept', 'Origin', 'x-guest-token']
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'Accept', 'Origin', 'x-guest-token', 'Idempotency-Key']
 }));
 
 // 4. Rate limiting on all API routes
@@ -1038,7 +1039,13 @@ app.post('/api/cart/quote', quoteLimiter, authenticateOptional, async (req, res)
   res.json({ subtotal, discount, couponError, lines });
 });
 
-app.post('/api/orders', authenticate, async (req, res) => {
+const placeOrderOnce = orderIdempotency({
+  replay: (earlier) => {
+    const { pickupCode: _a, pickupAttempts: _b, pickupLockedUntil: _c, ...safe } = earlier;
+    return { ...safe, duplicate: true };
+  }
+});
+app.post('/api/orders', authenticate, placeOrderOnce, async (req, res) => {
   const {
     items,
     deliveryAddress,
@@ -1279,10 +1286,26 @@ app.post('/api/orders', authenticate, async (req, res) => {
     pickupAttempts: 0,
     pickupLockedUntil: null,
     createdAt: new Date().toISOString(),
+    requestKey: req.orderRequestKey || null,
     deliveryNotes: deliveryNotes || ''
   };
 
-  await createOrder(order);
+  try {
+    await createOrder(order);
+  } catch (saveErr) {
+    // The order could not be saved, so hand back everything already taken for it
+    console.error('[Orders] Saving the order failed, rolling back:', saveErr.message);
+    await releaseStock(processedItems).catch(() => {});
+    if (reservedSlot?.id) await releaseDeliverySlot({ slotId: reservedSlot.id, orderId: orderNumber, isConfirmed: isCod }).catch(() => {});
+    if (walletDeduction > 0) {
+      await creditWallet({
+        userId: req.user.id, amount: walletDeduction, idempotencyKey: `wallet_order_${orderNumber}_save_rollback`,
+        orderId: orderNumber, title: `Refund for #${orderNumber}`, description: 'Store credit restored after the order could not be saved'
+      }).catch(() => {});
+    }
+    if (assignedCooler) await updateCooler(assignedCooler.id, { status: 'available', currentOrderId: null, currentUserId: null, currentUserName: null }).catch(() => {});
+    return res.status(500).json({ error: 'We could not place your order. Nothing was charged, please try again.' });
+  }
   notifyOrderDispatched(order);
   broadcastEvent('order.created', {
     orderId: order.id,

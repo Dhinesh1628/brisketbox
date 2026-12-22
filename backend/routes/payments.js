@@ -22,6 +22,7 @@ import { reserveDeliverySlot, releaseDeliverySlot, getAvailableDeliverySlots } f
 import { getExpressAvailability } from '../services/expressDelivery.js';
 import { resolveGroupForCheckout, noteGroupMemberOrder } from '../services/groupOrders.js';
 import { findOrders } from '../services/dataAccess.js';
+import { orderIdempotency } from '../services/orderIdempotency.js';
 import { GROUP_DELIVERY_FEE, MAX_OPEN_COD_PREORDERS } from '../config/deliverySlots.js';
 import { checkServiceArea } from '../services/serviceArea.js';
 
@@ -78,7 +79,14 @@ const guestCreateOrderLimiter = rateLimit({
 // ==========================================
 // 1. POST /api/payments/create-order
 // ==========================================
-router.post('/create-order', guestCreateOrderLimiter, async (req, res) => {
+// Online and wallet orders: the same attempt never creates a second order (a retry gets the first one back)
+const createOrderOnce = orderIdempotency({
+  resolveUser: async (req) => (await getUserFromReq(req)) || req.user,
+  persist: true,
+  replay: (earlier) => ({ duplicate: true, orderId: earlier.id, orderNumber: earlier.orderNumber, order: { id: earlier.id, orderNumber: earlier.orderNumber, orderStatus: earlier.orderStatus, paymentStatus: earlier.paymentStatus, total: earlier.total } })
+});
+
+router.post('/create-order', guestCreateOrderLimiter, createOrderOnce, async (req, res) => {
   try {
     const { 
       items, 
