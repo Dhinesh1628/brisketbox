@@ -8,8 +8,8 @@ export const IntroLoader: React.FC<{ onSkip: () => void; label?: string }> = ({ 
     className="fixed inset-0 z-[9999] flex flex-col items-center justify-center bg-[#0B0B0B] text-white"
   >
     <SkipButton onSkip={onSkip} />
-    <img src="/images/logo-dark.webp" alt="BrisketBox" width="220" height="68" className="h-11 w-auto object-contain opacity-90" />
-    <div className="mt-6 h-px w-40 overflow-hidden bg-white/10" aria-hidden="true">
+    <img src="/images/logo-dark.webp" alt="BrisketBox" width="220" height="68" className="h-16 w-auto object-contain opacity-90 sm:h-20" />
+    <div className="mt-6 h-px w-40 overflow-hidden bg-[#E32636]/15" aria-hidden="true">
       <div className="intro-line h-full w-1/2 bg-[#E32636]" />
     </div>
   </div>

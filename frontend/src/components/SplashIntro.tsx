@@ -1,14 +1,16 @@
 import React, { useState, useEffect, useCallback, lazy, Suspense } from 'react';
 import { IntroLoader } from './IntroLoader';
 
-// The 3D opening (three.js + gsap) is only downloaded when explicitly requested (?intro=cinematic).
+// The alternative logo-to-dot opening (?intro=cinematic) is only downloaded when it is asked for.
 const CinematicIntro = lazy(() => import('./CinematicIntro'));
 
 const SPLASH_SESSION_KEY = 'brisketbox_splash_seen';
 const INTRO_SEEN_KEY = 'brisketbox_intro_seen';
 
 const AUTO_DISMISS_WEBDRIVER_MS = 1350;
-const AUTO_DISMISS_VISITOR_MS = 4500;
+// how long the burst stays up before the shop opens by itself (it starts once the photos are ready)
+const ORBIT_HOLD_MS = 3200;
+const HEADLINE_MS = 1600;
 const FADE_MS = 320;
 const RELOAD_DURATION_MS = 350;
 const RELOAD_FADE_MS = 250;
@@ -26,8 +28,7 @@ const ORBIT_PRODUCTS = [
 
 const HEADLINES = [
   'Fresh cuts delivered\nchilled to your door',
-  'Seafood, chicken &\nmutton cut to order',
-  'Track your cold-chain\norder step by step',
+  'Cut to order, tracked\nstep by step',
 ];
 
 type SplashMode = 'cinematic' | 'first-visit' | 'reload' | 'disabled';
@@ -138,14 +139,18 @@ export const SplashIntro: React.FC = () => {
     if (mode === 'disabled') clearBootMask();
   }, [mode, clearBootMask]);
 
-  // Preload w160 thumbnails immediately so all 8 burst cards render with zero blank frames
+  const visitorSequence = mode === 'first-visit' && !isAutomated;
+
+  // The page behind must not scroll while the opening is up
   useEffect(() => {
-    if (mode !== 'first-visit' || isAutomated) return;
-    ORBIT_PRODUCTS.forEach((src) => {
-      const img = new Image();
-      img.src = src;
-    });
-  }, [mode, isAutomated]);
+    if (!visitorSequence) return;
+    const html = document.documentElement;
+    const previous = html.style.overflow;
+    html.style.overflow = 'hidden';
+    return () => {
+      html.style.overflow = previous;
+    };
+  }, [visitorSequence]);
 
   useEffect(() => {
     if (mode === 'disabled' || mode === 'cinematic' || isFadingOut) return;
@@ -160,15 +165,29 @@ export const SplashIntro: React.FC = () => {
       };
     }
 
-    // Real visitor sequence on black (#0B0C10 -> #121114):
-    // 0.00s -> 0.45s: Centered BrisketBox logo (no fake spinner delay)
-    // 0.45s -> 4.50s: Radial spring burst of 8 real cuts orbiting around headlines + Get Started CTA
-    // Auto-dismisses cleanly at 4.5s (or immediately on tap anywhere / Get Started / Skip Intro / key)
-    const burstTimer = setTimeout(() => setStage('orbit'), 450);
-    const cycle = setInterval(() => {
-      setHeadlineIndex((i) => (i + 1) % HEADLINES.length);
-    }, 1800);
-    const autoTimer = setTimeout(dismiss, AUTO_DISMISS_VISITOR_MS);
+    // Real visitor sequence:
+    //   the logo shows while the 8 photos download and decode (at least 0.5s, at most 1s),
+    //   then the cuts burst out around the headline and the shop opens by itself after a few seconds.
+    // Tap anywhere, Get Started, Skip Intro, Enter, Space or Escape enter the shop at once.
+    let cancelled = false;
+    let cycle: ReturnType<typeof setInterval> | undefined;
+    let autoTimer: ReturnType<typeof setTimeout> | undefined;
+    const photos = ORBIT_PRODUCTS.map((src) => {
+      const img = new Image();
+      img.src = src;
+      return img.decode ? img.decode().catch(() => undefined) : Promise.resolve();
+    });
+    const ready = Promise.race([Promise.all(photos), new Promise((resolve) => setTimeout(resolve, 1000))]);
+    const minimumLogo = new Promise((resolve) => setTimeout(resolve, 500));
+    // dev only: ?hold=logo or ?hold=orbit freezes the sequence on that stage for screenshots
+    const hold = import.meta.env.DEV ? new URLSearchParams(window.location.search).get('hold') : null;
+    Promise.all([ready, minimumLogo]).then(() => {
+      if (cancelled || hold === 'logo') return;
+      setStage('orbit');
+      if (hold === 'orbit') return;
+      cycle = setInterval(() => setHeadlineIndex((i) => (i + 1) % HEADLINES.length), HEADLINE_MS);
+      autoTimer = setTimeout(dismiss, ORBIT_HOLD_MS);
+    });
 
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') dismiss();
@@ -176,9 +195,9 @@ export const SplashIntro: React.FC = () => {
     window.addEventListener('keydown', onKey);
 
     return () => {
-      clearTimeout(burstTimer);
-      clearInterval(cycle);
-      clearTimeout(autoTimer);
+      cancelled = true;
+      if (cycle) clearInterval(cycle);
+      if (autoTimer) clearTimeout(autoTimer);
       window.removeEventListener('keydown', onKey);
     };
   }, [mode, dismiss, isFadingOut, isAutomated]);
@@ -248,36 +267,46 @@ export const SplashIntro: React.FC = () => {
   const vw = typeof window !== 'undefined' ? window.innerWidth : 390;
   const vh = typeof window !== 'undefined' ? window.innerHeight : 760;
   const isMobile = vw < 640;
-  const tileSize = isMobile ? 52 : vh < 760 ? 64 : 72;
-  const maxByHeight = Math.max(96, Math.floor(vh * 0.24 - tileSize / 2 - 10));
-  const radius = Math.min(isMobile ? Math.min(vw * 0.34, 140) : Math.min(vw * 0.2, 195), maxByHeight);
+  const tileSize = isMobile ? 56 : vh < 760 ? 68 : 80;
+  // the ring gets the space left between the top bar and the headline + button
+  const arenaHeight = vh - (isMobile ? 340 : 310);
+  const maxByHeight = Math.max(80, Math.floor((arenaHeight - tileSize) / 2 - 6));
+  const radius = Math.min(isMobile ? Math.min(vw * 0.34, 140) : Math.min(vw * 0.2, 175), maxByHeight);
+  const active = stage === 'orbit';
 
   return (
     <div
       onClick={dismiss}
       role="dialog"
+      aria-modal="true"
       aria-label="BrisketBox opening intro"
       style={{
         contain: 'strict',
-        willChange: 'transform, opacity',
-        transition: `opacity ${fadeMs}ms cubic-bezier(0.22, 1, 0.36, 1), transform ${fadeMs}ms cubic-bezier(0.22, 1, 0.36, 1), background-color 260ms ease`,
+        transition: `opacity ${fadeMs}ms cubic-bezier(0.22, 1, 0.36, 1), transform ${fadeMs}ms cubic-bezier(0.22, 1, 0.36, 1)`,
+        background: active
+          ? 'radial-gradient(ellipse at 50% 46%, #1b1316 0%, #121114 55%, #0B0C10 100%)'
+          : '#0B0C10',
       }}
       className={`fixed inset-0 z-[9999] flex flex-col items-center justify-between px-5 py-6 sm:px-8 sm:py-9 select-none cursor-pointer text-white overflow-hidden ${
-        stage === 'logo' ? 'bg-[#0B0C10]' : 'bg-[#121114]'
-      } ${isFadingOut ? 'opacity-0 scale-[1.02] pointer-events-none' : 'opacity-100 scale-100 pointer-events-auto'}`}
+        isFadingOut ? 'opacity-0 scale-[1.02] pointer-events-none' : 'opacity-100 scale-100 pointer-events-auto'
+      }`}
     >
       <style>{`
         @keyframes bbOrbitSpin { to { transform: rotate(360deg); } }
         @keyframes bbCounterSpin { to { transform: rotate(-360deg); } }
-        .bb-orbit-ring { animation: bbOrbitSpin 32s linear infinite; }
-        .bb-counter-spin { animation: bbCounterSpin 32s linear infinite; }
+        @keyframes bbHeadlineIn { from { opacity: 0; transform: translate3d(0, 8px, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
+        @keyframes bbAutoEnter { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+        .bb-orbit-ring { animation: bbOrbitSpin 40s linear infinite; }
+        .bb-counter-spin { animation: bbCounterSpin 40s linear infinite; }
+        .bb-headline { animation: bbHeadlineIn 480ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+        .bb-auto-enter { transform-origin: left center; animation: bbAutoEnter ${ORBIT_HOLD_MS}ms linear forwards; }
       `}</style>
 
       {/* Top attribution + Skip */}
       <div className="w-full max-w-3xl flex items-center justify-between z-10">
         <div
-          className={`flex items-center gap-2 text-[11px] sm:text-xs font-semibold text-white/75 transition-all duration-300 ${
-            stage === 'logo' ? 'opacity-0 -translate-y-1.5' : 'opacity-100 translate-y-0'
+          className={`flex items-center gap-2 text-[11px] sm:text-xs font-semibold text-white/75 transition-all duration-500 ${
+            active ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-1.5'
           }`}
         >
           <img src="/images/logo-dark.webp" alt="" className="h-4 sm:h-5 w-auto object-contain" />
@@ -290,49 +319,31 @@ export const SplashIntro: React.FC = () => {
             e.stopPropagation();
             dismiss();
           }}
-          className="min-h-[44px] min-w-[44px] px-4 py-2 rounded-full bg-white/8 hover:bg-white/15 border border-white/15 text-xs font-semibold text-white/85 hover:text-white transition-colors cursor-pointer"
+          className="min-h-[44px] min-w-[44px] px-4 py-2 rounded-full bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-semibold text-white/85 hover:text-white transition-colors cursor-pointer"
         >
           Skip Intro
         </button>
       </div>
 
-      {/* Center orbital arena */}
+      {/* Centre: logo first, then the orbit of cuts around the headline */}
       <div className="relative flex-1 min-h-0 flex items-center justify-center w-full max-w-[540px]">
-        {/* Phase 1: Centered logo */}
         <img
           src="/images/logo-dark.webp"
           alt="BrisketBox"
           width="220"
           height="68"
           fetchPriority="high"
-          className={`absolute w-48 sm:w-56 h-auto object-contain transition-all duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-            stage === 'logo' ? 'opacity-100 scale-100' : 'opacity-0 scale-50 pointer-events-none'
-          }`}
+          style={{ transition: 'transform 700ms cubic-bezier(0.22,1,0.36,1), opacity 500ms ease' }}
+          className={`absolute w-48 sm:w-56 h-auto object-contain ${active ? 'opacity-90 scale-[0.5] pointer-events-none' : 'opacity-100 scale-100'}`}
         />
 
-        {/* Phase 2: Cycling value-prop headline */}
-        <div
-          className={`relative z-10 max-w-[200px] sm:max-w-[270px] text-center transition-all duration-350 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-            stage === 'orbit' ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2 pointer-events-none'
-          }`}
-        >
-          <h2 className="text-lg sm:text-2xl font-semibold leading-tight tracking-tight whitespace-pre-line text-white">
-            {HEADLINES[headlineIndex]}
-          </h2>
-        </div>
-
-        {/* Phase 2: 8 orbiting w160 product tiles */}
-        <div
-          aria-hidden="true"
-          className={`absolute inset-0 pointer-events-none ${stage === 'orbit' ? 'bb-orbit-ring' : ''}`}
-          style={{ willChange: 'transform' }}
-        >
+        {/* The ring turns; each tile turns back by the same amount, so frames and photos stay upright */}
+        <div aria-hidden="true" className={`absolute inset-0 pointer-events-none ${active ? 'bb-orbit-ring' : ''}`} style={{ willChange: 'transform' }}>
           {ORBIT_PRODUCTS.map((src, i) => {
             const angle = (i / ORBIT_PRODUCTS.length) * Math.PI * 2 - Math.PI / 2;
             const x = Math.cos(angle) * radius;
             const y = Math.sin(angle) * radius;
-            const tilt = (i % 2 === 0 ? 1 : -1) * (4 + (i % 3) * 3);
-            const active = stage === 'orbit';
+            const tilt = (i % 2 === 0 ? 1 : -1) * (3 + (i % 3) * 2);
             return (
               <div
                 key={src}
@@ -343,32 +354,45 @@ export const SplashIntro: React.FC = () => {
                   height: tileSize,
                   marginLeft: -(tileSize / 2),
                   marginTop: -(tileSize / 2),
-                  borderRadius: isMobile ? 14 : 18,
-                  transform: active
-                    ? `translate3d(${x}px, ${y}px, 0) scale(1) rotate(${tilt}deg)`
-                    : 'translate3d(0px, 0px, 0) scale(0.2) rotate(0deg)',
+                  transform: active ? `translate3d(${x}px, ${y}px, 0) scale(1)` : 'translate3d(0px, 0px, 0) scale(0.2)',
                   opacity: active ? 1 : 0,
-                  transition: `transform 520ms cubic-bezier(0.34, 1.45, 0.64, 1) ${i * 22}ms, opacity 280ms ease ${i * 22}ms`,
+                  transition: `transform 640ms cubic-bezier(0.34, 1.3, 0.64, 1) ${i * 28}ms, opacity 320ms ease ${i * 28}ms`,
                   willChange: 'transform, opacity',
                 }}
-                className="absolute overflow-hidden border border-white/15 bg-[#15171D]"
+                className="absolute"
               >
-                <img
-                  src={src}
-                  alt=""
-                  className={`w-full h-full object-cover block ${active ? 'bb-counter-spin' : ''}`}
-                />
+                <div className={`w-full h-full ${active ? 'bb-counter-spin' : ''}`}>
+                  <div
+                    style={{
+                      borderRadius: isMobile ? 16 : 20,
+                      transform: `rotate(${tilt}deg)`,
+                      boxShadow: '0 12px 28px rgba(0,0,0,0.5), inset 0 0 0 1px rgba(255,255,255,0.14)',
+                    }}
+                    className="w-full h-full overflow-hidden bg-[#15171D]"
+                  >
+                    <img src={src} alt="" decoding="async" className="w-full h-full object-cover block" />
+                  </div>
+                </div>
               </div>
             );
           })}
         </div>
       </div>
 
-      {/* Bottom Get Started CTA */}
+      {/* Headline, under the ring so it never sits on the photos */}
       <div
-        className={`w-full max-w-sm flex flex-col items-center gap-2.5 z-10 transition-all duration-350 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-          stage === 'orbit' ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-6 pointer-events-none'
-        }`}
+        style={{ transition: 'opacity 500ms cubic-bezier(0.22,1,0.36,1) 200ms, transform 500ms cubic-bezier(0.22,1,0.36,1) 200ms' }}
+        className={`z-10 mb-5 min-h-[3.4rem] sm:min-h-[4.2rem] max-w-[320px] sm:max-w-[420px] text-center ${active ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2 pointer-events-none'}`}
+      >
+        <h2 key={headlineIndex} className="bb-headline text-lg sm:text-2xl font-semibold leading-tight tracking-tight whitespace-pre-line text-white">
+          {HEADLINES[headlineIndex]}
+        </h2>
+      </div>
+
+      {/* Get Started, with a hairline that fills as the shop is about to open by itself */}
+      <div
+        style={{ transition: 'opacity 450ms cubic-bezier(0.22,1,0.36,1) 250ms, transform 450ms cubic-bezier(0.22,1,0.36,1) 250ms' }}
+        className={`w-full max-w-sm flex flex-col items-center gap-2.5 z-10 ${active ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-6 pointer-events-none'}`}
       >
         <button
           type="button"
@@ -376,13 +400,12 @@ export const SplashIntro: React.FC = () => {
             e.stopPropagation();
             dismiss();
           }}
-          className="w-full min-h-[48px] sm:min-h-[50px] rounded-xl bg-[#E31845] hover:brightness-110 active:scale-[0.99] text-white text-sm sm:text-base font-semibold transition cursor-pointer"
+          className="relative w-full min-h-[48px] sm:min-h-[50px] overflow-hidden rounded-xl bg-[#E31845] hover:brightness-110 active:scale-[0.99] text-white text-sm sm:text-base font-semibold transition cursor-pointer"
         >
           Get Started
+          {active && <span aria-hidden="true" className="bb-auto-enter absolute bottom-0 left-0 h-[3px] w-full bg-white/60" />}
         </button>
-        <p className="text-[11px] leading-relaxed text-[#8E8D92] text-center">
-          Freshness Sealed with Flavour · Tap anywhere to enter
-        </p>
+        <p className="text-[11px] leading-relaxed text-[#8E8D92] text-center">Freshness Sealed with Flavour · Tap anywhere to enter</p>
       </div>
     </div>
   );
