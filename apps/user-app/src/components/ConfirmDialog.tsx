@@ -84,17 +84,17 @@ export const ConfirmDialog: React.FC<Props> = ({
                   <ChevronRight size={20} color="#ffffff" />
                 </Animated.View>
               </View>
-              <Pressable style={[styles.btn, styles.cancel]} onPress={onCancel} accessibilityRole="button">
+              <Pressable style={[styles.btn, styles.colBtn, styles.cancel]} onPress={onCancel} accessibilityRole="button">
                 <Text style={styles.cancelText}>{cancelLabel}</Text>
               </Pressable>
             </View>
           ) : (
             <View style={styles.actions}>
-              <Pressable style={[styles.btn, styles.cancel]} onPress={onCancel} accessibilityRole="button">
+              <Pressable style={[styles.btn, styles.rowBtn, styles.cancel]} onPress={onCancel} accessibilityRole="button">
                 <Text style={styles.cancelText}>{cancelLabel}</Text>
               </Pressable>
               <Pressable
-                style={[styles.btn, { backgroundColor: theme.colors.primary }]}
+                style={[styles.btn, styles.rowBtn, { backgroundColor: theme.colors.primary }]}
                 onPress={onConfirm}
                 accessibilityRole="button"
               >
@@ -158,7 +158,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   actions: { flexDirection: 'row', gap: 10, marginTop: 20 },
-  btn: { flex: 1, minHeight: 44, paddingVertical: 12, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  btn: { minHeight: 44, paddingVertical: 12, paddingHorizontal: 16, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  rowBtn: { flex: 1 },
+  colBtn: { width: '100%' },
   cancel: { backgroundColor: theme.colors.surfaceSubtle, borderWidth: 1, borderColor: theme.colors.border },
   cancelText: { fontSize: 15, fontWeight: '700', color: theme.colors.navy },
   confirmText: { fontSize: 15, fontWeight: '700', color: '#ffffff' },
