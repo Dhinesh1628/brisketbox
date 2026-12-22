@@ -304,7 +304,7 @@ export const MenuSheet: React.FC<Props> = ({ visible, current, currentCategory, 
                         { text: 'Cancel', style: 'cancel' },
                         { text: 'Reset Intro', onPress: async () => {
                             const AsyncStorage = (await import('@react-native-async-storage/async-storage')).default;
-                            await AsyncStorage.removeItem('brisketbox_intro_seen_v1');
+                            await AsyncStorage.removeItem('brisketbox_intro_seen_v2');
                             Alert.alert('Done', 'Intro reset. Restart app to see it again.');
                           }
                         },
@@ -315,7 +315,7 @@ export const MenuSheet: React.FC<Props> = ({ visible, current, currentCategory, 
                         { text: 'Cancel', style: 'cancel' },
                         { text: 'Enable', onPress: async () => {
                             const AsyncStorage = (await import('@react-native-async-storage/async-storage')).default;
-                            await AsyncStorage.removeItem('brisketbox_intro_seen_v1');
+                            await AsyncStorage.removeItem('brisketbox_intro_seen_v2');
                             Alert.alert('Done', 'Intro will play on next launch.');
                           }
                         },
