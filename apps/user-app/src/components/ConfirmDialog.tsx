@@ -72,9 +72,11 @@ export const ConfirmDialog: React.FC<Props> = ({
                     { width: Animated.add(slideX, KNOB_SIZE / 2 + TRACK_PAD) },
                   ]}
                 />
-                <Text style={styles.trackLabel} numberOfLines={1}>
-                  Slide right to {confirmLabel.toLowerCase()} →
-                </Text>
+                <View style={styles.trackLabelWrap} pointerEvents="none">
+                  <Text style={styles.trackLabel} numberOfLines={1}>
+                    Slide right to {confirmLabel.toLowerCase()} →
+                  </Text>
+                </View>
                 <Animated.View
                   {...panResponder.panHandlers}
                   style={[styles.knob, { transform: [{ translateX: slideX }] }]}
@@ -141,10 +143,19 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(220, 38, 38, 0.25)',
     borderRadius: 999,
   },
+  trackLabelWrap: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingLeft: KNOB_SIZE + TRACK_PAD * 2,
+    paddingRight: 14,
+  },
   trackLabel: {
     textAlign: 'center',
-    paddingLeft: 42,
-    paddingRight: 12,
     fontSize: 13,
     fontWeight: '800',
     color: theme.colors.danger,
