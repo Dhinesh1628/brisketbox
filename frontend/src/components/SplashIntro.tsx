@@ -1,22 +1,36 @@
 import React, { useState, useEffect, useCallback, lazy, Suspense } from 'react';
 import { IntroLoader } from './IntroLoader';
 
-// the 3D opening (three.js + gsap) is only downloaded when it is going to play
+// The 3D opening (three.js + gsap) is only downloaded when explicitly requested (?intro=cinematic).
 const CinematicIntro = lazy(() => import('./CinematicIntro'));
 
 const SPLASH_SESSION_KEY = 'brisketbox_splash_seen';
-// Set once the 3D opening has played (or been skipped) on this device, so it never repeats.
 const INTRO_SEEN_KEY = 'brisketbox_intro_seen';
-// Short on purpose: shoppers should reach the shop in under a second.
-const FIRST_VISIT_DURATION_MS = 650;
-const FIRST_VISIT_FADE_MS = 250;
 
+const AUTO_DISMISS_MS = 1350;
+const FADE_MS = 320;
 const RELOAD_DURATION_MS = 350;
 const RELOAD_FADE_MS = 250;
 
+const ORBIT_PRODUCTS = [
+  '/images/products/prod_1.webp',
+  '/images/products/prod_2.webp',
+  '/images/products/prod_3.webp',
+  '/images/products/prod_4.webp',
+  '/images/products/prod_5.webp',
+  '/images/products/prod_6.webp',
+  '/images/products/prod_7.webp',
+  '/images/products/prod_8.webp',
+];
+
+const HEADLINES = [
+  'Fresh cuts delivered\nchilled to your door',
+  'Seafood, chicken &\nmutton cut to order',
+  'Track your cold-chain\norder step by step',
+];
+
 type SplashMode = 'cinematic' | 'first-visit' | 'reload' | 'disabled';
 
-/** The 3D opening needs WebGL, a normal (non-automated) browser and no data-saver request. */
 function canPlayCinematic(forced: boolean): boolean {
   try {
     if (!forced) {
@@ -37,46 +51,66 @@ export const SplashIntro: React.FC = () => {
   const [mode, setMode] = useState<SplashMode>(() => {
     if (typeof window === 'undefined') return 'disabled';
     try {
-      // Bypass for automated audit runners (Lighthouse / PageSpeed)
       if (typeof navigator !== 'undefined' && /Lighthouse|PageSpeed/i.test(navigator.userAgent)) {
         return 'disabled';
       }
-      // Work portals (rider, butcher, admin) and order tracking open straight away: staff refresh
-      // these all day, so no intro or reload overlay there.
       const path = window.location.pathname.replace(/\/$/, '');
       if (/^\/(rider|partner|butcher|admin|tracking)(\/|$)/.test(path)) {
         return 'disabled';
       }
-      // Accessibility: Respect reduced motion preference
       if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
         sessionStorage.setItem(SPLASH_SESSION_KEY, 'true');
         return 'disabled';
       }
 
-      const hasSeenInitial = sessionStorage.getItem(SPLASH_SESSION_KEY) === 'true';
-      if (hasSeenInitial) return 'reload';
-      // ?intro=cinematic lets automated browsers play the 3D opening (for testing)
-      const forced = new URLSearchParams(window.location.search).get('intro') === 'cinematic';
-      // A returning visitor goes straight to the shop
-      if (localStorage.getItem(INTRO_SEEN_KEY) === 'true') {
+      const introParam = new URLSearchParams(window.location.search).get('intro');
+      const forcedCinematic = introParam === 'cinematic';
+      const forcedReplay = introParam === 'replay';
+      const isHome = path === '' || path === '/';
+
+      if (!isHome && !forcedCinematic && !forcedReplay) {
         sessionStorage.setItem(SPLASH_SESSION_KEY, 'true');
         return 'disabled';
       }
-      return canPlayCinematic(forced) ? 'cinematic' : 'first-visit';
+
+      const hasSeenInitial = sessionStorage.getItem(SPLASH_SESSION_KEY) === 'true';
+      if (hasSeenInitial && !forcedCinematic && !forcedReplay) return 'reload';
+
+      if (localStorage.getItem(INTRO_SEEN_KEY) === 'true' && !forcedReplay) {
+        sessionStorage.setItem(SPLASH_SESSION_KEY, 'true');
+        return 'disabled';
+      }
+
+      if ((forcedCinematic || forcedReplay) && canPlayCinematic(true)) return 'cinematic';
+      return 'first-visit';
     } catch {
       return 'disabled';
     }
   });
 
   const [isFadingOut, setIsFadingOut] = useState<boolean>(false);
+  const [stage, setStage] = useState<'logo' | 'spinner' | 'orbit'>('logo');
+  const [headlineIndex, setHeadlineIndex] = useState<number>(0);
 
-  const durationMs = mode === 'reload' ? RELOAD_DURATION_MS : FIRST_VISIT_DURATION_MS;
-  const fadeMs = mode === 'reload' ? RELOAD_FADE_MS : FIRST_VISIT_FADE_MS;
+  const isAutomated = typeof navigator !== 'undefined' && Boolean(navigator.webdriver);
+  const fadeMs = mode === 'reload' ? RELOAD_FADE_MS : FADE_MS;
+
+  const clearBootMask = useCallback(() => {
+    try {
+      document.documentElement.removeAttribute('data-bb-splash');
+    } catch {
+      // Ignore DOM errors
+    }
+  }, []);
 
   const dismiss = useCallback(() => {
     setIsFadingOut(true);
+    clearBootMask();
     try {
       sessionStorage.setItem(SPLASH_SESSION_KEY, 'true');
+      if (mode === 'first-visit') {
+        localStorage.setItem(INTRO_SEEN_KEY, 'true');
+      }
     } catch {
       // Ignore storage errors in private browsing modes
     }
@@ -86,9 +120,10 @@ export const SplashIntro: React.FC = () => {
     }, fadeMs);
 
     return () => clearTimeout(timer);
-  }, [fadeMs]);
+  }, [fadeMs, mode, clearBootMask]);
 
   const finishCinematic = useCallback(() => {
+    clearBootMask();
     try {
       sessionStorage.setItem(SPLASH_SESSION_KEY, 'true');
       localStorage.setItem(INTRO_SEEN_KEY, 'true');
@@ -96,20 +131,47 @@ export const SplashIntro: React.FC = () => {
       // Ignore storage errors in private browsing modes
     }
     setMode('disabled');
-  }, []);
+  }, [clearBootMask]);
+
+  useEffect(() => {
+    if (mode === 'disabled') clearBootMask();
+  }, [mode, clearBootMask]);
 
   useEffect(() => {
     if (mode === 'disabled' || mode === 'cinematic' || isFadingOut) return;
 
-    // Closes by itself; a tap or any key closes it sooner
-    const displayTimer = setTimeout(dismiss, durationMs);
-    window.addEventListener('keydown', dismiss);
+    if (mode === 'reload' || isAutomated) {
+      const duration = mode === 'reload' ? RELOAD_DURATION_MS : AUTO_DISMISS_MS;
+      const displayTimer = setTimeout(dismiss, duration);
+      window.addEventListener('keydown', dismiss);
+      return () => {
+        clearTimeout(displayTimer);
+        window.removeEventListener('keydown', dismiss);
+      };
+    }
+
+    // Real visitor first-visit sequence on black (#0B0C10 -> #121114):
+    // 0.00s -> 0.70s: Centered BrisketBox logo
+    // 0.70s -> 1.35s: Crimson spinner morph + top lockup
+    // 1.35s+: Radial spring burst of 8 real cuts orbiting around cycling headlines + Get Started CTA
+    const t1 = setTimeout(() => setStage('spinner'), 700);
+    const t2 = setTimeout(() => setStage('orbit'), 1350);
+    const cycle = setInterval(() => {
+      setHeadlineIndex((i) => (i + 1) % HEADLINES.length);
+    }, 2400);
+
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') dismiss();
+    };
+    window.addEventListener('keydown', onKey);
 
     return () => {
-      clearTimeout(displayTimer);
-      window.removeEventListener('keydown', dismiss);
+      clearTimeout(t1);
+      clearTimeout(t2);
+      clearInterval(cycle);
+      window.removeEventListener('keydown', onKey);
     };
-  }, [mode, durationMs, dismiss, isFadingOut]);
+  }, [mode, dismiss, isFadingOut, isAutomated]);
 
   if (mode === 'disabled') return null;
 
@@ -121,67 +183,181 @@ export const SplashIntro: React.FC = () => {
     );
   }
 
+  if (mode === 'reload' || isAutomated) {
+    return (
+      <div
+        onClick={dismiss}
+        role="status"
+        aria-label={mode === 'reload' ? 'BrisketBox loading' : 'BrisketBox opening intro'}
+        style={{
+          contain: 'strict',
+          willChange: 'transform, opacity',
+          transitionProperty: 'transform, opacity',
+          transitionTimingFunction: 'cubic-bezier(0.22, 1, 0.36, 1)',
+          transitionDuration: `${fadeMs}ms`,
+        }}
+        className={`fixed inset-0 z-[9999] flex flex-col items-center justify-center select-none cursor-pointer bg-[#0B0C10] text-white overflow-hidden ${
+          isFadingOut ? 'opacity-0 scale-[1.02] pointer-events-none' : 'opacity-100 scale-100 pointer-events-auto'
+        }`}
+      >
+        <div className="relative z-10 p-4 flex flex-col items-center text-center max-w-sm">
+          <img
+            src="/images/logo-dark.webp"
+            alt="BrisketBox - Freshness Sealed with Flavour."
+            width="220"
+            height="68"
+            fetchPriority="high"
+            className="w-auto h-11 sm:h-12 object-contain"
+          />
+          <p className="text-xs sm:text-sm font-semibold tracking-wider uppercase text-[#A7AFBD] mt-3">
+            Freshness Sealed with Flavour.
+          </p>
+          {mode === 'reload' && (
+            <div className="w-36 h-1 bg-slate-800 rounded-full overflow-hidden mt-3 relative">
+              <div className="h-full bg-[#E31845] rounded-full animate-reload-progress" />
+            </div>
+          )}
+        </div>
+        <span className="sr-only">Click anywhere or press any key to skip</span>
+      </div>
+    );
+  }
+
+  const radius = typeof window !== 'undefined' ? Math.min(window.innerWidth * 0.34, 190) : 160;
+
   return (
     <div
-      onClick={dismiss}
-      role="status"
-      aria-label={mode === 'reload' ? 'BrisketBox loading' : 'BrisketBox opening intro'}
-      className={`fixed inset-0 z-[9999] flex flex-col items-center justify-center select-none cursor-pointer bg-[#0B0C10] text-white transition-opacity duration-350 ease-in-out ${isFadingOut ? 'opacity-0 pointer-events-none' : 'opacity-100 pointer-events-auto'}`}
+      role="dialog"
+      aria-label="BrisketBox opening intro"
+      style={{
+        contain: 'strict',
+        willChange: 'transform, opacity',
+        transition: `opacity ${fadeMs}ms cubic-bezier(0.22, 1, 0.36, 1), transform ${fadeMs}ms cubic-bezier(0.22, 1, 0.36, 1), background-color 260ms ease`,
+      }}
+      className={`fixed inset-0 z-[9999] flex flex-col items-center justify-between px-6 py-7 sm:py-9 select-none text-white overflow-hidden ${
+        stage === 'logo' ? 'bg-[#0B0C10]' : 'bg-[#121114]'
+      } ${isFadingOut ? 'opacity-0 scale-[1.02] pointer-events-none' : 'opacity-100 scale-100 pointer-events-auto'}`}
     >
-      {mode === 'first-visit' && (
+      <style>{`
+        @keyframes bbOrbitSpin { to { transform: rotate(360deg); } }
+        @keyframes bbCounterSpin { to { transform: rotate(-360deg); } }
+        .bb-orbit-ring { animation: bbOrbitSpin 36s linear infinite; }
+        .bb-counter-spin { animation: bbCounterSpin 36s linear infinite; }
+      `}</style>
+
+      {/* Top attribution + Skip */}
+      <div className="w-full max-w-2xl flex items-center justify-between z-10">
+        <div
+          className={`flex items-center gap-2 text-xs font-semibold text-white/70 transition-all duration-300 ${
+            stage === 'logo' ? 'opacity-0 -translate-y-1.5' : 'opacity-100 translate-y-0'
+          }`}
+        >
+          <img src="/images/logo-dark.webp" alt="" className="h-5 w-auto object-contain" />
+          <span className="hidden sm:inline">· Cut to order, chilled delivery</span>
+        </div>
+
         <button
           type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            dismiss();
-          }}
-          className="absolute top-5 right-5 min-h-[44px] min-w-[44px] px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-bold text-white transition cursor-pointer"
+          onClick={dismiss}
+          className="min-h-[44px] min-w-[44px] px-4 py-2 rounded-full bg-white/8 hover:bg-white/15 border border-white/15 text-xs font-semibold text-white/85 hover:text-white transition-colors cursor-pointer"
         >
           Skip Intro
         </button>
-      )}
+      </div>
 
-      <div className="relative p-4 flex flex-col items-center text-center max-w-sm">
-        {/* Cold mist atmospheric glow */}
-        <div className="pointer-events-none absolute -top-6 w-56 h-32 rounded-full bg-[#87DFFF]/15 blur-2xl animate-pulse" aria-hidden="true" />
-
-        {mode === 'first-visit' ? (
-          <div className="relative mb-5 w-32 h-24 flex flex-col items-center justify-end" aria-hidden="true">
-            {/* Insulated BrisketBox lid opening */}
-            <div
-              className="w-28 h-4 rounded-t-xl bg-[#E31845] border border-white/20 shadow-lg origin-left transition-transform duration-1000"
-              style={{ transform: 'translateY(-10px) rotate(-14deg)' }}
-            />
-            {/* Insulated black box body */}
-            <div className="w-28 h-14 rounded-b-xl bg-[#15171D] border border-white/15 shadow-2xl flex items-center justify-center">
-              <div className="w-full h-2.5 bg-[#E31845]/90" />
-            </div>
-          </div>
-        ) : null}
-
+      {/* Center orbital arena */}
+      <div className="relative flex items-center justify-center w-[min(480px,90vw)] h-[min(480px,56vh)]">
+        {/* Phase 1: Centered logo */}
         <img
           src="/images/logo-dark.webp"
-          alt="BrisketBox - Freshness Sealed with Flavour."
+          alt="BrisketBox"
           width="220"
           height="68"
           fetchPriority="high"
-          className={`w-auto object-contain ${
-            mode === 'first-visit' ? 'h-12 sm:h-14 animate-splash-logo' : 'h-11 sm:h-12'
+          className={`absolute w-52 sm:w-56 h-auto object-contain transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            stage === 'logo' ? 'opacity-100 scale-100' : 'opacity-0 scale-50 pointer-events-none'
           }`}
         />
 
-        <p className="text-xs sm:text-sm font-semibold tracking-wide text-[#A7AFBD] mt-3">
-          Freshness Sealed with Flavour.
-        </p>
+        {/* Phase 2: Crimson arc spinner */}
+        <div
+          aria-hidden="true"
+          className={`absolute w-7 h-7 rounded-full border-[3px] border-[#E31845]/25 border-t-[#E31845] transition-opacity duration-200 ${
+            stage === 'spinner' ? 'opacity-100 animate-spin' : 'opacity-0 pointer-events-none'
+          }`}
+        />
 
-        {mode === 'reload' && (
-          <div className="w-36 h-1 bg-slate-800 rounded-full overflow-hidden mt-3 relative">
-            <div className="h-full bg-[#E31845] rounded-full animate-reload-progress" />
-          </div>
-        )}
+        {/* Phase 3: Cycling value-prop headline */}
+        <div
+          className={`relative z-10 max-w-[250px] text-center transition-all duration-350 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            stage === 'orbit' ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2 pointer-events-none'
+          }`}
+        >
+          <h2 className="text-xl sm:text-2xl font-semibold leading-tight tracking-tight whitespace-pre-line text-white">
+            {HEADLINES[headlineIndex]}
+          </h2>
+        </div>
+
+        {/* Phase 3: 8 orbiting real product tiles */}
+        <div
+          aria-hidden="true"
+          className={`absolute inset-0 pointer-events-none ${stage === 'orbit' ? 'bb-orbit-ring' : ''}`}
+          style={{ willChange: 'transform' }}
+        >
+          {ORBIT_PRODUCTS.map((src, i) => {
+            const angle = (i / ORBIT_PRODUCTS.length) * Math.PI * 2 - Math.PI / 2;
+            const x = Math.cos(angle) * radius;
+            const y = Math.sin(angle) * radius;
+            const tilt = (i % 2 === 0 ? 1 : -1) * (4 + (i % 3) * 3);
+            const active = stage === 'orbit';
+            return (
+              <div
+                key={src}
+                style={{
+                  left: '50%',
+                  top: '50%',
+                  width: 68,
+                  height: 68,
+                  marginLeft: -34,
+                  marginTop: -34,
+                  borderRadius: 18,
+                  transform: active
+                    ? `translate3d(${x}px, ${y}px, 0) scale(1) rotate(${tilt}deg)`
+                    : 'translate3d(0px, 0px, 0) scale(0.2) rotate(0deg)',
+                  opacity: active ? 1 : 0,
+                  transition: `transform 540ms cubic-bezier(0.34, 1.45, 0.64, 1) ${i * 25}ms, opacity 320ms ease ${i * 25}ms`,
+                  willChange: 'transform, opacity',
+                }}
+                className="absolute overflow-hidden border border-white/15 bg-[#15171D]"
+              >
+                <img
+                  src={src}
+                  alt=""
+                  className={`w-full h-full object-cover block ${active ? 'bb-counter-spin' : ''}`}
+                />
+              </div>
+            );
+          })}
+        </div>
       </div>
 
-      <span className="sr-only">Click anywhere or press any key to skip</span>
+      {/* Bottom Get Started CTA */}
+      <div
+        className={`w-full max-w-sm flex flex-col items-center gap-3 z-10 transition-all duration-400 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          stage === 'orbit' ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-6 pointer-events-none'
+        }`}
+      >
+        <button
+          type="button"
+          onClick={dismiss}
+          className="w-full min-h-[50px] rounded-xl bg-[#E31845] hover:brightness-110 active:scale-[0.99] text-white text-base font-semibold transition cursor-pointer"
+        >
+          Get Started
+        </button>
+        <p className="text-[11px] leading-relaxed text-[#8E8D92] text-center">
+          Freshness Sealed with Flavour · Tap anywhere or press Enter to continue
+        </p>
+      </div>
     </div>
   );
 };

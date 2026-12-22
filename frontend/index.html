@@ -42,6 +42,19 @@
     <meta name="twitter:description" content="Fresh chicken, mutton and seafood in reusable cold boxes." />
     <meta name="twitter:image" content="https://brisketbox.cv/og-image.png" />
     <meta name="twitter:image:alt" content="BrisketBox logo" />
+    <link rel="preload" as="image" href="/images/logo-dark.webp" />
+    <style>html[data-bb-splash="1"],html[data-bb-splash="1"] body{background:#0B0C10!important;}</style>
+    <script>
+      try {
+        var p = location.pathname.replace(/\/$/, '');
+        var isHome = p === '' || p === '/';
+        var intro = new URLSearchParams(location.search).get('intro');
+        var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (!reduced && (intro === 'cinematic' || intro === 'replay' || (isHome && !localStorage.getItem('brisketbox_intro_seen') && !sessionStorage.getItem('brisketbox_splash_seen')))) {
+          document.documentElement.setAttribute('data-bb-splash', '1');
+        }
+      } catch (e) {}
+    </script>
   </head>
   <body class="bg-[#f7f7f9] dark:bg-[#0B0C10] text-slate-800 dark:text-white antialiased selection:bg-[#d11243] selection:text-white min-h-screen">
     <div id="root"></div>
