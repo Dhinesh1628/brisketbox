@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Pressable, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
+import { PressScale } from './PremiumMotion';
 import { Image } from 'expo-image';
 import { Minus, Plus, Snowflake } from 'lucide-react-native';
 import type { Product } from '@brisketbox/shared';
@@ -73,15 +74,15 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onOpen, style
         {soldOut ? (
           <View style={[styles.add, styles.soldOut]}><Text style={styles.soldOutText}>Sold out</Text></View>
         ) : quantity === 0 ? (
-          <Pressable
-            onPress={() => { haptics.buttonPress(); addItem(product, weight, product.cutStyle, 1, price, mrp); }}
-            style={({ pressed }) => [styles.add, pressed && styles.addPressed]}
+          <PressScale
+            onPress={() => { haptics.addToCart(); addItem(product, weight, product.cutStyle, 1, price, mrp); }}
+            style={styles.add}
             accessibilityRole="button"
             accessibilityLabel={`Add ${product.name}, ${weight}, to cart`}
           >
             <Plus size={15} color="#FFFFFF" strokeWidth={2.8} />
             <Text style={styles.addText}>Add</Text>
-          </Pressable>
+          </PressScale>
         ) : (
           <View style={styles.stepper}>
             <Pressable onPress={() => change(-1)} style={styles.step} accessibilityRole="button" accessibilityLabel={`Decrease quantity of ${product.name}`}>

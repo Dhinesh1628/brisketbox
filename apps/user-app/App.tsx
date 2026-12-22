@@ -36,6 +36,7 @@ import { FeedbackSheet } from './src/components/FeedbackSheet';
 import { screenView, track } from './src/services/analytics';
 import { ProductDetailScreen } from './src/screens/ProductDetailScreen';
 import type { Product } from '@brisketbox/shared';
+import { OrderPlacedCelebration } from './src/components/PremiumMotion';
 import { QueryProvider } from './src/providers/QueryProvider';
 import { registerForPushNotificationsAsync, setupNotificationListeners, setupNotificationCategories } from './src/services/notifications';
 
@@ -161,10 +162,12 @@ function MainApp() {
 
   const tabStyle = ({ pressed }: { pressed: boolean }) => [styles.tabBtn, pressed && styles.tabPressed];
 
+  const [celebrating, setCelebrating] = useState(false);
   const handleOrderPlaced = (orderId: string) => {
     track('purchase');
     setActiveOrderId(orderId);
     setActiveTab('track');
+    setCelebrating(true);
   };
 
   return (
@@ -393,6 +396,7 @@ function MainApp() {
         </View>
       </Modal>
     </SafeAreaView>
+    {celebrating && <OrderPlacedCelebration onDone={() => setCelebrating(false)} />}
 
       {/* Login / sign up, opened from the header or when an order needs an account */}
       {isLoginModalOpen && (

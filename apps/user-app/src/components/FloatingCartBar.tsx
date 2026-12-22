@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Text, StyleSheet, Pressable } from 'react-native';
+import { View, Text, StyleSheet, Pressable, Animated } from 'react-native';
+import { useBump, useRiseIn } from './PremiumMotion';
 import { ShoppingBag, ArrowRight } from 'lucide-react-native';
 import { theme } from '../theme';
 import { useCart } from '../context/CartContext';
@@ -10,18 +11,20 @@ interface FloatingCartBarProps {
 
 export const FloatingCartBar: React.FC<FloatingCartBarProps> = ({ onPress }) => {
   const { totalItemCount, grandTotal } = useCart();
+  const rise = useRiseIn(28);
+  const bump = useBump(totalItemCount);
 
   if (totalItemCount === 0) return null;
 
   return (
-    <View style={styles.floatingWrapper}>
+    <Animated.View style={[styles.floatingWrapper, rise]}>
       <Pressable style={styles.bar} onPress={onPress} hitSlop={8} accessibilityLabel={`View cart with ${totalItemCount} items`} accessibilityRole="button">
         <View style={styles.left}>
           <View style={styles.iconBadge}>
             <ShoppingBag size={20} color={theme.colors.textOnPrimary} strokeWidth={2.5} />
-            <View style={styles.countBadge}>
+            <Animated.View style={[styles.countBadge, bump]}>
               <Text style={styles.countText}>{totalItemCount > 99 ? '99+' : totalItemCount}</Text>
-            </View>
+            </Animated.View>
           </View>
           <View style={styles.textContainer}>
             <Text style={styles.itemsLabel}>{totalItemCount} {totalItemCount === 1 ? 'Item' : 'Items'} added</Text>
@@ -34,7 +37,7 @@ export const FloatingCartBar: React.FC<FloatingCartBarProps> = ({ onPress }) => 
           <ArrowRight size={16} color={theme.colors.textOnPrimary} strokeWidth={2.5} />
         </View>
       </Pressable>
-    </View>
+    </Animated.View>
   );
 };
 

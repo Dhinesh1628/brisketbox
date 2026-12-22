@@ -3,6 +3,7 @@ import { ActivityIndicator, Image, Pressable, RefreshControl, ScrollView, StyleS
 import { Ban, CalendarClock, CheckCircle2, ChevronRight, Clock, FileText, Headphones, PackageOpen, RotateCcw, Star, Truck, Users } from 'lucide-react-native';
 import { orderStatusLabel } from '@brisketbox/shared';
 import { Reveal } from '../Motion';
+import { Shimmer } from '../PremiumMotion';
 import { Button, press } from './ui';
 import { canRate } from '../RateDeliverySheet';
 import { assetUrl } from '../../config';
@@ -64,7 +65,7 @@ export function OrdersList({ orders, loading, error, refreshing, reordering, onR
       )}
 
       {loading ? (
-        <ActivityIndicator color={ob.red} style={{ marginTop: 40 }} />
+        <View style={{ gap: 12, marginTop: 12 }}>{[0, 1, 2].map((i) => <Shimmer key={i} style={{ height: 96, borderRadius: 16 }} />)}</View>
       ) : error ? (
         <View style={styles.empty}>
           <Text style={styles.emptyText}>{error}</Text>
