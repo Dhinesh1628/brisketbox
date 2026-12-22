@@ -36,6 +36,25 @@ test.describe('Opening Splash Intro & Reload Loading Animation', () => {
     await expect(page.locator('[aria-label="BrisketBox opening intro"]')).toHaveCount(0);
   });
 
+  test('real visitor: logo, then the cuts orbit upright around the headline, and Get Started opens the shop', async ({ page }) => {
+    // automated browsers get the short card, so pretend to be a person
+    await page.addInitScript(() => Object.defineProperty(navigator, 'webdriver', { get: () => false }));
+    await page.goto('/');
+    const intro = page.getByRole('dialog', { name: 'BrisketBox opening intro' });
+    await expect(intro).toBeVisible();
+    const start = intro.getByRole('button', { name: 'Get Started' });
+    await expect(start).toBeVisible({ timeout: 3000 });
+    // the page behind must not scroll while it is up
+    expect(await page.evaluate(() => document.documentElement.style.overflow)).toBe('hidden');
+    // 8 photos, each inside a frame that is turned back against the ring (so it stays upright)
+    await expect(intro.locator('img[src*="/products/w160/"]')).toHaveCount(8);
+    await expect(intro.locator('.bb-counter-spin')).toHaveCount(8);
+    await start.click();
+    await expect(intro).toHaveCount(0, { timeout: 2000 });
+    expect(await page.evaluate(() => document.documentElement.style.overflow)).not.toBe('hidden');
+    expect(await page.evaluate(() => localStorage.getItem('brisketbox_intro_seen'))).toBe('true');
+  });
+
   test('does not reappear full opening splash on reload in the same session', async ({ page }) => {
     // Seed session storage
     await page.addInitScript(() => {

@@ -16,25 +16,26 @@ import { nativeDriver, useReducedMotion } from '../Motion';
 const LOGO = require('../../../assets/logo-dark.png');
 const LOGO_RATIO = 920 / 160;
 
-// Bundled local assets so all 8 orbiting tiles render instantaneously on mobile with zero network lag.
+// Bundled product photos (the same eight as the website), so every tile is there on the first frame.
 const ORBIT_IMAGES = [
-  require('../../../assets/onboarding/ob-steaks.webp'),
-  require('../../../assets/onboarding/ob-boneless.webp'),
-  require('../../../assets/onboarding/ob-curry.webp'),
-  require('../../../assets/onboarding/splash-meat.webp'),
-  require('../../../assets/onboarding/delivery-box.webp'),
-  require('../../../assets/onboarding/butcher.webp'),
-  require('../../../assets/onboarding/login-hero.webp'),
-  require('../../../assets/onboarding/ob-steaks.webp'),
+  require('../../../assets/intro/prod_1.webp'),
+  require('../../../assets/intro/prod_2.webp'),
+  require('../../../assets/intro/prod_3.webp'),
+  require('../../../assets/intro/prod_4.webp'),
+  require('../../../assets/intro/prod_5.webp'),
+  require('../../../assets/intro/prod_6.webp'),
+  require('../../../assets/intro/prod_7.webp'),
+  require('../../../assets/intro/prod_8.webp'),
 ];
 
 const HEADLINES = [
   'Fresh cuts delivered\nchilled to your door',
-  'Seafood, chicken &\nmutton cut to order',
-  'Track your cold-chain\norder step by step',
+  'Cut to order, tracked\nstep by step',
 ];
 
-const AUTO_HANDOFF_MS = 4500;
+const LOGO_HOLD_MS = 500; // the logo on its own
+const ORBIT_HOLD_MS = 3200; // then the burst, after which the shop opens by itself
+const HEADLINE_MS = 1600;
 
 export default function LaunchIntro({
   onHandoff,
@@ -49,7 +50,9 @@ export default function LaunchIntro({
   const [stage, setStage] = useState<'logo' | 'orbit'>('logo');
   const [headlineIndex, setHeadlineIndex] = useState(0);
 
-  const logoAnim = useRef(new Animated.Value(1)).current;
+  const logoAnim = useRef(new Animated.Value(0)).current; // 0 = big and centred, 1 = small in the ring
+  const headFade = useRef(new Animated.Value(1)).current;
+  const autoAnim = useRef(new Animated.Value(0)).current;
   const burstAnim = useRef(new Animated.Value(0)).current;
   const orbitAnim = useRef(new Animated.Value(0)).current;
   const ctaAnim = useRef(new Animated.Value(0)).current;
@@ -62,7 +65,7 @@ export default function LaunchIntro({
     onHandoff();
     Animated.timing(leaveAnim, {
       toValue: 0,
-      duration: 280,
+      duration: 320,
       easing: Easing.out(Easing.cubic),
       useNativeDriver: nativeDriver,
     }).start(() => onDone());
@@ -75,48 +78,38 @@ export default function LaunchIntro({
       return;
     }
 
+    let cycle: ReturnType<typeof setInterval> | undefined;
+    let autoTimer: ReturnType<typeof setTimeout> | undefined;
     const burstTimer = setTimeout(() => {
       setStage('orbit');
       Animated.parallel([
-        Animated.timing(logoAnim, {
-          toValue: 0,
-          duration: 220,
-          useNativeDriver: nativeDriver,
-        }),
-        Animated.spring(burstAnim, {
-          toValue: 1,
-          tension: 68,
-          friction: 9,
-          useNativeDriver: nativeDriver,
-        }),
-        Animated.timing(ctaAnim, {
-          toValue: 1,
-          duration: 360,
-          easing: Easing.out(Easing.cubic),
-          useNativeDriver: nativeDriver,
-        }),
+        // the logo settles into the middle of the ring
+        Animated.timing(logoAnim, { toValue: 1, duration: 700, easing: Easing.out(Easing.cubic), useNativeDriver: nativeDriver }),
+        Animated.spring(burstAnim, { toValue: 1, tension: 60, friction: 9, useNativeDriver: nativeDriver }),
+        Animated.timing(ctaAnim, { toValue: 1, duration: 450, easing: Easing.out(Easing.cubic), useNativeDriver: nativeDriver }),
       ]).start();
 
       Animated.loop(
-        Animated.timing(orbitAnim, {
-          toValue: 1,
-          duration: 32000,
-          easing: Easing.linear,
-          useNativeDriver: nativeDriver,
-        })
+        Animated.timing(orbitAnim, { toValue: 1, duration: 40000, easing: Easing.linear, useNativeDriver: nativeDriver })
       ).start();
-    }, 450);
 
-    const cycle = setInterval(() => {
-      setHeadlineIndex((i) => (i + 1) % HEADLINES.length);
-    }, 1800);
+      // a hairline on Get Started fills as the shop is about to open by itself
+      Animated.timing(autoAnim, { toValue: 1, duration: ORBIT_HOLD_MS, easing: Easing.linear, useNativeDriver: false }).start();
 
-    const autoTimer = setTimeout(finish, AUTO_HANDOFF_MS);
+      // headlines cross-fade instead of jumping
+      cycle = setInterval(() => {
+        Animated.timing(headFade, { toValue: 0, duration: 180, useNativeDriver: nativeDriver }).start(() => {
+          setHeadlineIndex((n) => (n + 1) % HEADLINES.length);
+          Animated.timing(headFade, { toValue: 1, duration: 320, easing: Easing.out(Easing.cubic), useNativeDriver: nativeDriver }).start();
+        });
+      }, HEADLINE_MS);
+      autoTimer = setTimeout(finish, ORBIT_HOLD_MS);
+    }, LOGO_HOLD_MS);
 
     return () => {
       clearTimeout(burstTimer);
-      clearInterval(cycle);
-      clearTimeout(autoTimer);
+      if (cycle) clearInterval(cycle);
+      if (autoTimer) clearTimeout(autoTimer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [still]);
@@ -124,8 +117,10 @@ export default function LaunchIntro({
   if (still) return null;
 
   const isCompact = width < 380 || height < 700;
-  const tileSize = isCompact ? 48 : 56;
-  const maxByHeight = Math.max(95, Math.floor(height * 0.22 - tileSize / 2));
+  const tileSize = isCompact ? 52 : 60;
+  // the ring gets the room left between the top bar and the headline + button
+  const arenaHeight = height - insets.top - Math.max(insets.bottom, 20) - 330;
+  const maxByHeight = Math.max(80, Math.floor((arenaHeight - tileSize) / 2 - 6));
   const radius = Math.min(width * 0.34, 146, maxByHeight);
   const logoW = isCompact ? 168 : 196;
 
@@ -140,8 +135,10 @@ export default function LaunchIntro({
 
   const logoScale = logoAnim.interpolate({
     inputRange: [0, 1],
-    outputRange: [0.55, 1],
+    outputRange: [1, 0.5],
   });
+  const leaveScale = leaveAnim.interpolate({ inputRange: [0, 1], outputRange: [1.03, 1] });
+  const autoWidth = autoAnim.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] });
   const ctaTranslateY = ctaAnim.interpolate({
     inputRange: [0, 1],
     outputRange: [24, 0],
@@ -154,6 +151,7 @@ export default function LaunchIntro({
         {
           backgroundColor: stage === 'logo' ? '#0B0C10' : '#121114',
           opacity: leaveAnim,
+          transform: [{ scale: leaveScale }],
           paddingTop: insets.top + 14,
           paddingBottom: Math.max(insets.bottom, 20) + 12,
         },
@@ -189,7 +187,7 @@ export default function LaunchIntro({
             style={[
               styles.centerLogoWrap,
               {
-                opacity: logoAnim,
+                opacity: logoAnim.interpolate({ inputRange: [0, 1], outputRange: [1, 0.9] }),
                 transform: [{ scale: logoScale }],
               },
             ]}
@@ -199,20 +197,6 @@ export default function LaunchIntro({
               style={{ width: logoW, height: logoW / LOGO_RATIO }}
               resizeMode="contain"
             />
-          </Animated.View>
-
-          {/* Phase 2: Headline */}
-          <Animated.View
-            pointerEvents="none"
-            style={[
-              styles.headlineWrap,
-              {
-                opacity: ctaAnim,
-                transform: [{ translateY: ctaTranslateY }],
-              },
-            ]}
-          >
-            <Text style={styles.headline}>{HEADLINES[headlineIndex]}</Text>
           </Animated.View>
 
           {/* Phase 2: 8 orbiting bundled product tiles on native driver */}
@@ -252,16 +236,25 @@ export default function LaunchIntro({
                     },
                   ]}
                 >
-                  <Animated.Image
-                    source={img}
-                    style={[styles.tileImg, { transform: [{ rotate: counterRotate }] }]}
-                    resizeMode="cover"
-                  />
+                  {/* the ring turns, each tile turns back by the same amount, so frames and photos stay upright */}
+                  <Animated.View style={{ flex: 1, transform: [{ rotate: counterRotate }] }}>
+                    <View style={[styles.tileFrame, { transform: [{ rotate: `${(i % 2 === 0 ? 1 : -1) * (3 + (i % 3) * 2)}deg` }] }]}>
+                      <Image source={img} style={styles.tileImg} resizeMode="cover" />
+                    </View>
+                  </Animated.View>
                 </Animated.View>
               );
             })}
           </Animated.View>
         </View>
+
+        {/* Headline, under the ring so it never sits on the photos */}
+        <Animated.View
+          pointerEvents="none"
+          style={[styles.headlineWrap, { opacity: Animated.multiply(ctaAnim, headFade), transform: [{ translateY: ctaTranslateY }] }]}
+        >
+          <Text style={styles.headline}>{HEADLINES[headlineIndex]}</Text>
+        </Animated.View>
 
         {/* Bottom Get Started CTA */}
         <Animated.View
@@ -280,6 +273,7 @@ export default function LaunchIntro({
             accessibilityLabel="Get Started"
           >
             <Text style={styles.ctaText}>Get Started</Text>
+            <Animated.View pointerEvents="none" style={[styles.autoBar, { width: autoWidth }]} />
           </Pressable>
           <Text style={styles.hint}>Freshness Sealed with Flavour · Tap anywhere to enter</Text>
         </Animated.View>
@@ -349,7 +343,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   headlineWrap: {
-    maxWidth: 210,
+    alignSelf: 'center',
+    minHeight: 52,
+    maxWidth: 300,
+    marginBottom: 18,
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 5,
@@ -372,10 +369,13 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: '50%',
     top: '50%',
-    borderRadius: 14,
+  },
+  tileFrame: {
+    flex: 1,
+    borderRadius: 16,
     overflow: 'hidden',
-    borderWidth: 1.5,
-    borderColor: 'rgba(255,255,255,0.15)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.14)',
     backgroundColor: '#15171D',
   },
   tileImg: {
@@ -393,10 +393,18 @@ const styles = StyleSheet.create({
   ctaBtn: {
     width: '100%',
     minHeight: 48,
+    overflow: 'hidden',
     borderRadius: 12,
     backgroundColor: '#E31845',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  autoBar: {
+    position: 'absolute',
+    left: 0,
+    bottom: 0,
+    height: 3,
+    backgroundColor: 'rgba(255,255,255,0.6)',
   },
   ctaText: {
     color: '#FFFFFF',
