@@ -273,6 +273,10 @@ export const SplashIntro: React.FC = () => {
   const maxByHeight = Math.max(80, Math.floor((arenaHeight - tileSize) / 2 - 6));
   const radius = Math.min(isMobile ? Math.min(vw * 0.34, 140) : Math.min(vw * 0.2, 175), maxByHeight);
   const active = stage === 'orbit';
+  // the logo settles into the middle of the ring: as large as fits between the tiles
+  const logoBase = isMobile ? 192 : 224;
+  const logoFinal = Math.max(96, Math.min(logoBase * 0.85, 2 * (radius - tileSize / 2) - 24));
+  const logoScale = logoFinal / logoBase;
 
   return (
     <div
@@ -309,7 +313,7 @@ export const SplashIntro: React.FC = () => {
             active ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-1.5'
           }`}
         >
-          <img src="/images/logo-dark.webp" alt="" className="h-4 sm:h-5 w-auto object-contain" />
+          <img src="/images/logo-dark.webp" alt="" className="h-5 sm:h-6 w-auto object-contain" />
           <span>· Cut to order</span>
         </div>
 
@@ -333,8 +337,8 @@ export const SplashIntro: React.FC = () => {
           width="220"
           height="68"
           fetchPriority="high"
-          style={{ transition: 'transform 700ms cubic-bezier(0.22,1,0.36,1), opacity 500ms ease' }}
-          className={`absolute w-48 sm:w-56 h-auto object-contain ${active ? 'opacity-90 scale-[0.5] pointer-events-none' : 'opacity-100 scale-100'}`}
+          style={{ transition: 'transform 700ms cubic-bezier(0.22,1,0.36,1), opacity 500ms ease', transform: `scale(${active ? logoScale : 1})` }}
+          className={`absolute w-48 sm:w-56 h-auto object-contain ${active ? 'opacity-100 pointer-events-none' : 'opacity-100'}`}
         />
 
         {/* The ring turns; each tile turns back by the same amount, so frames and photos stay upright */}
