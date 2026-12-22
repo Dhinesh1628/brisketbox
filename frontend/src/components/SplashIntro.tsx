@@ -246,9 +246,11 @@ export const SplashIntro: React.FC = () => {
   }
 
   const vw = typeof window !== 'undefined' ? window.innerWidth : 390;
+  const vh = typeof window !== 'undefined' ? window.innerHeight : 760;
   const isMobile = vw < 640;
-  const tileSize = isMobile ? 54 : 74;
-  const radius = isMobile ? Math.min(vw * 0.35, 142) : Math.min(vw * 0.22, 220);
+  const tileSize = isMobile ? 52 : vh < 760 ? 64 : 72;
+  const maxByHeight = Math.max(96, Math.floor(vh * 0.24 - tileSize / 2 - 10));
+  const radius = Math.min(isMobile ? Math.min(vw * 0.34, 140) : Math.min(vw * 0.2, 195), maxByHeight);
 
   return (
     <div
@@ -295,7 +297,7 @@ export const SplashIntro: React.FC = () => {
       </div>
 
       {/* Center orbital arena */}
-      <div className="relative flex items-center justify-center w-full max-w-[540px] h-[min(460px,56vh)]">
+      <div className="relative flex-1 min-h-0 flex items-center justify-center w-full max-w-[540px]">
         {/* Phase 1: Centered logo */}
         <img
           src="/images/logo-dark.webp"

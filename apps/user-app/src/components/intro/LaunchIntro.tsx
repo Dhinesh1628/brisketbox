@@ -44,7 +44,7 @@ export default function LaunchIntro({
   onDone: () => void;
 }) {
   const still = useReducedMotion();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [stage, setStage] = useState<'logo' | 'orbit'>('logo');
   const [headlineIndex, setHeadlineIndex] = useState(0);
@@ -123,9 +123,10 @@ export default function LaunchIntro({
 
   if (still) return null;
 
-  const isCompact = width < 380;
-  const tileSize = isCompact ? 50 : 58;
-  const radius = Math.min(width * 0.34, 146);
+  const isCompact = width < 380 || height < 700;
+  const tileSize = isCompact ? 48 : 56;
+  const maxByHeight = Math.max(95, Math.floor(height * 0.22 - tileSize / 2));
+  const radius = Math.min(width * 0.34, 146, maxByHeight);
   const logoW = isCompact ? 168 : 196;
 
   const orbitRotate = orbitAnim.interpolate({
