@@ -81,7 +81,7 @@ export const SplashIntro: React.FC = () => {
         return 'disabled';
       }
 
-      if ((forcedCinematic || forcedReplay) && canPlayCinematic(true)) return 'cinematic';
+      if (forcedCinematic && canPlayCinematic(true)) return 'cinematic';
       return 'first-visit';
     } catch {
       return 'disabled';
@@ -200,6 +200,18 @@ export const SplashIntro: React.FC = () => {
           isFadingOut ? 'opacity-0 scale-[1.02] pointer-events-none' : 'opacity-100 scale-100 pointer-events-auto'
         }`}
       >
+        {mode === 'first-visit' && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              dismiss();
+            }}
+            className="absolute top-5 right-5 z-10 min-h-[44px] min-w-[44px] px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-semibold text-white/85 cursor-pointer"
+          >
+            Skip Intro
+          </button>
+        )}
         <div className="relative z-10 p-4 flex flex-col items-center text-center max-w-sm">
           <img
             src="/images/logo-dark.webp"
