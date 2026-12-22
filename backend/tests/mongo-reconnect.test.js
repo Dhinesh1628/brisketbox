@@ -14,12 +14,12 @@ describe('connectMongoDB reconnects after a dropped connection', () => {
     mongod = await MongoMemoryServer.create();
     process.env.MONGODB_URI = mongod.getUri();
     ({ connectMongoDB } = await import('../mongo.js'));
-  });
+  }, { timeout: 60000 }); // starting a throwaway database can be slow while other suites run
 
   after(async () => {
     await mongoose.disconnect().catch(() => {});
     await mongod?.stop();
-  });
+  }, { timeout: 60000 });
 
   it('re-establishes the connection instead of reusing the cached dead one', async () => {
     await connectMongoDB();

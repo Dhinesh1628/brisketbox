@@ -8,20 +8,15 @@ import {
   FileText,
   RefreshCw,
   CheckCircle2,
-  Clock,
   AlertCircle,
-  ChevronRight,
   ArrowRight,
   ShoppingBag,
   X,
   ShieldCheck,
   Plus,
   Trash2,
-  Phone,
   Mail,
-  ExternalLink,
   Zap,
-  Banknote,
   Wallet
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';

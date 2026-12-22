@@ -355,11 +355,8 @@ export const api = {
       throw Object.assign(new Error(msg), { groupError: Boolean(err.groupError) });
     }
     checkoutAttemptKey = null; // the answer arrived, so the next checkout is a new attempt
-    const created = await res.json();
-    if (created?.duplicate) {
-      throw new Error('This order was already placed. Please check My Orders for its status.');
-    }
-    return created;
+    // a retried attempt returns the first attempt's answer, so checkout simply carries on from there
+    return res.json();
   },
 
   // Freshness passport (public)

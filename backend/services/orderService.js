@@ -6,6 +6,7 @@ import { PaymentEvent } from '../models/PaymentEvent.js';
 import { releaseStock } from './stockService.js';
 import { creditWallet } from './walletService.js';
 import { releaseDeliverySlot } from './deliverySlotService.js';
+import { releaseCouponUsage } from './couponService.js';
 
 /**
  * COD orders book their slot as confirmed at placement. Matches every spelling in use:
@@ -184,6 +185,9 @@ export async function cancelOrder({ orderId, user, reason = 'Customer requested 
           await Order.updateOne({ _id: claimed._id }, { $set: { slotReleased: true } }, { session });
         }
 
+        // 6. The coupon use goes back to the customer
+        await releaseCouponUsage(claimed.orderNumber || claimed.id, session);
+
         cancelledOrder = claimed.toObject();
       });
 
@@ -270,6 +274,8 @@ export async function cancelOrder({ orderId, user, reason = 'Customer requested 
     });
     order.slotReleased = true;
   }
+
+  await releaseCouponUsage(order.orderNumber || order.id);
 
   db.update('orders', order.id, order);
   return order;

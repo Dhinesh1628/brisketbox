@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ban, CalendarClock, CheckCircle2, ChevronRight, Clock, FileText, Headphones, PackageOpen, RotateCcw, Star, Truck, Users } from 'lucide-react-native';
 import { orderStatusLabel } from '@brisketbox/shared';
 import { Reveal } from '../Motion';

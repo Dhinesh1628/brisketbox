@@ -404,8 +404,7 @@ class ApiService {
       body: JSON.stringify(payload),
     });
     this.attemptKey = null;
-    if (res?.duplicate) throw new Error('This order was already placed. Please check the Orders tab for its status.');
-    return res;
+    return res; // a retried attempt returns the first attempt's answer, so checkout carries on from there
   }
 
   async verifyPayment(payload: { orderId: string; razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) {

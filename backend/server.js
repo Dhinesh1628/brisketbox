@@ -65,7 +65,7 @@ import { handleGoogleAuth } from './routes/googleAuth.js';
 import { catchAsyncErrors } from './services/asyncErrors.js';
 import crypto from 'crypto';
 import { calculateOrderPricing, calculateItemUnitPrice } from './services/pricingService.js';
-import { recordCouponUsage, validateAndApplyCoupon } from './services/couponService.js';
+import { recordCouponUsage, releaseCouponUsage, validateAndApplyCoupon } from './services/couponService.js';
 import { deductStock, releaseStock } from './services/stockService.js';
 import { orderIdempotency } from './services/orderIdempotency.js';
 import { Order } from './models/Order.js';
@@ -1304,6 +1304,7 @@ app.post('/api/orders', authenticate, placeOrderOnce, async (req, res) => {
       }).catch(() => {});
     }
     if (assignedCooler) await updateCooler(assignedCooler.id, { status: 'available', currentOrderId: null, currentUserId: null, currentUserName: null }).catch(() => {});
+    if (couponCode) await releaseCouponUsage(orderNumber).catch(() => {});
     return res.status(500).json({ error: 'We could not place your order. Nothing was charged, please try again.' });
   }
   notifyOrderDispatched(order);

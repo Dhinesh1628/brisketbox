@@ -104,4 +104,36 @@ describe('Order placement is idempotent', () => {
     assert.equal(later.data.duplicate, true);
     assert.equal(mine(other).length, before + 1);
   });
+
+  const online = (headers, extra = {}) => fetch(`${baseUrl}/api/payments/create-order`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...headers },
+    body: JSON.stringify({ items: [{ productId: product.id, quantity: 1 }], paymentMethod: 'razorpay', deliveryAddress: 'MG Road Bengaluru 560001', addressDetails: { pincode: '560001', city: 'Bengaluru', street: 'MG Road', fullName: 'Guest Buyer', phone: '9000000099', email: `guest.${run}@example.com` }, ...extra })
+  }).then(async r => ({ status: r.status, data: await r.json().catch(() => null) }));
+
+  it('a guest who double taps (with the app\'s key) still gets one order', async () => {
+    const key = `guest-${run}-0001`;
+    const before = db.get('orders').filter(o => o.requestKey === key).length;
+    const results = await Promise.all([1, 2, 3].map(() => online({ 'Idempotency-Key': key })));
+    assert.ok(results.every(r => r.status === 200), JSON.stringify(results.map(r => [r.status, r.data?.error])));
+    assert.equal(new Set(results.map(r => r.data.orderId)).size, 1);
+    await new Promise(r => setTimeout(r, 50));
+    assert.equal(db.get('orders').filter(o => o.requestKey === key).length, before + 1);
+    db.get('orders').filter(o => o.requestKey === key).forEach(o => db.delete('orders', o.id));
+  });
+
+  it('an online order retried after a lost answer resumes the same payment instead of failing', async () => {
+    const key = `resume-${run}-0001`;
+    const first = await online({ ...auth(customer), 'Idempotency-Key': key });
+    assert.equal(first.status, 200, JSON.stringify(first.data));
+    assert.ok(first.data.razorpayOrderId);
+    await new Promise(r => setTimeout(r, 50));
+    const again = await online({ ...auth(customer), 'Idempotency-Key': key });
+    assert.equal(again.status, 200);
+    assert.equal(again.data.orderId, first.data.orderId);
+    assert.equal(again.data.razorpayOrderId, first.data.razorpayOrderId, 'same gateway order, so the customer can pay it');
+    assert.equal(again.data.amount, first.data.amount);
+    assert.ok(again.data.keyId);
+    assert.equal(db.get('orders').filter(o => o.requestKey === key).length, 1);
+  });
 });

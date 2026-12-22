@@ -1,7 +1,7 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, TextInput, Pressable, ScrollView, ActivityIndicator, useWindowDimensions, Animated, Easing } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { LocateFixed, MapPin, CircleCheck, CircleAlert, CheckCircle2, MapPin as MapPinIcon, Sparkles } from 'lucide-react-native';
+import { LocateFixed, MapPin, CircleAlert, CheckCircle2, MapPin as Sparkles } from 'lucide-react-native';
 import { ob, font } from '../config/onboardingTheme';
 import { cityForPincode, cleanPincode, NOT_SERVICEABLE_MESSAGE, SERVICE_CITY_LIST } from '../config/serviceArea';
 import { detectCurrentLocation, saveDeliveryLocation, DetectError } from '../services/deliveryLocation';

@@ -30,9 +30,11 @@ export function orderIdempotency({ resolveUser = async (req) => req.user, replay
   return async (req, res, next) => {
     try {
       const user = await resolveUser(req);
-      if (!user?.id) return next();
-      const { key, explicit } = requestKey(req, user.id);
-      const scope = `${user.id}:${key}`;
+      // Guests have no account to scope a cart fingerprint to, so they are protected only when their app sends a key
+      const owner = user?.id || 'guest';
+      const { key, explicit } = requestKey(req, owner);
+      if (!user?.id && !explicit) return next();
+      const scope = `${owner}:${key}`;
 
       // 1. The same attempt is still being processed: wait for it and give both callers the same answer
       const running = inFlight.get(scope);
@@ -43,7 +45,8 @@ export function orderIdempotency({ resolveUser = async (req) => req.user, replay
 
       // 2. The same attempt already finished (even on another server): return that order
       const windowMs = explicit ? REPLAY_WINDOW_MS : FINGERPRINT_WINDOW_MS;
-      const earlier = (await findOrders({ userId: user.id }))
+      const candidates = user?.id ? await findOrders({ userId: user.id }) : await findOrders({ requestKey: key });
+      const earlier = candidates
         .find(o => o.requestKey === key && Date.now() - new Date(o.createdAt).getTime() < windowMs);
       if (earlier) return res.status(200).json(replay ? replay(earlier) : { ...earlier, duplicate: true });
 

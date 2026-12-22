@@ -25,7 +25,6 @@ import {
   Mail,
   Lock,
   User as UserIcon,
-  Phone,
   Eye,
   EyeOff,
   CheckCircle2,

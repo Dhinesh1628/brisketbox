@@ -162,6 +162,20 @@ export async function validateAndApplyCoupon(rawCode, user, subtotal, session = 
  * (not recomputed here: for percentage coupons and subtotal-capped flat coupons, the
  * registry's raw `discount`/`discountPercent` is not the amount that was really deducted).
  */
+/** Gives a coupon use back (the order it was spent on was cancelled or never saved). Safe to call twice. */
+export async function releaseCouponUsage(orderId, session = null) {
+  if (!orderId) return 0;
+  const id = String(orderId);
+  const isMongo = mongoose.connection && mongoose.connection.readyState === 1;
+  if (isMongo) {
+    const res = await CouponUsage.deleteMany({ orderId: id }, session ? { session } : {});
+    return res?.deletedCount || 0;
+  }
+  const mine = (db.get('couponUsages') || []).filter(u => String(u.orderId) === id);
+  mine.forEach(u => db.delete('couponUsages', u.id));
+  return mine.length;
+}
+
 export async function recordCouponUsage(rawCode, user, orderId, appliedDiscount = 0, session = null) {
   if (!rawCode || !user || !user.id) return null;
   const code = String(rawCode).trim().toUpperCase();

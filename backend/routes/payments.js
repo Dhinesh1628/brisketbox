@@ -83,7 +83,23 @@ const guestCreateOrderLimiter = rateLimit({
 const createOrderOnce = orderIdempotency({
   resolveUser: async (req) => (await getUserFromReq(req)) || req.user,
   persist: true,
-  replay: (earlier) => ({ duplicate: true, orderId: earlier.id, orderNumber: earlier.orderNumber, order: { id: earlier.id, orderNumber: earlier.orderNumber, orderStatus: earlier.orderStatus, paymentStatus: earlier.paymentStatus, total: earlier.total } })
+  // A retried attempt gets the same answer the first one did, so the customer carries on exactly where they were
+  replay: (earlier) => {
+    const { pickupCode: _a, pickupAttempts: _b, pickupLockedUntil: _c, ...order } = earlier;
+    const guestToken = earlier.guestToken || null;
+    const awaitingPayment = earlier.razorpayOrderId && earlier.paymentStatus !== 'PAID' && !['CANCELLED', 'FAILED'].includes(earlier.orderStatus);
+    if (awaitingPayment) {
+      return {
+        success: true, duplicate: true, orderId: earlier.id, orderNumber: earlier.orderNumber, guestToken,
+        razorpayOrderId: earlier.razorpayOrderId, amount: earlier.amountInPaise, currency: 'INR', keyId: RAZORPAY_KEY_ID, isDemoKey,
+        customer: { name: earlier.customerName, email: earlier.customerEmail, contact: earlier.customerPhone }
+      };
+    }
+    if (earlier.paymentStatus === 'PAID' && !(earlier.totalAmount > 0) && earlier.walletDeduction > 0) {
+      return { success: true, duplicate: true, isWalletPaid: true, order, guestToken, message: 'Order placed successfully!' };
+    }
+    return { success: true, duplicate: true, isCod: true, order, guestToken, message: 'Order confirmed!' };
+  }
 });
 
 router.post('/create-order', guestCreateOrderLimiter, createOrderOnce, async (req, res) => {

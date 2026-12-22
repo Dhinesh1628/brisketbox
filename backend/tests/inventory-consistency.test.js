@@ -85,4 +85,19 @@ describe('Inventory stays consistent', () => {
     assert.equal(made, 3);
     assert.equal(stock(), 0);
   });
+
+  it('cancelling an order gives its coupon use back', async () => {
+    setStock(5);
+    const used = () => (db.get('couponUsages') || []).filter(u => u.userId === customers[2].id);
+    const res = await api('/api/orders', customers[2], {
+      items: [{ productId: product.id, quantity: 2 }], paymentMethod: 'cash', couponCode: 'FREESHIP', deliveryAddress: 'MG Road Bengaluru 560001',
+      addressDetails: { pincode: '560001', city: 'Bengaluru', street: 'MG Road' }
+    });
+    assert.equal(res.status, 201, JSON.stringify(res.data));
+    assert.equal(res.data.couponCode, 'FREESHIP', 'the coupon applied to this cart');
+    assert.equal(used().length, 1, 'the coupon use was recorded');
+    const cancelled = await api(`/api/orders/${res.data.id}/cancel`, admin);
+    assert.equal(cancelled.status, 200, JSON.stringify(cancelled.data));
+    assert.equal(used().length, 0, 'the coupon use went back');
+  });
 });

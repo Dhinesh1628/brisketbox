@@ -3,49 +3,36 @@ import { ButcherStationSvg, ButcherSplash, ButcherLoading } from '../components/
 import { 
   Beef, 
   Scale, 
-  QrCode, 
   Printer, 
   CheckCircle2, 
   AlertCircle, 
-  Thermometer, 
   ShieldCheck, 
   Clock, 
   Package, 
   RefreshCw, 
   ChevronRight,
-  Sliders,
   Scissors,
   Store,
-  ArrowLeft,
   Flame,
-  Award,
   LogOut,
   Plus,
-  Edit2,
   Check,
   FileText,
   Volume2,
   VolumeX,
-  Eye,
   Wrench,
-  Barcode,
   CheckSquare,
   Square,
   Percent,
   Search,
-  Filter,
   IndianRupee,
   TrendingUp,
   Phone,
   Bike,
-  Sparkles,
   ChevronDown,
-  ChevronUp,
   X,
-  HelpCircle,
   Truck,
   ArrowUpRight,
-  Calendar,
   Layers,
   ShoppingBag,
   Home as HomeIcon,
@@ -1207,29 +1194,29 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
             
             <div className="flex items-center justify-between py-1 border-b border-gray-100">
               <span className="flex items-center gap-1.5 text-slate-600">
-                {Boolean(user.fssaiNumber) ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> : <Clock className="w-3.5 h-3.5 text-[#d11243]" />}
+                {user.fssaiNumber ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> : <Clock className="w-3.5 h-3.5 text-[#d11243]" />}
                 <span>FSSAI licence number</span>
               </span>
-              <span className={`font-semibold text-[11px] px-2 py-0.5 rounded-md ${Boolean(user.fssaiNumber) ? 'text-emerald-700 bg-emerald-50' : 'text-[#7a0a27] bg-rose-50'}`}>
-                {Boolean(user.fssaiNumber) ? user.fssaiNumber : 'Not provided'}
+              <span className={`font-semibold text-[11px] px-2 py-0.5 rounded-md ${user.fssaiNumber ? 'text-emerald-700 bg-emerald-50' : 'text-[#7a0a27] bg-rose-50'}`}>
+                {user.fssaiNumber ? user.fssaiNumber : 'Not provided'}
               </span>
             </div>
             <div className="flex items-center justify-between py-1 border-b border-gray-100">
               <span className="flex items-center gap-1.5 text-slate-600">
-                {Boolean((user as any).fssaiDocId || (user as any).fssaiDocUrl) ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> : <Clock className="w-3.5 h-3.5 text-[#d11243]" />}
+                {(user as any).fssaiDocId || (user as any).fssaiDocUrl ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> : <Clock className="w-3.5 h-3.5 text-[#d11243]" />}
                 <span>FSSAI certificate photo</span>
               </span>
-              <span className={`font-semibold text-[11px] px-2 py-0.5 rounded-md ${Boolean((user as any).fssaiDocId || (user as any).fssaiDocUrl) ? 'text-emerald-700 bg-emerald-50' : 'text-[#7a0a27] bg-rose-50'}`}>
-                {Boolean((user as any).fssaiDocId || (user as any).fssaiDocUrl) ? 'Uploaded' : 'Not uploaded'}
+              <span className={`font-semibold text-[11px] px-2 py-0.5 rounded-md ${(user as any).fssaiDocId || (user as any).fssaiDocUrl ? 'text-emerald-700 bg-emerald-50' : 'text-[#7a0a27] bg-rose-50'}`}>
+                {(user as any).fssaiDocId || (user as any).fssaiDocUrl ? 'Uploaded' : 'Not uploaded'}
               </span>
             </div>
             <div className="flex items-center justify-between py-1 border-b border-gray-100">
               <span className="flex items-center gap-1.5 text-slate-600">
-                {Boolean(user.upiId || user.bankAccountNumber) ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> : <Clock className="w-3.5 h-3.5 text-[#d11243]" />}
+                {user.upiId || user.bankAccountNumber ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> : <Clock className="w-3.5 h-3.5 text-[#d11243]" />}
                 <span>Payout details (UPI / bank)</span>
               </span>
-              <span className={`font-semibold text-[11px] px-2 py-0.5 rounded-md ${Boolean(user.upiId || user.bankAccountNumber) ? 'text-emerald-700 bg-emerald-50' : 'text-[#7a0a27] bg-rose-50'}`}>
-                {Boolean(user.upiId || user.bankAccountNumber) ? 'Added' : 'Not added'}
+              <span className={`font-semibold text-[11px] px-2 py-0.5 rounded-md ${user.upiId || user.bankAccountNumber ? 'text-emerald-700 bg-emerald-50' : 'text-[#7a0a27] bg-rose-50'}`}>
+                {user.upiId || user.bankAccountNumber ? 'Added' : 'Not added'}
               </span>
             </div>
             <div className="flex items-center justify-between py-1">
