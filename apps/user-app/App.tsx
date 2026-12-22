@@ -42,7 +42,7 @@ import { registerForPushNotificationsAsync, setupNotificationListeners, setupNot
 const ONBOARDED_KEY = 'brisketbox_onboarded';
 const AUTH_PROMPTED_KEY = 'brisketbox_auth_prompted';
 const LOCATION_PROMPTED_KEY = 'brisketbox_location_prompted';
-const INTRO_SEEN_KEY = 'brisketbox_intro_seen_v1';
+const INTRO_SEEN_KEY = 'brisketbox_intro_seen_v2';
 // The 3D opening plays once per install, and never twice in one session (for example after signing out).
 let introPlayedThisSession = false;
 
