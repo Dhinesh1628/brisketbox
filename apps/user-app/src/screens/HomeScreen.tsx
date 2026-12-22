@@ -13,6 +13,7 @@ import { HomeFooter } from '../components/HomeFooter';
 import { CategoryGrid, ChipRow, Hero, ProductRow, Toolbar } from '../components/home/parts';
 import { FilterSheet, SortSheet, SORTS, type SortValue } from '../components/home/FilterSheets';
 import { IntroContext, Reveal } from '../components/Motion';
+import { Shimmer } from '../components/PremiumMotion';
 import { rupees } from '../components/cart/ui';
 import {
   applyFilters, BEST_SELLER_IDS, CATEGORIES, countFilters, type Filters, inCategory, matchesSubcategory,
@@ -285,7 +286,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
         {loading ? (
           <View style={styles.grid}>
-            {[0, 1, 2, 3].map((i) => <View key={i} style={[styles.skeleton, { width: (content - 10) / 2 }]} />)}
+            {[0, 1, 2, 3].map((i) => <Shimmer key={i} style={[styles.skeleton, { width: (content - 10) / 2 }]} />)}
           </View>
         ) : error ? (
           <View style={styles.empty}>
@@ -350,6 +351,6 @@ const styles = StyleSheet.create({
   textBtnText: { fontFamily: font.bold, fontSize: 13, color: ob.redText },
   centre: { alignSelf: 'center' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  skeleton: { height: 250, borderRadius: 16, backgroundColor: ob.surface },
+  skeleton: { height: 250, borderRadius: 16 },
   empty: { alignItems: 'center', gap: 8, paddingVertical: 32 },
 });
