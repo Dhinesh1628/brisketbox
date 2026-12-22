@@ -71,7 +71,7 @@ export const ChefSpotlightCarousel: React.FC<Props> = ({ products, onOpenProduct
           <ChevronLeft size={18} color={theme.colors.textPrimary} />
         </Pressable>
 
-        <Pressable onPress={() => onOpenProduct?.(product)} style={styles.platterWrap} accessibilityRole="button">
+        <Pressable onPress={() => onOpenProduct?.(product)} style={styles.platterWrap} accessibilityRole="button" accessibilityLabel={`View ${product.name}`}>
           <View style={styles.platterRing}>
             <Image source={{ uri: imgUri }} style={styles.platterImg} contentFit="cover" transition={200} />
           </View>
@@ -95,13 +95,21 @@ export const ChefSpotlightCarousel: React.FC<Props> = ({ products, onOpenProduct
 
       <View style={styles.dotsRow}>
         {featured.map((item, i) => (
-          <Pressable key={item.id} onPress={() => setIndex(i)} hitSlop={6}>
+          <Pressable
+            key={item.id}
+            onPress={() => setIndex(i)}
+            style={styles.dotBtn}
+            hitSlop={{ top: 10, bottom: 10, left: 6, right: 6 }}
+            accessibilityRole="button"
+            accessibilityLabel={`Show featured item ${i + 1} of ${featured.length}`}
+            accessibilityState={{ selected: i === safeIndex }}
+          >
             <View style={[styles.dot, i === safeIndex && styles.dotActive]} />
           </Pressable>
         ))}
       </View>
 
-      <Pressable onPress={() => onOpenProduct?.(product)} style={styles.infoBlock}>
+      <Pressable onPress={() => onOpenProduct?.(product)} style={styles.infoBlock} accessibilityRole="button" accessibilityLabel={`View ${product.name}`}>
         <Text style={styles.catLabel}>{product.category.toUpperCase()}</Text>
         <Text style={styles.title} numberOfLines={1}>{product.name}</Text>
         <Text style={styles.meta} numberOfLines={1}>
@@ -120,6 +128,9 @@ export const ChefSpotlightCarousel: React.FC<Props> = ({ products, onOpenProduct
                 key={o.weight}
                 style={[styles.weightPill, active && styles.weightPillActive]}
                 hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
+                accessibilityRole="button"
+                accessibilityLabel={`Select ${o.weight} pack`}
+                accessibilityState={{ selected: active }}
                 onPress={() => {
                   haptics.buttonPress();
                   setSelectedWeights((prev) => ({ ...prev, [product.id]: o.weight }));
@@ -133,7 +144,7 @@ export const ChefSpotlightCarousel: React.FC<Props> = ({ products, onOpenProduct
       )}
 
       <View style={styles.ctaBar}>
-        <View>
+        <View style={styles.ctaInfo}>
           <Text style={styles.ctaSub}>Cold Box Included</Text>
           <View style={styles.priceLine}>
             <Text style={styles.ctaPrice}>₹{price}</Text>
@@ -144,6 +155,8 @@ export const ChefSpotlightCarousel: React.FC<Props> = ({ products, onOpenProduct
         {qty === 0 ? (
           <Pressable
             style={styles.addBtn}
+            accessibilityRole="button"
+            accessibilityLabel={`Add ${product.name} to box`}
             onPress={() => {
               haptics.addToCart();
               addItem(product, activeOpt?.weight || currentWeight, product.cutStyle, 1, price, mrp);
@@ -157,6 +170,8 @@ export const ChefSpotlightCarousel: React.FC<Props> = ({ products, onOpenProduct
             <Pressable
               style={styles.stepBtn}
               hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel={`Decrease quantity of ${product.name}`}
               onPress={() => {
                 haptics.buttonPress();
                 updateQuantity(product.id, activeOpt?.weight || currentWeight, -1);
@@ -168,6 +183,8 @@ export const ChefSpotlightCarousel: React.FC<Props> = ({ products, onOpenProduct
             <Pressable
               style={styles.stepBtn}
               hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel={`Increase quantity of ${product.name}`}
               onPress={() => {
                 haptics.buttonPress();
                 updateQuantity(product.id, activeOpt?.weight || currentWeight, 1);
@@ -195,7 +212,7 @@ const styles = StyleSheet.create({
     gap: 10,
     ...theme.shadow.card,
   },
-  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   kicker: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   kickerText: { fontSize: 12, lineHeight: 16, fontWeight: '800', color: theme.colors.primary, textTransform: 'uppercase', letterSpacing: 0.6 },
   coldPill: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#e0f2fe', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
@@ -207,7 +224,8 @@ const styles = StyleSheet.create({
   platterImg: { width: '100%', height: '100%', borderRadius: 55 },
   offPill: { position: 'absolute', bottom: -6, backgroundColor: theme.colors.primary, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999 },
   offText: { color: '#ffffff', fontSize: 12, lineHeight: 16, fontWeight: '800' },
-  dotsRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 2 },
+  dotsRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 2, marginTop: 2 },
+  dotBtn: { minHeight: 28, justifyContent: 'center', paddingHorizontal: 3 },
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: 'rgba(15, 23, 42, 0.18)' },
   dotActive: { width: 18, backgroundColor: theme.colors.primary },
   infoBlock: { alignItems: 'center', gap: 2 },
@@ -228,7 +246,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
   },
+  ctaInfo: { flex: 1, minWidth: 0 },
   ctaSub: { fontSize: 12, lineHeight: 16, color: 'rgba(255,255,255,0.72)', fontWeight: '600' },
   priceLine: { flexDirection: 'row', alignItems: 'baseline', gap: 6 },
   ctaPrice: { fontSize: 18, lineHeight: 22, fontWeight: '900', color: '#ffffff' },

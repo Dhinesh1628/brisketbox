@@ -82,14 +82,15 @@ export const CategoriesScreen: React.FC<CategoriesScreenProps> = ({ onSelectCate
           <Text style={styles.sectionTitle}>Shop by Occasion</Text>
         </View>
         <View style={styles.occasionList}>
-          {OCCASIONS.map((occ) => (
+          {OCCASIONS.map((occ, idx) => (
             <Pressable
               key={occ.label}
-              style={styles.occasionRow}
+              style={[styles.occasionRow, idx === OCCASIONS.length - 1 && styles.occasionRowLast]}
               onPress={() => onSelectCategory(occ.category)}
               accessibilityRole="button"
+              accessibilityLabel={`${occ.label}, ${occ.tag}`}
             >
-              <View>
+              <View style={styles.occasionInfo}>
                 <Text style={styles.occasionTitle}>{occ.label}</Text>
                 <Text style={styles.occasionTag}>{occ.tag}</Text>
               </View>
@@ -99,7 +100,7 @@ export const CategoriesScreen: React.FC<CategoriesScreenProps> = ({ onSelectCate
         </View>
       </View>
 
-      <Pressable style={styles.viewAllBtn} onPress={() => onSelectCategory('All')} accessibilityRole="button">
+      <Pressable style={styles.viewAllBtn} onPress={() => onSelectCategory('All')} accessibilityRole="button" accessibilityLabel="Browse All Fresh Cuts">
         <Text style={styles.viewAllText}>Browse All Fresh Cuts</Text>
         <ChevronRight size={18} color={theme.colors.textOnPrimary} />
       </Pressable>
@@ -149,14 +150,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    minHeight: 56,
     paddingHorizontal: 14,
     paddingVertical: 13,
     borderBottomWidth: 1,
     borderBottomColor: theme.colors.border,
   },
+  occasionRowLast: { borderBottomWidth: 0 },
+  occasionInfo: { flex: 1, paddingRight: 8 },
   occasionTitle: { fontSize: 14, fontWeight: '700', color: theme.colors.textPrimary },
   occasionTag: { fontSize: 12, color: theme.colors.textSecondary, marginTop: 2 },
   viewAllBtn: {
+    minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',

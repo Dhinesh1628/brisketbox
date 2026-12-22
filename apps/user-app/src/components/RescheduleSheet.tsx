@@ -79,11 +79,11 @@ export function RescheduleSheet({ order, onClose, onDone }: { order: any; onClos
 const styles = StyleSheet.create({
   sub: { fontSize: 13, lineHeight: 19, fontFamily: font.regular, color: ob.muted },
   days: { gap: 8 },
-  day: { minHeight: 40, paddingHorizontal: 14, borderRadius: 10, borderWidth: 1, borderColor: ob.border, alignItems: 'center', justifyContent: 'center' },
+  day: { minHeight: 44, paddingHorizontal: 14, borderRadius: 10, borderWidth: 1, borderColor: ob.border, alignItems: 'center', justifyContent: 'center' },
   dayOn: { backgroundColor: ob.text, borderColor: ob.text },
   dayText: { fontSize: 13, fontFamily: font.semibold, color: ob.text },
-  slot: { minHeight: 48, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1, borderColor: ob.border, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  slot: { minHeight: 48, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1, borderColor: ob.border, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   slotOn: { borderColor: ob.red, backgroundColor: '#FDEDF1' },
-  slotText: { fontSize: 14, fontFamily: font.semibold, color: ob.text },
+  slotText: { flex: 1, fontSize: 14, fontFamily: font.semibold, color: ob.text },
   pre: { fontSize: 12, lineHeight: 17, fontFamily: font.medium, color: ob.ok, backgroundColor: '#ECFDF5', borderRadius: 10, padding: 10 },
 });

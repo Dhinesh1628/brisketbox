@@ -53,7 +53,7 @@ export function InvoiceSheet({ order, onClose }: { order: any; onClose: () => vo
             : <WebView originWhitelist={['*']} source={{ html }} startInLoadingState renderLoading={() => <ActivityIndicator color={ob.red} style={StyleSheet.absoluteFill} />} />}
         </View>
         {!!error && <View style={{ padding: 12 }}><Banner tone="error" text={error} /></View>}
-        <Pressable style={({ pressed }) => [styles.save, busy && { opacity: 0.6 }, pressed && { opacity: 0.85 }]} onPress={save} disabled={busy} accessibilityRole="button">
+        <Pressable style={({ pressed }) => [styles.save, busy && { opacity: 0.6 }, pressed && { opacity: 0.85 }]} onPress={save} disabled={busy} accessibilityRole="button" accessibilityLabel="Save or share as PDF">
           {busy ? <ActivityIndicator color="#ffffff" /> : <><Download size={18} color="#ffffff" /><Text style={styles.saveText}>Save or share as PDF</Text></>}
         </Pressable>
       </SafeAreaView>

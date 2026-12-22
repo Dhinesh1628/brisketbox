@@ -216,7 +216,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           <Reveal delay={0} rise={-6} duration={160}>
             <View style={styles.panel}>
               {suggestions.map((p) => (
-                <Pressable key={p.id} style={styles.panelRow} onPress={() => { history.addToHistory(query); setFocused(false); openProduct(p); }} accessibilityRole="button">
+                <Pressable key={p.id} style={styles.panelRow} onPress={() => { history.addToHistory(query); setFocused(false); openProduct(p); }} accessibilityRole="button" accessibilityLabel={`${p.name}, ${rupees(p.price)}`}>
                   <Search size={14} color={ob.muted} />
                   <Text style={styles.panelText} numberOfLines={1}>{p.name}</Text>
                   <Text style={styles.panelPrice}>{rupees(p.price)}</Text>
@@ -231,14 +231,14 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             <View style={styles.panel}>
               <View style={styles.panelHead}>
                 <Text style={styles.panelTitle}>Recent searches</Text>
-                <Pressable onPress={history.clearHistory} style={styles.textBtn} accessibilityRole="button">
+                <Pressable onPress={history.clearHistory} style={styles.textBtn} hitSlop={6} accessibilityRole="button" accessibilityLabel="Clear all recent searches">
                   <Text style={styles.textBtnText}>Clear all</Text>
                 </Pressable>
               </View>
               {history.history.slice(0, 5).map((item) => (
                 <View key={item} style={styles.panelRow}>
-                  <Pressable style={{ flex: 1 }} onPress={() => search(item)} accessibilityRole="button">
-                    <Text style={styles.panelText}>{item}</Text>
+                  <Pressable style={styles.recentSearchBtn} onPress={() => search(item)} accessibilityRole="button" accessibilityLabel={`Search ${item}`}>
+                    <Text style={styles.panelText} numberOfLines={1}>{item}</Text>
                   </Pressable>
                   <Pressable style={styles.iconBtn} onPress={() => history.removeFromHistory(item)} accessibilityRole="button" accessibilityLabel={`Remove ${item}`}>
                     <X size={14} color={ob.muted} />
@@ -291,7 +291,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         ) : error ? (
           <View style={styles.empty}>
             <Text style={styles.note}>{error}</Text>
-            <Pressable style={styles.textBtn} onPress={() => { setLoading(true); load(); }} accessibilityRole="button">
+            <Pressable style={styles.textBtn} onPress={() => { setLoading(true); load(); }} accessibilityRole="button" accessibilityLabel="Retry loading catalogue">
               <Text style={styles.textBtnText}>Retry</Text>
             </Pressable>
           </View>
@@ -308,7 +308,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         ) : visible.length === 0 ? (
           <View style={styles.empty}>
             <Text style={styles.panelTitle}>{debounced ? `No cuts found for “${debounced}”` : 'No cuts match these filters'}</Text>
-            <Pressable style={styles.textBtn} onPress={reset} accessibilityRole="button">
+            <Pressable style={styles.textBtn} onPress={reset} accessibilityRole="button" accessibilityLabel="Reset filters and show everything">
               <Text style={styles.textBtnText}>Reset and show everything</Text>
             </Pressable>
           </View>
@@ -317,7 +317,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             <View style={styles.grid}>
               {visible.map((p) => <ProductCard key={p.id} product={p} onOpen={openProduct} style={{ width: (content - 10) / 2 }} />)}
             </View>
-            <Pressable style={[styles.textBtn, styles.centre]} onPress={reset} accessibilityRole="button">
+            <Pressable style={[styles.textBtn, styles.centre]} onPress={reset} accessibilityRole="button" accessibilityLabel="Back to home">
               <Text style={styles.textBtnText}>Back to home</Text>
             </Pressable>
           </>
@@ -344,10 +344,11 @@ const styles = StyleSheet.create({
   panelHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   panelTitle: { fontFamily: font.bold, fontSize: 14, color: ob.text },
   panelRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
+  recentSearchBtn: { flex: 1, minHeight: 44, justifyContent: 'center' },
   panelText: { flex: 1, fontFamily: font.medium, fontSize: 14, color: ob.text },
   panelPrice: { fontFamily: font.bold, fontSize: 13, color: ob.text },
   trending: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: -4 },
-  textBtn: { minHeight: 44, justifyContent: 'center' },
+  textBtn: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 },
   textBtnText: { fontFamily: font.bold, fontSize: 13, color: ob.redText },
   centre: { alignSelf: 'center' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },

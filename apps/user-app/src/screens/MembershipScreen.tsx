@@ -84,9 +84,9 @@ export const MembershipScreen: React.FC<{ onRequireLogin: () => void }> = ({ onR
   };
 
   const action = (plan: MembershipPlan) => {
-    if (plan.monthlyPrice === 0) return <Button kind="ghost" label={active ? 'Included for everyone' : 'Current free plan'} onPress={() => {}} style={styles.off} />;
-    if (active && active.planId !== plan.id) return <Button kind="ghost" label="Available when your plan ends" onPress={() => {}} style={styles.off} />;
-    if (!onSale) return <Button kind="ghost" label="Opening soon" onPress={() => {}} style={styles.off} />;
+    if (plan.monthlyPrice === 0) return <Button kind="ghost" label={active ? 'Included for everyone' : 'Current free plan'} onPress={() => {}} disabled style={styles.off} />;
+    if (active && active.planId !== plan.id) return <Button kind="ghost" label="Available when your plan ends" onPress={() => {}} disabled style={styles.off} />;
+    if (!onSale) return <Button kind="ghost" label="Opening soon" onPress={() => {}} disabled style={styles.off} />;
     return <Button label={active ? `Renew ${plan.name}` : `Join ${plan.name}`} onPress={() => start(plan)} busy={busy} />;
   };
 

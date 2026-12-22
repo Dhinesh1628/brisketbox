@@ -107,7 +107,14 @@ export const ProductDetailScreen: React.FC<Props> = ({ product: initial, onBack,
                 {options.map((o) => {
                   const active = o.weight === (option?.weight || weight);
                   return (
-                    <Pressable key={o.weight} style={[styles.pack, active && styles.packActive]} onPress={() => { setWeight(o.weight); haptics.buttonPress(); }}>
+                    <Pressable
+                      key={o.weight}
+                      style={[styles.pack, active && styles.packActive]}
+                      onPress={() => { setWeight(o.weight); haptics.buttonPress(); }}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${o.weight}, ₹${o.price}`}
+                      accessibilityState={{ selected: active }}
+                    >
                       <Text style={styles.packWeight}>{o.weight}</Text>
                       <Text style={styles.packSub}>₹{o.price}{o.netWeight ? ` · ${o.netWeight}` : ''}</Text>
                     </Pressable>
@@ -159,11 +166,30 @@ export const ProductDetailScreen: React.FC<Props> = ({ product: initial, onBack,
         ) : inCartQty > 0 ? (
           <>
             <View style={styles.stepper}>
-              <Pressable style={styles.stepBtn} onPress={() => { updateQuantity(product.id, option?.weight || weight, -1); haptics.buttonPress(); }}><Minus size={16} color="#ffffff" /></Pressable>
-              <Text style={styles.stepQty}>{inCartQty}</Text>
-              <Pressable style={styles.stepBtn} onPress={() => { updateQuantity(product.id, option?.weight || weight, 1); haptics.buttonPress(); }}><Plus size={16} color="#ffffff" /></Pressable>
+              <Pressable
+                style={styles.stepBtn}
+                onPress={() => { updateQuantity(product.id, option?.weight || weight, -1); haptics.buttonPress(); }}
+                accessibilityRole="button"
+                accessibilityLabel={`Decrease quantity of ${product.name}`}
+              >
+                <Minus size={16} color="#ffffff" />
+              </Pressable>
+              <Text style={styles.stepQty} accessibilityLiveRegion="polite">{inCartQty}</Text>
+              <Pressable
+                style={styles.stepBtn}
+                onPress={() => { updateQuantity(product.id, option?.weight || weight, 1); haptics.buttonPress(); }}
+                accessibilityRole="button"
+                accessibilityLabel={`Increase quantity of ${product.name}`}
+              >
+                <Plus size={16} color="#ffffff" />
+              </Pressable>
             </View>
-            <Pressable style={[styles.addBtn, { backgroundColor: theme.colors.primary }]} onPress={() => { haptics.buttonPress(); onOpenCart(); }}>
+            <Pressable
+              style={[styles.addBtn, { backgroundColor: theme.colors.primary }]}
+              onPress={() => { haptics.buttonPress(); onOpenCart(); }}
+              accessibilityRole="button"
+              accessibilityLabel="View cart"
+            >
               <Text style={styles.addText}>View cart</Text>
             </Pressable>
           </>
@@ -174,11 +200,30 @@ export const ProductDetailScreen: React.FC<Props> = ({ product: initial, onBack,
         ) : (
           <>
             <View style={styles.stepper}>
-              <Pressable style={styles.stepBtn} onPress={() => { setQuantity((q) => Math.max(1, q - 1)); haptics.buttonPress(); }}><Minus size={16} color="#ffffff" /></Pressable>
-              <Text style={styles.stepQty}>{quantity}</Text>
-              <Pressable style={styles.stepBtn} onPress={() => { setQuantity((q) => Math.min(20, q + 1)); haptics.buttonPress(); }}><Plus size={16} color="#ffffff" /></Pressable>
+              <Pressable
+                style={styles.stepBtn}
+                onPress={() => { setQuantity((q) => Math.max(1, q - 1)); haptics.buttonPress(); }}
+                accessibilityRole="button"
+                accessibilityLabel="Decrease quantity"
+              >
+                <Minus size={16} color="#ffffff" />
+              </Pressable>
+              <Text style={styles.stepQty} accessibilityLiveRegion="polite">{quantity}</Text>
+              <Pressable
+                style={styles.stepBtn}
+                onPress={() => { setQuantity((q) => Math.min(20, q + 1)); haptics.buttonPress(); }}
+                accessibilityRole="button"
+                accessibilityLabel="Increase quantity"
+              >
+                <Plus size={16} color="#ffffff" />
+              </Pressable>
             </View>
-            <Pressable style={styles.addBtn} onPress={() => { haptics.addToCart(); add(); }}>
+            <Pressable
+              style={styles.addBtn}
+              onPress={() => { haptics.addToCart(); add(); }}
+              accessibilityRole="button"
+              accessibilityLabel={justAdded ? 'Added to cart' : `Add to cart for ₹${price * quantity}`}
+            >
               {justAdded ? <Check size={18} color="#ffffff" /> : <Plus size={18} color="#ffffff" />}
               <Text style={styles.addText}>{justAdded ? 'Added' : `Add to Cart · ₹${price * quantity}`}</Text>
             </Pressable>
@@ -208,7 +253,7 @@ const styles = StyleSheet.create({
   desc: { fontSize: 14, lineHeight: 21, color: theme.colors.navyMuted, marginTop: 10 },
   sectionTitle: { fontSize: 14, fontWeight: '800', color: theme.colors.navy, marginBottom: 8 },
   packGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  pack: { flex: 1, minHeight: 52, padding: 10, borderRadius: 10, borderWidth: 1, borderColor: theme.colors.border, backgroundColor: theme.colors.surface },
+  pack: { flex: 1, minWidth: '45%', minHeight: 52, padding: 10, borderRadius: 10, borderWidth: 1, borderColor: theme.colors.border, backgroundColor: theme.colors.surface },
   packActive: { borderColor: theme.colors.navy, borderWidth: 2 },
   packWeight: { fontSize: 14, fontWeight: '800', color: theme.colors.navy },
   packSub: { fontSize: 12, color: theme.colors.textSecondary, marginTop: 2 },

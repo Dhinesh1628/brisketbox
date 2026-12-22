@@ -10,7 +10,15 @@ interface Props {
 }
 
 const Link = ({ label, onPress }: { label: string; onPress: () => void }) => (
-  <Pressable onPress={onPress} style={styles.link} hitSlop={4}><Text style={styles.linkText}>{label}</Text></Pressable>
+  <Pressable
+    onPress={onPress}
+    style={styles.link}
+    hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
+    accessibilityRole="button"
+    accessibilityLabel={label}
+  >
+    <Text style={styles.linkText}>{label}</Text>
+  </Pressable>
 );
 
 const open = (path: string) => Linking.openURL(`${SITE_URL}${path}`).catch(() => {});
@@ -33,7 +41,7 @@ export const HomeFooter: React.FC<Props> = ({ onOpenGroups, onOpenChat }) => {
 
       <Text style={[styles.h2, { marginTop: 24 }]}>Before you order</Text>
       <Text style={styles.sub}>Straight answers about your food and your delivery.</Text>
-      <Pressable onPress={onOpenChat} style={styles.askBtn}><Text style={styles.ask}>Ask us something else</Text></Pressable>
+      <Pressable onPress={onOpenChat} style={styles.askBtn} accessibilityRole="button" accessibilityLabel="Ask us something else"><Text style={styles.ask}>Ask us something else</Text></Pressable>
       <View style={styles.faq}>
         {FAQ.map((f, i) => (
           <View key={f.q} style={i > 0 && styles.faqBorder}>
@@ -56,7 +64,7 @@ export const HomeFooter: React.FC<Props> = ({ onOpenGroups, onOpenChat }) => {
             <Text style={styles.colTitle}>BrisketBox</Text>
             <Link label="About us" onPress={() => open(PAGES.about)} />
             <Link label="Contact" onPress={() => open(PAGES.contact)} />
-            <Link label={`Help and support ${SUPPORT_PHONE_DISPLAY}`} onPress={() => Linking.openURL(`tel:${SUPPORT_PHONE}`)} />
+            <Link label={`Help and support ${SUPPORT_PHONE_DISPLAY}`} onPress={() => Linking.openURL(`tel:${SUPPORT_PHONE}`).catch(() => {})} />
             <Link label="Order with your building" onPress={onOpenGroups} />
           </View>
           <View style={styles.col}>
@@ -70,7 +78,7 @@ export const HomeFooter: React.FC<Props> = ({ onOpenGroups, onOpenChat }) => {
 
         <View style={styles.legal}>
           <Text style={styles.legalText}>© 2026 BrisketBox. Operated by {LEGAL_NAME}. · GSTIN: {GSTIN}</Text>
-          <View style={{ flexDirection: 'row', gap: 16 }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 16 }}>
             <Link label="Ride with us" onPress={() => open(PAGES.rider)} />
             <Link label="Butcher partners" onPress={() => open(PAGES.partner)} />
           </View>

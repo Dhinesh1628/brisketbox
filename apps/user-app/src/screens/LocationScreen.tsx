@@ -194,7 +194,7 @@ export const LocationScreen: React.FC<Props> = ({ onDone }) => {
                 onSubmitEditing={checkTyped}
                 accessibilityLabel="Delivery pincode"
               />
-              <Pressable style={({ pressed }) => [styles.check, pressed && { opacity: 0.85 }]} onPress={checkTyped} accessibilityRole="button">
+              <Pressable style={({ pressed }) => [styles.check, pressed && { opacity: 0.85 }]} onPress={checkTyped} accessibilityRole="button" accessibilityLabel="Check pincode">
                 <Text style={styles.checkText}>Check</Text>
               </Pressable>
             </View>

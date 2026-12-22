@@ -27,8 +27,8 @@ export const FloatingCartBar: React.FC<FloatingCartBarProps> = ({ onPress }) => 
             </Animated.View>
           </View>
           <View style={styles.textContainer}>
-            <Text style={styles.itemsLabel}>{totalItemCount} {totalItemCount === 1 ? 'Item' : 'Items'} added</Text>
-            <Text style={styles.totalPrice}>₹{grandTotal}</Text>
+            <Text style={styles.itemsLabel} numberOfLines={1}>{totalItemCount} {totalItemCount === 1 ? 'Item' : 'Items'} added</Text>
+            <Text style={styles.totalPrice} numberOfLines={1}>₹{grandTotal}</Text>
           </View>
         </View>
 
@@ -58,9 +58,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 10,
     ...theme.shadow.level4,
   },
   left: {
+    flex: 1,
+    minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
@@ -94,7 +97,9 @@ const styles = StyleSheet.create({
     lineHeight: 14,
     fontWeight: theme.typography.weight.bold,
   },
-  textContainer: {},
+  textContainer: {
+    flexShrink: 1,
+  },
   itemsLabel: {
     color: 'rgba(255, 255, 255, 0.9)',
     fontSize: 12,

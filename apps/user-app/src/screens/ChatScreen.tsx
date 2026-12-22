@@ -136,7 +136,7 @@ export const ChatScreen: React.FC<{ onOpenCart: () => void }> = ({ onOpenCart })
             </View>
 
             {!!m.note && (
-              <Pressable style={styles.note} onPress={onOpenCart}>
+              <Pressable style={styles.note} onPress={onOpenCart} accessibilityRole="button" accessibilityLabel={`${m.note}. View cart`}>
                 <Text style={styles.noteText}>{m.note}. View cart</Text>
               </Pressable>
             )}
@@ -144,11 +144,11 @@ export const ChatScreen: React.FC<{ onOpenCart: () => void }> = ({ onOpenCart })
             {m.products?.slice(0, 4).map((p) => (
               <View key={p.id} style={styles.productRow}>
                 <Image source={{ uri: assetUrl(p.imageUrl || p.image) }} style={styles.productImg} />
-                <View style={{ flex: 1 }}>
+                <View style={{ flex: 1, minWidth: 0 }}>
                   <Text style={styles.productName} numberOfLines={2}>{p.name}</Text>
                   <Text style={styles.productPrice}>₹{p.price}{p.unit ? ` • ${p.unit}` : ''}</Text>
                 </View>
-                <Pressable style={styles.addBtn} onPress={() => { addItem(p as any); setMessages((x) => [...x, { id: `n_${Date.now()}`, sender: 'bot', text: `Added ${p.name} to your cart.` }]); scrollDown(); }}>
+                <Pressable style={styles.addBtn} onPress={() => { addItem(p as any); setMessages((x) => [...x, { id: `n_${Date.now()}`, sender: 'bot', text: `Added ${p.name} to your cart.` }]); scrollDown(); }} accessibilityRole="button" accessibilityLabel={`Add ${p.name} to cart`}>
                   <Plus size={14} color="#ffffff" strokeWidth={3} />
                   <Text style={styles.addText}>Add</Text>
                 </Pressable>
@@ -158,7 +158,7 @@ export const ChatScreen: React.FC<{ onOpenCart: () => void }> = ({ onOpenCart })
             {!!m.suggestedReplies?.length && (
               <View style={styles.chips}>
                 {m.suggestedReplies.slice(0, 4).map((s) => (
-                  <Pressable key={s} style={styles.chip} onPress={() => send(s)}>
+                  <Pressable key={s} style={styles.chip} onPress={() => send(s)} accessibilityRole="button" accessibilityLabel={s}>
                     <Text style={styles.chipText}>{s}</Text>
                   </Pressable>
                 ))}
@@ -187,7 +187,7 @@ export const ChatScreen: React.FC<{ onOpenCart: () => void }> = ({ onOpenCart })
           returnKeyType="send"
           maxLength={500}
         />
-        <Pressable style={[styles.sendBtn, (!input.trim() || loading) && { opacity: 0.5 }]} onPress={() => send()} disabled={!input.trim() || loading} accessibilityLabel="Send">
+        <Pressable style={[styles.sendBtn, (!input.trim() || loading) && { opacity: 0.5 }]} onPress={() => send()} disabled={!input.trim() || loading} accessibilityRole="button" accessibilityLabel="Send">
           <Send size={18} color="#ffffff" />
         </Pressable>
       </View>
@@ -205,7 +205,7 @@ const styles = StyleSheet.create({
   bubbleUser: { backgroundColor: theme.colors.primary, borderTopRightRadius: 4 },
   textBot: { fontSize: 15, lineHeight: 22, color: theme.colors.navy },
   textUser: { fontSize: 15, lineHeight: 22, color: '#ffffff' },
-  note: { backgroundColor: theme.colors.emeraldLight, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8 },
+  note: { minHeight: 44, justifyContent: 'center', backgroundColor: theme.colors.emeraldLight, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8 },
   noteText: { fontSize: 13, color: '#15803d', fontWeight: theme.typography.weightSemi },
   productRow: {
     flexDirection: 'row',

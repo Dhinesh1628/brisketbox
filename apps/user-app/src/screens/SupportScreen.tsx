@@ -327,7 +327,7 @@ const styles = StyleSheet.create({
   empty: { alignItems: 'center', gap: 8, padding: 24, borderRadius: 16, backgroundColor: ob.surface },
   order: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 },
   thumb: { width: 56, height: 56, borderRadius: 12, backgroundColor: ob.surface },
-  getHelp: { minHeight: 44, paddingHorizontal: 14, borderRadius: 12, backgroundColor: ob.red, justifyContent: 'center' },
+  getHelp: { minHeight: 44, paddingHorizontal: 14, borderRadius: 12, backgroundColor: ob.red, alignItems: 'center', justifyContent: 'center' },
   getHelpText: { fontSize: 13, fontFamily: font.semibold, color: '#ffffff' },
   ai: { backgroundColor: ob.text, borderRadius: 18, padding: 16, gap: 12, borderTopWidth: 3, borderTopColor: ob.red },
   aiTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
@@ -352,6 +352,6 @@ const styles = StyleSheet.create({
   detail: { fontSize: 14, lineHeight: 20, fontFamily: font.medium, color: ob.text },
   photo: { width: '100%', height: 200, borderRadius: 12, backgroundColor: ob.surface },
   footer: { alignItems: 'center', gap: 4, paddingTop: 16, borderTopWidth: 1, borderTopColor: ob.border },
-  links: { flexDirection: 'row', gap: 16 },
+  links: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 16 },
   linkBtn: { minHeight: 44, justifyContent: 'center' },
 });

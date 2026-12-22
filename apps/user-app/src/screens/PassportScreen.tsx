@@ -26,7 +26,7 @@ export const PassportScreen: React.FC<{ token: string; onBack: () => void }> = (
   }, [token]);
 
   const back = (
-    <Pressable onPress={onBack} style={styles.back} hitSlop={8} accessibilityLabel="Back">
+    <Pressable onPress={onBack} style={styles.back} hitSlop={8} accessibilityRole="button" accessibilityLabel="Back">
       <ArrowLeft size={18} color={theme.colors.navy} /><Text style={styles.backText}>Back</Text>
     </Pressable>
   );
@@ -68,7 +68,7 @@ export const PassportScreen: React.FC<{ token: string; onBack: () => void }> = (
       {!!p.packPhotoUrl && (
         <View style={[styles.card, { padding: 0, overflow: 'hidden' }]}>
           <Image source={{ uri: p.packPhotoUrl }} style={{ width: '100%', height: 260 }} resizeMode="cover" accessibilityLabel="Your order photographed at the shop when it was packed" />
-          <View style={[styles.row, { padding: 12 }]}><Camera size={13} color={theme.colors.textSecondary} /><Text style={styles.muted}>Photographed at the shop when it was packed{fmtTime(p.timeline.packedAt) ? `, ${fmtTime(p.timeline.packedAt)}` : ''}</Text></View>
+          <View style={[styles.row, { padding: 12 }]}><Camera size={13} color={theme.colors.textSecondary} /><Text style={[styles.muted, { flex: 1 }]}>Photographed at the shop when it was packed{fmtTime(p.timeline.packedAt) ? `, ${fmtTime(p.timeline.packedAt)}` : ''}</Text></View>
         </View>
       )}
 
@@ -108,7 +108,7 @@ export const PassportScreen: React.FC<{ token: string; onBack: () => void }> = (
             </Text>
             {p.coldChain.readings.map((r, i) => (
               <View key={i} style={styles.line}>
-                <Text style={styles.muted}>{fmtTime(r.at) || r.time || '—'} · {r.source}</Text>
+                <Text style={[styles.muted, { flex: 1 }]}>{fmtTime(r.at) || r.time || '—'} · {r.source}</Text>
                 <Text style={[styles.strong, r.temp > p.coldChain.safeMaxC && { textDecorationLine: 'underline' }]}>{r.temp}°C</Text>
               </View>
             ))}

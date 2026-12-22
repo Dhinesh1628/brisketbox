@@ -124,17 +124,19 @@ export const OrderTrackingScreen: React.FC<OrderTrackingScreenProps> = ({
         <Truck size={32} color={theme.colors.textMuted} />
         <Text style={styles.loadingText}>{error}</Text>
         <Pressable
-          style={[styles.homeBtn, { marginTop: 16, paddingHorizontal: 24, minHeight: 44, justifyContent: 'center' }]}
+          style={[styles.homeBtn, { marginTop: 16, paddingHorizontal: 24 }]}
           onPress={() => {
             setLoading(true);
             fetchOrder();
           }}
+          accessibilityRole="button"
         >
           <Text style={styles.homeBtnText}>Retry</Text>
         </Pressable>
         <Pressable
-          style={[styles.homeBtn, { marginTop: 10, paddingHorizontal: 20, minHeight: 44, justifyContent: 'center' }]}
+          style={[styles.homeBtn, { marginTop: 10, paddingHorizontal: 20 }]}
           onPress={onBackToHome}
+          accessibilityRole="button"
         >
           <Text style={styles.homeBtnText}>Back to Fresh Cuts</Text>
         </Pressable>
@@ -149,7 +151,7 @@ export const OrderTrackingScreen: React.FC<OrderTrackingScreenProps> = ({
         <Text style={styles.loadingText}>
           No active order to track. Place an order, or log in if you already have one.
         </Text>
-        <Pressable style={[styles.homeBtn, { marginTop: 16, paddingHorizontal: 20 }]} onPress={onBackToHome}>
+        <Pressable style={[styles.homeBtn, { marginTop: 16, paddingHorizontal: 20 }]} onPress={onBackToHome} accessibilityRole="button">
           <Text style={styles.homeBtnText}>Back to Fresh Cuts</Text>
         </Pressable>
       </View>
@@ -178,7 +180,7 @@ export const OrderTrackingScreen: React.FC<OrderTrackingScreenProps> = ({
                         : orderStatusLabel(order?.orderStatus || order?.status)}
               </Text>
             </View>
-            <Pressable style={styles.refreshBtn} onPress={() => fetchOrder()}>
+            <Pressable style={styles.refreshBtn} onPress={() => fetchOrder()} accessibilityRole="button" accessibilityLabel="Refresh order status">
               <RefreshCw size={14} color={theme.colors.textSecondary} />
             </Pressable>
           </View>
@@ -254,6 +256,8 @@ export const OrderTrackingScreen: React.FC<OrderTrackingScreenProps> = ({
           <Pressable
             style={styles.callBtn}
             onPress={() => Linking.openURL(`tel:${order?.assignedRider?.maskedPhone || SUPPORT_PHONE}`).catch(() => {})}
+            accessibilityRole="button"
+            accessibilityLabel="Call delivery partner"
           >
             <Phone size={16} color="#ffffff" />
             <Text style={styles.callBtnText}>Call</Text>
@@ -320,13 +324,13 @@ export const OrderTrackingScreen: React.FC<OrderTrackingScreenProps> = ({
 
         {/* Freshness passport: where and when it was cut, its weight and cold chain */}
         {!!order?.passportToken && !!onOpenPassport && (
-          <Pressable style={[styles.homeBtn, { backgroundColor: '#047857', marginBottom: 10 }]} onPress={() => onOpenPassport(order.passportToken)}>
+          <Pressable style={[styles.homeBtn, { backgroundColor: '#047857', marginBottom: 10 }]} onPress={() => onOpenPassport(order.passportToken)} accessibilityRole="button">
             <Text style={styles.homeBtnText}>Open the freshness passport</Text>
           </Pressable>
         )}
 
         {/* RETURN HOME BUTTON */}
-        <Pressable style={styles.homeBtn} onPress={onBackToHome}>
+        <Pressable style={styles.homeBtn} onPress={onBackToHome} accessibilityRole="button">
           <Text style={styles.homeBtnText}>Back to Fresh Cuts</Text>
         </Pressable>
       </ScrollView>
@@ -418,7 +422,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  pinMeta: {},
+  pinMeta: { flex: 1, minWidth: 0 },
   pinTitle: {
     color: '#94a3b8',
     fontSize: 12,
@@ -692,8 +696,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: theme.colors.borderStrong,
     borderRadius: theme.radius.lg,
+    minHeight: 44,
     paddingVertical: 12,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   homeBtnText: {
     color: theme.colors.navy,

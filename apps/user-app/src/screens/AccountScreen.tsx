@@ -116,7 +116,7 @@ export const AccountScreen: React.FC<Props> = ({ section, onBrowse, onTrackOrder
     <View style={styles.center}>
       <Text style={styles.emptyTitle}>{title}</Text>
       <Text style={styles.emptySub}>{subtitle}</Text>
-      <Pressable style={styles.primary} onPress={onRequireLogin}><Text style={styles.primaryText}>Login</Text></Pressable>
+      <Pressable style={styles.primary} onPress={onRequireLogin} accessibilityRole="button" accessibilityLabel="Login"><Text style={styles.primaryText}>Login</Text></Pressable>
     </View>
   );
 
@@ -263,7 +263,7 @@ const styles = StyleSheet.create({
   sectionTitle: { fontSize: 16, fontFamily: font.bold, color: ob.text },
   segmentBar: { backgroundColor: ob.bg, borderBottomWidth: 1, borderBottomColor: ob.border },
   segmentScroll: { paddingHorizontal: 16, paddingVertical: 8, gap: 8, flexDirection: 'row' },
-  segmentPill: { minHeight: 44, paddingHorizontal: 16, borderRadius: 12, backgroundColor: ob.surface, justifyContent: 'center' },
+  segmentPill: { minHeight: 44, paddingHorizontal: 16, borderRadius: 12, backgroundColor: ob.surface, alignItems: 'center', justifyContent: 'center' },
   segmentPillActive: { backgroundColor: ob.red },
   segmentText: { fontSize: 13, fontFamily: font.semibold, color: ob.text },
   segmentTextActive: { color: '#ffffff' },

@@ -40,7 +40,7 @@ export function Hero({ onExplore, delay = 0 }: { onExplore: () => void; delay?: 
           </View>
           <Text style={styles.heroTitle} accessibilityRole="header">{'Fresh cuts.\nChilled delivery.'}</Text>
           <Text style={styles.heroText}>Premium-quality meat and seafood, prepared fresh and delivered chilled.</Text>
-          <Pressable onPress={onExplore} style={({ pressed }) => [styles.heroCta, pressed && styles.pressed]} accessibilityRole="button">
+          <Pressable onPress={onExplore} style={({ pressed }) => [styles.heroCta, pressed && styles.pressed]} accessibilityRole="button" accessibilityLabel="Explore Fresh Cuts">
             <Text style={styles.heroCtaText}>Explore Fresh Cuts →</Text>
           </Pressable>
         </View>
@@ -83,7 +83,7 @@ export function ChipRow({ options, selected, onSelect, small }: { options: strin
       {options.map((o) => {
         const on = o === selected;
         return (
-          <Pressable key={o} onPress={() => { haptics.buttonPress(); onSelect(o); }} hitSlop={small ? { top: 6, bottom: 6, left: 2, right: 2 } : undefined} style={({ pressed }) => [styles.chip, small && styles.chipSmall, on && styles.chipOn, pressed && styles.pressed]} accessibilityRole="button" accessibilityState={{ selected: on }}>
+          <Pressable key={o} onPress={() => { haptics.buttonPress(); onSelect(o); }} hitSlop={small ? { top: 6, bottom: 6, left: 2, right: 2 } : undefined} style={({ pressed }) => [styles.chip, small && styles.chipSmall, on && styles.chipOn, pressed && styles.pressed]} accessibilityRole="button" accessibilityLabel={o} accessibilityState={{ selected: on }}>
             <Text style={[styles.chipText, on && styles.chipTextOn]}>{o}</Text>
           </Pressable>
         );

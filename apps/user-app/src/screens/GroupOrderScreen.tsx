@@ -104,7 +104,7 @@ export const GroupOrderScreen: React.FC<Props> = ({ onBrowse, onRequireLogin }) 
     const isActive = active?.code === group.code;
     return (
       <ScrollView contentContainerStyle={styles.scroll}>
-        <Pressable onPress={() => setGroup(null)}><Text style={styles.link}>‹ All groups</Text></Pressable>
+        <Pressable style={styles.backLink} onPress={() => setGroup(null)} accessibilityRole="button" accessibilityLabel="All groups"><Text style={styles.link}>‹ All groups</Text></Pressable>
         <View style={styles.card}>
           <Text style={styles.kicker}>Building group order</Text>
           <Text style={styles.h1}>{group.building}</Text>
@@ -119,15 +119,15 @@ export const GroupOrderScreen: React.FC<Props> = ({ onBrowse, onRequireLogin }) 
             <>
               {isActive ? (
                 <>
-                  <Pressable style={styles.primary} onPress={onBrowse}><Text style={styles.primaryText}>Keep adding cuts</Text></Pressable>
-                  <Pressable style={styles.ghost} onPress={() => clearActiveGroup()}><Text style={styles.ghostText}>Stop ordering with this group</Text></Pressable>
+                  <Pressable style={styles.primary} onPress={onBrowse} accessibilityRole="button"><Text style={styles.primaryText}>Keep adding cuts</Text></Pressable>
+                  <Pressable style={styles.ghost} onPress={() => clearActiveGroup()} accessibilityRole="button"><Text style={styles.ghostText}>Stop ordering with this group</Text></Pressable>
                 </>
               ) : (
-                <Pressable style={styles.primary} onPress={() => orderWith(group)}><Text style={styles.primaryText}>Order with {group.building}</Text></Pressable>
+                <Pressable style={styles.primary} onPress={() => orderWith(group)} accessibilityRole="button"><Text style={styles.primaryText}>Order with {group.building}</Text></Pressable>
               )}
-              <Pressable style={styles.ghost} onPress={() => share(group)}><Text style={styles.ghostText}>Share with neighbours</Text></Pressable>
+              <Pressable style={styles.ghost} onPress={() => share(group)} accessibilityRole="button"><Text style={styles.ghostText}>Share with neighbours</Text></Pressable>
               {group.isOrganiser && (
-                <Pressable style={styles.ghost} onPress={() => close(group)}><Text style={[styles.ghostText, { color: '#b91c1c' }]}>Close group</Text></Pressable>
+                <Pressable style={styles.ghost} onPress={() => close(group)} accessibilityRole="button"><Text style={[styles.ghostText, { color: '#b91c1c' }]}>Close group</Text></Pressable>
               )}
             </>
           ) : null}
@@ -142,8 +142,8 @@ export const GroupOrderScreen: React.FC<Props> = ({ onBrowse, onRequireLogin }) 
         <Text style={styles.kicker}>Order with your building</Text>
         <Text style={styles.sub}>Start or join a group order: one rider, one slot, lower delivery fee.</Text>
         <View style={{ flexDirection: 'row', gap: 8 }}>
-          <TextInput style={[styles.input, { flex: 1 }]} value={joinCode} onChangeText={setJoinCode} autoCapitalize="characters" autoCorrect={false} placeholder="Group code" placeholderTextColor={theme.colors.textMuted} />
-          <Pressable style={styles.small} onPress={() => joinCode.trim() && open(joinCode)}><Text style={styles.smallText}>Join</Text></Pressable>
+          <TextInput style={[styles.input, { flex: 1 }]} value={joinCode} onChangeText={setJoinCode} autoCapitalize="characters" autoCorrect={false} placeholder="Group code" placeholderTextColor={theme.colors.textMuted} accessibilityLabel="Group code" />
+          <Pressable style={styles.small} onPress={() => joinCode.trim() && open(joinCode)} accessibilityRole="button" accessibilityLabel="Join group"><Text style={styles.smallText}>Join</Text></Pressable>
         </View>
       </View>
 
@@ -151,7 +151,7 @@ export const GroupOrderScreen: React.FC<Props> = ({ onBrowse, onRequireLogin }) 
         <View style={styles.card}>
           <Text style={styles.label}>Your groups</Text>
           {mine.map((g) => (
-            <Pressable key={g.code} style={styles.row} onPress={() => setGroup(g)}>
+            <Pressable key={g.code} style={styles.row} onPress={() => setGroup(g)} accessibilityRole="button">
               <View style={{ flex: 1 }}>
                 <Text style={styles.rowTitle}>{g.building}</Text>
                 <Text style={styles.meta}>{g.slotLabel} · {g.isOpen ? 'Open' : 'Closed'}</Text>
@@ -164,15 +164,15 @@ export const GroupOrderScreen: React.FC<Props> = ({ onBrowse, onRequireLogin }) 
 
       <View style={styles.card}>
         <Text style={styles.label}>Start a group</Text>
-        <TextInput style={styles.input} value={building} onChangeText={setBuilding} placeholder="Building or society name" placeholderTextColor={theme.colors.textMuted} />
-        <TextInput style={styles.input} value={pincode} onChangeText={setPincode} keyboardType="number-pad" maxLength={6} placeholder="Pincode" placeholderTextColor={theme.colors.textMuted} />
+        <TextInput style={styles.input} value={building} onChangeText={setBuilding} placeholder="Building or society name" placeholderTextColor={theme.colors.textMuted} accessibilityLabel="Building or society name" />
+        <TextInput style={styles.input} value={pincode} onChangeText={setPincode} keyboardType="number-pad" maxLength={6} placeholder="Pincode" placeholderTextColor={theme.colors.textMuted} accessibilityLabel="Pincode" />
         <Text style={styles.label}>Delivery slot</Text>
         {byDay.map(([day, list]) => (
           <View key={day} style={{ gap: 6 }}>
             <Text style={styles.meta}>{day}</Text>
             <View style={styles.wrap}>
               {list.map((s) => (
-                <Pressable key={s.id} style={[styles.chip, slotId === s.id && styles.chipActive]} onPress={() => setSlotId(s.id)}>
+                <Pressable key={s.id} style={[styles.chip, slotId === s.id && styles.chipActive]} onPress={() => setSlotId(s.id)} accessibilityRole="radio" accessibilityState={{ checked: slotId === s.id }}>
                   <Text style={[styles.chipText, slotId === s.id && { color: '#ffffff' }]}>{s.label.replace(/^[^,]+,\s*/, '')}</Text>
                 </Pressable>
               ))}
@@ -180,7 +180,7 @@ export const GroupOrderScreen: React.FC<Props> = ({ onBrowse, onRequireLogin }) 
           </View>
         ))}
         {!!error && <Text style={styles.error}>{error}</Text>}
-        <Pressable style={[styles.primary, busy && { opacity: 0.6 }]} onPress={create} disabled={busy}>
+        <Pressable style={[styles.primary, busy && { opacity: 0.6 }]} onPress={create} disabled={busy} accessibilityRole="button" accessibilityState={{ disabled: busy, busy }}>
           {busy ? <ActivityIndicator color="#ffffff" /> : <Text style={styles.primaryText}>Start group order</Text>}
         </Pressable>
       </View>
@@ -203,8 +203,9 @@ const styles = StyleSheet.create({
   chip: { minHeight: 44, paddingHorizontal: 12, justifyContent: 'center', borderRadius: 10, borderWidth: 1, borderColor: theme.colors.border },
   chipActive: { backgroundColor: theme.colors.navy, borderColor: theme.colors.navy },
   chipText: { fontSize: 12, fontWeight: '700', color: theme.colors.navyMuted },
-  row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 8, borderTopWidth: 1, borderTopColor: theme.colors.border },
+  row: { flexDirection: 'row', alignItems: 'center', minHeight: 44, paddingVertical: 8, borderTopWidth: 1, borderTopColor: theme.colors.border },
   rowTitle: { fontSize: 14, fontWeight: '800', color: theme.colors.navy },
+  backLink: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
   link: { color: theme.colors.primary, fontWeight: '800', fontSize: 13 },
   error: { color: theme.colors.danger, fontSize: 13 },
   primary: { backgroundColor: theme.colors.primary, height: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },

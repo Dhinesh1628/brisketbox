@@ -24,6 +24,7 @@ export function Chip({ label, active, onPress, style }: { label: string; active:
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
+      accessibilityLabel={label}
       accessibilityState={{ selected: active }}
       style={({ pressed }) => [styles.chip, active && styles.chipActive, pressed && styles.pressed, style]}
     >

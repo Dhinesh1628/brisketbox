@@ -139,7 +139,7 @@ const styles = StyleSheet.create({
   def: { fontSize: 12, lineHeight: 16, fontFamily: font.semibold, color: ob.ok, backgroundColor: '#ECFDF5', paddingHorizontal: 8, borderRadius: 8, overflow: 'hidden' },
   iconBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   addr: { fontSize: 13, lineHeight: 19, fontFamily: font.regular, color: ob.muted, paddingRight: 12 },
-  linkBtn: { alignSelf: 'flex-start', minHeight: 36, justifyContent: 'center', marginTop: 4 },
+  linkBtn: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', marginTop: 4 },
   link: { fontSize: 13, lineHeight: 18, fontFamily: font.semibold, color: ob.redText },
   add: { minHeight: 48, borderRadius: 12, borderWidth: 1, borderStyle: 'dashed', borderColor: ob.border, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   typeRow: { flexDirection: 'row', gap: 8 },

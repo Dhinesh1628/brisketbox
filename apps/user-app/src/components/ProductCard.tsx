@@ -65,7 +65,15 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onOpen, style
         {packs && packs.length > 1 && (
           <View style={styles.packs}>
             {packs.map((o) => (
-              <Pressable key={o.weight} onPress={() => setPicked(o.weight)} hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }} style={[styles.pack, o.weight === weight && styles.packOn]} accessibilityRole="button" accessibilityState={{ selected: o.weight === weight }}>
+              <Pressable
+                key={o.weight}
+                onPress={() => setPicked(o.weight)}
+                hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
+                style={[styles.pack, o.weight === weight && styles.packOn]}
+                accessibilityRole="button"
+                accessibilityLabel={`${o.weight} pack`}
+                accessibilityState={{ selected: o.weight === weight }}
+              >
                 <Text style={[styles.packText, o.weight === weight && styles.packTextOn]}>{o.weight}</Text>
               </Pressable>
             ))}

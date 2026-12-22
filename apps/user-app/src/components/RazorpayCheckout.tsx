@@ -89,7 +89,7 @@ export const RazorpayCheckout: React.FC<Props> = (props) => {
               <Text style={styles.secure}>Secure payment by Razorpay</Text>
             </View>
           </View>
-          <Pressable onPress={() => onDismiss('Payment cancelled.')} style={styles.close} accessibilityLabel="Cancel payment">
+          <Pressable onPress={() => onDismiss('Payment cancelled.')} style={styles.close} accessibilityRole="button" accessibilityLabel="Cancel payment">
             <X size={18} color={theme.colors.textMuted} />
           </Pressable>
         </View>
@@ -129,7 +129,7 @@ const styles = StyleSheet.create({
   title: { fontSize: 18, fontWeight: theme.typography.weightBold, color: theme.colors.navy },
   secureRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 2 },
   secure: { fontSize: 12, color: '#15803d' },
-  close: { width: 36, height: 36, borderRadius: 18, backgroundColor: theme.colors.surfaceSubtle, alignItems: 'center', justifyContent: 'center' },
+  close: { width: 44, height: 44, borderRadius: 22, backgroundColor: theme.colors.surfaceSubtle, alignItems: 'center', justifyContent: 'center' },
   testBanner: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, backgroundColor: '#fef3c7', paddingHorizontal: 14, paddingVertical: 10 },
   testText: { flex: 1, fontSize: 13, color: '#92400e', lineHeight: 18 },
 });

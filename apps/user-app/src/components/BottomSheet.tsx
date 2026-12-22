@@ -23,7 +23,7 @@ export function BottomSheet({ title, onClose, children }: { title: string; onClo
     <Modal visible transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
       <View style={[styles.root, { paddingBottom: keyboard }]}>
         <Animated.View style={[StyleSheet.absoluteFill, styles.dim, { opacity: progress }]}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
+          <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" />
         </Animated.View>
         <Animated.View
           accessibilityViewIsModal
@@ -49,7 +49,7 @@ const styles = StyleSheet.create({
   dim: { backgroundColor: 'rgba(23,25,35,0.5)' },
   sheet: { backgroundColor: ob.bg, borderTopLeftRadius: 18, borderTopRightRadius: 18, width: '100%', maxWidth: ob.maxWidth, alignSelf: 'center' },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 16, paddingRight: 8, paddingTop: 8 },
-  title: { fontSize: 18, lineHeight: 24, fontFamily: font.bold, color: ob.text },
+  title: { flex: 1, marginRight: 8, fontSize: 18, lineHeight: 24, fontFamily: font.bold, color: ob.text },
   close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   body: { padding: 16, gap: 12 },
 });

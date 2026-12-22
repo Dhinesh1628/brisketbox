@@ -59,7 +59,14 @@ export const RecipePlanner: React.FC<{ product: Product; onAdded?: () => void }>
       {recipes.length > 1 ? (
         <View style={styles.wrap}>
           {recipes.map((r) => (
-            <Pressable key={r.id} onPress={() => setRecipeId(r.id)} style={[styles.chip, recipeId === r.id && styles.chipOn]}>
+            <Pressable
+              key={r.id}
+              onPress={() => setRecipeId(r.id)}
+              style={[styles.chip, recipeId === r.id && styles.chipOn]}
+              accessibilityRole="button"
+              accessibilityLabel={r.title}
+              accessibilityState={{ selected: recipeId === r.id }}
+            >
               <Text style={[styles.chipText, recipeId === r.id && styles.chipTextOn]}>{r.title}</Text>
             </Pressable>
           ))}
@@ -70,7 +77,14 @@ export const RecipePlanner: React.FC<{ product: Product; onAdded?: () => void }>
       <View style={styles.peopleRow}>
         <Text style={styles.sub}>People:</Text>
         {PEOPLE.map((n) => (
-          <Pressable key={n} onPress={() => setPeople(n)} style={[styles.num, people === n && styles.chipOn]} accessibilityRole="radio" accessibilityState={{ checked: people === n }}>
+          <Pressable
+            key={n}
+            onPress={() => setPeople(n)}
+            style={[styles.num, people === n && styles.chipOn]}
+            accessibilityRole="radio"
+            accessibilityLabel={`${n} people`}
+            accessibilityState={{ checked: people === n }}
+          >
             <Text style={[styles.chipText, people === n && styles.chipTextOn]}>{n}</Text>
           </Pressable>
         ))}
@@ -86,7 +100,12 @@ export const RecipePlanner: React.FC<{ product: Product; onAdded?: () => void }>
               <Text style={styles.lineAmt}>₹{it.lineTotal}</Text>
             </View>
           ))}
-          <Pressable style={styles.btn} onPress={addAll}>
+          <Pressable
+            style={styles.btn}
+            onPress={addAll}
+            accessibilityRole="button"
+            accessibilityLabel={added ? 'Added to cart' : `Add all to cart for ₹${plan.total}`}
+          >
             <Text style={styles.btnText}>{added ? 'Added to cart' : `Add all to cart (₹${plan.total})`}</Text>
           </Pressable>
         </>
@@ -101,12 +120,12 @@ const styles = StyleSheet.create({
   title: { fontSize: 15, fontWeight: '900', color: theme.colors.navy },
   sub: { fontSize: 12, color: theme.colors.textSecondary, lineHeight: 17 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 10, borderWidth: 1, borderColor: theme.colors.border },
+  chip: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, borderWidth: 1, borderColor: theme.colors.border },
   chipOn: { backgroundColor: theme.colors.navy, borderColor: theme.colors.navy },
   chipText: { fontSize: 12, fontWeight: '700', color: theme.colors.navy },
   chipTextOn: { color: '#ffffff' },
   peopleRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
-  num: { width: 40, height: 36, borderRadius: 10, borderWidth: 1, borderColor: theme.colors.border, alignItems: 'center', justifyContent: 'center' },
+  num: { width: 44, height: 44, borderRadius: 10, borderWidth: 1, borderColor: theme.colors.border, alignItems: 'center', justifyContent: 'center' },
   line: { flexDirection: 'row', justifyContent: 'space-between' },
   lineText: { fontSize: 14, color: theme.colors.navy },
   lineAmt: { fontSize: 14, fontWeight: '800', color: theme.colors.navy },

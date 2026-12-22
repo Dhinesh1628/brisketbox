@@ -78,7 +78,7 @@ export const WalletScreen: React.FC<Props> = ({ onShop, onRequireLogin }) => {
         <Wallet size={40} color={theme.colors.textMuted} />
         <Text style={styles.emptyTitle}>Sign in to see your wallet</Text>
         <Text style={styles.emptyText}>Refunds and credits you receive are kept here and can be used on your next order.</Text>
-        <Pressable style={styles.shopBtnDark} onPress={onRequireLogin}><Text style={styles.shopBtnDarkText}>Login</Text></Pressable>
+        <Pressable style={styles.shopBtnDark} onPress={onRequireLogin} accessibilityRole="button" accessibilityLabel="Login"><Text style={styles.shopBtnDarkText}>Login</Text></Pressable>
       </View>
     );
   }
@@ -128,7 +128,7 @@ export const WalletScreen: React.FC<Props> = ({ onShop, onRequireLogin }) => {
         <Text style={styles.heroText}>
           Ready to redeem on your next order. At checkout, turn on the wallet option to deduct this amount directly.
         </Text>
-        <Pressable style={styles.shopBtn} onPress={onShop}>
+        <Pressable style={styles.shopBtn} onPress={onShop} accessibilityRole="button" accessibilityLabel="Shop Cuts and Use Wallet">
           <ShoppingBag size={16} color="#047857" />
           <Text style={styles.shopBtnText}>Shop Cuts (Use Wallet)</Text>
         </Pressable>
@@ -167,7 +167,7 @@ export const WalletScreen: React.FC<Props> = ({ onShop, onRequireLogin }) => {
               <View style={[styles.txIcon, credit ? styles.txCredit : styles.txDebit]}>
                 <Text style={[styles.txSign, { color: credit ? '#047857' : theme.colors.primary }]}>{credit ? '+' : '−'}</Text>
               </View>
-              <View style={{ flex: 1 }}>
+              <View style={{ flex: 1, minWidth: 0 }}>
                 <View style={styles.txTitleRow}>
                   <Text style={styles.txTitle} numberOfLines={1}>{tx.title || (credit ? 'Credit' : 'Payment')}</Text>
                   <Text style={[styles.txTag, credit ? styles.txTagCredit : styles.txTagDebit]}>{credit ? 'CREDIT' : 'DEBIT'}</Text>
@@ -194,7 +194,7 @@ const styles = StyleSheet.create({
   emptyTitle: { fontSize: 18, fontWeight: '800', color: theme.colors.navy },
   emptyText: { fontSize: 13, color: theme.colors.textSecondary, textAlign: 'center', lineHeight: 19 },
   errorText: { fontSize: 13, color: theme.colors.danger },
-  shopBtnDark: { backgroundColor: theme.colors.primary, height: 46, paddingHorizontal: 28, borderRadius: 12, justifyContent: 'center' },
+  shopBtnDark: { backgroundColor: theme.colors.primary, height: 46, paddingHorizontal: 28, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   shopBtnDarkText: { color: '#ffffff', fontWeight: '800' },
   account: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 16, backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.border },
   avatar: { width: 46, height: 46, borderRadius: 23, backgroundColor: theme.colors.primary, alignItems: 'center', justifyContent: 'center' },
@@ -208,7 +208,7 @@ const styles = StyleSheet.create({
   titleSub: { fontSize: 12, color: theme.colors.textSecondary, marginTop: 1 },
   hero: { overflow: 'hidden', borderRadius: 24, padding: 20, backgroundColor: '#047857', gap: 6 },
   heroCircle: { position: 'absolute', right: -50, top: -50, width: 190, height: 190, borderRadius: 95, backgroundColor: 'rgba(255,255,255,0.10)' },
-  heroBadges: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  heroBadges: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
   heroBadge: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: 'rgba(255,255,255,0.2)', paddingHorizontal: 10, paddingVertical: 3, borderRadius: 999 },
   heroBadgeText: { color: '#ffffff', fontSize: 12, fontWeight: '800', textTransform: 'uppercase' },
   heroNever: { color: '#d1fae5', fontSize: 12, fontWeight: '600' },

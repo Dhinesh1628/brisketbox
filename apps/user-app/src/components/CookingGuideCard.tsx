@@ -35,7 +35,7 @@ const CookMode: React.FC<{ name: string; steps: CookStep[]; onClose: () => void 
       <SafeAreaView style={styles.cookWrap}>
         <View style={styles.cookTop}>
           <Text style={styles.cookName} numberOfLines={1}>{name}</Text>
-          <Pressable onPress={onClose} hitSlop={12} accessibilityLabel="Close"><X size={22} color="#ffffff" /></Pressable>
+          <Pressable onPress={onClose} hitSlop={12} accessibilityRole="button" accessibilityLabel="Close cooking guide"><X size={22} color="#ffffff" /></Pressable>
         </View>
         <View style={styles.progress}>
           {steps.map((_, n) => <View key={n} style={[styles.seg, n <= i && styles.segOn]} />)}
@@ -47,17 +47,34 @@ const CookMode: React.FC<{ name: string; steps: CookStep[]; onClose: () => void 
           {left !== null && (
             <View style={styles.timer}>
               <Text style={styles.timerText}>{mmss(left)}</Text>
-              <Pressable style={styles.timerBtn} onPress={() => { if (left === 0) setLeft(step.seconds ?? 0); setRunning((r) => !r); }}>
+              <Pressable
+                style={styles.timerBtn}
+                onPress={() => { if (left === 0) setLeft(step.seconds ?? 0); setRunning((r) => !r); }}
+                accessibilityRole="button"
+                accessibilityLabel={running ? 'Pause timer' : left === 0 ? 'Restart timer' : 'Start timer'}
+              >
                 <Text style={styles.timerBtnText}>{running ? 'Pause' : left === 0 ? 'Restart' : 'Start timer'}</Text>
               </Pressable>
             </View>
           )}
         </View>
         <View style={styles.cookNav}>
-          <Pressable style={[styles.navBtn, i === 0 && { opacity: 0.4 }]} disabled={i === 0} onPress={() => goStep(i - 1)}>
+          <Pressable
+            style={[styles.navBtn, i === 0 && { opacity: 0.4 }]}
+            disabled={i === 0}
+            onPress={() => goStep(i - 1)}
+            accessibilityRole="button"
+            accessibilityLabel="Previous step"
+            accessibilityState={{ disabled: i === 0 }}
+          >
             <Text style={styles.navText}>Back</Text>
           </Pressable>
-          <Pressable style={[styles.navBtn, styles.navPrimary]} onPress={() => (last ? onClose() : goStep(i + 1))}>
+          <Pressable
+            style={[styles.navBtn, styles.navPrimary]}
+            onPress={() => (last ? onClose() : goStep(i + 1))}
+            accessibilityRole="button"
+            accessibilityLabel={last ? 'Done cooking' : 'Next step'}
+          >
             <Text style={styles.navText}>{last ? 'Done' : 'Next step'}</Text>
           </Pressable>
         </View>
@@ -85,7 +102,7 @@ export const CookingGuideCard: React.FC<{ product: Product }> = ({ product }) =>
       {guide.tips.map((t) => <Text key={t} style={styles.line}>• {t}</Text>)}
       <Text style={styles.line}><Text style={styles.bold}>Is it done? </Text>{guide.doneCheck}</Text>
       {!!steps && (
-        <Pressable style={styles.start} onPress={() => setCooking(true)}>
+        <Pressable style={styles.start} onPress={() => setCooking(true)} accessibilityRole="button" accessibilityLabel="Start cooking, step by step">
           <Play size={16} color="#ffffff" />
           <Text style={styles.startText}>Start cooking, step by step</Text>
         </Pressable>
@@ -115,7 +132,7 @@ const styles = StyleSheet.create({
   stepText: { color: '#cbd5e1', fontSize: 18, lineHeight: 27 },
   timer: { marginTop: 12, alignItems: 'center', gap: 12 },
   timerText: { color: '#ffffff', fontSize: 56, fontWeight: '900', fontVariant: ['tabular-nums'] },
-  timerBtn: { paddingHorizontal: 28, height: 48, borderRadius: 24, backgroundColor: '#1e293b', justifyContent: 'center' },
+  timerBtn: { paddingHorizontal: 28, height: 48, borderRadius: 24, backgroundColor: '#1e293b', alignItems: 'center', justifyContent: 'center' },
   timerBtnText: { color: '#ffffff', fontWeight: '800', fontSize: 15 },
   cookNav: { flexDirection: 'row', gap: 12, padding: 16 },
   navBtn: { flex: 1, height: 54, borderRadius: 14, backgroundColor: '#1e293b', alignItems: 'center', justifyContent: 'center' },

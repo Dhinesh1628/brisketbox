@@ -128,7 +128,7 @@ export const SiteScreen: React.FC<{ kind: SiteKind }> = ({ kind }) => {
             </>
           )}
           {kind === 'partners' && /^https?:\/\//i.test(item.link) && (
-            <Pressable style={styles.where} onPress={() => openLink(item.link)} accessibilityRole="link">
+            <Pressable style={styles.visitBtn} onPress={() => openLink(item.link)} accessibilityRole="link" accessibilityLabel={`Visit ${item.title} website`}>
               <ExternalLink size={14} color={ob.redText} /><Text style={[styles.sub, { color: ob.redText }]}>Visit website</Text>
             </Pressable>
           )}
@@ -152,6 +152,7 @@ const styles = StyleSheet.create({
   cover: { width: '100%', height: 200, borderRadius: 16, backgroundColor: ob.surface },
   logo: { width: 120, height: 60 },
   where: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 28 },
+  visitBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, alignSelf: 'flex-start' },
   back: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44 },
   backText: { fontSize: 14, fontFamily: font.semibold, color: ob.text },
 });

@@ -26,14 +26,16 @@ export function LinkRow({ icon: Icon, label, hint, onPress, last }: { icon: Luci
   );
 }
 
-export function Button({ label, onPress, busy, kind = 'primary', style }: { label: string; onPress: () => void; busy?: boolean; kind?: 'primary' | 'ghost'; style?: StyleProp<ViewStyle> }) {
+export function Button({ label, onPress, busy, disabled, kind = 'primary', style }: { label: string; onPress: () => void; busy?: boolean; disabled?: boolean; kind?: 'primary' | 'ghost'; style?: StyleProp<ViewStyle> }) {
   const primary = kind === 'primary';
+  const off = Boolean(disabled || busy);
   return (
     <Pressable
-      style={(s) => [ui.button, primary ? ui.primary : ui.ghost, busy && { opacity: 0.6 }, press(s), style]}
+      style={(s) => [ui.button, primary ? ui.primary : ui.ghost, off && { opacity: 0.6 }, !off && press(s), style]}
       onPress={onPress}
-      disabled={busy}
+      disabled={off}
       accessibilityRole="button"
+      accessibilityState={{ disabled: off, busy: !!busy }}
     >
       {busy ? <ActivityIndicator color={primary ? '#ffffff' : ob.text} /> : <Text style={[ui.buttonText, !primary && { color: ob.text }]}>{label}</Text>}
     </Pressable>

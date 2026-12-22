@@ -67,6 +67,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenLogin, onOpenAccount, onOp
               onPressOut={() => pressLogin(1)}
               hitSlop={8}
               accessibilityRole="button"
+              accessibilityLabel="Login"
             >
               {({ pressed }) => (
                 <Animated.View style={[styles.loginBtn, pressed && { opacity: 0.85 }, { transform: [{ scale: loginScale }] }]}>
@@ -95,7 +96,13 @@ export const Header: React.FC<HeaderProps> = ({ onOpenLogin, onOpenAccount, onOp
           <ChevronDown size={14} color={theme.colors.textSecondary} />
         </Pressable>
         {!!nextSlot && (
-          <Pressable style={styles.slotBadge} onPress={onOpenLocation} hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}>
+          <Pressable
+            style={styles.slotBadge}
+            onPress={onOpenLocation}
+            hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}
+            accessibilityRole="button"
+            accessibilityLabel={`Next delivery slot ${nextSlot.replace(/:00/g, '')}`}
+          >
             <Clock size={12} color={theme.colors.primary} />
             <Text style={styles.slotBadgeText} numberOfLines={1}>{nextSlot.replace(/:00/g, '')}</Text>
           </Pressable>

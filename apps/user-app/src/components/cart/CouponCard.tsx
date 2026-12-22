@@ -32,7 +32,7 @@ export function CouponCard({ discount, serverError }: { discount: number; server
 
   return (
     <Card>
-      <Pressable style={styles.header} onPress={() => setOpen(!open)} accessibilityRole="button" accessibilityState={{ expanded: open }}>
+      <Pressable style={styles.header} onPress={() => setOpen(!open)} accessibilityRole="button" accessibilityLabel="Have a promo code?" accessibilityState={{ expanded: open }}>
         <Tag size={18} color={ob.redText} />
         <Text style={styles.title}>Have a promo code?</Text>
         {open ? <ChevronUp size={18} color={ob.muted} /> : <ChevronDown size={18} color={ob.muted} />}
@@ -68,7 +68,7 @@ export function CouponCard({ discount, serverError }: { discount: number; server
               accessibilityLabel="Coupon code"
               maxLength={20}
             />
-            <Pressable onPress={() => apply(code)} style={styles.apply} accessibilityRole="button">
+            <Pressable onPress={() => apply(code)} style={styles.apply} accessibilityRole="button" accessibilityLabel="Apply coupon code">
               <Text style={styles.applyText}>Apply</Text>
             </Pressable>
           </View>
@@ -90,7 +90,7 @@ export function CouponCard({ discount, serverError }: { discount: number; server
 }
 
 const styles = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 32 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
   title: { flex: 1, fontFamily: font.bold, fontSize: 15, color: ob.text },
   applied: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 12, padding: 10, backgroundColor: '#EAF6F0' },
   appliedBad: { backgroundColor: '#FDECEE' },
@@ -98,10 +98,10 @@ const styles = StyleSheet.create({
   input: { flex: 1, minWidth: 0, minHeight: 46, borderRadius: 12, borderWidth: 1, borderColor: ob.border, paddingHorizontal: 12, fontFamily: font.medium, fontSize: 16, color: ob.text },
   apply: { minHeight: 46, paddingHorizontal: 18, borderRadius: 12, backgroundColor: ob.text, justifyContent: 'center' },
   applyText: { fontFamily: font.bold, fontSize: 13, color: '#FFFFFF' },
-  offer: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderStyle: 'dashed', borderColor: ob.border, borderRadius: 12, padding: 10 },
+  offer: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, borderWidth: 1, borderStyle: 'dashed', borderColor: ob.border, borderRadius: 12, padding: 10 },
   code: { fontFamily: font.bold, fontSize: 13, color: ob.text },
   sub: { fontFamily: font.regular, fontSize: 12, color: ob.muted },
   error: { fontFamily: font.medium, fontSize: 12, color: ob.error },
-  textBtn: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 },
+  textBtn: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
   textBtnText: { fontFamily: font.bold, fontSize: 13, color: ob.redText },
 });

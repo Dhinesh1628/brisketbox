@@ -55,7 +55,7 @@ export const ConfirmDialog: React.FC<Props> = ({
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel} statusBarTranslucent>
       <View style={styles.backdrop}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onCancel} accessibilityLabel={cancelLabel} />
+        <Pressable style={StyleSheet.absoluteFill} onPress={onCancel} accessibilityRole="button" accessibilityLabel={cancelLabel} />
         <View style={styles.card} accessibilityViewIsModal>
           <Text style={styles.title}>{title}</Text>
           {!!message && <Text style={styles.message}>{message}</Text>}
@@ -158,7 +158,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   actions: { flexDirection: 'row', gap: 10, marginTop: 20 },
-  btn: { flex: 1, paddingVertical: 13, borderRadius: 14, alignItems: 'center' },
+  btn: { flex: 1, minHeight: 44, paddingVertical: 12, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   cancel: { backgroundColor: theme.colors.surfaceSubtle, borderWidth: 1, borderColor: theme.colors.border },
   cancelText: { fontSize: 15, fontWeight: '700', color: theme.colors.navy },
   confirmText: { fontSize: 15, fontWeight: '700', color: '#ffffff' },
