@@ -13,8 +13,9 @@ import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { nativeDriver, useReducedMotion } from '../Motion';
 
-const LOGO = require('../../../assets/logo-dark.png');
-const LOGO_RATIO = 920 / 160;
+// the logo artwork with its blank margins trimmed off, so it sits flush and its size is its real size
+const LOGO = require('../../../assets/intro/logo-trim.png');
+const LOGO_RATIO = 565 / 86;
 
 // Bundled product photos (the same eight as the website), so every tile is there on the first frame.
 const ORBIT_IMAGES = [
@@ -122,7 +123,7 @@ export default function LaunchIntro({
   const arenaHeight = height - insets.top - Math.max(insets.bottom, 20) - 330;
   const maxByHeight = Math.max(80, Math.floor((arenaHeight - tileSize) / 2 - 6));
   const radius = Math.min(width * 0.34, 146, maxByHeight);
-  const logoW = isCompact ? 168 : 196;
+  const logoW = isCompact ? 150 : 176;
 
   const orbitRotate = orbitAnim.interpolate({
     inputRange: [0, 1],
@@ -133,9 +134,11 @@ export default function LaunchIntro({
     outputRange: ['0deg', '-360deg'],
   });
 
+  // the logo settles into the middle of the ring: as large as fits between the tiles
+  const logoFinal = Math.max(96, Math.min(logoW * 0.85, 2 * (radius - tileSize / 2) - 24));
   const logoScale = logoAnim.interpolate({
     inputRange: [0, 1],
-    outputRange: [1, 0.5],
+    outputRange: [1, logoFinal / logoW],
   });
   const leaveScale = leaveAnim.interpolate({ inputRange: [0, 1], outputRange: [1.03, 1] });
   const autoWidth = autoAnim.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] });
@@ -187,7 +190,7 @@ export default function LaunchIntro({
             style={[
               styles.centerLogoWrap,
               {
-                opacity: logoAnim.interpolate({ inputRange: [0, 1], outputRange: [1, 0.9] }),
+                opacity: logoAnim.interpolate({ inputRange: [0, 1], outputRange: [1, 1] }),
                 transform: [{ scale: logoScale }],
               },
             ]}
@@ -305,15 +308,15 @@ const styles = StyleSheet.create({
   topBrand: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
   },
   topLogo: {
-    width: 96,
-    height: 18,
+    width: 132,
+    height: 20,
   },
   topSub: {
     color: 'rgba(255,255,255,0.72)',
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '600',
   },
   skipBtn: {
