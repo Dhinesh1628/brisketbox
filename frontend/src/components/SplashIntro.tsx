@@ -7,20 +7,21 @@ const CinematicIntro = lazy(() => import('./CinematicIntro'));
 const SPLASH_SESSION_KEY = 'brisketbox_splash_seen';
 const INTRO_SEEN_KEY = 'brisketbox_intro_seen';
 
-const AUTO_DISMISS_MS = 1350;
+const AUTO_DISMISS_WEBDRIVER_MS = 1350;
+const AUTO_DISMISS_VISITOR_MS = 4500;
 const FADE_MS = 320;
 const RELOAD_DURATION_MS = 350;
 const RELOAD_FADE_MS = 250;
 
 const ORBIT_PRODUCTS = [
-  '/images/products/prod_1.webp',
-  '/images/products/prod_2.webp',
-  '/images/products/prod_3.webp',
-  '/images/products/prod_4.webp',
-  '/images/products/prod_5.webp',
-  '/images/products/prod_6.webp',
-  '/images/products/prod_7.webp',
-  '/images/products/prod_8.webp',
+  '/images/products/w160/prod_1.webp',
+  '/images/products/w160/prod_2.webp',
+  '/images/products/w160/prod_3.webp',
+  '/images/products/w160/prod_4.webp',
+  '/images/products/w160/prod_5.webp',
+  '/images/products/w160/prod_6.webp',
+  '/images/products/w160/prod_7.webp',
+  '/images/products/w160/prod_8.webp',
 ];
 
 const HEADLINES = [
@@ -89,7 +90,7 @@ export const SplashIntro: React.FC = () => {
   });
 
   const [isFadingOut, setIsFadingOut] = useState<boolean>(false);
-  const [stage, setStage] = useState<'logo' | 'spinner' | 'orbit'>('logo');
+  const [stage, setStage] = useState<'logo' | 'orbit'>('logo');
   const [headlineIndex, setHeadlineIndex] = useState<number>(0);
 
   const isAutomated = typeof navigator !== 'undefined' && Boolean(navigator.webdriver);
@@ -137,11 +138,20 @@ export const SplashIntro: React.FC = () => {
     if (mode === 'disabled') clearBootMask();
   }, [mode, clearBootMask]);
 
+  // Preload w160 thumbnails immediately so all 8 burst cards render with zero blank frames
+  useEffect(() => {
+    if (mode !== 'first-visit' || isAutomated) return;
+    ORBIT_PRODUCTS.forEach((src) => {
+      const img = new Image();
+      img.src = src;
+    });
+  }, [mode, isAutomated]);
+
   useEffect(() => {
     if (mode === 'disabled' || mode === 'cinematic' || isFadingOut) return;
 
     if (mode === 'reload' || isAutomated) {
-      const duration = mode === 'reload' ? RELOAD_DURATION_MS : AUTO_DISMISS_MS;
+      const duration = mode === 'reload' ? RELOAD_DURATION_MS : AUTO_DISMISS_WEBDRIVER_MS;
       const displayTimer = setTimeout(dismiss, duration);
       window.addEventListener('keydown', dismiss);
       return () => {
@@ -150,15 +160,15 @@ export const SplashIntro: React.FC = () => {
       };
     }
 
-    // Real visitor first-visit sequence on black (#0B0C10 -> #121114):
-    // 0.00s -> 0.70s: Centered BrisketBox logo
-    // 0.70s -> 1.35s: Crimson spinner morph + top lockup
-    // 1.35s+: Radial spring burst of 8 real cuts orbiting around cycling headlines + Get Started CTA
-    const t1 = setTimeout(() => setStage('spinner'), 700);
-    const t2 = setTimeout(() => setStage('orbit'), 1350);
+    // Real visitor sequence on black (#0B0C10 -> #121114):
+    // 0.00s -> 0.45s: Centered BrisketBox logo (no fake spinner delay)
+    // 0.45s -> 4.50s: Radial spring burst of 8 real cuts orbiting around headlines + Get Started CTA
+    // Auto-dismisses cleanly at 4.5s (or immediately on tap anywhere / Get Started / Skip Intro / key)
+    const burstTimer = setTimeout(() => setStage('orbit'), 450);
     const cycle = setInterval(() => {
       setHeadlineIndex((i) => (i + 1) % HEADLINES.length);
-    }, 2400);
+    }, 1800);
+    const autoTimer = setTimeout(dismiss, AUTO_DISMISS_VISITOR_MS);
 
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') dismiss();
@@ -166,9 +176,9 @@ export const SplashIntro: React.FC = () => {
     window.addEventListener('keydown', onKey);
 
     return () => {
-      clearTimeout(t1);
-      clearTimeout(t2);
+      clearTimeout(burstTimer);
       clearInterval(cycle);
+      clearTimeout(autoTimer);
       window.removeEventListener('keydown', onKey);
     };
   }, [mode, dismiss, isFadingOut, isAutomated]);
@@ -235,10 +245,14 @@ export const SplashIntro: React.FC = () => {
     );
   }
 
-  const radius = typeof window !== 'undefined' ? Math.min(window.innerWidth * 0.34, 190) : 160;
+  const vw = typeof window !== 'undefined' ? window.innerWidth : 390;
+  const isMobile = vw < 640;
+  const tileSize = isMobile ? 54 : 74;
+  const radius = isMobile ? Math.min(vw * 0.35, 142) : Math.min(vw * 0.22, 220);
 
   return (
     <div
+      onClick={dismiss}
       role="dialog"
       aria-label="BrisketBox opening intro"
       style={{
@@ -246,31 +260,34 @@ export const SplashIntro: React.FC = () => {
         willChange: 'transform, opacity',
         transition: `opacity ${fadeMs}ms cubic-bezier(0.22, 1, 0.36, 1), transform ${fadeMs}ms cubic-bezier(0.22, 1, 0.36, 1), background-color 260ms ease`,
       }}
-      className={`fixed inset-0 z-[9999] flex flex-col items-center justify-between px-6 py-7 sm:py-9 select-none text-white overflow-hidden ${
+      className={`fixed inset-0 z-[9999] flex flex-col items-center justify-between px-5 py-6 sm:px-8 sm:py-9 select-none cursor-pointer text-white overflow-hidden ${
         stage === 'logo' ? 'bg-[#0B0C10]' : 'bg-[#121114]'
       } ${isFadingOut ? 'opacity-0 scale-[1.02] pointer-events-none' : 'opacity-100 scale-100 pointer-events-auto'}`}
     >
       <style>{`
         @keyframes bbOrbitSpin { to { transform: rotate(360deg); } }
         @keyframes bbCounterSpin { to { transform: rotate(-360deg); } }
-        .bb-orbit-ring { animation: bbOrbitSpin 36s linear infinite; }
-        .bb-counter-spin { animation: bbCounterSpin 36s linear infinite; }
+        .bb-orbit-ring { animation: bbOrbitSpin 32s linear infinite; }
+        .bb-counter-spin { animation: bbCounterSpin 32s linear infinite; }
       `}</style>
 
       {/* Top attribution + Skip */}
-      <div className="w-full max-w-2xl flex items-center justify-between z-10">
+      <div className="w-full max-w-3xl flex items-center justify-between z-10">
         <div
-          className={`flex items-center gap-2 text-xs font-semibold text-white/70 transition-all duration-300 ${
+          className={`flex items-center gap-2 text-[11px] sm:text-xs font-semibold text-white/75 transition-all duration-300 ${
             stage === 'logo' ? 'opacity-0 -translate-y-1.5' : 'opacity-100 translate-y-0'
           }`}
         >
-          <img src="/images/logo-dark.webp" alt="" className="h-5 w-auto object-contain" />
-          <span className="hidden sm:inline">· Cut to order, chilled delivery</span>
+          <img src="/images/logo-dark.webp" alt="" className="h-4 sm:h-5 w-auto object-contain" />
+          <span>· Cut to order</span>
         </div>
 
         <button
           type="button"
-          onClick={dismiss}
+          onClick={(e) => {
+            e.stopPropagation();
+            dismiss();
+          }}
           className="min-h-[44px] min-w-[44px] px-4 py-2 rounded-full bg-white/8 hover:bg-white/15 border border-white/15 text-xs font-semibold text-white/85 hover:text-white transition-colors cursor-pointer"
         >
           Skip Intro
@@ -278,7 +295,7 @@ export const SplashIntro: React.FC = () => {
       </div>
 
       {/* Center orbital arena */}
-      <div className="relative flex items-center justify-center w-[min(480px,90vw)] h-[min(480px,56vh)]">
+      <div className="relative flex items-center justify-center w-full max-w-[540px] h-[min(460px,56vh)]">
         {/* Phase 1: Centered logo */}
         <img
           src="/images/logo-dark.webp"
@@ -286,31 +303,23 @@ export const SplashIntro: React.FC = () => {
           width="220"
           height="68"
           fetchPriority="high"
-          className={`absolute w-52 sm:w-56 h-auto object-contain transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          className={`absolute w-48 sm:w-56 h-auto object-contain transition-all duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] ${
             stage === 'logo' ? 'opacity-100 scale-100' : 'opacity-0 scale-50 pointer-events-none'
           }`}
         />
 
-        {/* Phase 2: Crimson arc spinner */}
+        {/* Phase 2: Cycling value-prop headline */}
         <div
-          aria-hidden="true"
-          className={`absolute w-7 h-7 rounded-full border-[3px] border-[#E31845]/25 border-t-[#E31845] transition-opacity duration-200 ${
-            stage === 'spinner' ? 'opacity-100 animate-spin' : 'opacity-0 pointer-events-none'
-          }`}
-        />
-
-        {/* Phase 3: Cycling value-prop headline */}
-        <div
-          className={`relative z-10 max-w-[250px] text-center transition-all duration-350 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          className={`relative z-10 max-w-[200px] sm:max-w-[270px] text-center transition-all duration-350 ease-[cubic-bezier(0.22,1,0.36,1)] ${
             stage === 'orbit' ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2 pointer-events-none'
           }`}
         >
-          <h2 className="text-xl sm:text-2xl font-semibold leading-tight tracking-tight whitespace-pre-line text-white">
+          <h2 className="text-lg sm:text-2xl font-semibold leading-tight tracking-tight whitespace-pre-line text-white">
             {HEADLINES[headlineIndex]}
           </h2>
         </div>
 
-        {/* Phase 3: 8 orbiting real product tiles */}
+        {/* Phase 2: 8 orbiting w160 product tiles */}
         <div
           aria-hidden="true"
           className={`absolute inset-0 pointer-events-none ${stage === 'orbit' ? 'bb-orbit-ring' : ''}`}
@@ -328,16 +337,16 @@ export const SplashIntro: React.FC = () => {
                 style={{
                   left: '50%',
                   top: '50%',
-                  width: 68,
-                  height: 68,
-                  marginLeft: -34,
-                  marginTop: -34,
-                  borderRadius: 18,
+                  width: tileSize,
+                  height: tileSize,
+                  marginLeft: -(tileSize / 2),
+                  marginTop: -(tileSize / 2),
+                  borderRadius: isMobile ? 14 : 18,
                   transform: active
                     ? `translate3d(${x}px, ${y}px, 0) scale(1) rotate(${tilt}deg)`
                     : 'translate3d(0px, 0px, 0) scale(0.2) rotate(0deg)',
                   opacity: active ? 1 : 0,
-                  transition: `transform 540ms cubic-bezier(0.34, 1.45, 0.64, 1) ${i * 25}ms, opacity 320ms ease ${i * 25}ms`,
+                  transition: `transform 520ms cubic-bezier(0.34, 1.45, 0.64, 1) ${i * 22}ms, opacity 280ms ease ${i * 22}ms`,
                   willChange: 'transform, opacity',
                 }}
                 className="absolute overflow-hidden border border-white/15 bg-[#15171D]"
@@ -355,19 +364,22 @@ export const SplashIntro: React.FC = () => {
 
       {/* Bottom Get Started CTA */}
       <div
-        className={`w-full max-w-sm flex flex-col items-center gap-3 z-10 transition-all duration-400 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        className={`w-full max-w-sm flex flex-col items-center gap-2.5 z-10 transition-all duration-350 ease-[cubic-bezier(0.22,1,0.36,1)] ${
           stage === 'orbit' ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-6 pointer-events-none'
         }`}
       >
         <button
           type="button"
-          onClick={dismiss}
-          className="w-full min-h-[50px] rounded-xl bg-[#E31845] hover:brightness-110 active:scale-[0.99] text-white text-base font-semibold transition cursor-pointer"
+          onClick={(e) => {
+            e.stopPropagation();
+            dismiss();
+          }}
+          className="w-full min-h-[48px] sm:min-h-[50px] rounded-xl bg-[#E31845] hover:brightness-110 active:scale-[0.99] text-white text-sm sm:text-base font-semibold transition cursor-pointer"
         >
           Get Started
         </button>
         <p className="text-[11px] leading-relaxed text-[#8E8D92] text-center">
-          Freshness Sealed with Flavour · Tap anywhere or press Enter to continue
+          Freshness Sealed with Flavour · Tap anywhere to enter
         </p>
       </div>
     </div>
