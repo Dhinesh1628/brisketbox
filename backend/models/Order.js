@@ -26,6 +26,8 @@ const orderSchema = new mongoose.Schema({
   orderNumber: { type: String, required: true, unique: true, index: true },
   userId: { type: String, required: true, index: true },
   guestToken: { type: String, default: null, index: true },
+  // Set when the customer's app sends an Idempotency-Key, so a retry returns this order instead of creating another
+  requestKey: { type: String, default: null, index: true },
   customerName: { type: String, required: true },
   customerEmail: { type: String, required: true },
   customerPhone: { type: String, default: '' },

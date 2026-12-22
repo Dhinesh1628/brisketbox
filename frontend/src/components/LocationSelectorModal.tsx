@@ -9,7 +9,6 @@ import {
   Briefcase, 
   Navigation, 
   Plus, 
-  Check, 
   Trash2,
   Building,
   Sparkles
@@ -236,7 +235,7 @@ export const LocationSelectorModal: React.FC<LocationSelectorModalProps> = ({
     if (raw) {
       try {
         setSavedAddresses(JSON.parse(raw));
-      } catch (e) {
+      } catch  {
         // ignore
       }
     } else {
@@ -347,7 +346,7 @@ export const LocationSelectorModal: React.FC<LocationSelectorModalProps> = ({
           fallbackIpLocation();
           return;
         }
-      } catch (e) {}
+      } catch  {}
     }
 
     navigator.geolocation.getCurrentPosition(
@@ -427,7 +426,7 @@ export const LocationSelectorModal: React.FC<LocationSelectorModalProps> = ({
             }, 900);
             return;
           }
-        } catch (e2) {}
+        } catch  {}
 
         setIsDetectingGps(false);
       },

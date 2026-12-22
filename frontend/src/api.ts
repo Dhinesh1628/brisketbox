@@ -160,6 +160,8 @@ export interface SupportTicket {
   subject: string; preferredContact: 'phone' | 'whatsapp' | 'email'; photoUrl: string | null;
 }
 
+let checkoutAttemptKey: string | null = null;
+
 export const api = {
   /** Express availability, for the shops and riders of the pincode's city when one is given. */
   async getExpressAvailability(pincode?: string): Promise<{ available: boolean; fee: number; minutes: number; reason: string | null; promisedBy: string | null }> {
@@ -339,9 +341,11 @@ export const api = {
     useWallet?: boolean;
     groupCode?: string;
   }) {
+    // One key per checkout attempt: a double tap, or a retry after a lost response, can never create a second order
+    checkoutAttemptKey ??= `web-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
     const res = await fetch(`${API_BASE}/payments/create-order`, {
       method: 'POST',
-      headers: getHeaders(),
+      headers: { ...getHeaders(), 'Idempotency-Key': checkoutAttemptKey },
       body: JSON.stringify(orderData)
     });
     if (!res.ok) {
@@ -350,6 +354,8 @@ export const api = {
       // groupError: the problem is the building group (closed, full, wrong pincode), not the order.
       throw Object.assign(new Error(msg), { groupError: Boolean(err.groupError) });
     }
+    checkoutAttemptKey = null; // the answer arrived, so the next checkout is a new attempt
+    // a retried attempt returns the first attempt's answer, so checkout simply carries on from there
     return res.json();
   },
 

@@ -193,7 +193,7 @@ describe('Real Delivery Slots & Tip Capping Test Suite', () => {
     const [resA, resB] = await Promise.all([
       request('/api/payments/create-order', {
         method: 'POST',
-        headers: { Authorization: `Bearer ${customerToken}` },
+        headers: { Authorization: `Bearer ${customerToken}`, 'Idempotency-Key': `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}` },
         body: {
           items: [{ productId: testProduct.id, quantity: 1 }],
           deliverySlot: targetSlot.id,
@@ -202,7 +202,7 @@ describe('Real Delivery Slots & Tip Capping Test Suite', () => {
       }),
       request('/api/payments/create-order', {
         method: 'POST',
-        headers: { Authorization: `Bearer ${customerToken}` },
+        headers: { Authorization: `Bearer ${customerToken}`, 'Idempotency-Key': `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}` },
         body: {
           items: [{ productId: testProduct.id, quantity: 1 }],
           deliverySlot: targetSlot.id,

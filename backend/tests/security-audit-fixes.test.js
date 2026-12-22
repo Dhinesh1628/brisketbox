@@ -1343,7 +1343,7 @@ describe('Security Audit & Production Hardening Test Suite', () => {
       // With every shop paused, a COD order goes to the admin dispatch queue
       const placeOrder = () => request('/api/orders', {
         method: 'POST',
-        headers: { Authorization: `Bearer ${customerToken}` },
+        headers: { Authorization: `Bearer ${customerToken}`, 'Idempotency-Key': `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}` },
         body: { items: [{ productId: testProduct.id, quantity: 1 }], paymentMethod: 'cash', deliveryAddress: 'Dispatch test lane' }
       });
       const queued = await placeOrder();

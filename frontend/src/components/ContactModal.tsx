@@ -6,11 +6,9 @@ import {
   Send, 
   Phone, 
   Mail, 
-  Clock, 
   CheckCircle2, 
   AlertCircle, 
   Headphones, 
-  MessageSquare,
   Sparkles,
   ShieldCheck
 } from 'lucide-react';

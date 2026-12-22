@@ -7,32 +7,24 @@ import {
   CheckCircle2, 
   ShieldCheck, 
   Camera, 
-  QrCode, 
   RotateCcw, 
   RefreshCw, 
   AlertCircle, 
   Lock, 
-  Thermometer, 
   Package, 
   ChevronRight,
   Store,
   IndianRupee,
-  Compass,
   ArrowLeft,
-  Sparkles,
   Award,
-  Zap,
   LogOut,
-  UserCheck,
   Clock,
   FileText,
   Volume2,
   VolumeX,
   Banknote,
-  Wifi,
   WifiOff,
   Check,
-  CreditCard,
   X,
   Home,
   ClipboardList,
@@ -1202,29 +1194,29 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
             
             <div className="flex items-center justify-between py-1 border-b border-slate-100">
               <span className="flex items-center gap-1.5 text-slate-600">
-                {Boolean((user as any).licenseDocId || (user as any).licenseDocUrl) ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> : <Clock className="w-3.5 h-3.5 text-[#d11243]" />}
+                {(user as any).licenseDocId || (user as any).licenseDocUrl ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> : <Clock className="w-3.5 h-3.5 text-[#d11243]" />}
                 <span>Driving licence photo</span>
               </span>
-              <span className={`font-semibold text-[11px] px-2 py-0.5 rounded-md ${Boolean((user as any).licenseDocId || (user as any).licenseDocUrl) ? 'text-emerald-700 bg-emerald-50' : 'text-[#7a0a27] bg-rose-50'}`}>
-                {Boolean((user as any).licenseDocId || (user as any).licenseDocUrl) ? 'Uploaded' : 'Not uploaded'}
+              <span className={`font-semibold text-[11px] px-2 py-0.5 rounded-md ${(user as any).licenseDocId || (user as any).licenseDocUrl ? 'text-emerald-700 bg-emerald-50' : 'text-[#7a0a27] bg-rose-50'}`}>
+                {(user as any).licenseDocId || (user as any).licenseDocUrl ? 'Uploaded' : 'Not uploaded'}
               </span>
             </div>
             <div className="flex items-center justify-between py-1 border-b border-slate-100">
               <span className="flex items-center gap-1.5 text-slate-600">
-                {Boolean((user as any).rcDocId || (user as any).rcDocUrl) ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> : <Clock className="w-3.5 h-3.5 text-[#d11243]" />}
+                {(user as any).rcDocId || (user as any).rcDocUrl ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> : <Clock className="w-3.5 h-3.5 text-[#d11243]" />}
                 <span>Vehicle RC photo</span>
               </span>
-              <span className={`font-semibold text-[11px] px-2 py-0.5 rounded-md ${Boolean((user as any).rcDocId || (user as any).rcDocUrl) ? 'text-emerald-700 bg-emerald-50' : 'text-[#7a0a27] bg-rose-50'}`}>
-                {Boolean((user as any).rcDocId || (user as any).rcDocUrl) ? 'Uploaded' : 'Not uploaded'}
+              <span className={`font-semibold text-[11px] px-2 py-0.5 rounded-md ${(user as any).rcDocId || (user as any).rcDocUrl ? 'text-emerald-700 bg-emerald-50' : 'text-[#7a0a27] bg-rose-50'}`}>
+                {(user as any).rcDocId || (user as any).rcDocUrl ? 'Uploaded' : 'Not uploaded'}
               </span>
             </div>
             <div className="flex items-center justify-between py-1">
               <span className="flex items-center gap-1.5 text-slate-600">
-                {Boolean((user as any).selfieDocId || (user as any).selfieDocUrl) ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> : <Clock className="w-3.5 h-3.5 text-[#d11243]" />}
+                {(user as any).selfieDocId || (user as any).selfieDocUrl ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> : <Clock className="w-3.5 h-3.5 text-[#d11243]" />}
                 <span>Selfie / ID photo</span>
               </span>
-              <span className={`font-semibold text-[11px] px-2 py-0.5 rounded-md ${Boolean((user as any).selfieDocId || (user as any).selfieDocUrl) ? 'text-emerald-700 bg-emerald-50' : 'text-[#7a0a27] bg-rose-50'}`}>
-                {Boolean((user as any).selfieDocId || (user as any).selfieDocUrl) ? 'Uploaded' : 'Not uploaded'}
+              <span className={`font-semibold text-[11px] px-2 py-0.5 rounded-md ${(user as any).selfieDocId || (user as any).selfieDocUrl ? 'text-emerald-700 bg-emerald-50' : 'text-[#7a0a27] bg-rose-50'}`}>
+                {(user as any).selfieDocId || (user as any).selfieDocUrl ? 'Uploaded' : 'Not uploaded'}
               </span>
             </div>
           </div>

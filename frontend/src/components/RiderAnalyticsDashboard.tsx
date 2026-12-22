@@ -2,22 +2,16 @@ import React, { useState, useEffect } from 'react';
 import { 
   Bike, 
   Clock, 
-  AlertTriangle, 
   CheckCircle2, 
   IndianRupee, 
   MapPin, 
   ShieldCheck, 
   TrendingUp, 
   RefreshCw, 
-  Thermometer, 
   Box, 
-  ChevronRight, 
   BarChart3, 
-  FileText,
   AlertOctagon,
-  Eye,
-  Calendar,
-  Layers
+  Calendar
 } from 'lucide-react';
 import { api } from '../api';
 

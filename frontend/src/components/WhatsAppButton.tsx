@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { MessageCircle, X, ChevronRight, Sparkles, UtensilsCrossed, ExternalLink } from 'lucide-react';
+import { MessageCircle, X, ChevronRight, UtensilsCrossed, ExternalLink } from 'lucide-react';
 import { WhatsAppChatbotModal } from './WhatsAppChatbotModal';
 import { SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY } from '../config/support';
 import { useCart } from '../context/CartContext';

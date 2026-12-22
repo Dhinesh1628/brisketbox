@@ -280,7 +280,7 @@ describe('December 2026 features', () => {
     it('places a festival pre-order, keeps the shop from starting it early, and caps COD pre-orders', async () => {
       const slot = (await request('/api/delivery/slots')).data.slots.find(s => s.date === dayPlus(3));
       const place = () => request('/api/payments/create-order', {
-        method: 'POST', headers: auth(users.customer),
+        method: 'POST', headers: { ...auth(users.customer), 'Idempotency-Key': `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}` },
         body: { items: [{ productId: cheapProduct.id, quantity: 1 }], paymentMethod: 'cod', deliverySlotId: slot.id, addressDetails: address('560038') }
       });
       const first = await place();

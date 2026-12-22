@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, Dimensions, Pressable } from 'react-native';
-import MapView, { Marker, Polyline, Camera } from 'react-native-maps';
+import MapView, { Marker, Polyline } from 'react-native-maps';
 import { theme } from '../theme';
 import { Truck, MapPin, Navigation } from 'lucide-react-native';
 import Animated, { useSharedValue, useAnimatedStyle, withTiming, interpolate } from 'react-native-reanimated';

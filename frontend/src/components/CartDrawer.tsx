@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { X, Trash2, Plus, Minus, ArrowRight, ShieldCheck, Zap, Tag, CheckCircle2, Info, ChevronDown, ChevronUp, Truck, Sparkles, Clock } from 'lucide-react';
+import { X, Plus, ArrowRight, ShieldCheck, Zap, Tag, CheckCircle2, ChevronDown, Truck, Clock } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useFocusTrap } from '../hooks/useFocusTrap';
 import { QuantityStepper } from './QuantityStepper';

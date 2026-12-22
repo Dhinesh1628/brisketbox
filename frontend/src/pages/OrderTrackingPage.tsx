@@ -8,7 +8,6 @@ import {
   CheckCircle2, 
   Thermometer, 
   ShieldCheck, 
-  Phone, 
   MessageSquare, 
   Clock, 
   Package, 

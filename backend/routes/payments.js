@@ -22,6 +22,7 @@ import { reserveDeliverySlot, releaseDeliverySlot, getAvailableDeliverySlots } f
 import { getExpressAvailability } from '../services/expressDelivery.js';
 import { resolveGroupForCheckout, noteGroupMemberOrder } from '../services/groupOrders.js';
 import { findOrders } from '../services/dataAccess.js';
+import { orderIdempotency } from '../services/orderIdempotency.js';
 import { GROUP_DELIVERY_FEE, MAX_OPEN_COD_PREORDERS } from '../config/deliverySlots.js';
 import { checkServiceArea } from '../services/serviceArea.js';
 
@@ -78,7 +79,30 @@ const guestCreateOrderLimiter = rateLimit({
 // ==========================================
 // 1. POST /api/payments/create-order
 // ==========================================
-router.post('/create-order', guestCreateOrderLimiter, async (req, res) => {
+// Online and wallet orders: the same attempt never creates a second order (a retry gets the first one back)
+const createOrderOnce = orderIdempotency({
+  resolveUser: async (req) => (await getUserFromReq(req)) || req.user,
+  persist: true,
+  // A retried attempt gets the same answer the first one did, so the customer carries on exactly where they were
+  replay: (earlier) => {
+    const { pickupCode: _a, pickupAttempts: _b, pickupLockedUntil: _c, ...order } = earlier;
+    const guestToken = earlier.guestToken || null;
+    const awaitingPayment = earlier.razorpayOrderId && earlier.paymentStatus !== 'PAID' && !['CANCELLED', 'FAILED'].includes(earlier.orderStatus);
+    if (awaitingPayment) {
+      return {
+        success: true, duplicate: true, orderId: earlier.id, orderNumber: earlier.orderNumber, guestToken,
+        razorpayOrderId: earlier.razorpayOrderId, amount: earlier.amountInPaise, currency: 'INR', keyId: RAZORPAY_KEY_ID, isDemoKey,
+        customer: { name: earlier.customerName, email: earlier.customerEmail, contact: earlier.customerPhone }
+      };
+    }
+    if (earlier.paymentStatus === 'PAID' && !(earlier.totalAmount > 0) && earlier.walletDeduction > 0) {
+      return { success: true, duplicate: true, isWalletPaid: true, order, guestToken, message: 'Order placed successfully!' };
+    }
+    return { success: true, duplicate: true, isCod: true, order, guestToken, message: 'Order confirmed!' };
+  }
+});
+
+router.post('/create-order', guestCreateOrderLimiter, createOrderOnce, async (req, res) => {
   try {
     const { 
       items, 

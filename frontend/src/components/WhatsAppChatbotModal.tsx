@@ -3,22 +3,16 @@ import {
   X, 
   Send, 
   Sparkles, 
-  RotateCcw, 
   Phone, 
   ExternalLink, 
   CheckCheck, 
-  UtensilsCrossed, 
   ShoppingBag, 
-  Zap, 
   Flame, 
   ChefHat, 
-  Tag, 
   Clock, 
-  Users, 
   Check, 
   ArrowRight,
   ShieldCheck,
-  Package,
   Thermometer
 } from 'lucide-react';
 import { useCart } from '../context/CartContext';
@@ -243,7 +237,7 @@ export const WhatsAppChatbotModal: React.FC<WhatsAppChatbotModalProps> = ({
       } else {
         throw new Error('Invalid response');
       }
-    } catch (err) {
+    } catch  {
       const errorMsg: Message = {
         id: `concierge_err_${Date.now()}`,
         sender: 'concierge',

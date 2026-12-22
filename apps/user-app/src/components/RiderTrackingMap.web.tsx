@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, Pressable, Image } from 'react-native';
 import { theme } from '../theme';
-import { Truck, MapPin, Navigation, Map } from 'lucide-react-native';
+import { Navigation, Map } from 'lucide-react-native';
 
 interface RiderTrackingMapProps {
   riderLocation?: { latitude: number; longitude: number };

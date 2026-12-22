@@ -16,8 +16,6 @@ import {
   Clock,
   Truck,
   RefreshCw,
-  MapPin,
-  Navigation,
   FileText,
   CalendarClock,
   Star,

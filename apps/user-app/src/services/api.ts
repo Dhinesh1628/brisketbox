@@ -371,11 +371,21 @@ class ApiService {
     return this.request<any>(`/orders/${encodeURIComponent(id)}`);
   }
 
+  // One key per checkout attempt: a double tap, or a retry after a lost response, can never create a second order
+  private attemptKey: string | null = null;
+  private checkoutKey() {
+    this.attemptKey ??= `app-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+    return this.attemptKey;
+  }
+
   async createOrder(payload: any) {
-    return this.request<any>('/orders', {
+    const res = await this.request<any>('/orders', {
       method: 'POST',
+      headers: { 'Idempotency-Key': this.checkoutKey() },
       body: JSON.stringify(payload),
     });
+    this.attemptKey = null; // the answer arrived, so the next checkout is a new attempt
+    return res; // a retried attempt returns the order that was already placed, so it is simply shown as placed
   }
 
   // The BrisketBox chat assistant. Order lookups use the signed-in account on the server.
@@ -388,10 +398,13 @@ class ApiService {
 
   // Online payment (Razorpay). The server creates the order and checks the payment signature itself.
   async createPaymentOrder(payload: any) {
-    return this.request<any>('/payments/create-order', {
+    const res = await this.request<any>('/payments/create-order', {
       method: 'POST',
+      headers: { 'Idempotency-Key': this.checkoutKey() },
       body: JSON.stringify(payload),
     });
+    this.attemptKey = null;
+    return res; // a retried attempt returns the first attempt's answer, so checkout carries on from there
   }
 
   async verifyPayment(payload: { orderId: string; razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) {
