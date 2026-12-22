@@ -46,7 +46,7 @@ export const ProductRow: React.FC<ProductRowProps> = ({ title, products, onOpenP
           </div>
         )}
       </div>
-      <div ref={row} data-testid="product-row" className="flex gap-3 sm:gap-4 overflow-x-auto snap-x snap-mandatory scrollbar-none pb-1">
+      <div ref={row} data-testid="product-row" className="bb-stagger flex gap-3 sm:gap-4 overflow-x-auto snap-x snap-mandatory scrollbar-none pb-1">
         {products.map(product => (
           <ProductTile
             key={product.id}
