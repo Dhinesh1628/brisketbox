@@ -146,8 +146,10 @@ class ApiService {
     }
 
     try {
+      // Placing an order does many database steps in a row, so it is allowed far longer than a plain read
+      const isOrderWrite = options.method === 'POST' && /^\/?(orders|payments)(\/|$)/.test(endpoint);
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 10000);
+      const timeoutId = setTimeout(() => controller.abort(), isOrderWrite ? 60000 : 15000);
 
       const response = await fetch(url, {
         ...options,
@@ -170,8 +172,12 @@ class ApiService {
 
       return data as T;
     } catch (err: any) {
-      if (err.name === 'AbortError') {
-        throw new Error('Network request timed out. Please check your connection to the BrisketBox server.');
+      // iOS words a cancelled request differently from other platforms, so match on the message too
+      if (err?.name === 'AbortError' || /cancel+ed|aborted/i.test(String(err?.message))) {
+        const isOrderWrite = options.method === 'POST' && /^\/?(orders|payments)(\/|$)/.test(endpoint);
+        throw new Error(isOrderWrite
+          ? 'This is taking longer than usual. Your order may already be placed, so please check the Orders tab before trying again.'
+          : 'Network request timed out. Please check your connection to the BrisketBox server.');
       }
       throw err;
     }
