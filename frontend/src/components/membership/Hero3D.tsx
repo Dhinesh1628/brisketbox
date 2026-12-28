@@ -72,8 +72,13 @@ export const Hero3D: React.FC = () => {
 
   return (
     <div className="mb-hero3d" ref={host} data-state={state}>
-      {state !== 'ready' && (
+      {state === 'poster' && (
         <img className="mb-poster" src={POSTER} width={720} height={640} alt="An open BrisketBox cold box with mutton, fish, chicken, prawns and eggs rising from it" />
+      )}
+      {state === 'loading' && (
+        <div className="absolute inset-0 flex items-center justify-center" aria-hidden="true">
+          <div className="w-8 h-8 rounded-full border-2 border-[#d11243]/25 border-t-[#d11243] animate-spin" />
+        </div>
       )}
       {state !== 'poster' && (
         <>
