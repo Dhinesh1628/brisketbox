@@ -9,8 +9,6 @@ import {
   Search,
   Zap,
   User as UserIcon,
-  Sun,
-  Moon,
   ChevronDown,
   Wallet,
   Clock,
@@ -29,7 +27,6 @@ import {
 import { useDeliveryInfo } from '../hooks/useDeliveryInfo';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
-import { useTheme } from '../context/ThemeContext';
 import { useSound } from '../context/SoundContext';
 import { api } from '../api';
 import type { DeliveryAddress, Product } from '../types';
@@ -189,7 +186,6 @@ export const Navbar: React.FC<NavbarProps> = ({
 }) => {
   const { user } = useAuth();
   const { totalItems, subtotal, setIsCartOpen, items, addItem, updateQuantity, applyCoupon, activeCoupons } = useCart();
-  const { theme, toggleTheme } = useTheme();
   const { isSoundEnabled, toggleSound } = useSound();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const delivery = useDeliveryInfo(currentAddress?.pincode);
@@ -944,20 +940,6 @@ export const Navbar: React.FC<NavbarProps> = ({
               )}
             </button>
 
-            {/* Dark / Light Theme Toggle: ALWAYS VISIBLE ON NAVBAR */}
-            <button
-              onClick={toggleTheme}
-              className="min-h-[44px] min-w-[44px] rounded-xl border border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-gray-700 dark:text-neutral-200 hover:border-neutral-400 dark:hover:border-neutral-500 transition-all duration-300 cursor-pointer hidden sm:flex items-center justify-center shrink-0 active:scale-95"
-              title={theme === 'dark' ? 'Switch to Light Theme' : 'Switch to Dark Theme'}
-              aria-label="Toggle theme"
-            >
-              {theme === 'dark' ? (
-                <Sun className="w-3.5 sm:w-4 h-3.5 sm:h-4 text-neutral-100 hover:rotate-45 transition-transform" />
-              ) : (
-                <Moon className="w-3.5 sm:w-4 h-3.5 sm:h-4 text-gray-700 hover:text-black dark:hover:text-white transition-colors" />
-              )}
-            </button>
-
             {/* User Profile or Explicit Login Button */}
             {user ? (
               <ProfileMenu
@@ -1146,20 +1128,6 @@ export const Navbar: React.FC<NavbarProps> = ({
               </button>
             </div>
           )}
-
-          {/* Theme Toggle in Mobile */}
-          <div className="flex items-center justify-between py-2 px-3 rounded-xl bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700">
-            <span className="font-bold text-gray-700 dark:text-gray-300 text-xs">
-              Theme: {theme === 'dark' ? 'Dark Mode' : 'Light Mode'}
-            </span>
-            <button
-              onClick={toggleTheme}
-              className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-700 border border-gray-200 dark:border-slate-600 text-xs font-bold flex items-center gap-1.5 shadow-2xs"
-            >
-              {theme === 'dark' ? <Sun className="w-3.5 h-3.5 text-neutral-100" /> : <Moon className="w-3.5 h-3.5 text-gray-700" />}
-              <span>{theme === 'dark' ? 'Light' : 'Dark'}</span>
-            </button>
-          </div>
 
           {/* Sound Effects Toggle in Menu */}
           <div className="flex items-center justify-between py-2 px-3 rounded-xl bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700">
