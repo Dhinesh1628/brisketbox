@@ -553,10 +553,10 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
 
         {/* Verifying Overlay */}
         {verifyingPayment && (
-          <div className="my-6 p-6 rounded-2xl bg-slate-900 text-white text-center space-y-3">
-            <div className="w-12 h-12 rounded-full border-4 border-emerald-400 border-t-transparent animate-spin mx-auto" />
-            <h4 className="font-extrabold text-sm text-white">Your payment is being checked. Please wait...</h4>
-            <p className="text-xs text-gray-400 max-w-sm mx-auto">
+          <div className="my-6 p-6 rounded-2xl bg-neutral-50 border border-neutral-200 text-neutral-900 text-center space-y-3">
+            <div className="w-12 h-12 rounded-full border-4 border-emerald-500 border-t-transparent animate-spin mx-auto" />
+            <h4 className="font-extrabold text-sm text-neutral-900">Your payment is being checked. Please wait...</h4>
+            <p className="text-xs text-neutral-500 max-w-sm mx-auto">
               Please do not close or refresh this page.
             </p>
           </div>

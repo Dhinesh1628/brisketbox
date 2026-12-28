@@ -225,7 +225,7 @@ export const SplashIntro: React.FC = () => {
           transitionTimingFunction: 'cubic-bezier(0.22, 1, 0.36, 1)',
           transitionDuration: `${fadeMs}ms`,
         }}
-        className={`fixed inset-0 z-[9999] flex flex-col items-center justify-center select-none cursor-pointer bg-[#0B0C10] text-white overflow-hidden ${
+        className={`fixed inset-0 z-[9999] flex flex-col items-center justify-center select-none cursor-pointer bg-white text-neutral-900 overflow-hidden ${
           isFadingOut ? 'opacity-0 scale-[1.02] pointer-events-none' : 'opacity-100 scale-100 pointer-events-auto'
         }`}
       >
@@ -236,25 +236,25 @@ export const SplashIntro: React.FC = () => {
               e.stopPropagation();
               dismiss();
             }}
-            className="absolute top-5 right-5 z-10 min-h-[44px] min-w-[44px] px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-semibold text-white/85 cursor-pointer"
+            className="absolute top-5 right-5 z-10 min-h-[44px] min-w-[44px] px-4 py-2 rounded-full bg-neutral-100 hover:bg-neutral-200 border border-neutral-200 text-xs font-semibold text-neutral-700 cursor-pointer"
           >
             Skip Intro
           </button>
         )}
         <div className="relative z-10 p-4 flex flex-col items-center text-center max-w-sm">
           <img
-            src="/images/logo-dark.webp"
+            src="/images/logo.webp"
             alt="BrisketBox - Freshness Sealed with Flavour."
             width="220"
             height="68"
             fetchPriority="high"
             className="w-auto h-11 sm:h-12 object-contain"
           />
-          <p className="text-xs sm:text-sm font-semibold tracking-wider uppercase text-[#A7AFBD] mt-3">
+          <p className="text-xs sm:text-sm font-semibold tracking-wider uppercase text-neutral-500 mt-3">
             Freshness Sealed with Flavour.
           </p>
           {mode === 'reload' && (
-            <div className="w-36 h-1 bg-slate-800 rounded-full overflow-hidden mt-3 relative">
+            <div className="w-36 h-1 bg-neutral-200 rounded-full overflow-hidden mt-3 relative">
               <div className="h-full bg-[#E31845] rounded-full animate-reload-progress" />
             </div>
           )}
@@ -288,10 +288,10 @@ export const SplashIntro: React.FC = () => {
         contain: 'strict',
         transition: `opacity ${fadeMs}ms cubic-bezier(0.22, 1, 0.36, 1), transform ${fadeMs}ms cubic-bezier(0.22, 1, 0.36, 1)`,
         background: active
-          ? 'radial-gradient(ellipse at 50% 46%, #1b1316 0%, #121114 55%, #0B0C10 100%)'
-          : '#0B0C10',
+          ? 'radial-gradient(ellipse at 50% 46%, #fff5f7 0%, #f7f7f9 60%, #ffffff 100%)'
+          : '#ffffff',
       }}
-      className={`fixed inset-0 z-[9999] flex flex-col items-center justify-between px-5 py-6 sm:px-8 sm:py-9 select-none cursor-pointer text-white overflow-hidden ${
+      className={`fixed inset-0 z-[9999] flex flex-col items-center justify-between px-5 py-6 sm:px-8 sm:py-9 select-none cursor-pointer text-neutral-900 overflow-hidden ${
         isFadingOut ? 'opacity-0 scale-[1.02] pointer-events-none' : 'opacity-100 scale-100 pointer-events-auto'
       }`}
     >
@@ -309,11 +309,11 @@ export const SplashIntro: React.FC = () => {
       {/* Top attribution + Skip */}
       <div className="w-full max-w-3xl flex items-center justify-between z-10">
         <div
-          className={`flex items-center gap-2 text-[11px] sm:text-xs font-semibold text-white/75 transition-all duration-500 ${
+          className={`flex items-center gap-2 text-[11px] sm:text-xs font-semibold text-neutral-600 transition-all duration-500 ${
             active ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-1.5'
           }`}
         >
-          <img src="/images/logo-dark.webp" alt="" className="h-5 sm:h-6 w-auto object-contain" />
+          <img src="/images/logo.webp" alt="" className="h-5 sm:h-6 w-auto object-contain" />
           <span>· Cut to order</span>
         </div>
 
@@ -323,7 +323,7 @@ export const SplashIntro: React.FC = () => {
             e.stopPropagation();
             dismiss();
           }}
-          className="min-h-[44px] min-w-[44px] px-4 py-2 rounded-full bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-semibold text-white/85 hover:text-white transition-colors cursor-pointer"
+          className="min-h-[44px] min-w-[44px] px-4 py-2 rounded-full bg-neutral-100 hover:bg-neutral-200 border border-neutral-200 text-xs font-semibold text-neutral-700 hover:text-neutral-950 transition-colors cursor-pointer"
         >
           Skip Intro
         </button>
@@ -332,7 +332,7 @@ export const SplashIntro: React.FC = () => {
       {/* Centre: logo first, then the orbit of cuts around the headline */}
       <div className="relative flex-1 min-h-0 flex items-center justify-center w-full max-w-[540px]">
         <img
-          src="/images/logo-dark.webp"
+          src="/images/logo.webp"
           alt="BrisketBox"
           width="220"
           height="68"
@@ -370,9 +370,9 @@ export const SplashIntro: React.FC = () => {
                     style={{
                       borderRadius: isMobile ? 16 : 20,
                       transform: `rotate(${tilt}deg)`,
-                      boxShadow: '0 12px 28px rgba(0,0,0,0.5), inset 0 0 0 1px rgba(255,255,255,0.14)',
+                      boxShadow: '0 10px 24px rgba(15,23,42,0.12), inset 0 0 0 1px rgba(15,23,42,0.08)',
                     }}
-                    className="w-full h-full overflow-hidden bg-[#15171D]"
+                    className="w-full h-full overflow-hidden bg-white"
                   >
                     <img src={src} alt="" decoding="async" className="w-full h-full object-cover block" />
                   </div>
@@ -388,7 +388,7 @@ export const SplashIntro: React.FC = () => {
         style={{ transition: 'opacity 500ms cubic-bezier(0.22,1,0.36,1) 200ms, transform 500ms cubic-bezier(0.22,1,0.36,1) 200ms' }}
         className={`z-10 mb-5 min-h-[3.4rem] sm:min-h-[4.2rem] max-w-[320px] sm:max-w-[420px] text-center ${active ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2 pointer-events-none'}`}
       >
-        <h2 key={headlineIndex} className="bb-headline text-lg sm:text-2xl font-semibold leading-tight tracking-tight whitespace-pre-line text-white">
+        <h2 key={headlineIndex} className="bb-headline text-lg sm:text-2xl font-semibold leading-tight tracking-tight whitespace-pre-line text-neutral-900">
           {HEADLINES[headlineIndex]}
         </h2>
       </div>
@@ -409,7 +409,7 @@ export const SplashIntro: React.FC = () => {
           Get Started
           {active && <span aria-hidden="true" className="bb-auto-enter absolute bottom-0 left-0 h-[3px] w-full bg-white/60" />}
         </button>
-        <p className="text-[11px] leading-relaxed text-[#8E8D92] text-center">Freshness Sealed with Flavour · Tap anywhere to enter</p>
+        <p className="text-[11px] leading-relaxed text-neutral-500 text-center">Freshness Sealed with Flavour · Tap anywhere to enter</p>
       </div>
     </div>
   );

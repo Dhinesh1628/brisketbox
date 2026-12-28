@@ -568,29 +568,29 @@ export const OrderTrackingPage: React.FC<OrderTrackingPageProps> = ({ onNavigate
           </div>
 
           {/* Cold-Chain Telemetry Card */}
-          <div className="bg-slate-950 text-white p-5 sm:p-6 rounded-3xl border border-slate-800 shadow-xl space-y-4">
+          <div className="bg-white text-neutral-900 p-5 sm:p-6 rounded-3xl border border-neutral-200 shadow-sm space-y-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <div className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping" />
-                <span className="text-xs font-black uppercase tracking-wider text-emerald-400">
+                <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-ping" />
+                <span className="text-xs font-black uppercase tracking-wider text-emerald-700">
                   Cold box delivery
                 </span>
               </div>
-              <span className="px-2.5 py-0.5 rounded-full bg-emerald-950 text-emerald-400 border border-emerald-800 text-[11px] font-extrabold">
+              <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-extrabold">
                 Chilled Packaging
               </span>
             </div>
 
-            <div className="p-4 bg-slate-900/80 rounded-2xl border border-slate-800 flex items-center justify-between">
+            <div className="p-4 bg-emerald-50/60 rounded-2xl border border-emerald-200 flex items-center justify-between">
               <div>
-                <span className="text-[11px] text-slate-400 uppercase font-bold tracking-wider block">Recorded Live Temperature</span>
-                <div className="text-xl font-black text-emerald-400 mt-0.5">
+                <span className="text-[11px] text-neutral-500 uppercase font-bold tracking-wider block">Recorded Live Temperature</span>
+                <div className="text-xl font-black text-emerald-700 mt-0.5">
                   {currentOrder.liveTemp !== null && currentOrder.liveTemp !== undefined ? `${currentOrder.liveTemp}°C` : 'Temperature not recorded'}
                 </div>
               </div>
-              <div className="text-right text-[11px] text-slate-400">
+              <div className="text-right text-[11px] text-neutral-500">
                 <span>Storage: </span>
-                <strong className="text-slate-200">Chilled</strong>
+                <strong className="text-neutral-800">Chilled</strong>
               </div>
             </div>
           </div>

@@ -114,27 +114,27 @@ export const LegalModal: React.FC<LegalModalProps> = ({ type, onClose }) => {
         aria-modal="true"
         aria-labelledby="legal-modal-title"
         tabIndex={-1}
-        className="relative w-full max-w-2xl bg-slate-900 border border-slate-700 rounded-2xl shadow-xl p-6 text-slate-200 z-10 max-h-[85vh] overflow-y-auto focus:outline-none"
+        className="relative w-full max-w-2xl bg-white border border-neutral-200 rounded-2xl shadow-xl p-6 text-neutral-700 z-10 max-h-[85vh] overflow-y-auto focus:outline-none"
       >
-        <div className="flex items-center justify-between pb-3 border-b border-slate-800">
-          <h2 id="legal-modal-title" className="text-base font-semibold text-white">
+        <div className="flex items-center justify-between pb-3 border-b border-neutral-200">
+          <h2 id="legal-modal-title" className="text-base font-semibold text-neutral-900">
             {LEGAL_TITLES[type]}
           </h2>
           <button 
             onClick={onClose} 
-            className="min-h-[44px] min-w-[44px] rounded-full flex items-center justify-center text-slate-400 hover:text-white p-1 focus-visible:ring-2 focus-visible:ring-white"
+            className="min-h-[44px] min-w-[44px] rounded-full flex items-center justify-center text-neutral-500 hover:text-neutral-900 p-1 focus-visible:ring-2 focus-visible:ring-[#d11243]"
             aria-label="Close legal terms dialog"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <LegalBody type={type} className="mt-4 text-xs leading-relaxed text-slate-300" />
+        <LegalBody type={type} className="mt-4 text-xs leading-relaxed text-neutral-600" />
 
-        <div className="mt-6 pt-3 border-t border-slate-800 flex justify-end">
+        <div className="mt-6 pt-3 border-t border-neutral-200 flex justify-end">
           <button
             onClick={onClose}
-            className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-white text-xs font-medium rounded-md"
+            className="px-4 py-2 bg-neutral-100 hover:bg-neutral-200 text-neutral-800 text-xs font-medium rounded-md"
           >
             Close
           </button>

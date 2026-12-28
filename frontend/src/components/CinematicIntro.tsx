@@ -116,11 +116,11 @@ const CinematicIntro: React.FC<{ onDone: () => void }> = ({ onDone }) => {
     <div role="status" aria-label="BrisketBox opening intro" data-intro="cinematic" className="fixed inset-0 z-[9999] select-none">
       <div
         ref={layer}
-        className="absolute inset-0 flex flex-col items-center justify-center bg-[#0B0B0B] text-white"
+        className="absolute inset-0 flex flex-col items-center justify-center bg-white text-neutral-900"
         style={{ WebkitMaskImage: mask, maskImage: mask }}
       >
         <div ref={logo} className="relative will-change-transform" style={{ opacity: 0.9 }}>
-          <img ref={logoImg} src="/images/logo-dark.webp" alt={`BrisketBox. ${TAGLINE}`} width="220" height="68" className="block h-16 w-auto object-contain sm:h-20" />
+          <img ref={logoImg} src="/images/logo.webp" alt={`BrisketBox. ${TAGLINE}`} width="220" height="68" className="block h-16 w-auto object-contain sm:h-20" />
         </div>
         <div ref={line} className="mt-6 h-px w-40 origin-center bg-[#E32636]" aria-hidden="true" />
         <SkipButton onSkip={() => skipRef.current()} />

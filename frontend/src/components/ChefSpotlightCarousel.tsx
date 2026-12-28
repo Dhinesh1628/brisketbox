@@ -136,12 +136,12 @@ export const ChefSpotlightCarousel: React.FC<Props> = ({ products, onOpenProduct
             </div>
           )}
 
-          <div className="rounded-2xl bg-[#141312] text-white px-4 py-3 flex items-center justify-between gap-3">
+          <div className="rounded-2xl bg-[#f7f7f9] border border-neutral-200 text-neutral-900 px-4 py-3 flex items-center justify-between gap-3">
             <div>
-              <div className="text-xs text-white/70 font-semibold">Cold Box Included</div>
+              <div className="text-xs text-neutral-500 font-semibold">Cold Box Included</div>
               <div className="flex items-baseline gap-2">
                 <span className="text-lg font-black">₹{price}</span>
-                {mrp > price && <span className="text-xs text-white/55 line-through">₹{mrp}</span>}
+                {mrp > price && <span className="text-xs text-neutral-400 line-through">₹{mrp}</span>}
               </div>
             </div>
 

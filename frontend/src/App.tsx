@@ -433,7 +433,7 @@ const MainApp: React.FC = () => {
         )}
 
         {route.page === 'membership' && (
-          <Suspense fallback={<div className="min-h-[250vh] bg-[#0e0d0d]"><PageLoadingSpinner /></div>}>
+          <Suspense fallback={<div className="min-h-[250vh] bg-[#f7f7f9]"><PageLoadingSpinner /></div>}>
             <MembershipPage onOpenAuth={() => handleOpenAuth('customer')} />
           </Suspense>
         )}
@@ -529,7 +529,7 @@ const MainApp: React.FC = () => {
 
           {currentTab === 'admin' && (
             authLoading ? (
-              <div className="min-h-screen w-full bg-[#0d0d0f] flex items-center justify-center text-xs text-[#a1a1aa] font-semibold">
+              <div className="min-h-screen w-full bg-[#f7f7f9] flex items-center justify-center text-xs text-neutral-600 font-semibold">
                 <div className="animate-spin mr-2 w-4 h-4 border-2 border-[#d11243] border-t-transparent rounded-full" />
                 <span>Checking your admin session…</span>
               </div>
@@ -537,34 +537,34 @@ const MainApp: React.FC = () => {
               <AdminDashboardPage />
             ) : user?.role === 'editor' ? (
               <div className="admin-carbon admin-light max-w-4xl mx-auto p-4 space-y-3 rounded-md">
-                <h1 className="text-lg font-black text-neutral-900 dark:text-white">Website content</h1>
+                <h1 className="text-lg font-black text-neutral-900">Website content</h1>
                 <Suspense fallback={<PageLoadingSpinner />}><AdminSitePanel /></Suspense>
               </div>
             ) : (
-              <div className="min-h-screen w-full bg-[#0d0d0f] flex items-center justify-center p-6">
-                <div className="w-full max-w-sm bg-[#18181c] border border-[#26262c] border-t-2 border-t-[#d11243] rounded-md p-6 space-y-5 text-xs text-[#d4d4d8]">
+              <div className="min-h-screen w-full bg-[#f7f7f9] flex items-center justify-center p-6">
+                <div className="w-full max-w-sm bg-white border border-neutral-200 border-t-2 border-t-[#d11243] rounded-2xl shadow-sm p-6 space-y-5 text-xs text-neutral-700">
                   <div className="flex items-center gap-2.5">
                     <div className="w-8 h-8 bg-[#d11243] rounded flex items-center justify-center text-white font-bold text-xs">BB</div>
                     <div>
-                      <div className="font-bold text-sm text-[#f4f4f5]">BrisketBox Operations</div>
-                      <div className="text-[11px] text-[#a1a1aa]">Admin hub</div>
+                      <div className="font-bold text-sm text-neutral-900">BrisketBox Operations</div>
+                      <div className="text-[11px] text-neutral-500">Admin hub</div>
                     </div>
                   </div>
                   <div className="space-y-1.5">
-                    <h3 className="font-semibold text-[#f4f4f5] text-sm">Admin sign-in required</h3>
-                    <p className="text-[#a1a1aa] leading-relaxed">This area is for BrisketBox operations staff. Sign in with your admin account to manage orders, riders, shops and stock.</p>
+                    <h3 className="font-semibold text-neutral-900 text-sm">Admin sign-in required</h3>
+                    <p className="text-neutral-600 leading-relaxed">This area is for BrisketBox operations staff. Sign in with your admin account to manage orders, riders, shops and stock.</p>
                   </div>
                   <button
                     onClick={() => handleOpenAuth('admin')}
-                    className="w-full py-2.5 bg-[#d11243] hover:bg-[#b80f3b] text-white rounded font-semibold text-xs cursor-pointer transition"
+                    className="w-full py-2.5 bg-[#d11243] hover:bg-[#b80f3b] text-white rounded-xl font-semibold text-xs cursor-pointer transition"
                   >
                     Sign in as admin
                   </button>
-                  <div className="pt-4 border-t border-[#26262c] text-[11px] text-[#a1a1aa] space-y-2">
+                  <div className="pt-4 border-t border-neutral-200 text-[11px] text-neutral-500 space-y-2">
                     <div>Butcher or rider? Use your own portal:</div>
                     <div className="flex gap-2">
-                      <a href="/partner" className="flex-1 text-center py-2 rounded bg-[#202025] border border-[#26262c] text-[#f4f4f5] hover:bg-[#26262c]">Partner portal</a>
-                      <a href="/rider" className="flex-1 text-center py-2 rounded bg-[#202025] border border-[#26262c] text-[#f4f4f5] hover:bg-[#26262c]">Rider portal</a>
+                      <a href="/partner" className="flex-1 text-center py-2 rounded-lg bg-neutral-100 border border-neutral-200 text-neutral-800 hover:bg-neutral-200 font-semibold">Partner portal</a>
+                      <a href="/rider" className="flex-1 text-center py-2 rounded-lg bg-neutral-100 border border-neutral-200 text-neutral-800 hover:bg-neutral-200 font-semibold">Rider portal</a>
                     </div>
                   </div>
                 </div>

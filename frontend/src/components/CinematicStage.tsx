@@ -39,7 +39,7 @@ export const CinematicStage: React.FC<CinematicStageProps> = ({ slides, activeIn
   if (!seen.has(activeIndex)) setSeen(new Set(seen).add(activeIndex));
 
   return (
-    <div className="absolute inset-0 overflow-hidden bg-[#0B0C10]">
+    <div className="absolute inset-0 overflow-hidden bg-[#f7f7f9]">
       <style>{css}</style>
       <div
         className="bb-parallax absolute -inset-3"
