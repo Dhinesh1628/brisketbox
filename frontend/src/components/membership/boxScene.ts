@@ -252,7 +252,7 @@ export function createBoxScene(canvas: HTMLCanvasElement, onReady?: () => void):
   inside.position.set(0, 0.25, 0.1);
   scene.add(key, rim, cool, inside);
 
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), new THREE.ShadowMaterial({ opacity: 0.32 }));
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), new THREE.ShadowMaterial({ opacity: 0.12 }));
   floor.rotation.x = -Math.PI / 2;
   floor.position.y = -0.82;
   floor.receiveShadow = true;
