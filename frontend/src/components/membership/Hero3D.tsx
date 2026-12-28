@@ -49,7 +49,6 @@ export const Hero3D: React.FC = () => {
     window.addEventListener('pointermove', move, { passive: true });
     document.addEventListener('visibilitychange', run);
 
-    // the picture is already showing, so the heavy 3D code waits until the page has settled
     const start = () => import('./boxScene')
       .then(({ createBoxScene }) => {
         if (gone || !canvas.current) return;
@@ -57,12 +56,11 @@ export const Hero3D: React.FC = () => {
         measure();
       })
       .catch(() => !gone && setState('poster'));
-    const idle = (window as any).requestIdleCallback as undefined | ((cb: () => void, o?: { timeout: number }) => number);
-    const timer = idle ? idle(() => { void start(); }, { timeout: 2500 }) : window.setTimeout(() => { void start(); }, 1500);
+    const raf = requestAnimationFrame(() => { void start(); });
 
     return () => {
       gone = true;
-      if (idle) (window as any).cancelIdleCallback?.(timer); else window.clearTimeout(timer);
+      cancelAnimationFrame(raf);
       watcher.disconnect();
       window.removeEventListener('scroll', measure);
       window.removeEventListener('pointermove', move);
