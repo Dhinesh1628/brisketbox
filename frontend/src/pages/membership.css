@@ -179,10 +179,11 @@ body:has(.mb) { overflow-x: clip; }
   .mb-steps::before { width: 100%; height: 2px; }
   .mb-steps::after { height: 2px; width: calc(var(--progress) * 100%); }
   .mb-steps li::before { left: 0; top: -2.55rem; }
-  .mb-showcase { grid-template-columns: 1.4fr 1fr; grid-auto-rows: 20rem; }
-  .mb-showcase figure:nth-child(2), .mb-showcase figure:nth-child(3) { grid-column: 2; }
-  .mb-showcase figure:nth-child(1) { grid-row: span 2; }
-  .mb-showcase figure:nth-child(4) { grid-column: 1 / -1; grid-row: auto; }
+  /* Photos are at most 600px wide, so no card is allowed to stretch them across the full row. */
+  .mb-showcase { grid-template-columns: 1.4fr 1fr; grid-auto-rows: 15rem; }
+  .mb-showcase figure { min-height: 0; }
+  .mb-showcase figure:nth-child(2), .mb-showcase figure:nth-child(3), .mb-showcase figure:nth-child(4) { grid-column: 2; }
+  .mb-showcase figure:nth-child(1) { grid-row: span 3; }
   .mb-faq { display: grid; grid-template-columns: 1fr 1.6fr; gap: 3rem; align-items: start; }
 }
 @media (max-width: 420px) {
