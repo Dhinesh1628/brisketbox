@@ -47,7 +47,7 @@ test.describe('Opening Splash Intro & Reload Loading Animation', () => {
     // the page behind must not scroll while it is up
     expect(await page.evaluate(() => document.documentElement.style.overflow)).toBe('hidden');
     // 8 photos, each inside a frame that is turned back against the ring (so it stays upright)
-    await expect(intro.locator('img[src*="/products/w160/"]')).toHaveCount(8);
+    await expect(intro.locator('img[src*="/products/w400/"]')).toHaveCount(8);
     await expect(intro.locator('.bb-counter-spin')).toHaveCount(8);
     await start.click();
     await expect(intro).toHaveCount(0, { timeout: 2000 });

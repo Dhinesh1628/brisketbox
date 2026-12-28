@@ -16,14 +16,14 @@ const RELOAD_DURATION_MS = 350;
 const RELOAD_FADE_MS = 250;
 
 const ORBIT_PRODUCTS = [
-  '/images/products/w160/prod_1.webp',
-  '/images/products/w160/prod_2.webp',
-  '/images/products/w160/prod_3.webp',
-  '/images/products/w160/prod_4.webp',
-  '/images/products/w160/prod_5.webp',
-  '/images/products/w160/prod_6.webp',
-  '/images/products/w160/prod_7.webp',
-  '/images/products/w160/prod_8.webp',
+  '/images/products/w400/prod_1.webp',
+  '/images/products/w400/prod_2.webp',
+  '/images/products/w400/prod_3.webp',
+  '/images/products/w400/prod_4.webp',
+  '/images/products/w400/prod_5.webp',
+  '/images/products/w400/prod_6.webp',
+  '/images/products/w400/prod_7.webp',
+  '/images/products/w400/prod_8.webp',
 ];
 
 const HEADLINES = [
