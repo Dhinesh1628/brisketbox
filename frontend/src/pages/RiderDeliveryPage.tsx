@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react';
 import { 
   Bike, 
   MapPin, 
@@ -42,7 +42,8 @@ import {
 import { api } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { REGION_CONFIG } from '../config/region';
-import { RiderDeliveryMap } from '../components/RiderDeliveryMap';
+// Leaflet is only needed once a rider has a delivery on screen: keep it out of the sign-in and home screens
+const RiderDeliveryMap = lazy(() => import('../components/RiderDeliveryMap').then(m => ({ default: m.RiderDeliveryMap })));
 import EnableNotificationsButton from '../components/EnableNotificationsButton';
 import OtpLoginForm from '../components/OtpLoginForm';
 import { RiderScooter, RiderSplash, RiderLoading } from '../components/RiderArt';
@@ -1565,14 +1566,16 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
         </div>
 
         {/* Route map */}
-        <RiderDeliveryMap
-          riderCoords={currentCoords}
-          customerAddress={ord.deliveryAddress}
-          customerCoords={ord.addressDetails?.lat != null ? { lat: Number(ord.addressDetails.lat), lng: Number(ord.addressDetails.lng) } : null}
-          shopName={ord.partnerName || 'Partner shop'}
-          riderLabel="You"
-          className="h-48 w-full rounded-2xl overflow-hidden border border-slate-200 shadow-2xs"
-        />
+        <Suspense fallback={<div className="h-48 w-full rounded-2xl border border-slate-200 bg-slate-100" aria-hidden="true" />}>
+          <RiderDeliveryMap
+            riderCoords={currentCoords}
+            customerAddress={ord.deliveryAddress}
+            customerCoords={ord.addressDetails?.lat != null ? { lat: Number(ord.addressDetails.lat), lng: Number(ord.addressDetails.lng) } : null}
+            shopName={ord.partnerName || 'Partner shop'}
+            riderLabel="You"
+            className="h-48 w-full rounded-2xl overflow-hidden border border-slate-200 shadow-2xs"
+          />
+        </Suspense>
 
         {(stage === 'SHOP_PREPARING' || stage === 'READY_AT_SHOP') && (
           <div className={`rounded-2xl p-4 text-xs border ${stage === 'READY_AT_SHOP' ? 'bg-emerald-50 border-emerald-200' : 'bg-rose-50 border-rose-200'}`}>
@@ -2393,7 +2396,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
       {/* ========================================================================= */}
       {selectedOrder && (
         <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4">
-          <div onClick={() => setSelectedOrder(null)} className="fixed inset-0 bg-black/80 backdrop-blur-sm" />
+          <div onClick={() => setSelectedOrder(null)} className="fixed inset-0 bg-black/80" />
 
           <div className="relative w-full max-w-md bg-white border border-slate-200 rounded-2xl p-5 text-slate-900 z-10 space-y-4 text-xs shadow-2xl">
             <div className="flex justify-between items-center pb-2 border-b border-slate-100">
@@ -2542,7 +2545,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
       {/* ========================================================================= */}
       {isCashDepositModalOpen && (
         <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4">
-          <div onClick={() => setIsCashDepositModalOpen(false)} className="fixed inset-0 bg-black/80 backdrop-blur-sm" />
+          <div onClick={() => setIsCashDepositModalOpen(false)} className="fixed inset-0 bg-black/80" />
 
           <div className="relative w-full max-w-sm bg-white border border-slate-200 rounded-2xl p-5 text-slate-900 z-10 space-y-4 text-xs shadow-2xl">
             <div className="flex justify-between items-center pb-2 border-b border-slate-100">
@@ -2586,7 +2589,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
       {/* NEW ORDER OFFER FULL-SCREEN MODAL (SWIGGY / ZOMATO STYLE)                 */}
       {/* ========================================================================= */}
       {activeOffer && (
-        <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4 bg-black/90 backdrop-blur-md tab-enter">
+        <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4 bg-black/90 tab-enter">
           <div className="relative w-full max-w-md bg-white border border-slate-200 rounded-3xl p-6 text-slate-900 z-10 space-y-5 text-xs shadow-2xl">
             {/* Header with audio pulse */}
             <div className="flex justify-between items-center pb-3 border-b border-slate-100">
@@ -2666,7 +2669,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
       {/* CUSTOMER UNREACHABLE PROTOCOL MODAL                                       */}
       {/* ========================================================================= */}
       {unreachableModalOpen && selectedOrder && (
-        <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm tab-enter">
+        <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4 bg-black/80 tab-enter">
           <div className="relative w-full max-w-md bg-white border border-slate-200 rounded-3xl p-6 text-slate-900 z-10 space-y-4 text-xs shadow-2xl">
             <div className="flex justify-between items-center pb-2 border-b border-slate-100">
               <div className="flex items-center gap-2">
