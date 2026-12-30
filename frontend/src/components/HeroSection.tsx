@@ -309,7 +309,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ products, onExploreCat
                   <dl className="mt-3 grid grid-cols-2 gap-y-3 gap-x-6 xl:flex xl:gap-x-0 xl:divide-x xl:divide-neutral-300/70">
                     {specs.map((s) => (
                       <div key={s.label} className="xl:px-5 xl:first:pl-0 xl:last:pr-0 min-w-0">
-                        <dt className="text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-600 whitespace-nowrap">{s.label}</dt>
+                        <dt className="text-xs font-semibold uppercase tracking-[0.1em] text-neutral-600 whitespace-nowrap">{s.label}</dt>
                         <dd className="mt-0.5 text-sm font-medium text-[#171717]">{s.value}</dd>
                       </div>
                     ))}

@@ -40,7 +40,7 @@ const FAQ: Array<[string, string]> = [
   ['When does my membership become active?', 'As soon as your payment is confirmed. A renewal starts when the current period ends.']
 ];
 
-export const MembershipPage: React.FC<{ onOpenAuth: () => void }> = ({ onOpenAuth }) => {
+export const MembershipPage: React.FC<{ onOpenAuth: () => void; onNavigate?: (path: string) => void }> = ({ onOpenAuth, onNavigate }) => {
   const { user } = useAuth();
   const root = useRef<HTMLDivElement>(null);
   const [list, setList] = useState<PlanList | null>(null);
@@ -310,7 +310,18 @@ export const MembershipPage: React.FC<{ onOpenAuth: () => void }> = ({ onOpenAut
               <figcaption>
                 <strong>{item.title}</strong>
                 <span>{item.text}</span>
-                <a href={item.to}>{item.cta}</a>
+                <a
+                  href={item.to}
+                  onClick={(e) => {
+                    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+                    if (onNavigate) {
+                      e.preventDefault();
+                      onNavigate(item.to);
+                    }
+                  }}
+                >
+                  {item.cta}
+                </a>
               </figcaption>
             </figure>
           ))}
@@ -323,7 +334,17 @@ export const MembershipPage: React.FC<{ onOpenAuth: () => void }> = ({ onOpenAut
           {FAQ.map(([q, a]) => (
             <details key={q}><summary>{q}</summary><p>{a}</p></details>
           ))}
-          <p className="mb-muted">Something else? <a className="mb-link" href="/contact">Contact support</a>.</p>
+          <p className="mb-muted">Something else? <a
+            className="mb-link"
+            href="/contact"
+            onClick={(e) => {
+              if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+              if (onNavigate) {
+                e.preventDefault();
+                onNavigate('/contact');
+              }
+            }}
+          >Contact support</a>.</p>
         </div>
       </Reveal>
 

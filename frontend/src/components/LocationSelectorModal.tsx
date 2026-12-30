@@ -158,6 +158,7 @@ export const LocationSelectorModal: React.FC<LocationSelectorModalProps> = ({
   const [isDetectingGps, setIsDetectingGps] = useState(false);
   const [gpsNotice, setGpsNotice] = useState<string | null>(null);
   const [isManualFormOpen, setIsManualFormOpen] = useState(false);
+  const [manualError, setManualError] = useState<string | null>(null);
 
   // Live Swiggy/Zomato-style Places Search Autocomplete
   const [livePlaces, setLivePlaces] = useState<{
@@ -471,8 +472,13 @@ export const LocationSelectorModal: React.FC<LocationSelectorModalProps> = ({
   // Handle Saving Manual Address
   const handleSaveManualAddress = (e: React.FormEvent) => {
     e.preventDefault();
+    setManualError(null);
     if (!area.trim() || !city.trim() || !pincode.trim()) {
-      alert('Please enter at least Area, City and Pincode.');
+      setManualError('Please enter Area, City, and Pincode.');
+      return;
+    }
+    if (!/^\d{6}$/.test(pincode.trim())) {
+      setManualError('Please enter a valid 6-digit pincode.');
       return;
     }
 
@@ -584,7 +590,7 @@ export const LocationSelectorModal: React.FC<LocationSelectorModalProps> = ({
           </button>
 
           {gpsNotice && (
-            <div className="p-2.5 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl text-[11px] text-gray-700 dark:text-gray-300 flex items-center gap-1.5">
+            <div role="status" className="p-2.5 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl text-[11px] text-gray-700 dark:text-gray-300 flex items-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5 text-amber-500 shrink-0" />
               <span>{gpsNotice}</span>
             </div>
@@ -595,6 +601,7 @@ export const LocationSelectorModal: React.FC<LocationSelectorModalProps> = ({
             <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
+              aria-label="Search apartment, colony, road, landmark, or pincode"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search apartment, colony, road, landmark, or pincode..."
@@ -617,26 +624,36 @@ export const LocationSelectorModal: React.FC<LocationSelectorModalProps> = ({
                 <span>Live Location Matches for "{searchQuery}":</span>
               </span>
               <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
-                {livePlaces.map((place) => (
+                {livePlaces.map((place) => {
+                  const selectPlace = () => {
+                    const newAddr: DeliveryAddress = {
+                      id: `addr_${Date.now()}`,
+                      tag: 'Other',
+                      flatNo: '',
+                      building: place.name,
+                      street: place.street || place.area,
+                      area: place.area,
+                      city: place.city,
+                      pincode: place.pincode,
+                      formattedAddress: place.formattedAddress
+                    };
+                    onSelectAddress(newAddr);
+                    onCityChange(place.city);
+                    onClose();
+                  };
+                  return (
                   <div
                     key={place.id}
-                    onClick={() => {
-                      const newAddr: DeliveryAddress = {
-                        id: `addr_${Date.now()}`,
-                        tag: 'Other',
-                        flatNo: '',
-                        building: place.name,
-                        street: place.street || place.area,
-                        area: place.area,
-                        city: place.city,
-                        pincode: place.pincode,
-                        formattedAddress: place.formattedAddress
-                      };
-                      onSelectAddress(newAddr);
-                      onCityChange(place.city);
-                      onClose();
+                    role="button"
+                    tabIndex={0}
+                    onClick={selectPlace}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        selectPlace();
+                      }
                     }}
-                    className="p-3 rounded-xl border border-rose-100 dark:border-rose-950/60 bg-white dark:bg-slate-900 hover:border-[#d11243] hover:bg-rose-50/40 dark:hover:bg-rose-950/20 flex items-start justify-between gap-3 cursor-pointer transition shadow-2xs group"
+                    className="p-3 rounded-xl border border-rose-100 dark:border-rose-950/60 bg-white dark:bg-slate-900 hover:border-[#d11243] hover:bg-rose-50/40 dark:hover:bg-rose-950/20 flex items-start justify-between gap-3 cursor-pointer transition shadow-2xs group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d11243]"
                   >
                     <div className="flex items-start gap-2.5">
                       <div className="p-1.5 rounded-lg bg-rose-50 dark:bg-rose-950/60 text-[#d11243] shrink-0 mt-0.5 group-hover:scale-110 transition-transform">
@@ -655,8 +672,15 @@ export const LocationSelectorModal: React.FC<LocationSelectorModalProps> = ({
                       Deliver Here &rarr;
                     </span>
                   </div>
-                ))}
+                  );
+                })}
               </div>
+            </div>
+          )}
+
+          {searchQuery.trim().length >= 3 && !isSearchingPlaces && livePlaces.length === 0 && filteredLocalities.length === 0 && (
+            <div role="status" className="p-3 text-center text-xs text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-slate-800/40 rounded-xl border border-gray-200 dark:border-slate-700">
+              No matching neighborhoods found for "{searchQuery}". Try another landmark or enter your address manually below.
             </div>
           )}
 
@@ -724,10 +748,17 @@ export const LocationSelectorModal: React.FC<LocationSelectorModalProps> = ({
                 </div>
               </div>
 
+              {manualError && (
+                <div role="alert" className="p-2 rounded-lg bg-rose-50 border border-rose-200 text-xs font-medium text-rose-700">
+                  {manualError}
+                </div>
+              )}
+
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-500 mb-0.5">House / Flat / Door No.</label>
+                  <label htmlFor="manual-flat-no" className="block text-[11px] font-bold text-gray-500 mb-0.5">House / Flat / Door No.</label>
                   <input
+                    id="manual-flat-no"
                     type="text"
                     value={flatNo}
                     onChange={(e) => setFlatNo(e.target.value)}
@@ -737,8 +768,9 @@ export const LocationSelectorModal: React.FC<LocationSelectorModalProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-500 mb-0.5">Apartment / Society</label>
+                  <label htmlFor="manual-building" className="block text-[11px] font-bold text-gray-500 mb-0.5">Apartment / Society</label>
                   <input
+                    id="manual-building"
                     type="text"
                     value={building}
                     onChange={(e) => setBuilding(e.target.value)}
@@ -749,8 +781,9 @@ export const LocationSelectorModal: React.FC<LocationSelectorModalProps> = ({
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-gray-500 mb-0.5">Street / Road / Landmark</label>
+                <label htmlFor="manual-street" className="block text-[11px] font-bold text-gray-500 mb-0.5">Street / Road / Landmark</label>
                 <input
+                  id="manual-street"
                   type="text"
                   value={street}
                   onChange={(e) => setStreet(e.target.value)}
@@ -761,36 +794,41 @@ export const LocationSelectorModal: React.FC<LocationSelectorModalProps> = ({
 
               <div className="grid grid-cols-3 gap-2">
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-500 mb-0.5">Area / Locality *</label>
+                  <label htmlFor="manual-area" className="block text-[11px] font-bold text-gray-500 mb-0.5">Area / Locality *</label>
                   <input
+                    id="manual-area"
                     type="text"
                     required
                     value={area}
-                    onChange={(e) => setArea(e.target.value)}
+                    onChange={(e) => { setArea(e.target.value); setManualError(null); }}
                     placeholder="Banjara Hills"
                     className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 text-xs text-gray-900 dark:text-white focus:outline-none focus:border-[#d11243]"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-500 mb-0.5">City *</label>
+                  <label htmlFor="manual-city" className="block text-[11px] font-bold text-gray-500 mb-0.5">City *</label>
                   <input
+                    id="manual-city"
                     type="text"
                     required
                     value={city}
-                    onChange={(e) => setCity(e.target.value)}
+                    onChange={(e) => { setCity(e.target.value); setManualError(null); }}
                     placeholder="Hyderabad"
                     className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 text-xs text-gray-900 dark:text-white focus:outline-none focus:border-[#d11243]"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-500 mb-0.5">Pincode *</label>
+                  <label htmlFor="manual-pincode" className="block text-[11px] font-bold text-gray-500 mb-0.5">Pincode *</label>
                   <input
+                    id="manual-pincode"
                     type="text"
+                    inputMode="numeric"
+                    maxLength={6}
                     required
                     value={pincode}
-                    onChange={(e) => setPincode(e.target.value)}
+                    onChange={(e) => { setPincode(e.target.value); setManualError(null); }}
                     placeholder="500033"
                     className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 text-xs text-gray-900 dark:text-white focus:outline-none focus:border-[#d11243]"
                   />
@@ -825,12 +863,22 @@ export const LocationSelectorModal: React.FC<LocationSelectorModalProps> = ({
                       }`}
                     >
                       <div 
+                        role="button"
+                        tabIndex={0}
                         onClick={() => {
                           onSelectAddress(addr);
                           onCityChange(addr.city);
                           onClose();
                         }}
-                        className="flex items-start gap-2.5 flex-1 cursor-pointer"
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            onSelectAddress(addr);
+                            onCityChange(addr.city);
+                            onClose();
+                          }
+                        }}
+                        className="flex items-start gap-2.5 flex-1 cursor-pointer rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d11243]"
                       >
                         <div className="p-1.5 rounded-lg bg-gray-100 dark:bg-slate-800 text-[#d11243] shrink-0 mt-0.5">
                           {addr.tag === 'Home' ? <Home className="w-3.5 h-3.5" /> : addr.tag === 'Work' ? <Briefcase className="w-3.5 h-3.5" /> : <Building className="w-3.5 h-3.5" />}
@@ -864,8 +912,10 @@ export const LocationSelectorModal: React.FC<LocationSelectorModalProps> = ({
                           Deliver Here
                         </button>
                         <button
+                          type="button"
                           onClick={() => handleDeleteAddress(addr.id)}
-                          className="p-1 text-gray-400 hover:text-red-500 rounded cursor-pointer"
+                          aria-label={`Remove ${addr.tag} address`}
+                          className="min-w-[44px] min-h-[44px] flex items-center justify-center text-gray-400 hover:text-red-500 rounded-lg cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d11243]"
                           title="Remove address"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -887,8 +937,16 @@ export const LocationSelectorModal: React.FC<LocationSelectorModalProps> = ({
               {filteredLocalities.map((item, idx) => (
                 <div
                   key={idx}
+                  role="button"
+                  tabIndex={0}
                   onClick={() => handleSelectQuickLocality(item)}
-                  className="p-2.5 rounded-xl border border-gray-100 dark:border-slate-800 bg-gray-50/70 dark:bg-slate-800/40 hover:bg-rose-50/50 dark:hover:bg-slate-800 hover:border-rose-200 dark:hover:border-slate-700 flex items-center justify-between cursor-pointer transition"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      handleSelectQuickLocality(item);
+                    }
+                  }}
+                  className="p-2.5 rounded-xl border border-gray-100 dark:border-slate-800 bg-gray-50/70 dark:bg-slate-800/40 hover:bg-rose-50/50 dark:hover:bg-slate-800 hover:border-rose-200 dark:hover:border-slate-700 flex items-center justify-between cursor-pointer transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d11243]"
                 >
                   <div className="flex items-center gap-2">
                     <Navigation className="w-3.5 h-3.5 text-gray-400" />

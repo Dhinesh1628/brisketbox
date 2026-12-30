@@ -103,6 +103,8 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
 
   // Delivery Slot State (Dynamic from GET /api/delivery/slots)
   const [slotsData, setSlotsData] = useState<DeliverySlotsResponse | null>(null);
+  const [slotsLoading, setSlotsLoading] = useState<boolean>(false);
+  const [slotsError, setSlotsError] = useState<string | null>(null);
   const [slotMode, setSlotMode] = useState<'express' | 'scheduled'>('scheduled');
   // Express (fixed fee, delivered within N minutes) is offered only when the server says it can be met.
   const [expressInfo, setExpressInfo] = useState<{ available: boolean; fee: number; minutes: number; reason: string | null } | null>(null);
@@ -130,19 +132,28 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
     if (activeGroup) setSlotMode('scheduled');
   }, [activeGroup]);
 
+  const fetchSlots = () => {
+    setSlotsLoading(true);
+    setSlotsError(null);
+    api.getDeliverySlots()
+      .then((data) => {
+        setSlotsData(data);
+        const first = data.nextAvailableSlot || data.slots[0];
+        setScheduledDay(first ? dayKey(first) : 'Today');
+        if (data.nextAvailableSlot) {
+          setSelectedSlotId(data.nextAvailableSlot.id);
+          setSelectedSlotTime(data.nextAvailableSlot.label);
+        }
+      })
+      .catch((err) => {
+        setSlotsError(err?.message || 'Unable to load delivery slots. Please try again.');
+      })
+      .finally(() => setSlotsLoading(false));
+  };
+
   useEffect(() => {
     if (isOpen) {
-      api.getDeliverySlots()
-        .then((data) => {
-          setSlotsData(data);
-          const first = data.nextAvailableSlot || data.slots[0];
-          setScheduledDay(first ? dayKey(first) : 'Today');
-          if (data.nextAvailableSlot) {
-            setSelectedSlotId(data.nextAvailableSlot.id);
-            setSelectedSlotTime(data.nextAvailableSlot.label);
-          }
-        })
-        .catch(() => {});
+      fetchSlots();
     }
   }, [isOpen]);
 
@@ -185,14 +196,14 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   const [groupProblem, setGroupProblem] = useState(false);
   const [paymentFailedModal, setPaymentFailedModal] = useState<{ reason: string; orderId?: string } | null>(null);
 
-  // Sync with user data if user logs in or profile changes
+  // Sync with user data if user logs in or profile changes (without overwriting an already chosen address)
   useEffect(() => {
     if (user) {
       if (!fullName) setFullName(user.name || '');
       if (!email) setEmail(user.email || '');
-      if (user.phone) setPhone(user.phone);
-      if (user.address) setStreet(user.address);
-      if (user.city) setCity(user.city);
+      if (user.phone && !phone) setPhone(user.phone);
+      if (user.address && !street) setStreet(user.address);
+      if (user.city && !typedCity) setCity(user.city);
     }
   }, [user]);
 
@@ -242,8 +253,8 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
       setError('Please enter a valid 10-digit mobile number');
       return false;
     }
-    if (!flatNo.trim() || !building.trim() || !street.trim()) {
-      setError('Please complete the delivery address with flat/house number and building name');
+    if (!flatNo.trim() || !street.trim()) {
+      setError('Please complete the delivery address with flat/house number and street or area');
       return false;
     }
     const cleanPin = pincode.replace(/[^0-9]/g, '');
@@ -952,45 +963,69 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                         );
                       })}
                     </div>
-                    {!slotsData?.hasTodaySlots && (
-                      <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
-                        Today's ordering cut-off has passed.
+                    {slotsLoading ? (
+                      <p className="text-xs text-neutral-500 dark:text-neutral-400 py-2">
+                        Loading delivery slots...
                       </p>
-                    )}
-                    {chosenScheduledSlot?.isPreorder && (
-                      <p className="text-[11px] text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 rounded-lg px-2.5 py-1.5">
-                        Pre-order{chosenScheduledSlot.event ? ` for ${chosenScheduledSlot.event}` : ''}: the shop cuts it fresh on the delivery day, not before.
-                      </p>
-                    )}
+                    ) : slotsError ? (
+                      <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 flex items-center justify-between gap-2 text-xs">
+                        <span className="text-amber-900 dark:text-amber-200 font-medium">{slotsError}</span>
+                        <button
+                          type="button"
+                          onClick={fetchSlots}
+                          className="px-3 min-h-[36px] rounded-lg bg-amber-900 text-white font-bold text-xs cursor-pointer shrink-0"
+                        >
+                          Retry
+                        </button>
+                      </div>
+                    ) : (
+                      <>
+                        {!slotsData?.hasTodaySlots && (
+                          <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                            Today's ordering cut-off has passed.
+                          </p>
+                        )}
+                        {chosenScheduledSlot?.isPreorder && (
+                          <p className="text-[11px] text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 rounded-lg px-2.5 py-1.5">
+                            Pre-order{chosenScheduledSlot.event ? ` for ${chosenScheduledSlot.event}` : ''}: the shop cuts it fresh on the delivery day, not before.
+                          </p>
+                        )}
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      {filteredSlots.length === 0 ? (
-                        <p className="text-xs text-neutral-500 dark:text-neutral-400 col-span-2 py-2">
-                          No more delivery slots available for {scheduledDay}.
-                        </p>
-                      ) : (
-                        filteredSlots.map(slot => (
-                          <div
-                            key={slot.id}
-                            onClick={() => {
-                              setSelectedSlotId(slot.id);
-                              setSelectedSlotTime(slot.label);
-                            }}
-                            className={`p-2.5 rounded-lg border text-left cursor-pointer text-xs transition ${
-                              selectedSlotTime === slot.label || selectedSlotId === slot.id
-                                ? 'border-[#d11243] bg-white dark:bg-slate-800 font-bold text-gray-950 dark:text-white ring-1 ring-[#d11243]'
-                                : 'border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800/80 text-gray-700 dark:text-gray-300 hover:border-gray-300 dark:hover:border-slate-600'
-                            }`}
-                          >
-                            <div className="font-bold text-gray-900 dark:text-white">{slot.startTime} - {slot.endTime}</div>
-                            <div className="text-[11px] text-gray-500 dark:text-gray-400 flex items-center justify-between mt-0.5">
-                              <span>{slot.label.split(', ').slice(-1)[0] || slot.label}</span>
-                              <span className="text-emerald-700 dark:text-emerald-400 font-semibold">{slot.availableCapacity} slots left</span>
-                            </div>
-                          </div>
-                        ))
-                      )}
-                    </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          {filteredSlots.length === 0 ? (
+                            <p className="text-xs text-neutral-500 dark:text-neutral-400 col-span-2 py-2">
+                              No more delivery slots available for {scheduledDay}.
+                            </p>
+                          ) : (
+                            filteredSlots.map(slot => {
+                              const isSelected = selectedSlotTime === slot.label || selectedSlotId === slot.id;
+                              return (
+                                <button
+                                  type="button"
+                                  key={slot.id}
+                                  aria-pressed={isSelected}
+                                  onClick={() => {
+                                    setSelectedSlotId(slot.id);
+                                    setSelectedSlotTime(slot.label);
+                                  }}
+                                  className={`p-2.5 min-h-[44px] rounded-lg border text-left cursor-pointer text-xs transition ${
+                                    isSelected
+                                      ? 'border-[#d11243] bg-white dark:bg-slate-800 font-bold text-gray-950 dark:text-white ring-1 ring-[#d11243]'
+                                      : 'border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800/80 text-gray-700 dark:text-gray-300 hover:border-gray-300 dark:hover:border-slate-600'
+                                  }`}
+                                >
+                                  <div className="font-bold text-gray-900 dark:text-white">{slot.startTime} - {slot.endTime}</div>
+                                  <div className="text-[11px] text-gray-500 dark:text-gray-400 flex items-center justify-between mt-0.5">
+                                    <span>{slot.label.split(', ').slice(-1)[0] || slot.label}</span>
+                                    <span className="text-emerald-700 dark:text-emerald-400 font-semibold">{slot.availableCapacity} slots left</span>
+                                  </div>
+                                </button>
+                              );
+                            })
+                          )}
+                        </div>
+                      </>
+                    )}
                   </div>
                 )}
               </div>
@@ -1081,7 +1116,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                         setCustomTipConfirmed(false);
                         setError(null);
                       }}
-                      className={`flex-1 py-1.5 px-2 rounded-xl text-xs font-black transition cursor-pointer border ${
+                      className={`flex-1 min-h-[44px] py-2 px-2 rounded-xl text-xs font-black transition cursor-pointer border ${
                         tipAmount === t.amount && !customTipInput
                           ? 'bg-gray-900 dark:bg-white text-white dark:text-gray-900 border-gray-900 dark:border-white shadow-xs'
                           : 'bg-gray-50 dark:bg-slate-900 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-slate-700 hover:bg-gray-100 dark:hover:bg-slate-800'
@@ -1304,6 +1339,29 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                   <span className="text-[11px] font-black text-emerald-700 dark:text-emerald-300">₹0 to pay</span>
                 </div>
               )}
+
+              {/* Delivery & Policy Recap */}
+              <div className="p-3 rounded-xl bg-white dark:bg-slate-800/90 border border-gray-200 dark:border-slate-700 space-y-1.5 text-xs">
+                <div className="flex items-start justify-between gap-2">
+                  <span className="text-gray-500 dark:text-gray-400 shrink-0">Delivering to:</span>
+                  <span className="font-bold text-gray-900 dark:text-white text-right">
+                    {[flatNo, building, street, city, pincode].filter(Boolean).join(', ')}
+                  </span>
+                </div>
+                <div className="flex items-start justify-between gap-2">
+                  <span className="text-gray-500 dark:text-gray-400 shrink-0">Delivery slot:</span>
+                  <span className="font-bold text-emerald-700 dark:text-emerald-400 text-right">
+                    {slotMode === 'express' && expressAvailable
+                      ? `Express (${expressInfo?.minutes} min)`
+                      : activeGroup
+                        ? `Building group (${activeGroup.slotLabel})`
+                        : selectedSlotTime || 'Next available slot'}
+                  </span>
+                </div>
+                <p className="text-[11px] text-gray-500 dark:text-gray-400 pt-1 border-t border-gray-100 dark:border-slate-700/70">
+                  0–4°C cold-chain sealed · Honest-Weight refund guarantee · Free cancellation before cutting begins.
+                </p>
+              </div>
 
               {/* Order Summary */}
               <div className="p-3.5 bg-gray-50 dark:bg-slate-800/70 rounded-xl border border-gray-200 dark:border-slate-700 space-y-2">

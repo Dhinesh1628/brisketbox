@@ -16,6 +16,7 @@ import {
   Thermometer
 } from 'lucide-react';
 import { useCart } from '../context/CartContext';
+import { useFocusTrap } from '../hooks/useFocusTrap';
 import type { Product } from '../types';
 import type { RecipePlanItem } from '../api';
 
@@ -86,6 +87,9 @@ export const WhatsAppChatbotModal: React.FC<WhatsAppChatbotModalProps> = ({
   const [loading, setLoading] = useState(false);
   const [actionToast, setActionToast] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const modalRef = useRef<HTMLDivElement>(null);
+
+  useFocusTrap(isOpen, modalRef, onClose);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -174,7 +178,8 @@ export const WhatsAppChatbotModal: React.FC<WhatsAppChatbotModalProps> = ({
       // Never fall back to a different product: the card's price belongs to card.productId.
       const prod = card.productId ? products?.find(p => p.id === card.productId) : products?.[0];
       if (prod) {
-        addItem(prod, 1, prod.cutStyle || 'Master Butcher Cut', '500g', card.price || prod.price, prod.mrp);
+        const weight = prod.netWeight || prod.unit || '500g';
+        addItem(prod, 1, prod.cutStyle || 'Master Butcher Cut', weight, card.price || prod.price, prod.mrp);
         showToast(`Added ${prod.name} to cart`);
       }
     }
@@ -217,6 +222,10 @@ export const WhatsAppChatbotModal: React.FC<WhatsAppChatbotModalProps> = ({
         body: JSON.stringify({ message: text, cartSummary })
       });
 
+      if (!response.ok) {
+        throw new Error(`Request failed (${response.status})`);
+      }
+
       const data = await response.json();
       if (data && data.reply) {
         // Execute automated action if returned
@@ -253,7 +262,7 @@ export const WhatsAppChatbotModal: React.FC<WhatsAppChatbotModalProps> = ({
 
   const handleLaunchWhatsApp = (prefilledText: string) => {
     const encoded = encodeURIComponent(prefilledText);
-    window.open(`https://wa.me/${whatsappNumber}?text=${encoded}`, '_blank');
+    window.open(`https://wa.me/${whatsappNumber}?text=${encoded}`, '_blank', 'noopener,noreferrer');
   };
 
   return (
@@ -265,14 +274,21 @@ export const WhatsAppChatbotModal: React.FC<WhatsAppChatbotModalProps> = ({
 
       {/* Floating Action Toast */}
       {actionToast && (
-        <div className="absolute top-5 z-70 bg-gray-900 text-white px-4 py-2.5 rounded-2xl shadow-2xl border border-emerald-400 text-xs font-bold flex items-center gap-2 animate-in slide-in-from-top-4 duration-200">
+        <div role="status" className="absolute top-5 z-70 bg-gray-900 text-white px-4 py-2.5 rounded-2xl shadow-2xl border border-emerald-400 text-xs font-bold flex items-center gap-2 animate-in slide-in-from-top-4 duration-200">
           <Sparkles className="w-4 h-4 text-emerald-400 animate-spin" />
           <span>{actionToast}</span>
         </div>
       )}
 
       {/* Master Butcher WhatsApp Window Frame */}
-      <div className="relative w-full max-w-lg bg-[#efeae2] dark:bg-slate-900 rounded-3xl shadow-2xl overflow-hidden border border-gray-200 dark:border-slate-800 flex flex-col h-[650px] max-h-[92vh]">
+      <div
+        ref={modalRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="whatsapp-concierge-title"
+        tabIndex={-1}
+        className="relative w-full max-w-lg bg-[#efeae2] dark:bg-slate-900 rounded-3xl shadow-2xl overflow-hidden border border-gray-200 dark:border-slate-800 flex flex-col h-[650px] max-h-[92vh] focus:outline-none"
+      >
         
         {/* Header: Master Butcher Branding */}
         <div className="bg-[#075E54] dark:bg-slate-950 text-white px-4 py-3 flex items-center justify-between shadow-md shrink-0 border-b border-emerald-600/30">
@@ -295,7 +311,7 @@ export const WhatsAppChatbotModal: React.FC<WhatsAppChatbotModalProps> = ({
 
             <div>
               <div className="flex items-center gap-1.5">
-                <h3 className="font-extrabold text-sm leading-tight text-white flex items-center gap-1.5">
+                <h3 id="whatsapp-concierge-title" className="font-extrabold text-sm leading-tight text-white flex items-center gap-1.5">
                   <span>BrisketBox Master Butcher Concierge</span>
                   <span className="text-[11px] bg-amber-400/90 text-amber-950 font-black px-1.5 py-0.2 rounded-full uppercase">
                     PRO
@@ -309,17 +325,21 @@ export const WhatsAppChatbotModal: React.FC<WhatsAppChatbotModalProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1">
             <button
+              type="button"
               onClick={() => handleLaunchWhatsApp("Hello BrisketBox Master Butcher, I want to order fresh meat and seafood.")}
               title="Open chat in WhatsApp App"
-              className="p-1.5 rounded-xl hover:bg-white/10 text-white/90 hover:text-white transition flex items-center gap-1 text-[11px] font-bold"
+              aria-label="Open chat in WhatsApp"
+              className="min-w-[44px] min-h-[44px] rounded-xl hover:bg-white/10 text-white/90 hover:text-white transition flex items-center justify-center gap-1 text-[11px] font-bold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
             >
               <ExternalLink className="w-4 h-4" />
             </button>
             <button
+              type="button"
               onClick={onClose}
-              className="p-1.5 rounded-xl hover:bg-white/10 text-white/90 hover:text-white transition"
+              aria-label="Close chat"
+              className="min-w-[44px] min-h-[44px] rounded-xl hover:bg-white/10 text-white/90 hover:text-white transition flex items-center justify-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
               title="Close Chat"
             >
               <X className="w-5 h-5" />
@@ -450,8 +470,10 @@ export const WhatsAppChatbotModal: React.FC<WhatsAppChatbotModalProps> = ({
                             </div>
                           </div>
                           <button
+                            type="button"
                             onClick={() => {
-                              addItem(prod, 1, prod.cutStyle || 'Master Butcher Cut', '500g', prod.price, prod.mrp);
+                              const weight = prod.netWeight || prod.unit || '500g';
+                              addItem(prod, 1, prod.cutStyle || 'Master Butcher Cut', weight, prod.price, prod.mrp);
                               showToast(`Added ${prod.name} to cart`);
                             }}
                             className="px-2.5 py-1.5 bg-[#d11243] hover:bg-[#b80f3b] text-white text-[11px] font-extrabold rounded-lg shrink-0 flex items-center gap-1 shadow-xs active:scale-95 cursor-pointer"
@@ -509,6 +531,7 @@ export const WhatsAppChatbotModal: React.FC<WhatsAppChatbotModalProps> = ({
         <div className="p-2.5 bg-[#f0f2f5] dark:bg-slate-950 border-t border-gray-200 dark:border-slate-800 flex items-center gap-2 shrink-0">
           <input
             type="text"
+            aria-label="Message Master Butcher Concierge"
             value={inputText}
             onChange={(e) => setInputText(e.target.value)}
             onKeyDown={(e) => {
@@ -519,9 +542,11 @@ export const WhatsAppChatbotModal: React.FC<WhatsAppChatbotModalProps> = ({
           />
 
           <button
+            type="button"
             onClick={() => handleSendMessage()}
             disabled={!inputText.trim() || loading}
-            className={`w-9 h-9 rounded-full flex items-center justify-center transition shadow-xs ${
+            aria-label="Send message"
+            className={`w-11 h-11 rounded-full flex items-center justify-center transition shadow-xs ${
               inputText.trim() && !loading
                 ? 'bg-[#128C7E] hover:bg-[#0d6e63] text-white cursor-pointer active:scale-95'
                 : 'bg-gray-300 dark:bg-slate-800 text-gray-500 cursor-not-allowed'

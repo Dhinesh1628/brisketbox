@@ -99,6 +99,21 @@ const STAGE_LABEL: Record<string, string> = {
   OUT_FOR_DELIVERY: 'On the way', ARRIVED: 'At doorstep', DELIVERED: 'Delivered', COOLER_RETURNED: 'Box returned', CANCELLED: 'Cancelled',
 };
 
+const ORDER_STAGES = [
+  'PENDING',
+  'CONFIRMED',
+  'PREPARING',
+  'QUALITY_CHECK',
+  'PACKED',
+  'READY_FOR_PICKUP',
+  'RIDER_ASSIGNED',
+  'PICKED_UP',
+  'OUT_FOR_DELIVERY',
+  'ARRIVED',
+  'DELIVERED',
+  'CANCELLED',
+] as const;
+
 const STAGE_TONE: Record<StageGroup, string> = {
   received: 'text-[var(--ac-text-strong)] font-semibold',
   cutting: 'text-[var(--ac-amber-text)] font-semibold',
@@ -188,7 +203,7 @@ export const AdminDashboardPage: React.FC = () => {
 
   // New Product Modal
   const [showAddProductModal, setShowAddProductModal] = useState(false);
-  const [newProduct, setNewProduct] = useState({
+  const DEFAULT_NEW_PRODUCT = {
     name: '',
     category: 'Fish & Seafood',
     description: '',
@@ -205,7 +220,19 @@ export const AdminDashboardPage: React.FC = () => {
     cutStyle: 'Curry Cut Steaks',
     stock: '30',
     image: '/images/products/prod_1.webp'
-  });
+  };
+  const [newProduct, setNewProduct] = useState(DEFAULT_NEW_PRODUCT);
+
+  const closeAddProductModal = () => {
+    setShowAddProductModal(false);
+    setNewProduct(DEFAULT_NEW_PRODUCT);
+  };
+
+  const closeAssignCourierModal = () => {
+    setOrderToAssignCourier(null);
+    setSelectedRiderId('');
+    setCourierName('Rajesh Kumar (Ather 450X EV)');
+  };
 
 
   // Customer Order History Modal
@@ -394,7 +421,7 @@ export const AdminDashboardPage: React.FC = () => {
         deliveryExecutive: riderDisplay, 
         coolerId: o.coolerId
       } : o));
-      setOrderToAssignCourier(null);
+      closeAssignCourierModal();
     } catch (err: any) {
       alert(err.message || 'Failed to assign rider');
     }
@@ -463,7 +490,7 @@ export const AdminDashboardPage: React.FC = () => {
         image: newProduct.image,
         vacuumSealed: true
       });
-      setShowAddProductModal(false);
+      closeAddProductModal();
       showNotification(`Added "${newProduct.name}" to BrisketBox catalog.`);
       setProducts(prev => [created, ...prev]);
     } catch (err: any) {
@@ -687,6 +714,48 @@ export const AdminDashboardPage: React.FC = () => {
     URL.revokeObjectURL(url);
     showNotification('Operations JSON report downloaded.');
   };
+
+  // Export Payments Report CSV
+  const handleExportPaymentsCsv = () => {
+    const escapeCsv = (val: unknown) => {
+      const s = String(val ?? '');
+      return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const headers = ['Order Ref', 'Date', 'Customer', 'Phone', 'Payment Method', 'Payment Status', 'Amount (INR)', 'Order Status'];
+    const rows = orders.map(o => [
+      o.orderNumber || o.id,
+      o.createdAt ? new Date(o.createdAt).toISOString() : '',
+      o.customerName || '',
+      o.customerPhone || '',
+      o.paymentMethod || 'ONLINE',
+      o.paymentStatus || 'PENDING',
+      Number(o.total) || 0,
+      o.orderStatus || o.status || 'PENDING',
+    ]);
+    const csv = [headers, ...rows].map(row => row.map(escapeCsv).join(',')).join('\r\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `brisketbox_Payments_Report_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showNotification('Payments CSV report downloaded.');
+  };
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (pwResetTarget) { closePwReset(); return; }
+      if (selectedCustomerForOrders) { setSelectedCustomerForOrders(null); return; }
+      if (showAddProductModal) { closeAddProductModal(); return; }
+      if (editingProduct) { setEditingProduct(null); return; }
+      if (orderToAssignCourier) { closeAssignCourierModal(); return; }
+      if (selectedOrder) { setSelectedOrder(null); }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [pwResetTarget, selectedCustomerForOrders, showAddProductModal, editingProduct, orderToAssignCourier, selectedOrder]);
 
   // Metrics computation:
   // All figures below come straight from the loaded orders/customers. No placeholder fallbacks:
@@ -1146,18 +1215,17 @@ export const AdminDashboardPage: React.FC = () => {
             <div className="flex items-center gap-2">
               <span className="text-[var(--ac-muted)] font-semibold shrink-0">Pipeline Filter:</span>
               <select
+                aria-label="Filter orders by pipeline stage"
                 value={orderStatusFilter}
                 onChange={(e) => setOrderStatusFilter(e.target.value)}
                 className="px-3 py-2 rounded-xl bg-[var(--ac-raised)] border border-[var(--ac-border)] text-[var(--ac-text-strong)] font-bold focus:outline-none"
               >
                 <option value="ALL">All Statuses ({orders.length})</option>
-                <option value="CONFIRMED">CONFIRMED</option>
-                <option value="PREPARING">PREPARING</option>
-                <option value="QUALITY_CHECK">QUALITY_CHECK</option>
-                <option value="PACKED">PACKED</option>
-                <option value="OUT_FOR_DELIVERY">OUT_FOR_DELIVERY</option>
-                <option value="DELIVERED">DELIVERED</option>
-                <option value="CANCELLED">CANCELLED</option>
+                {ORDER_STAGES.map(stage => (
+                  <option key={stage} value={stage}>
+                    {STAGE_LABEL[stage] || stage} ({stage})
+                  </option>
+                ))}
               </select>
             </div>
           </div>
@@ -1251,17 +1319,16 @@ export const AdminDashboardPage: React.FC = () => {
                         </button>
 
                         <select
+                          aria-label={`Order status for #${order.orderNumber || order.id}`}
                           value={currentStatus}
                           onChange={(e) => handleOrderStatusUpdate(order.id, e.target.value)}
                           className="bg-[var(--ac-raised)] border border-[var(--ac-border)] rounded-xl px-2.5 py-1.5 text-[var(--ac-text-strong)] font-bold text-xs focus:outline-none focus:border-[#d11243] cursor-pointer"
                         >
-                          <option value="CONFIRMED">1. CONFIRMED</option>
-                          <option value="PREPARING">2. PREPARING</option>
-                          <option value="QUALITY_CHECK">3. QUALITY_CHECK</option>
-                          <option value="PACKED">4. PACKED</option>
-                          <option value="OUT_FOR_DELIVERY">5. OUT_FOR_DELIVERY</option>
-                          <option value="DELIVERED">6. DELIVERED</option>
-                          <option value="CANCELLED">7. CANCELLED</option>
+                          {ORDER_STAGES.map((stage, idx) => (
+                            <option key={stage} value={stage}>
+                              {idx + 1}. {STAGE_LABEL[stage] || stage}
+                            </option>
+                          ))}
                         </select>
                       </div>
                     </div>
@@ -1547,7 +1614,7 @@ export const AdminDashboardPage: React.FC = () => {
               </p>
             </div>
             <button
-              onClick={handleExportData}
+              onClick={handleExportPaymentsCsv}
               className="px-3 py-1.5 bg-[var(--ac-surface)] hover:bg-[var(--ac-raised)] border border-[var(--ac-border)] text-[var(--ac-text-strong)] rounded-md font-semibold text-xs flex items-center gap-1.5 self-start md:self-center cursor-pointer transition shadow-xs"
             >
               <Download className="w-3.5 h-3.5" />
@@ -2182,18 +2249,18 @@ export const AdminDashboardPage: React.FC = () => {
       {/* ======================================================== */}
       {/* ======================================================== */}
       {selectedOrder && (
-        <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4">
+        <div role="dialog" aria-modal="true" aria-labelledby="admin-order-inspect-title" className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4">
           <div onClick={() => setSelectedOrder(null)} className="fixed inset-0 bg-black/60 backdrop-blur-xs" />
 
           <div className="relative w-full max-w-2xl bg-[var(--ac-surface)] border border-[var(--ac-border)] rounded-md p-6 text-[var(--ac-text)] z-10 space-y-5 text-xs shadow-2xl">
             <div className="flex justify-between items-start pb-3 border-b border-[var(--ac-border)]">
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="font-mono font-black text-base text-[var(--ac-text-strong)]">
+                  <span id="admin-order-inspect-title" className="font-mono font-black text-base text-[var(--ac-text-strong)]">
                     Order #{selectedOrder.orderNumber || selectedOrder.id}
                   </span>
                   <span className="font-mono text-xs font-bold text-[var(--ac-green-text)] uppercase tracking-wide">
-                    {selectedOrder.orderStatus || selectedOrder.status}
+                    {STAGE_LABEL[selectedOrder.orderStatus || selectedOrder.status || ''] || selectedOrder.orderStatus || selectedOrder.status}
                   </span>
                 </div>
                 <p className="text-[11px] text-[var(--ac-muted)] mt-0.5">
@@ -2201,7 +2268,7 @@ export const AdminDashboardPage: React.FC = () => {
                 </p>
               </div>
 
-              <button onClick={() => setSelectedOrder(null)} className="text-[var(--ac-muted)] hover:text-[var(--ac-text-strong)] p-1">
+              <button type="button" onClick={() => setSelectedOrder(null)} aria-label="Close order inspection" className="text-[var(--ac-muted)] hover:text-[var(--ac-text-strong)] p-1 cursor-pointer">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -2331,15 +2398,15 @@ export const AdminDashboardPage: React.FC = () => {
       {/* MODAL 2: ASSIGN COURIER */}
       {/* ======================================================== */}
       {orderToAssignCourier && (
-        <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4">
-          <div onClick={() => setOrderToAssignCourier(null)} className="fixed inset-0 bg-black/60 backdrop-blur-xs" />
+        <div role="dialog" aria-modal="true" aria-labelledby="admin-assign-courier-title" className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4">
+          <div onClick={closeAssignCourierModal} className="fixed inset-0 bg-black/60 backdrop-blur-xs" />
 
           <div className="relative w-full max-w-md bg-[var(--ac-surface)] border border-[var(--ac-border)] rounded-md p-6 text-[var(--ac-text)] z-10 space-y-4 text-xs shadow-2xl">
             <div className="flex justify-between items-center pb-2 border-b border-[var(--ac-border)]">
-              <h3 className="font-extrabold text-[var(--ac-text-strong)] text-sm">
+              <h3 id="admin-assign-courier-title" className="font-extrabold text-[var(--ac-text-strong)] text-sm">
                 Assign Dispatch Courier
               </h3>
-              <button onClick={() => setOrderToAssignCourier(null)} className="text-gray-400 hover:text-gray-600">
+              <button type="button" onClick={closeAssignCourierModal} aria-label="Close assign courier modal" className="text-gray-400 hover:text-gray-600 cursor-pointer">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -2383,7 +2450,7 @@ export const AdminDashboardPage: React.FC = () => {
               <div className="pt-2 flex items-center justify-end gap-2">
                 <button
                   type="button"
-                  onClick={() => setOrderToAssignCourier(null)}
+                  onClick={closeAssignCourierModal}
                   className="px-3 py-2 bg-[var(--ac-raised)] border border-[var(--ac-border)] text-[var(--ac-text)] rounded-xl font-bold cursor-pointer"
                 >
                   Cancel
@@ -2404,15 +2471,15 @@ export const AdminDashboardPage: React.FC = () => {
       {/* MODAL 3: FULL PRODUCT EDIT MODAL */}
       {/* ======================================================== */}
       {editingProduct && (
-        <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4">
+        <div role="dialog" aria-modal="true" aria-labelledby="admin-edit-sku-title" className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4">
           <div onClick={() => setEditingProduct(null)} className="fixed inset-0 bg-black/60 backdrop-blur-xs" />
 
           <div className="relative w-full max-w-lg bg-[var(--ac-surface)] border border-[var(--ac-border)] rounded-md p-6 text-[var(--ac-text)] z-10 space-y-4 text-xs shadow-2xl">
             <div className="flex justify-between items-center pb-2 border-b border-[var(--ac-border)]">
-              <h3 className="font-extrabold text-[var(--ac-text-strong)] text-sm">
+              <h3 id="admin-edit-sku-title" className="font-extrabold text-[var(--ac-text-strong)] text-sm">
                 Edit SKU: {editingProduct.name}
               </h3>
-              <button onClick={() => setEditingProduct(null)} className="text-gray-400 hover:text-gray-600">
+              <button type="button" onClick={() => setEditingProduct(null)} aria-label="Close edit SKU modal" className="text-gray-400 hover:text-gray-600 cursor-pointer">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -2547,13 +2614,13 @@ export const AdminDashboardPage: React.FC = () => {
       {/* MODAL 4: ADD FRESH CUT */}
       {/* ======================================================== */}
       {showAddProductModal && (
-        <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4">
-          <div onClick={() => setShowAddProductModal(false)} className="fixed inset-0 bg-black/60 backdrop-blur-xs" />
+        <div role="dialog" aria-modal="true" aria-labelledby="admin-add-cut-title" className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4">
+          <div onClick={closeAddProductModal} className="fixed inset-0 bg-black/60 backdrop-blur-xs" />
 
           <div className="relative w-full max-w-lg bg-[var(--ac-surface)] border border-[var(--ac-border)] rounded-md p-6 text-[var(--ac-text)] z-10 space-y-4 text-xs shadow-2xl">
             <div className="flex justify-between items-center pb-2 border-b border-[var(--ac-border)]">
-              <h3 className="font-extrabold text-[var(--ac-text-strong)] text-sm">Add Fresh Cut to BrisketBox Catalog</h3>
-              <button onClick={() => setShowAddProductModal(false)} className="text-gray-400 hover:text-gray-600">
+              <h3 id="admin-add-cut-title" className="font-extrabold text-[var(--ac-text-strong)] text-sm">Add Fresh Cut to BrisketBox Catalog</h3>
+              <button type="button" onClick={closeAddProductModal} aria-label="Close add cut modal" className="text-gray-400 hover:text-gray-600 cursor-pointer">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -2571,7 +2638,7 @@ export const AdminDashboardPage: React.FC = () => {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-3 gap-3">
                 <div>
                   <label className="block text-[var(--ac-text)] font-bold mb-1">Category</label>
                   <select
@@ -2596,6 +2663,41 @@ export const AdminDashboardPage: React.FC = () => {
                     value={newProduct.price}
                     onChange={(e) => setNewProduct({ ...newProduct, price: e.target.value })}
                     placeholder="499"
+                    className="w-full px-3 py-2 rounded-xl bg-[var(--ac-raised)] border border-[var(--ac-border)] text-[var(--ac-text-strong)] focus:outline-none focus:border-[#d11243]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[var(--ac-text)] font-bold mb-1">MRP (₹)</label>
+                  <input
+                    type="number"
+                    value={newProduct.mrp}
+                    onChange={(e) => setNewProduct({ ...newProduct, mrp: e.target.value })}
+                    placeholder="599"
+                    className="w-full px-3 py-2 rounded-xl bg-[var(--ac-raised)] border border-[var(--ac-border)] text-[var(--ac-text-strong)] focus:outline-none focus:border-[#d11243]"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[var(--ac-text)] font-bold mb-1">Pack Unit</label>
+                  <input
+                    type="text"
+                    value={newProduct.unit}
+                    onChange={(e) => setNewProduct({ ...newProduct, unit: e.target.value })}
+                    placeholder="500g"
+                    className="w-full px-3 py-2 rounded-xl bg-[var(--ac-raised)] border border-[var(--ac-border)] text-[var(--ac-text-strong)] focus:outline-none focus:border-[#d11243]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[var(--ac-text)] font-bold mb-1">Net Weight</label>
+                  <input
+                    type="text"
+                    value={newProduct.netWeight}
+                    onChange={(e) => setNewProduct({ ...newProduct, netWeight: e.target.value })}
+                    placeholder="450g"
                     className="w-full px-3 py-2 rounded-xl bg-[var(--ac-raised)] border border-[var(--ac-border)] text-[var(--ac-text-strong)] focus:outline-none focus:border-[#d11243]"
                   />
                 </div>
@@ -2661,18 +2763,18 @@ export const AdminDashboardPage: React.FC = () => {
       {/* MODAL 6: CUSTOMER ORDER HISTORY MODAL */}
       {/* ======================================================== */}
       {selectedCustomerForOrders && (
-        <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4">
+        <div role="dialog" aria-modal="true" aria-labelledby="admin-customer-orders-title" className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4">
           <div onClick={() => setSelectedCustomerForOrders(null)} className="fixed inset-0 bg-black/60 backdrop-blur-xs" />
 
           <div className="relative w-full max-w-xl bg-[var(--ac-surface)] border border-[var(--ac-border)] rounded-md p-6 text-[var(--ac-text)] z-10 space-y-4 text-xs shadow-2xl">
             <div className="flex justify-between items-center pb-2 border-b border-[var(--ac-border)]">
               <div>
-                <h3 className="font-extrabold text-[var(--ac-text-strong)] text-sm">
+                <h3 id="admin-customer-orders-title" className="font-extrabold text-[var(--ac-text-strong)] text-sm">
                   {selectedCustomerForOrders.name}'s Orders
                 </h3>
                 <span className="text-gray-400 text-[11px]">{selectedCustomerForOrders.email}</span>
               </div>
-              <button onClick={() => setSelectedCustomerForOrders(null)} className="text-gray-400 hover:text-gray-600">
+              <button type="button" onClick={() => setSelectedCustomerForOrders(null)} aria-label="Close customer orders modal" className="text-gray-400 hover:text-gray-600 cursor-pointer">
                 <X className="w-5 h-5" />
               </button>
             </div>

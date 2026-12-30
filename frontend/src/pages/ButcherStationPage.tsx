@@ -181,6 +181,12 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
 
   // Earnings Time Range (Figma: This Week, Today, This Month, Custom)
   const [earningsPeriod, setEarningsPeriod] = useState<'week' | 'today' | 'month' | 'custom'>('week');
+  const [customStartDate, setCustomStartDate] = useState<string>(() => {
+    const d = new Date();
+    d.setDate(d.getDate() - 7);
+    return d.toISOString().slice(0, 10);
+  });
+  const [customEndDate, setCustomEndDate] = useState<string>(() => new Date().toISOString().slice(0, 10));
   const [partnerStats, setPartnerStats] = useState<{
     range: string;
     gross: number;
@@ -649,18 +655,6 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
   const handleStartButchering = (order: Order) => {
     setSelectedOrder(order);
     const firstItem = order.items[0];
-    let target = 500;
-    if (firstItem?.netWeight?.includes('1kg') || firstItem?.netWeight?.includes('1000g')) {
-      target = 1000;
-    } else if (firstItem?.netWeight?.includes('800g')) {
-      target = 800;
-    } else if (firstItem?.netWeight?.includes('250g')) {
-      target = 250;
-    }
-    // Whole line on the scale: pack size x quantity (e.g. 2 x 500g = 1000g).
-    target = target * (Number(firstItem?.quantity) || 1);
-    setTargetGrams(target);
-    setWeighedGrams(typeof order.weighedWeight === 'number' ? order.weighedWeight : target);
     setFreshSealTag(order.sealTag || '');
     setLiveTemp(1.2);
     setPrintSuccess(false);
@@ -694,9 +688,12 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
         weighedGrams: lineTarget,
         batchLotId: b,
         cutStyle: it.cutStyle || 'Master Cut',
-        isDone: idx === 0
+        isDone: false
       };
     });
+    const totalTarget = checklist.reduce((sum, item) => sum + item.targetGrams, 0) || 500;
+    setTargetGrams(totalTarget);
+    setWeighedGrams(typeof order.weighedWeight === 'number' ? order.weighedWeight : totalTarget);
     setLineItemChecklist(checklist);
   };
 
@@ -743,6 +740,22 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
   const weightDiff = weighedGrams - targetGrams;
   const weightPercent = ((weightDiff / targetGrams) * 100).toFixed(1);
   const isWithinTolerance = Math.abs(parseFloat(weightPercent)) <= 5.0;
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (packedCelebration) { setPackedCelebration(null); return; }
+      if (showThermalLabelModal) { setShowThermalLabelModal(false); return; }
+      if (showAddProductModal) { setShowAddProductModal(false); return; }
+      if (showYieldCalculator) { setShowYieldCalculator(false); return; }
+      if (showScaleModal) { setShowScaleModal(false); return; }
+      if (selectedOrder) { setSelectedOrder(null); return; }
+      if (handoverTarget) { setHandoverTarget(null); return; }
+      if (declineOrderTarget) { setDeclineOrderTarget(null); }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [packedCelebration, showThermalLabelModal, showAddProductModal, showYieldCalculator, showScaleModal, selectedOrder, handoverTarget, declineOrderTarget]);
 
   // Pipeline order classification
   // Pre-orders for a later day wait in the pre-order plan until their delivery day.
@@ -812,6 +825,11 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
       const matchCust = (o.customerName || '').toLowerCase().includes(q);
       const matchItem = (o.items || []).some(it => it.name.toLowerCase().includes(q));
       if (!matchId && !matchCust && !matchItem) return false;
+    }
+
+    if (ordersQuickFilter === 'today') {
+      const todayStr = new Date().toDateString();
+      if (!o.createdAt || new Date(o.createdAt).toDateString() !== todayStr) return false;
     }
 
     if (ordersQuickFilter === 'immediate') {
@@ -1954,7 +1972,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
               </div>
 
               {/* Quick Filter Ribbon (Figma Node: 1165:1229) */}
-              <div className="hidden sm:flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   onClick={() => setOrdersQuickFilter('all')}
                   className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer transition ${
@@ -2401,7 +2419,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                       <div>
                         <div className="flex items-center gap-1.5">
                           <span className="text-base font-black text-[#0f172a]">{prod.stock || 0}</span>
-                          <span className="text-xs font-semibold text-gray-600">packs in stock</span>
+                          <span className="text-xs font-semibold text-gray-600">kg in stock</span>
                         </div>
                         {isOutOfStock ? (
                           <span className="text-[11px] font-bold text-rose-700 flex items-center gap-1">
@@ -2450,7 +2468,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                         </button>
 
                         <span className="text-xs font-black text-[#0f172a] min-w-16 text-center">
-                          {adjustingStockId === prod.id ? '...' : `${prod.stock || 0} packs`}
+                          {adjustingStockId === prod.id ? '...' : `${prod.stock || 0} kg`}
                         </span>
 
                         <button
@@ -2499,6 +2517,44 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                 </button>
               ))}
             </div>
+
+            {earningsPeriod === 'custom' && (
+              <div className="bg-white border border-slate-200 rounded-xl p-3 flex flex-wrap items-center gap-3 text-xs">
+                <label className="flex items-center gap-2 font-semibold text-slate-700">
+                  <span>From</span>
+                  <input
+                    type="date"
+                    value={customStartDate}
+                    max={customEndDate}
+                    onChange={(e) => setCustomStartDate(e.target.value)}
+                    className="px-2.5 py-1.5 rounded-lg border border-slate-300 text-slate-900 font-mono text-xs"
+                  />
+                </label>
+                <label className="flex items-center gap-2 font-semibold text-slate-700">
+                  <span>To</span>
+                  <input
+                    type="date"
+                    value={customEndDate}
+                    min={customStartDate}
+                    onChange={(e) => setCustomEndDate(e.target.value)}
+                    className="px-2.5 py-1.5 rounded-lg border border-slate-300 text-slate-900 font-mono text-xs"
+                  />
+                </label>
+                <span className="text-[11px] font-bold text-slate-600 ml-auto">
+                  {(() => {
+                    const start = new Date(customStartDate);
+                    const end = new Date(customEndDate);
+                    end.setHours(23, 59, 59, 999);
+                    const matched = orders.filter(o => {
+                      const d = new Date(o.createdAt);
+                      return d >= start && d <= end && (o.lifecycleStatus || o.status) !== 'CANCELLED';
+                    });
+                    const gross = matched.reduce((s, o) => s + (Number(o.total) || 0), 0);
+                    return `${matched.length} orders • ₹${Math.round(gross * PARTNER_PAYOUT_SHARE).toLocaleString('en-IN')} est. share`;
+                  })()}
+                </span>
+              </div>
+            )}
 
             {/* Next Settlement Alert Banner */}
             <div className="bg-emerald-50 border border-emerald-200 p-3.5 rounded-xl shadow-sm flex items-center gap-3">
@@ -2566,7 +2622,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                       setIsSubmittingPayout(false);
                     }
                   }}
-                  disabled={isSubmittingPayout || (partnerStats ? partnerStats.netPayout <= 0 : netPayout <= 0)}
+                  disabled={isSubmittingPayout || (partnerStats?.availableBalance ?? 0) <= 0}
                   className="w-full py-3 bg-[#d11243] hover:bg-[#b80f3b] text-white rounded-xl text-sm font-bold transition cursor-pointer shadow-sm flex items-center justify-center gap-2 disabled:opacity-50"
                 >
                   <IndianRupee className="w-4 h-4" />
@@ -2860,7 +2916,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
       {/* MODAL 1: DECLINE ORDER CONFIRMATION (Figma Frame: nodeId=1132:2937)       */}
       {/* ========================================================================= */}
       {declineOrderTarget && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 tab-enter">
+        <div role="dialog" aria-modal="true" aria-label="Decline order confirmation" className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 tab-enter">
           <div className="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl space-y-4 border border-gray-100 max-h-[90vh] overflow-y-auto">
             
             {/* Top Tactile Drag Pill (Figma Node: 1132:2938) */}
@@ -3035,7 +3091,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
       {/* MODAL 2: HANDOVER TO DELIVERY PARTNER (Figma Frame: nodeId=1132:4282)     */}
       {/* ========================================================================= */}
       {handoverTarget && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 tab-enter">
+        <div role="dialog" aria-modal="true" aria-label="Handover to delivery partner" className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 tab-enter">
           <div className="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl space-y-4 border border-gray-100 max-h-[90vh] overflow-y-auto">
             
             <div className="flex items-center justify-between pb-1">
@@ -3147,7 +3203,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
       {/* MODAL 3: KDS ACTIVE BUTCHER PREP & SCALE TARE TERMINAL                    */}
       {/* ========================================================================= */}
       {selectedOrder && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4 tab-enter">
+        <div role="dialog" aria-modal="true" aria-label="Master Butcher Prep Station" className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4 tab-enter">
           <div className="bg-white text-[#0f172a] w-full max-w-2xl rounded-2xl p-6 shadow-2xl border border-slate-200 max-h-[90vh] overflow-y-auto space-y-5">
             
             <div className="flex items-center justify-between border-b border-slate-200 pb-3">
@@ -3251,7 +3307,12 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
                             onClick={e => e.stopPropagation()}
                             onChange={e => {
                               const g = Math.max(0, Math.round(Number(e.target.value) || 0));
-                              setLineItemChecklist(prev => prev.map((x, i) => (i === idx ? { ...x, weighedGrams: g } : x)));
+                              setLineItemChecklist(prev => {
+                                const next = prev.map((x, i) => (i === idx ? { ...x, weighedGrams: g } : x));
+                                const total = next.reduce((sum, x) => sum + (Number(x.weighedGrams) || 0), 0);
+                                setWeighedGrams(total);
+                                return next;
+                              });
                             }}
                             className="w-20 px-2 py-0.5 rounded bg-white border border-slate-300 text-slate-900 font-mono text-xs focus:outline-none focus:border-slate-400"
                           />g
@@ -3291,12 +3352,14 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
               </button>
 
               <button
-                disabled={isPacking}
+                disabled={isPacking || (lineItemChecklist.length > 0 && lineItemChecklist.some(it => !it.isDone))}
                 onClick={handleCompletePrep}
                 className="flex-1 py-3 bg-[#d11243] hover:bg-[#b80f3b] text-white rounded-lg text-xs font-semibold transition cursor-pointer shadow-xs flex items-center justify-center gap-2 disabled:opacity-50"
               >
                 {isPacking ? <RefreshCw className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
-                <span>Seal Cold Box & Mark Ready</span>
+                <span>
+                  {lineItemChecklist.some(it => !it.isDone) ? 'Check all items to seal' : 'Seal Cold Box & Mark Ready'}
+                </span>
               </button>
             </div>
 
@@ -3308,7 +3371,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
       {/* MODAL 4: SCALE SETUP MODAL (Industrial COM Port + Calibrated Bench Mode)  */}
       {/* ========================================================================= */}
       {showScaleModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 tab-enter">
+        <div role="dialog" aria-modal="true" aria-label="Digital Scale Station Setup" className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 tab-enter">
           <div className="bg-white text-[#0f172a] w-full max-w-md rounded-2xl p-5 shadow-2xl border border-slate-200 space-y-4">
             
             <div className="flex items-center justify-between border-b border-gray-100 pb-2">
@@ -3383,7 +3446,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
       {/* MODAL 5: CARCASS YIELD & DRESSING LOSS CALCULATOR                          */}
       {/* ========================================================================= */}
       {showYieldCalculator && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 tab-enter">
+        <div role="dialog" aria-modal="true" aria-label="Carcass Yield and Waste Calculator" className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 tab-enter">
           <div className="bg-white text-[#0f172a] w-full max-w-md rounded-2xl p-5 shadow-2xl border border-slate-200 space-y-4">
             
             <div className="flex items-center justify-between border-b border-gray-100 pb-2">
@@ -3445,7 +3508,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
       {/* MODAL 6: THERMAL LABEL GENERATOR                                          */}
       {/* ========================================================================= */}
       {showThermalLabelModal && selectedOrder && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 tab-enter">
+        <div role="dialog" aria-modal="true" aria-label="Thermal label preview" className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 tab-enter">
           <div className="bg-white text-black w-full max-w-xs rounded-2xl p-5 shadow-2xl border border-slate-200 space-y-3 font-mono text-xs">
             
             <div className="text-center border-b pb-2">
@@ -3496,7 +3559,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
       {/* MODAL 7: ADD NEW PRODUCT MODAL                                            */}
       {/* ========================================================================= */}
       {showAddProductModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 tab-enter">
+        <div role="dialog" aria-modal="true" aria-label="Add Cut to Shop Catalog" className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 tab-enter">
           <div className="bg-white text-[#0f172a] w-full max-w-md rounded-2xl p-5 shadow-2xl border border-slate-200 space-y-4 max-h-[90vh] overflow-y-auto">
             
             <div className="flex items-center justify-between border-b border-gray-100 pb-2">
@@ -3598,7 +3661,7 @@ export const ButcherStationPage: React.FC<ButcherStationPageProps> = ({ onBackTo
       {/* COLD BOX PACKED COMPLETION MODAL (Matches Rider Delivery Completed UX)   */}
       {/* ========================================================================= */}
       {packedCelebration && (
-        <div className="fixed inset-0 z-[95] bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-4 tab-enter">
+        <div role="dialog" aria-modal="true" aria-label="Cold Box Packed" className="fixed inset-0 z-[95] bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-4 tab-enter">
           <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-sm w-full p-6 text-center space-y-4">
             <div className="w-16 h-16 rounded-full bg-emerald-50 border border-emerald-200 flex items-center justify-center mx-auto text-emerald-600">
               <CheckCircle2 className="w-9 h-9" />

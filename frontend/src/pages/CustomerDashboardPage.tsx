@@ -73,6 +73,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
   }, []);
   const [orders, setOrders] = useState<Order[]>([]);
   const [loadingOrders, setLoadingOrders] = useState(true);
+  const [ordersError, setOrdersError] = useState<string | null>(null);
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [rescheduleFor, setRescheduleFor] = useState<Order | null>(null);
 
@@ -80,6 +81,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
   const [walletTransactions, setWalletTransactions] = useState<WalletTransaction[]>([]);
   const [walletBalance, setWalletBalance] = useState<number>(user?.walletBalance || 0);
   const [loadingWallet, setLoadingWallet] = useState(false);
+  const [walletError, setWalletError] = useState<string | null>(null);
 
   // Wishlist State (persisted in localStorage)
   const [wishlist, setWishlist] = useState<Product[]>(() => {
@@ -90,6 +92,17 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
       return [];
     }
   });
+
+  useEffect(() => {
+    const syncWishlist = () => {
+      try {
+        const saved = localStorage.getItem('brisketbox_wishlist');
+        setWishlist(saved ? JSON.parse(saved) : []);
+      } catch {}
+    };
+    window.addEventListener('brisketbox:wishlist-updated', syncWishlist);
+    return () => window.removeEventListener('brisketbox:wishlist-updated', syncWishlist);
+  }, []);
 
   // Profile Form State
   const [profileName, setProfileName] = useState(user?.name || '');
@@ -117,10 +130,12 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
   const fetchOrders = async () => {
     try {
       setLoadingOrders(true);
+      setOrdersError(null);
       const data = await api.getOrders();
       setOrders(Array.isArray(data) ? data : []);
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to load customer orders:', err);
+      setOrdersError(err?.message || 'Unable to load your orders right now.');
     } finally {
       setLoadingOrders(false);
     }
@@ -130,11 +145,13 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
   const fetchWallet = async () => {
     try {
       setLoadingWallet(true);
+      setWalletError(null);
       const data = await api.getWallet();
       setWalletBalance(data.balance ?? 0);
       setWalletTransactions(Array.isArray(data?.transactions) ? data.transactions : []);
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to load wallet passbook:', err);
+      setWalletError(err?.message || 'Unable to load your wallet passbook right now.');
     } finally {
       setLoadingWallet(false);
     }
@@ -191,7 +208,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
       setProfileNotice('Profile updated successfully!');
       setTimeout(() => setProfileNotice(null), 4000);
     } catch (err: any) {
-      alert(err.message || 'Failed to update profile');
+      showToast(err.message || 'Failed to update profile', 'error');
     } finally {
       setSavingProfile(false);
     }
@@ -209,21 +226,53 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
     }
   };
 
-  const handleReorder = (order: Order) => {
+  const handleReorder = async (order: Order) => {
+    let catalog: Product[] = [];
+    try {
+      catalog = await api.getProducts();
+    } catch {
+      // If catalog check fails, warn and fall back to order item metadata
+    }
+
+    let addedCount = 0;
+    const skipped: string[] = [];
+
     for (const item of order.items) {
-      addItem({
-        id: item.productId,
-        name: item.name,
-        price: item.price,
-        unit: item.unit,
-        chillingMethod: item.chillingMethod || 'Chilled packaging',
-        origin: 'Direct Sourcing',
-        catchDate: 'Today',
-        cutStyle: item.cutStyle || 'Standard',
-        category: 'Fresh Cuts',
-        description: 'Repeat order',
-        stock: 30
-      }, item.quantity, item.cutStyle);
+      const live = catalog.find(p => p.id === item.productId);
+      if (live) {
+        const outOfStock = live.inStock === false || (typeof live.stock === 'number' && live.stock <= 0);
+        if (outOfStock) {
+          skipped.push(live.name || item.name);
+          continue;
+        }
+        addItem(live, item.quantity, item.cutStyle || live.cutStyle, live.unit, live.price, live.mrp);
+        addedCount += 1;
+      } else if (catalog.length > 0) {
+        skipped.push(item.name);
+      } else {
+        addItem({
+          id: item.productId,
+          name: item.name,
+          price: item.price,
+          unit: item.unit,
+          chillingMethod: item.chillingMethod || 'Chilled packaging',
+          origin: 'Direct Sourcing',
+          catchDate: 'Today',
+          cutStyle: item.cutStyle || 'Standard',
+          category: 'Fresh Cuts',
+          description: 'Repeat order',
+          stock: 10
+        }, item.quantity, item.cutStyle);
+        addedCount += 1;
+      }
+    }
+
+    if (addedCount > 0 && skipped.length === 0) {
+      showToast(`Added ${addedCount} item(s) to cart at current prices`, 'success');
+    } else if (addedCount > 0 && skipped.length > 0) {
+      showToast(`Added ${addedCount} item(s). Skipped out-of-stock: ${skipped.join(', ')}`, 'info');
+    } else if (skipped.length > 0) {
+      showToast(`Items from this order are currently unavailable: ${skipped.join(', ')}`, 'error');
     }
   };
 
@@ -231,6 +280,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
     const updated = wishlist.filter(p => p.id !== productId);
     setWishlist(updated);
     localStorage.setItem('brisketbox_wishlist', JSON.stringify(updated));
+    window.dispatchEvent(new CustomEvent('brisketbox:wishlist-updated'));
   };
 
   // The account's list is the shared one (the mobile app uses it too); this browser's copy is a fallback.
@@ -391,6 +441,18 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
 
           {loadingOrders ? (
             <div className="p-12 text-center text-xs text-gray-400">Loading your orders...</div>
+          ) : ordersError ? (
+            <div className="p-10 text-center bg-white dark:bg-slate-900 border border-amber-200 dark:border-amber-800/60 rounded-2xl space-y-3">
+              <p className="font-bold text-gray-900 dark:text-white text-sm">Could not load your orders</p>
+              <p className="text-xs text-gray-500 max-w-sm mx-auto">{ordersError}</p>
+              <button
+                type="button"
+                onClick={fetchOrders}
+                className="mt-2 px-5 min-h-[44px] py-2.5 bg-[#d11243] hover:bg-[#b80f3b] text-white font-extrabold text-xs rounded-xl shadow-xs transition cursor-pointer"
+              >
+                Try Again
+              </button>
+            </div>
           ) : orders.length === 0 ? (
             <div className="p-12 text-center bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl space-y-3">
               <ShoppingBag className="w-12 h-12 text-gray-300 mx-auto" />
@@ -456,7 +518,10 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                             alt={it.name}
                             className="w-12 h-12 rounded-lg object-cover shrink-0 border border-gray-200 dark:border-slate-700"
                             onError={(e) => {
-                              (e.target as HTMLImageElement).src = `/images/products/${it.productId}.webp`;
+                              const img = e.currentTarget;
+                              if (img.dataset.fallbackApplied) return;
+                              img.dataset.fallbackApplied = '1';
+                              img.src = '/images/hero_banner_meat.webp';
                             }}
                           />
                           <div className="min-w-0 flex-1">
@@ -480,8 +545,9 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                       <div className="flex flex-wrap items-center gap-2">
                         {/* Track Order */}
                         <button
+                          type="button"
                           onClick={() => onNavigateToTracking(ord.id)}
-                          className="px-3 py-1.5 rounded-lg bg-gray-900 dark:bg-slate-800 hover:bg-black text-white text-[11px] font-bold flex items-center gap-1.5 transition cursor-pointer"
+                          className="px-3 min-h-[44px] py-2 rounded-lg bg-gray-900 dark:bg-slate-800 hover:bg-black text-white text-[11px] font-bold flex items-center gap-1.5 transition cursor-pointer"
                         >
                           <Zap className="w-3.5 h-3.5 text-amber-400" />
                           <span>Track Order</span>
@@ -489,8 +555,9 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
 
                         {/* Download Invoice */}
                         <button
+                          type="button"
                           onClick={() => generateAndPrintInvoice(ord)}
-                          className="px-3 py-1.5 rounded-lg bg-gray-100 dark:bg-slate-800 hover:bg-gray-200 text-gray-700 dark:text-gray-300 text-[11px] font-bold flex items-center gap-1.5 transition cursor-pointer"
+                          className="px-3 min-h-[44px] py-2 rounded-lg bg-gray-100 dark:bg-slate-800 hover:bg-gray-200 text-gray-700 dark:text-gray-300 text-[11px] font-bold flex items-center gap-1.5 transition cursor-pointer"
                         >
                           <FileText className="w-3.5 h-3.5 text-rose-600" />
                           <span>Invoice</span>
@@ -498,24 +565,27 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
 
                         {/* View Details Modal */}
                         <button
+                          type="button"
                           onClick={() => setSelectedOrder(ord)}
-                          className="px-3 py-1.5 rounded-lg bg-gray-100 dark:bg-slate-800 hover:bg-gray-200 text-gray-700 dark:text-gray-300 text-[11px] font-bold transition cursor-pointer"
+                          className="px-3 min-h-[44px] py-2 rounded-lg bg-gray-100 dark:bg-slate-800 hover:bg-gray-200 text-gray-700 dark:text-gray-300 text-[11px] font-bold transition cursor-pointer"
                         >
                           Details
                         </button>
 
                         {/* Reorder */}
                         <button
+                          type="button"
                           onClick={() => handleReorder(ord)}
-                          className="px-3 py-1.5 rounded-lg bg-rose-50 dark:bg-rose-950/60 text-[#d11243] dark:text-rose-400 hover:bg-rose-100 text-[11px] font-bold transition cursor-pointer border border-rose-200 dark:border-rose-900"
+                          className="px-3 min-h-[44px] py-2 rounded-lg bg-rose-50 dark:bg-rose-950/60 text-[#d11243] dark:text-rose-400 hover:bg-rose-100 text-[11px] font-bold transition cursor-pointer border border-rose-200 dark:border-rose-900"
                         >
                           Reorder
                         </button>
 
                         {canReschedule && (
                           <button
+                            type="button"
                             onClick={() => setRescheduleFor(ord)}
-                            className="px-3 py-1.5 rounded-lg bg-gray-50 dark:bg-slate-800 text-gray-800 dark:text-gray-200 hover:bg-gray-100 text-[11px] font-bold transition cursor-pointer border border-gray-200 dark:border-slate-700"
+                            className="px-3 min-h-[44px] py-2 rounded-lg bg-gray-50 dark:bg-slate-800 text-gray-800 dark:text-gray-200 hover:bg-gray-100 text-[11px] font-bold transition cursor-pointer border border-gray-200 dark:border-slate-700"
                           >
                             Reschedule
                           </button>
@@ -524,9 +594,10 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
                         {/* Cancel Button (if eligible) */}
                         {canCancel && (
                           <button
+                            type="button"
                             onClick={() => setCancelTargetOrder(ord)}
                             title={policy?.cancelUntil ? `Free cancellation until ${new Date(policy.cancelUntil).toLocaleString([], { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' })}` : undefined}
-                            className="px-3 py-1.5 rounded-lg bg-red-50 dark:bg-red-950/40 text-red-600 hover:bg-red-100 text-[11px] font-bold transition cursor-pointer border border-red-200 dark:border-red-900"
+                            className="px-3 min-h-[44px] py-2 rounded-lg bg-red-50 dark:bg-red-950/40 text-red-600 hover:bg-red-100 text-[11px] font-bold transition cursor-pointer border border-red-200 dark:border-red-900"
                           >
                             Cancel
                           </button>
@@ -983,6 +1054,18 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({
 
             {loadingWallet ? (
               <div className="p-10 text-center text-xs text-gray-400">Loading wallet passbook...</div>
+            ) : walletError ? (
+              <div className="p-8 text-center space-y-2.5">
+                <p className="font-bold text-gray-800 dark:text-gray-200 text-xs">Could not load wallet passbook</p>
+                <p className="text-[11px] text-gray-500 max-w-sm mx-auto">{walletError}</p>
+                <button
+                  type="button"
+                  onClick={fetchWallet}
+                  className="px-4 min-h-[44px] py-2 rounded-xl bg-[#d11243] hover:bg-[#b80f3b] text-white font-bold text-xs cursor-pointer"
+                >
+                  Try Again
+                </button>
+              </div>
             ) : (walletTransactions.length === 0 && (!user?.walletTransactions || user.walletTransactions.length === 0)) ? (
               <div className="p-10 text-center space-y-2">
                 <Wallet className="w-10 h-10 text-gray-300 mx-auto" />

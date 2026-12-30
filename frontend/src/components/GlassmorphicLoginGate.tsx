@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { User as UserIcon, Lock, Phone, Eye, EyeOff, Shield, ArrowRight } from 'lucide-react';
+import { User as UserIcon, Lock, Phone, Eye, EyeOff, Shield, ArrowRight, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { GoogleSignInButton } from './GoogleSignInButton';
 import OtpLoginForm from './OtpLoginForm';
@@ -32,10 +32,24 @@ export const GlassmorphicLoginGate: React.FC<GlassmorphicLoginGateProps> = ({
   useFocusTrap(Boolean(isOpen && isModalMode && !forgotOpen), gateRef, onCloseModal);
   const { login, register } = useAuth();
   const [mode, setMode] = useState<'login' | 'register'>('login');
-  const [identifier, setIdentifier] = useState('');
+  const [rememberMe, setRememberMe] = useState(() => {
+    try {
+      return localStorage.getItem('brisketbox_remember_me') !== 'false';
+    } catch {
+      return true;
+    }
+  });
+  const [identifier, setIdentifier] = useState(() => {
+    try {
+      return localStorage.getItem('brisketbox_remember_me') !== 'false'
+        ? localStorage.getItem('brisketbox_remember_email') || ''
+        : '';
+    } catch {
+      return '';
+    }
+  });
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(true);
 
   // Registration fields
   const [regName, setRegName] = useState('');
@@ -60,6 +74,17 @@ export const GlassmorphicLoginGate: React.FC<GlassmorphicLoginGateProps> = ({
     setError(null);
     try {
       await login(identifier.trim(), password);
+      try {
+        if (rememberMe) {
+          localStorage.setItem('brisketbox_remember_me', 'true');
+          localStorage.setItem('brisketbox_remember_email', identifier.trim());
+        } else {
+          localStorage.setItem('brisketbox_remember_me', 'false');
+          localStorage.removeItem('brisketbox_remember_email');
+        }
+      } catch {
+        // Ignore storage errors in restricted contexts
+      }
       if (onCloseModal) onCloseModal();
     } catch (err: any) {
       const msg = err.message || '';
@@ -103,7 +128,10 @@ export const GlassmorphicLoginGate: React.FC<GlassmorphicLoginGateProps> = ({
 
   return (
     <>
-    <div className={`fixed inset-0 z-50 flex items-center justify-center overflow-y-auto ${isModalMode ? 'bg-black/75 backdrop-blur-md p-4' : 'w-full h-full'}`}>
+    <div
+      className={`fixed inset-0 z-50 flex items-center justify-center overflow-y-auto ${isModalMode ? 'bg-black/75 backdrop-blur-md p-4' : 'w-full h-full'}`}
+      onClick={isModalMode && onCloseModal ? (e) => { if (e.target === e.currentTarget) onCloseModal(); } : undefined}
+    >
       
       {/* Background Illustrated Landscape (Matching the reference aesthetic) */}
       {!isModalMode && (
@@ -216,6 +244,7 @@ export const GlassmorphicLoginGate: React.FC<GlassmorphicLoginGateProps> = ({
         ref={gateRef}
         role={isModalMode ? 'dialog' : undefined}
         aria-modal={isModalMode ? 'true' : undefined}
+        aria-labelledby={isModalMode ? 'login-gate-title' : undefined}
         tabIndex={isModalMode ? -1 : undefined}
         className="relative z-10 w-full max-w-[420px] mx-4 animate-in fade-in zoom-in-95 duration-300 focus:outline-none"
       >
@@ -223,9 +252,20 @@ export const GlassmorphicLoginGate: React.FC<GlassmorphicLoginGateProps> = ({
         {/* The Card Body */}
         <div className={`relative rounded-3xl bg-white border border-[#E6E8ED] ${roleHint === 'admin' ? 'border-t-2 border-t-[#d11243]' : ''} shadow-2xl p-7 pt-10 text-[#171923] overflow-hidden`}>
 
+          {isModalMode && onCloseModal && (
+            <button
+              type="button"
+              onClick={onCloseModal}
+              aria-label="Close sign in dialog"
+              className="absolute top-3 right-3 min-h-[40px] min-w-[40px] flex items-center justify-center rounded-full text-[#687386] hover:text-[#171923] hover:bg-neutral-100 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d11243]"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
+
           {/* Top Pill Tab ("Login" / "Register") */}
           <div className="absolute top-0 left-1/2 -translate-x-1/2">
-            <div className="bg-[#d11243] rounded-b-2xl border-[#b80f3b] text-white px-6 py-1.5 border-b border-x font-extrabold text-xs tracking-wider shadow-sm">
+            <div id="login-gate-title" className="bg-[#d11243] rounded-b-2xl border-[#b80f3b] text-white px-6 py-1.5 border-b border-x font-extrabold text-xs tracking-wider shadow-sm">
               {roleHint === 'admin' ? 'Admin login' : mode === 'login' ? 'Welcome back!' : 'Join BrisketBox'}
             </div>
           </div>
@@ -252,7 +292,7 @@ export const GlassmorphicLoginGate: React.FC<GlassmorphicLoginGateProps> = ({
 
           {/* Error Message */}
           {error && (
-            <div className="mb-4 p-2.5 rounded-xl text-xs text-center bg-rose-50 border border-rose-200 text-[#D92D3E]">
+            <div role="alert" className="mb-4 p-2.5 rounded-xl text-xs text-center bg-rose-50 border border-rose-200 text-[#D92D3E]">
               {error}
             </div>
           )}
@@ -266,6 +306,7 @@ export const GlassmorphicLoginGate: React.FC<GlassmorphicLoginGateProps> = ({
                 <input
                   type="text"
                   required
+                  aria-label="Username or Email"
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
                   placeholder="Username or Email"
@@ -276,11 +317,12 @@ export const GlassmorphicLoginGate: React.FC<GlassmorphicLoginGateProps> = ({
                 </div>
               </div>
 
-              {/* Password Input with Lock Icon on Right */}
+              {/* Password Input with Eye Toggle on Right */}
               <div className="relative">
                 <input
                   type={showPassword ? 'text' : 'password'}
                   required
+                  aria-label="Password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Password"
@@ -290,9 +332,9 @@ export const GlassmorphicLoginGate: React.FC<GlassmorphicLoginGateProps> = ({
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  className="absolute right-1.5 top-1/2 -translate-y-1/2 min-h-[44px] min-w-[44px] flex items-center justify-center transition cursor-pointer text-[#687386] hover:text-[#171923]"
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 min-h-[44px] min-w-[44px] flex items-center justify-center transition cursor-pointer text-[#687386] hover:text-[#171923] rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d11243]"
                 >
-                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Lock className="w-4 h-4" />}
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
 
@@ -302,8 +344,17 @@ export const GlassmorphicLoginGate: React.FC<GlassmorphicLoginGateProps> = ({
                   <input
                     type="checkbox"
                     checked={rememberMe}
-                    onChange={(e) => setRememberMe(e.target.checked)}
-                    className="w-4 h-4 rounded border-neutral-300 text-[#d11243] focus:ring-0 cursor-pointer"
+                    onChange={(e) => {
+                      const next = e.target.checked;
+                      setRememberMe(next);
+                      try {
+                        localStorage.setItem('brisketbox_remember_me', String(next));
+                        if (!next) localStorage.removeItem('brisketbox_remember_email');
+                      } catch {
+                        // ignore
+                      }
+                    }}
+                    className="w-4 h-4 rounded border-neutral-300 text-[#d11243] focus-visible:ring-2 focus-visible:ring-[#d11243] cursor-pointer"
                   />
                   <span>Remember me</span>
                 </label>
@@ -332,6 +383,7 @@ export const GlassmorphicLoginGate: React.FC<GlassmorphicLoginGateProps> = ({
                 <input
                   type="text"
                   required
+                  aria-label="Full Name"
                   value={regName}
                   onChange={(e) => setRegName(e.target.value)}
                   placeholder="Full Name"
@@ -343,6 +395,7 @@ export const GlassmorphicLoginGate: React.FC<GlassmorphicLoginGateProps> = ({
                 <input
                   type="email"
                   required
+                  aria-label="Email Address"
                   value={regEmail}
                   onChange={(e) => setRegEmail(e.target.value)}
                   placeholder="Email Address"
@@ -354,18 +407,29 @@ export const GlassmorphicLoginGate: React.FC<GlassmorphicLoginGateProps> = ({
 
               <div className="relative">
                 <input
-                  type="password"
+                  type={showPassword ? 'text' : 'password'}
                   required
+                  aria-label="Create Password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Create Password"
-                  className="w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-[#F7F8FA] border border-[#E6E8ED] focus:border-[#d11243] text-[#171923] placeholder-[#687386] text-xs outline-none"
+                  className="w-full min-h-[44px] pl-4 pr-12 py-2.5 rounded-xl bg-[#F7F8FA] border border-[#E6E8ED] focus:border-[#d11243] text-[#171923] placeholder-[#687386] text-xs outline-none"
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  className="absolute right-1 top-1/2 -translate-y-1/2 min-h-[40px] min-w-[40px] flex items-center justify-center transition cursor-pointer text-[#687386] hover:text-[#171923] rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d11243]"
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
               </div>
 
               <div className="relative">
                 <input
-                  type="text"
+                  type="tel"
+                  inputMode="numeric"
+                  aria-label="10-digit Phone Number"
                   value={regPhone}
                   onChange={(e) => setRegPhone(e.target.value)}
                   placeholder="10-digit Phone Number"
@@ -427,7 +491,7 @@ export const GlassmorphicLoginGate: React.FC<GlassmorphicLoginGateProps> = ({
                   New to BrisketBox?{' '}
                   <button
                     type="button"
-                    onClick={() => { setMode('register'); setError(null); }}
+                    onClick={() => { setMode('register'); setPassword(''); setShowPassword(false); setError(null); }}
                     className="min-h-[44px] inline-flex items-center text-[#d11243] font-bold underline hover:text-[#b80f3b] transition cursor-pointer"
                   >
                     Create an account
@@ -438,7 +502,7 @@ export const GlassmorphicLoginGate: React.FC<GlassmorphicLoginGateProps> = ({
                   Already registered?{' '}
                   <button
                     type="button"
-                    onClick={() => { setMode('login'); setError(null); }}
+                    onClick={() => { setMode('login'); setPassword(''); setShowPassword(false); setError(null); }}
                     className="min-h-[44px] inline-flex items-center text-[#d11243] font-bold underline hover:text-[#b80f3b] transition cursor-pointer"
                   >
                     Sign In

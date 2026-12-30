@@ -28,6 +28,7 @@ import { useDeliveryInfo } from '../hooks/useDeliveryInfo';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { useSound } from '../context/SoundContext';
+import { useToast } from '../context/ToastContext';
 import { api } from '../api';
 import type { DeliveryAddress, Product } from '../types';
 import { InstallMenuItem } from './InstallMenuItem';
@@ -203,6 +204,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   const { user } = useAuth();
   const { totalItems, subtotal, setIsCartOpen, items, addItem, updateQuantity, applyCoupon, activeCoupons } = useCart();
   const { isSoundEnabled, toggleSound } = useSound();
+  const { showToast } = useToast();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const delivery = useDeliveryInfo(currentAddress?.pincode);
 
@@ -375,12 +377,15 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   const handleOffersClick = () => {
     if (activeCoupons && activeCoupons.length > 0) {
-      applyCoupon(activeCoupons[0].code);
-      setOffersToast(`Active Deal Applied: ${activeCoupons[0].code} added to your cart!`);
+      const result = applyCoupon(activeCoupons[0].code);
+      if (result.success) {
+        showToast(`Active Deal Applied: ${activeCoupons[0].code} added to your cart!`, 'success');
+      } else {
+        showToast(result.message, 'info');
+      }
     } else {
-      setOffersToast('No active discount coupons at this time.');
+      showToast('No active discount coupons at this time.', 'info');
     }
-    setTimeout(() => setOffersToast(null), 4000);
   };
 
   const renderSearchDropdown = () => {
@@ -511,18 +516,29 @@ export const Navbar: React.FC<NavbarProps> = ({
                   return (
                     <div
                       key={product.id}
-                      onClick={() => {
-                        handleSelectSearchTerm(product.name);
-                      }}
-                      className="px-4 py-3 hover:bg-gray-50 dark:hover:bg-slate-800/60 transition flex items-center justify-between gap-3 cursor-pointer group"
+                      className="px-4 py-3 hover:bg-gray-50 dark:hover:bg-slate-800/60 transition flex items-center justify-between gap-3 group"
                     >
-                      <div className="flex items-center gap-3 min-w-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsSearchFocused(false);
+                          if (onNavigatePath) {
+                            onNavigatePath(`/product/${product.id}`);
+                          } else {
+                            handleSelectSearchTerm(product.name);
+                          }
+                        }}
+                        className="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer"
+                      >
                         <img
                           src={product.imageUrl || product.image || '/images/products/prod_1.webp'}
                           alt={product.name}
                           className="w-12 h-12 rounded-xl object-cover border border-gray-200 dark:border-slate-700 shrink-0"
                           onError={(e) => {
-                            (e.target as HTMLImageElement).src = '/images/products/prod_1.webp';
+                            const img = e.currentTarget;
+                            if (img.dataset.fallbackApplied) return;
+                            img.dataset.fallbackApplied = '1';
+                            img.src = '/images/products/prod_1.webp';
                           }}
                         />
                         <div className="min-w-0">
@@ -550,7 +566,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                             )}
                           </div>
                         </div>
-                      </div>
+                      </button>
 
                       {/* Swiggy-Style "+ ADD" / Quantity Stepper Button */}
                       <div className="shrink-0" onClick={(e) => e.stopPropagation()}>
@@ -664,7 +680,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       return;
     }
     if (user.role !== 'admin') {
-      alert('Access Restricted: Admin credentials required to access the Central Operations Hub. Please sign in with an authorized admin account.');
+      showToast('Access Restricted: Admin credentials required to access the Central Operations Hub.', 'error');
       onOpenAuth('admin');
       return;
     }
@@ -723,17 +739,18 @@ export const Navbar: React.FC<NavbarProps> = ({
           
           {/* Brand Logo & Location */}
           <div className="flex items-center gap-1.5 sm:gap-2.5 lg:gap-3 min-w-0 shrink">
-            <div 
-              onClick={() => setCurrentTab('catalog')} 
-              className="flex items-center cursor-pointer shrink-0 py-1"
+            <button
+              type="button"
+              onClick={() => (onNavigatePath ? onNavigatePath('/') : setCurrentTab('home'))}
+              aria-label="BrisketBox Home"
+              className="flex items-center cursor-pointer shrink-0 py-1 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d11243]"
             >
               <img 
                 src="/images/logo.webp" 
                 alt="BrisketBox - Freshness Sealed with Flavour." 
                 className="h-9 lg:h-10 w-auto max-w-[130px] sm:max-w-[140px] lg:max-w-[190px] object-contain hover:opacity-95 transition" 
               />
-              
-            </div>
+            </button>
 
             {/* Location Selector Button (Visible on sm+ screens; on mobile it has a dedicated row below) */}
             <button
@@ -775,9 +792,6 @@ export const Navbar: React.FC<NavbarProps> = ({
                 onChange={(e) => {
                   setSearchQuery(e.target.value);
                   setIsSearchFocused(true);
-                  if (currentTab !== 'catalog') {
-                    setCurrentTab('catalog');
-                  }
                 }}
                 placeholder="Search chicken, mutton, or fish..."
                 className="w-full h-10 pl-10 pr-9 rounded-xl bg-gray-100 dark:bg-slate-800 hover:bg-gray-100/90 dark:hover:bg-slate-700/80 focus:bg-white dark:focus:bg-slate-900 border border-gray-300 dark:border-slate-600 focus:border-neutral-900 dark:focus:border-neutral-100 text-gray-900 dark:text-white text-xs font-medium placeholder-gray-500 dark:placeholder-gray-300 focus:outline-none focus:ring-1 focus:ring-neutral-400 shadow-xs transition-all"
@@ -1004,11 +1018,13 @@ export const Navbar: React.FC<NavbarProps> = ({
               )}
             </button>
 
-            {/* Mobile Menu Toggle (screens < sm) */}
+            {/* Mobile & Tablet Menu Toggle (screens < xl) */}
             <button
+              type="button"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
               aria-label="Toggle Navigation Menu"
-              className="sm:hidden min-h-[44px] min-w-[44px] h-10 w-10 flex items-center justify-center rounded-xl border border-gray-200 dark:border-slate-700 text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white shrink-0 focus-visible:ring-2 focus-visible:ring-[#d11243]"
+              aria-expanded={mobileMenuOpen}
+              className="xl:hidden min-h-[44px] min-w-[44px] h-10 w-10 flex items-center justify-center rounded-xl border border-gray-200 dark:border-slate-700 text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white shrink-0 focus-visible:ring-2 focus-visible:ring-[#d11243] cursor-pointer"
             >
               {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
@@ -1053,9 +1069,6 @@ export const Navbar: React.FC<NavbarProps> = ({
             onChange={(e) => {
               setSearchQuery(e.target.value);
               setIsSearchFocused(true);
-              if (currentTab !== 'catalog') {
-                setCurrentTab('catalog');
-              }
             }}
             placeholder="Search chicken, mutton, or fish..."
             className="w-full min-h-[44px] pl-9 pr-8 rounded-xl bg-gray-100/90 dark:bg-slate-800/90 border border-gray-200 dark:border-slate-700 text-gray-900 dark:text-gray-100 text-xs placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:border-neutral-900 dark:focus:border-neutral-100"
@@ -1078,9 +1091,9 @@ export const Navbar: React.FC<NavbarProps> = ({
 
 
 
-      {/* Mobile Drawer */}
+      {/* Mobile & Tablet Drawer */}
       {mobileMenuOpen && (
-        <div className="md:hidden px-4 pt-2 pb-4 bg-white dark:bg-slate-900 border-b border-gray-200 dark:border-slate-800 space-y-2 text-xs">
+        <div className="xl:hidden px-4 pt-2 pb-4 bg-white dark:bg-slate-900 border-b border-gray-200 dark:border-slate-800 space-y-2 text-xs">
           <InstallMenuItem onDone={() => setMobileMenuOpen(false)} />
           {onOpenSupport && (
             <button
@@ -1164,26 +1177,37 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
 
           <button
+            type="button"
             onClick={() => { setCurrentTab('catalog'); setMobileMenuOpen(false); }}
-            className="w-full text-left py-2 px-3 rounded-lg bg-gray-50 dark:bg-slate-800 text-gray-800 dark:text-gray-200 font-semibold"
+            className="w-full min-h-[44px] text-left py-2.5 px-3 rounded-lg bg-gray-50 dark:bg-slate-800 text-gray-800 dark:text-gray-200 font-semibold cursor-pointer"
           >Categories</button>
           <button
+            type="button"
+            onClick={() => { handleOffersClick(); setMobileMenuOpen(false); }}
+            className="w-full min-h-[44px] text-left py-2.5 px-3 rounded-lg bg-gray-50 dark:bg-slate-800 text-gray-800 dark:text-gray-200 font-semibold flex items-center justify-between cursor-pointer"
+          >
+            <span>Offers & Deals</span>
+            <span className="text-xs px-1.5 py-0.5 rounded bg-neutral-800 dark:bg-neutral-200 text-white dark:text-neutral-900 font-bold">Deals</span>
+          </button>
+          <button
+            type="button"
             onClick={() => { 
               if (!user) onOpenAuth('customer');
               else openAccountTab('orders');
               setMobileMenuOpen(false); 
             }}
-            className="w-full text-left py-2 px-3 rounded-lg bg-gray-50 dark:bg-slate-800 text-gray-800 dark:text-gray-200 font-semibold flex items-center justify-between"
+            className="w-full min-h-[44px] text-left py-2.5 px-3 rounded-lg bg-gray-50 dark:bg-slate-800 text-gray-800 dark:text-gray-200 font-semibold flex items-center justify-between cursor-pointer"
           >
             <span>Your orders</span>
             <span className="text-xs px-1.5 py-0.5 rounded bg-neutral-100 dark:bg-neutral-800 text-neutral-800 dark:text-neutral-200 font-bold border border-neutral-200 dark:border-neutral-700">Dashboard</span>
           </button>
           <button
+            type="button"
             onClick={() => { 
               setCurrentTab('tracking'); 
               setMobileMenuOpen(false); 
             }}
-            className="w-full text-left py-2 px-3 rounded-lg bg-gray-50 dark:bg-slate-800 text-gray-800 dark:text-gray-200 font-semibold flex items-center justify-between"
+            className="w-full min-h-[44px] text-left py-2.5 px-3 rounded-lg bg-gray-50 dark:bg-slate-800 text-gray-800 dark:text-gray-200 font-semibold flex items-center justify-between cursor-pointer"
           >
             <span>Track order</span>
             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />

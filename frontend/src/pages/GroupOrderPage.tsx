@@ -28,6 +28,8 @@ export const GroupOrderPage: React.FC<Props> = ({ code, onNavigate, onOpenAuth }
   const [loadError, setLoadError] = useState<string | null>(null);
   const [myGroups, setMyGroups] = useState<GroupView[]>([]);
   const [slots, setSlots] = useState<DeliverySlotItem[]>([]);
+  const [slotsLoading, setSlotsLoading] = useState(false);
+  const [slotsError, setSlotsError] = useState<string | null>(null);
   const [building, setBuilding] = useState('');
   const [pincode, setPincode] = useState('');
   const [slotId, setSlotId] = useState('');
@@ -45,9 +47,21 @@ export const GroupOrderPage: React.FC<Props> = ({ code, onNavigate, onOpenAuth }
     return () => { cancelled = true; };
   }, [code]);
 
+  const loadSlots = () => {
+    setSlotsLoading(true);
+    setSlotsError(null);
+    api.getDeliverySlots()
+      .then(d => setSlots(d.slots.filter(s => !s.isFull)))
+      .catch((err) => {
+        setSlots([]);
+        setSlotsError(err?.message || 'Could not load delivery slots.');
+      })
+      .finally(() => setSlotsLoading(false));
+  };
+
   useEffect(() => {
     if (code) return;
-    api.getDeliverySlots().then(d => setSlots(d.slots.filter(s => !s.isFull))).catch(() => setSlots([]));
+    loadSlots();
   }, [code]);
 
   useEffect(() => {
@@ -211,7 +225,7 @@ export const GroupOrderPage: React.FC<Props> = ({ code, onNavigate, onOpenAuth }
       <div className={`${card} space-y-2`}>
         <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-400 text-xs font-bold uppercase tracking-wider"><Users className="w-4 h-4" /> Building group orders</div>
         <h1 className="text-xl font-bold text-neutral-900 dark:text-white">Order with your neighbours</h1>
-        <p className="text-sm text-neutral-700 dark:text-neutral-300">Start a group for your apartment and share the link. Everyone orders and pays for their own cuts, one rider brings them all in the same slot, and delivery drops to ₹20.</p>
+        <p className="text-sm text-neutral-700 dark:text-neutral-300">Start a group for your apartment and share the link. Everyone orders and pays for their own cuts, one rider brings them all in the same slot, and everyone shares a discounted building delivery fee (free above ₹499).</p>
       </div>
 
       {active && (
@@ -242,14 +256,23 @@ export const GroupOrderPage: React.FC<Props> = ({ code, onNavigate, onOpenAuth }
         </div>
         <div className="space-y-1">
           <label className="text-xs font-semibold text-neutral-700 dark:text-neutral-300" htmlFor="grp-slot">Delivery slot</label>
-          <select id="grp-slot" value={slotId} onChange={e => setSlotId(e.target.value)} className={input}>
-            <option value="">Choose a slot</option>
-            {slotsByDay.map(([day, list]) => (
-              <optgroup key={day} label={`${day}${list[0]?.event ? ` (${list[0].event})` : ''}`}>
-                {list.map(s => <option key={s.id} value={s.id}>{s.startTime} - {s.endTime}</option>)}
-              </optgroup>
-            ))}
-          </select>
+          {slotsLoading ? (
+            <p className="text-xs text-neutral-500 dark:text-neutral-400 py-2">Loading delivery slots...</p>
+          ) : slotsError ? (
+            <div className="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-xs">
+              <span className="text-amber-900 dark:text-amber-200">{slotsError}</span>
+              <button type="button" onClick={loadSlots} className="px-2.5 py-1 rounded bg-amber-900 text-white font-bold cursor-pointer shrink-0">Retry</button>
+            </div>
+          ) : (
+            <select id="grp-slot" value={slotId} onChange={e => setSlotId(e.target.value)} className={input}>
+              <option value="">Choose a slot</option>
+              {slotsByDay.map(([day, list]) => (
+                <optgroup key={day} label={`${day}${list[0]?.event ? ` (${list[0].event})` : ''}`}>
+                  {list.map(s => <option key={s.id} value={s.id}>{s.startTime} - {s.endTime}</option>)}
+                </optgroup>
+              ))}
+            </select>
+          )}
         </div>
         {formError && <p className="text-xs font-semibold text-neutral-900 dark:text-white bg-neutral-100 dark:bg-slate-800 rounded-lg px-3 py-2">{formError}</p>}
         <button type="submit" disabled={busy} className="w-full py-2.5 rounded-lg bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 text-sm font-bold cursor-pointer disabled:opacity-60">{busy ? 'Starting…' : user ? 'Start group and get link' : 'Sign in to start a group'}</button>

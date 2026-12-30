@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { X, Plus, ArrowRight, ShieldCheck, Zap, Tag, CheckCircle2, ChevronDown, Truck, Clock } from 'lucide-react';
 import { useCart } from '../context/CartContext';
+import { useToast } from '../context/ToastContext';
 import { useFocusTrap } from '../hooks/useFocusTrap';
 import { QuantityStepper } from './QuantityStepper';
 import { api, type DeliverySlotsResponse } from '../api';
@@ -41,6 +42,14 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ onCheckout }) => {
   const [showAllOffers, setShowAllOffers] = useState(false);
   const [couponFeedback, setCouponFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [slotsData, setSlotsData] = useState<DeliverySlotsResponse | null>(null);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const { showToast } = useToast();
+
+  useEffect(() => {
+    if (!confirmClear) return;
+    const t = window.setTimeout(() => setConfirmClear(false), 4000);
+    return () => window.clearTimeout(t);
+  }, [confirmClear]);
 
   useEffect(() => {
     if (isCartOpen) {
@@ -209,7 +218,10 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ onCheckout }) => {
                           alt={item.product.name}
                           className="w-16 h-16 rounded-xl object-cover border border-gray-100 dark:border-slate-700 shrink-0" 
                           onError={(e) => {
-                            (e.target as HTMLImageElement).src = `/images/products/${item.product.id}.webp`;
+                            const img = e.currentTarget;
+                            if (img.dataset.fallbackApplied) return;
+                            img.dataset.fallbackApplied = '1';
+                            img.src = '/images/hero_banner_meat.webp';
                           }}
                         />
 
@@ -380,9 +392,11 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ onCheckout }) => {
                         {activeGroup ? (
                           `With your ${activeGroup.building} group, ${activeGroup.slotLabel}`
                         ) : slotsData ? (
-                          slotsData.hasTodaySlots
-                            ? 'Slots available today, or pre-book up to a week ahead'
-                            : 'Next slots are tomorrow, or pre-book up to a week ahead'
+                          slotsData.nextAvailableSlot
+                            ? `Next slot: ${slotsData.nextAvailableSlot.label}`
+                            : slotsData.hasTodaySlots
+                              ? 'Slots available today, or pre-book up to a week ahead'
+                              : 'Next slots are tomorrow, or pre-book up to a week ahead'
                         ) : (
                           'Pick a delivery slot at checkout'
                         )}
@@ -449,12 +463,36 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ onCheckout }) => {
                   <ShieldCheck className="w-3.5 h-3.5" />
                   <span>Chilled Safe Delivery</span>
                 </div>
-                <button
-                  onClick={clearCart}
-                  className="hover:text-neutral-900 dark:hover:text-white cursor-pointer text-neutral-500 font-semibold text-xs"
-                >
-                  Clear Cart
-                </button>
+                {confirmClear ? (
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        clearCart();
+                        setConfirmClear(false);
+                        showToast('Cart cleared', 'info');
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-[#d11243] text-white font-bold text-xs cursor-pointer"
+                    >
+                      Confirm Clear?
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmClear(false)}
+                      className="px-2 py-1 rounded-lg bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 font-semibold text-xs cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmClear(true)}
+                    className="hover:text-neutral-900 dark:hover:text-white cursor-pointer text-neutral-500 font-semibold text-xs"
+                  >
+                    Clear Cart
+                  </button>
+                )}
               </div>
             </div>
           )}

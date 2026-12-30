@@ -29,6 +29,7 @@ import OrderFreshnessCard from '../components/OrderFreshnessCard';
 interface OrderTrackingPageProps {
   onNavigateToCatalog: () => void;
   onSignIn: () => void;
+  onOpenSupport?: () => void;
 }
 
 // What a guest (no account) can see about the order they just placed: its number, payment and stage.
@@ -87,11 +88,12 @@ const GuestOrderStatus: React.FC = () => {
   );
 };
 
-export const OrderTrackingPage: React.FC<OrderTrackingPageProps> = ({ onNavigateToCatalog, onSignIn }) => {
+export const OrderTrackingPage: React.FC<OrderTrackingPageProps> = ({ onNavigateToCatalog, onSignIn, onOpenSupport }) => {
   const { user, loading: authLoading } = useAuth();
   const [orders, setOrders] = useState<Order[]>([]);
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
 
   // Customer Profile
   const activeCustomerName = user?.name || '';
@@ -100,6 +102,7 @@ export const OrderTrackingPage: React.FC<OrderTrackingPageProps> = ({ onNavigate
   const fetchOrders = async () => {
     try {
       setLoading(true);
+      setFetchError(null);
       const data = await api.getOrders();
       if (data && data.length > 0) {
         setOrders(data);
@@ -111,8 +114,9 @@ export const OrderTrackingPage: React.FC<OrderTrackingPageProps> = ({ onNavigate
         setOrders([]);
         setSelectedOrder(null);
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to fetch orders:', err);
+      setFetchError(err?.message || 'Unable to load your orders right now. Please try again.');
       setOrders([]);
       setSelectedOrder(null);
     } finally {
@@ -192,18 +196,32 @@ export const OrderTrackingPage: React.FC<OrderTrackingPageProps> = ({ onNavigate
       <div className="space-y-6 pb-20 max-w-xl mx-auto pt-8">
         <div className="bg-white dark:bg-slate-900 p-8 sm:p-12 rounded-3xl border border-gray-200 dark:border-slate-800 text-center shadow-sm space-y-4">
           <div className="w-16 h-16 rounded-2xl bg-rose-50 dark:bg-rose-950/60 text-[#d11243] flex items-center justify-center mx-auto">
-            <Package className="w-8 h-8" />
+            {fetchError ? <AlertCircle className="w-8 h-8" /> : <Package className="w-8 h-8" />}
           </div>
-          <h1 className="text-lg font-black text-gray-900 dark:text-white">No Active Orders Found</h1>
+          <h1 className="text-lg font-black text-gray-900 dark:text-white">
+            {fetchError ? 'Could not load orders' : 'No Active Orders Found'}
+          </h1>
           <p className="text-xs text-gray-500 dark:text-gray-400 leading-relaxed">
-            You do not have any placed orders yet. Place an order to track transit and delivery status.
+            {fetchError || 'You do not have any placed orders yet. Place an order to track transit and delivery status.'}
           </p>
-          <button
-            onClick={onNavigateToCatalog}
-            className="px-5 py-2.5 rounded-xl bg-[#d11243] hover:bg-[#b80f3b] text-white font-bold text-xs transition shadow-sm cursor-pointer"
-          >
-            Start shopping
-          </button>
+          {fetchError ? (
+            <button
+              type="button"
+              onClick={fetchOrders}
+              className="px-5 min-h-[44px] py-2.5 rounded-xl bg-[#d11243] hover:bg-[#b80f3b] text-white font-bold text-xs transition shadow-sm cursor-pointer inline-flex items-center gap-2"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>Try Again</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={onNavigateToCatalog}
+              className="px-5 min-h-[44px] py-2.5 rounded-xl bg-[#d11243] hover:bg-[#b80f3b] text-white font-bold text-xs transition shadow-sm cursor-pointer"
+            >
+              Start shopping
+            </button>
+          )}
         </div>
       </div>
     );
@@ -412,10 +430,12 @@ export const OrderTrackingPage: React.FC<OrderTrackingPageProps> = ({ onNavigate
               const isSelected = currentOrder.id === ord.id;
               const ordStatus = ord.orderStatus || ord.status || 'PENDING';
               return (
-                <div
+                <button
+                  type="button"
                   key={ord.id}
+                  aria-pressed={isSelected}
                   onClick={() => setSelectedOrder(ord)}
-                  className={`p-4 rounded-2xl border text-xs cursor-pointer transition relative ${
+                  className={`w-full text-left p-4 rounded-2xl border text-xs cursor-pointer transition relative ${
                     isSelected
                       ? 'bg-rose-50/70 dark:bg-rose-950/40 border-[#d11243] ring-1 ring-[#d11243] shadow-sm'
                       : 'bg-white dark:bg-slate-900 border-gray-200 dark:border-slate-800 hover:border-gray-300 dark:hover:border-slate-700 shadow-2xs'
@@ -454,7 +474,7 @@ export const OrderTrackingPage: React.FC<OrderTrackingPageProps> = ({ onNavigate
                       </div>
                     </div>
                   </div>
-                </div>
+                </button>
               );
             })}
           </div>
@@ -760,8 +780,14 @@ export const OrderTrackingPage: React.FC<OrderTrackingPageProps> = ({ onNavigate
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => alert('Support line available via Contact Us.')}
-                className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 transition cursor-pointer shadow-xs"
+                onClick={() => {
+                  if (onOpenSupport) {
+                    onOpenSupport();
+                  } else {
+                    window.open('https://wa.me/919845000000?text=Hello%20BrisketBox%2C%20I%20need%20help%20with%20my%20order', '_blank', 'noopener,noreferrer');
+                  }
+                }}
+                className="px-3.5 min-h-[44px] py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 transition cursor-pointer shadow-xs"
               >
                 <MessageSquare className="w-3.5 h-3.5" />
                 <span>Support</span>

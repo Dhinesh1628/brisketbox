@@ -452,7 +452,7 @@ const MainApp: React.FC = () => {
 
         {route.page === 'membership' && (
           <Suspense fallback={<div className="min-h-[250vh] bg-[#f7f7f9]"><PageLoadingSpinner /></div>}>
-            <MembershipPage onOpenAuth={() => handleOpenAuth('customer')} />
+            <MembershipPage onOpenAuth={() => handleOpenAuth('customer')} onNavigate={navigate} />
           </Suspense>
         )}
 
@@ -517,6 +517,7 @@ const MainApp: React.FC = () => {
             <OrderTrackingPage
               onSignIn={() => handleOpenAuth('customer')}
               onNavigateToCatalog={() => handleTabChange('catalog')}
+              onOpenSupport={handleOpenContact}
             />
           )}
 

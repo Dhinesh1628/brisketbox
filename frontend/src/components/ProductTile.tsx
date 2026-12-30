@@ -1,9 +1,10 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { tileSrcSet } from '../utils/images';
-import { Plus } from 'lucide-react';
+import { Plus, Heart, Snowflake } from 'lucide-react';
 import type { Product } from '../types';
 import { useCart } from '../context/CartContext';
 import { useSound } from '../context/SoundContext';
+import { useToast } from '../context/ToastContext';
 import { QuantityStepper } from './QuantityStepper';
 import { netLabel } from '../utils/weightUtils';
 
@@ -22,6 +23,43 @@ interface ProductTileProps {
 export const ProductTile: React.FC<ProductTileProps> = ({ product, testId, onOpen, className = '', heading: Heading = 'h3', compact = false }) => {
   const { items, addItem, updateQuantity } = useCart();
   const { playPopSound } = useSound();
+  const { showToast } = useToast();
+  const [isWishlisted, setIsWishlisted] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem('brisketbox_wishlist');
+      const list: Product[] = saved ? JSON.parse(saved) : [];
+      return list.some(p => p.id === product.id);
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    const syncWishlist = () => {
+      try {
+        const saved = localStorage.getItem('brisketbox_wishlist');
+        const list: Product[] = saved ? JSON.parse(saved) : [];
+        setIsWishlisted(list.some(p => p.id === product.id));
+      } catch {}
+    };
+    window.addEventListener('brisketbox:wishlist-updated', syncWishlist);
+    return () => window.removeEventListener('brisketbox:wishlist-updated', syncWishlist);
+  }, [product.id]);
+
+  const toggleWishlist = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    try {
+      const saved = localStorage.getItem('brisketbox_wishlist');
+      const list: Product[] = saved ? JSON.parse(saved) : [];
+      const exists = list.some(p => p.id === product.id);
+      const updated = exists ? list.filter(p => p.id !== product.id) : [product, ...list];
+      localStorage.setItem('brisketbox_wishlist', JSON.stringify(updated));
+      setIsWishlisted(!exists);
+      window.dispatchEvent(new CustomEvent('brisketbox:wishlist-updated'));
+      showToast(exists ? `Removed ${product.name} from Saved` : `Saved ${product.name} for later`, 'info');
+    } catch {}
+  };
+
   const inCartItem = items.find(i => i.product.id === product.id);
   const quantity = inCartItem?.quantity || 0;
   const soldOut = typeof product.stock === 'number' && product.stock <= 0;
@@ -32,8 +70,17 @@ export const ProductTile: React.FC<ProductTileProps> = ({ product, testId, onOpe
   return (
     <article
       data-testid={testId}
+      tabIndex={0}
+      role="button"
+      aria-label={`View ${product.name}`}
       onClick={() => onOpen(product.id)}
-      className={`group card-smooth bg-white dark:bg-neutral-900 border rounded-2xl overflow-hidden shadow-2xs cursor-pointer flex flex-col ${
+      onKeyDown={(e) => {
+        if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+          e.preventDefault();
+          onOpen(product.id);
+        }
+      }}
+      className={`group card-smooth bg-white dark:bg-neutral-900 border rounded-2xl overflow-hidden shadow-2xs cursor-pointer flex flex-col focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d11243] ${
         quantity > 0 ? 'border-emerald-500' : 'border-neutral-200 dark:border-neutral-800'
       } ${className}`}
     >
@@ -56,8 +103,17 @@ export const ProductTile: React.FC<ProductTileProps> = ({ product, testId, onOpe
             {discount}% OFF
           </span>
         )}
+        <button
+          type="button"
+          onClick={toggleWishlist}
+          aria-label={isWishlisted ? `Remove ${product.name} from wishlist` : `Save ${product.name} to wishlist`}
+          aria-pressed={isWishlisted}
+          className="absolute top-2 right-2 w-9 h-9 rounded-full bg-white/90 dark:bg-neutral-900/90 backdrop-blur-xs border border-neutral-200/80 dark:border-neutral-700 flex items-center justify-center shadow-xs hover:scale-105 transition cursor-pointer"
+        >
+          <Heart className={`w-4 h-4 ${isWishlisted ? 'fill-[#d11243] text-[#d11243]' : 'text-neutral-600 dark:text-neutral-300'}`} />
+        </button>
         {quantity > 0 && (
-          <span className="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-white text-emerald-800 text-xs font-bold shadow-xs">
+          <span className="absolute bottom-2 left-2 px-2 py-0.5 rounded-full bg-white/95 text-emerald-800 text-xs font-bold shadow-xs">
             ✓ In cart
           </span>
         )}
@@ -71,9 +127,27 @@ export const ProductTile: React.FC<ProductTileProps> = ({ product, testId, onOpe
           {!compact && product.description && (
             <p className="text-xs text-neutral-600 dark:text-neutral-400 mt-1 line-clamp-2">{product.description}</p>
           )}
-          <p className="text-xs font-semibold text-neutral-800 dark:text-neutral-200 mt-1 line-clamp-1">
-            {netLabel(product.netWeight || product.unit || '500g')}
-          </p>
+          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 mt-1 text-xs text-neutral-600 dark:text-neutral-400">
+            <span className="font-semibold text-neutral-800 dark:text-neutral-200">
+              {netLabel(product.netWeight || product.unit || '500g')}
+            </span>
+            {product.cutStyle && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="truncate max-w-[110px]">{product.cutStyle}</span>
+              </>
+            )}
+            {product.serves && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span>{product.serves}</span>
+              </>
+            )}
+          </div>
+          <div className="inline-flex items-center gap-1 mt-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+            <Snowflake className="w-3 h-3 shrink-0" aria-hidden="true" />
+            <span className="truncate">{product.chillingMethod || '0–4°C Chilled'}</span>
+          </div>
         </div>
 
         <div className="flex items-baseline gap-1.5">

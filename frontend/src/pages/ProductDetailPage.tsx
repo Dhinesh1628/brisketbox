@@ -1,11 +1,12 @@
 import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { 
-  ChevronRight, Plus, Check, Truck, Snowflake
+  ChevronRight, Plus, Check, Truck, Snowflake, Heart, ShieldCheck, RefreshCw
 } from 'lucide-react';
 import type { Product } from '../types';
 import { api } from '../api';
 import { useCart } from '../context/CartContext';
 import { useSound } from '../context/SoundContext';
+import { useToast } from '../context/ToastContext';
 import { QuantityStepper } from '../components/QuantityStepper';
 import { DEFAULT_HONEST_PRODUCTS } from '../data/honestProducts';
 import { getProductWeightOptions, netLabel } from '../utils/weightUtils';
@@ -38,20 +39,43 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
     return DEFAULT_HONEST_PRODUCTS.find(p => p.id === productId) || null;
   });
   const [loading, setLoading] = useState<boolean>(!product);
+  const [error, setError] = useState<string | null>(null);
   const [selectedWeight, setSelectedWeight] = useState<string>('500g');
   const [quantity, setQuantity] = useState<number>(1);
   const [justAdded, setJustAdded] = useState<boolean>(false);
+  const [isWishlisted, setIsWishlisted] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem('brisketbox_wishlist');
+      const list: Product[] = saved ? JSON.parse(saved) : [];
+      return list.some(p => p.id === productId);
+    } catch {
+      return false;
+    }
+  });
 
   const { items, addItem, updateQuantity } = useCart();
   const { playPopSound } = useSound();
+  const { showToast } = useToast();
 
   const delivery = useDeliveryInfo(pincode);
 
   useEffect(() => {
     setQuantity(1);
+    const syncWishlist = () => {
+      try {
+        const saved = localStorage.getItem('brisketbox_wishlist');
+        const list: Product[] = saved ? JSON.parse(saved) : [];
+        setIsWishlisted(list.some(p => p.id === productId));
+      } catch {}
+    };
+    syncWishlist();
+    window.addEventListener('brisketbox:wishlist-updated', syncWishlist);
+    return () => window.removeEventListener('brisketbox:wishlist-updated', syncWishlist);
   }, [productId]);
 
-  useEffect(() => {
+  const loadProduct = () => {
+    setError(null);
+    if (!product) setLoading(true);
     api.getProduct(productId)
       .then((p) => {
         if (p) {
@@ -60,18 +84,66 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
           if (opts.length > 0) setSelectedWeight(opts[0].weight);
         }
       })
-      .catch(() => {
+      .catch((err) => {
         const fallback = DEFAULT_HONEST_PRODUCTS.find(p => p.id === productId);
-        if (fallback) setProduct(fallback);
+        if (fallback) {
+          setProduct(fallback);
+        } else {
+          setError(err?.message || 'Unable to load cut details right now. Please check your connection and try again.');
+        }
       })
       .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    loadProduct();
   }, [productId]);
+
+  const toggleWishlist = () => {
+    if (!product) return;
+    try {
+      const saved = localStorage.getItem('brisketbox_wishlist');
+      const list: Product[] = saved ? JSON.parse(saved) : [];
+      const exists = list.some(p => p.id === product.id);
+      const updated = exists ? list.filter(p => p.id !== product.id) : [product, ...list];
+      localStorage.setItem('brisketbox_wishlist', JSON.stringify(updated));
+      setIsWishlisted(!exists);
+      window.dispatchEvent(new CustomEvent('brisketbox:wishlist-updated'));
+      showToast(exists ? `Removed ${product.name} from Saved` : `Saved ${product.name} for later`, 'info');
+    } catch {}
+  };
 
   if (loading) {
     return (
       <div className="flex flex-col items-center justify-center py-24 min-h-[400px]">
         <div className="w-8 h-8 border-3 border-neutral-900 dark:border-neutral-100 border-t-transparent rounded-full animate-spin mb-3" />
         <span className="text-xs font-semibold text-neutral-600 dark:text-neutral-400">Loading cut details...</span>
+      </div>
+    );
+  }
+
+  if (error && !product) {
+    return (
+      <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-10 text-center space-y-4 my-8 max-w-lg mx-auto">
+        <h2 className="text-lg font-bold text-neutral-900 dark:text-white">Could not load cut details</h2>
+        <p className="text-xs text-neutral-600 dark:text-neutral-400">{error}</p>
+        <div className="flex flex-wrap justify-center gap-3">
+          <button
+            type="button"
+            onClick={loadProduct}
+            className="btn-buy-primary px-5 min-h-[44px] rounded-xl text-sm font-bold cursor-pointer inline-flex items-center gap-2"
+          >
+            <RefreshCw className="w-4 h-4" />
+            <span>Try Again</span>
+          </button>
+          <button
+            type="button"
+            onClick={onNavigateCatalog}
+            className="px-5 min-h-[44px] rounded-xl border border-neutral-300 dark:border-neutral-700 text-sm font-bold text-neutral-900 dark:text-white cursor-pointer"
+          >
+            Back to Catalog
+          </button>
+        </div>
       </div>
     );
   }
@@ -117,7 +189,10 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
     ['Net weight', option.netWeight],
     ['Gross weight', option.grossWeight],
     ['Pieces', option.pieces],
-    ['Serves', option.serves?.replace(/^serves\s*/i, '')]
+    ['Serves', option.serves?.replace(/^serves\s*/i, '')],
+    ['Origin', product.origin],
+    ['Chilling', product.chillingMethod || '0–4°C Cold Chain'],
+    ['Freshness / Catch Date', product.catchDate]
   ].filter(([, v]) => Boolean(v)) as Array<[string, string]>;
 
   const buyControls = (compact: boolean) => {
@@ -216,7 +291,23 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
             </div>
           )}
 
-          <div className="flex items-center gap-3">{buyControls(false)}</div>
+          <div className="flex items-center gap-3">
+            {buyControls(false)}
+            <button
+              type="button"
+              onClick={toggleWishlist}
+              aria-label={isWishlisted ? `Remove ${product.name} from wishlist` : `Save ${product.name} to wishlist`}
+              aria-pressed={isWishlisted}
+              className={`min-h-[48px] min-w-[48px] px-3 rounded-xl border flex items-center justify-center gap-1.5 text-sm font-bold cursor-pointer transition shrink-0 ${
+                isWishlisted
+                  ? 'border-[#d11243] bg-[#d11243]/10 text-[#d11243]'
+                  : 'border-neutral-300 dark:border-neutral-700 text-neutral-700 dark:text-neutral-200 hover:bg-neutral-50 dark:hover:bg-neutral-800'
+              }`}
+            >
+              <Heart className={`w-4 h-4 ${isWishlisted ? 'fill-[#d11243] text-[#d11243]' : ''}`} />
+              <span className="hidden sm:inline">{isWishlisted ? 'Saved' : 'Save'}</span>
+            </button>
+          </div>
 
           <ul className="rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 divide-y divide-neutral-200 dark:divide-neutral-800 text-sm">
             <li className="flex gap-3 p-3">
@@ -232,7 +323,14 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
               <Snowflake className="w-5 h-5 shrink-0 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
               <div className="text-neutral-700 dark:text-neutral-300">
                 <p className="font-bold text-neutral-900 dark:text-white">Storage and preparation</p>
-                <p>{isEggs ? 'Keep eggs refrigerated and cook thoroughly.' : 'Keep refrigerated, cook within 2 days and cook thoroughly before eating.'}</p>
+                <p>{isEggs ? 'Keep eggs refrigerated (0–4°C) and cook thoroughly.' : `Keep refrigerated (${product.chillingMethod || '0–4°C'}), cook within 2 days and cook thoroughly before eating.`}</p>
+              </div>
+            </li>
+            <li className="flex gap-3 p-3">
+              <ShieldCheck className="w-5 h-5 shrink-0 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
+              <div className="text-neutral-700 dark:text-neutral-300">
+                <p className="font-bold text-neutral-900 dark:text-white">QR Freshness Passport & Honest-Weight Guarantee</p>
+                <p>Every pack carries a tamper-evident QR Freshness Passport showing butcher cut time, actual pack weight, and 0–4°C cold-chain log. If your pack weighs less than promised, we refund the difference.</p>
               </div>
             </li>
           </ul>
@@ -256,13 +354,13 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
 
       <div
         data-testid="mobile-product-sticky-bar"
-        className="sm:hidden fixed bottom-0 inset-x-0 z-30 bg-white dark:bg-neutral-900 border-t border-neutral-200 dark:border-neutral-800 p-3 shadow-[0_-4px_20px_rgba(0,0,0,0.1)] flex items-center justify-between gap-3"
+        className="sm:hidden fixed bottom-0 inset-x-0 z-30 bg-white dark:bg-neutral-900 border-t border-neutral-200 dark:border-neutral-800 px-3 py-2.5 shadow-[0_-4px_20px_rgba(0,0,0,0.1)] flex items-center justify-between gap-2"
       >
         <div className="flex flex-col shrink-0">
-          <span className="text-lg font-black text-neutral-900 dark:text-white">₹{price}</span>
-          <span className="text-xs font-semibold text-neutral-700 dark:text-neutral-300">{option.weight} pack</span>
+          <span className="text-base font-black text-neutral-900 dark:text-white">₹{price}</span>
+          <span className="text-xs font-semibold text-neutral-700 dark:text-neutral-300">{option.weight}</span>
         </div>
-        <div className="flex flex-1 justify-end">{buyControls(true)}</div>
+        <div className="flex flex-1 justify-end min-w-0">{buyControls(true)}</div>
       </div>
     </div>
   );

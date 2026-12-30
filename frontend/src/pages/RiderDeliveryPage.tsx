@@ -186,13 +186,31 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
   activeOfferRef.current = activeOffer;
 
   // Customer Unreachable Protocol State
-  const [unreachableModalOpen, setUnreachableModalOpen] = useState(false);
+  const [unreachableOrder, setUnreachableOrder] = useState<Order | null>(null);
   const [unreachableTimer, setUnreachableTimer] = useState<number>(600); // 10 minutes
   const [unreachableTimerActive, setUnreachableTimerActive] = useState(false);
   const [callAttemptMade, setCallAttemptMade] = useState(false);
   const [unreachablePhoto, setUnreachablePhoto] = useState<string | null>(null);
   const [unreachableReason, setUnreachableReason] = useState('Door locked / Customer unanswered');
   const unreachableFileInputRef = useRef<HTMLInputElement>(null);
+
+  const openUnreachableModal = (ord: Order) => {
+    setUnreachableTimer(600);
+    setCallAttemptMade(false);
+    setUnreachablePhoto(null);
+    setUnreachableReason('Door locked / Customer unanswered');
+    setUnreachableOrder(ord);
+    setUnreachableTimerActive(true);
+  };
+
+  const closeUnreachableModal = () => {
+    setUnreachableOrder(null);
+    setUnreachableTimerActive(false);
+    setUnreachableTimer(600);
+    setCallAttemptMade(false);
+    setUnreachablePhoto(null);
+    setUnreachableReason('Door locked / Customer unanswered');
+  };
 
   // Audio Dispatch Chime (Synthesized Web Audio API)
   const [soundEnabled, setSoundEnabled] = useState(true);
@@ -501,26 +519,40 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
   };
 
   const handleReturnToHub = async () => {
-    if (!selectedOrder) return;
+    if (!unreachableOrder) return;
     if (!callAttemptMade) {
-      alert('Protocol requires at least 1 customer call attempt before returning to hub.');
+      showNotification('Protocol requires at least 1 customer call attempt before returning to hub.');
+      return;
+    }
+    if (unreachableTimer > 0) {
+      showNotification(`Please wait ${Math.floor(unreachableTimer / 60)}:${(unreachableTimer % 60).toString().padStart(2, '0')} before returning to hub.`);
       return;
     }
     try {
-      await api.updateRiderLifecycle(selectedOrder.id, {
+      await api.updateRiderLifecycle(unreachableOrder.id, {
         lifecycleStatus: 'RETURNED_TO_HUB',
         returnReason: unreachableReason,
         returnPhoto: unreachablePhoto,
         notes: `Returned to hub: ${unreachableReason}`
       });
-      setUnreachableModalOpen(false);
-      setSelectedOrder(null);
+      closeUnreachableModal();
       showNotification('✓ Order marked Returned to Hub (Customer Unreachable). Return verified.');
       loadOrders();
     } catch (err: any) {
-      alert(err.message || 'Failed to update order return status');
+      showNotification(err.message || 'Failed to update order return status');
     }
   };
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (unreachableOrder) { closeUnreachableModal(); return; }
+      if (isCashDepositModalOpen) { setIsCashDepositModalOpen(false); return; }
+      if (selectedOrder) { setSelectedOrder(null); }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [unreachableOrder, isCashDepositModalOpen, selectedOrder]);
 
   // Refs so the GPS watcher and upload timer are NOT torn down on every location update.
   const lastFixTimeRef = useRef<number | null>(null);
@@ -729,7 +761,13 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
     // Offline Elevator/Basement Queue Resilience
     if (!navigator.onLine) {
       const rawQueue = localStorage.getItem('brisketbox_offline_handover_queue');
-      const queue = rawQueue ? JSON.parse(rawQueue) : [];
+      let queue: any[] = [];
+      try {
+        const parsed = rawQueue ? JSON.parse(rawQueue) : [];
+        queue = Array.isArray(parsed) ? parsed : [];
+      } catch {
+        queue = [];
+      }
       queue.push({
         orderId: selectedOrder.id,
         handoverData: {
@@ -1623,11 +1661,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
           )}
           {(stage === 'ARRIVED_AT_CUSTOMER' || stage === 'OUT_FOR_DELIVERY') && (
             <button
-              onClick={() => {
-                setSelectedOrder(ord);
-                setUnreachableModalOpen(true);
-                setUnreachableTimerActive(true);
-              }}
+              onClick={() => openUnreachableModal(ord)}
               className="w-full py-2.5 bg-white hover:bg-slate-50 text-slate-600 border border-slate-300 font-bold rounded-xl text-xs transition cursor-pointer flex items-center justify-center gap-1.5"
             >
               <AlertCircle className="w-3.5 h-3.5" />
@@ -2395,7 +2429,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
       {/* DOORSTEP HANDOVER MODAL (Customer PIN & Cold Box Inspection)              */}
       {/* ========================================================================= */}
       {selectedOrder && (
-        <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4">
+        <div role="dialog" aria-modal="true" aria-label={`Verify Handover for order ${selectedOrder.orderNumber || selectedOrder.id}`} className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4">
           <div onClick={() => setSelectedOrder(null)} className="fixed inset-0 bg-black/80" />
 
           <div className="relative w-full max-w-md bg-white border border-slate-200 rounded-2xl p-5 text-slate-900 z-10 space-y-4 text-xs shadow-2xl">
@@ -2521,8 +2555,42 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                   {pinError && (
                     <p className="text-[11px] text-rose-600 font-semibold">{pinError}</p>
                   )}
+                </div>
 
-                  
+                {/* Proof of Delivery (POD) Photo Capture */}
+                <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-slate-800">Proof of Delivery Photo (Optional)</span>
+                    {podPhoto && (
+                      <button
+                        type="button"
+                        onClick={() => setPodPhoto(null)}
+                        className="text-[11px] font-bold text-rose-600 hover:underline cursor-pointer"
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </div>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    ref={fileInputRef}
+                    onChange={handlePhotoCapture}
+                    className="sr-only"
+                  />
+                  {podPhoto ? (
+                    <img src={podPhoto} alt="Proof of delivery preview" className="w-full h-32 object-cover rounded-lg border border-slate-200" />
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      className="w-full py-2 border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-bold rounded-lg flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <Camera className="w-3.5 h-3.5 text-slate-500" />
+                      <span>Capture Delivery Photo</span>
+                    </button>
+                  )}
                 </div>
 
                 <button
@@ -2544,7 +2612,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
       {/* CASH DEPOSIT AT HUB MODAL                                                */}
       {/* ========================================================================= */}
       {isCashDepositModalOpen && (
-        <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4">
+        <div role="dialog" aria-modal="true" aria-label="Deposit cash at hub" className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4">
           <div onClick={() => setIsCashDepositModalOpen(false)} className="fixed inset-0 bg-black/80" />
 
           <div className="relative w-full max-w-sm bg-white border border-slate-200 rounded-2xl p-5 text-slate-900 z-10 space-y-4 text-xs shadow-2xl">
@@ -2589,7 +2657,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
       {/* NEW ORDER OFFER FULL-SCREEN MODAL (SWIGGY / ZOMATO STYLE)                 */}
       {/* ========================================================================= */}
       {activeOffer && (
-        <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4 bg-black/90 tab-enter">
+        <div role="dialog" aria-modal="true" aria-label="New Delivery Offer" className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4 bg-black/90 tab-enter">
           <div className="relative w-full max-w-md bg-white border border-slate-200 rounded-3xl p-6 text-slate-900 z-10 space-y-5 text-xs shadow-2xl">
             {/* Header with audio pulse */}
             <div className="flex justify-between items-center pb-3 border-b border-slate-100">
@@ -2668,15 +2736,15 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
       {/* ========================================================================= */}
       {/* CUSTOMER UNREACHABLE PROTOCOL MODAL                                       */}
       {/* ========================================================================= */}
-      {unreachableModalOpen && selectedOrder && (
-        <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4 bg-black/80 tab-enter">
+      {unreachableOrder && (
+        <div role="dialog" aria-modal="true" aria-label="Customer Unreachable Protocol" className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4 bg-black/80 tab-enter">
           <div className="relative w-full max-w-md bg-white border border-slate-200 rounded-3xl p-6 text-slate-900 z-10 space-y-4 text-xs shadow-2xl">
             <div className="flex justify-between items-center pb-2 border-b border-slate-100">
               <div className="flex items-center gap-2">
                 <AlertCircle className="w-5 h-5 text-[#b80f3b]" />
                 <h3 className="font-black text-base text-slate-900">Customer Unreachable Protocol</h3>
               </div>
-              <button onClick={() => setUnreachableModalOpen(false)} className="text-slate-400 hover:text-slate-600 cursor-pointer">
+              <button type="button" onClick={closeUnreachableModal} aria-label="Close unreachable modal" className="text-slate-400 hover:text-slate-600 cursor-pointer">
                 <X className="w-4 h-4" />
               </button>
             </div>
@@ -2708,7 +2776,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
                 Call the customer through the privacy bridge. The attempt will be logged on the order audit trail.
               </p>
               <button
-                onClick={() => handleInitiateCall(selectedOrder.id)}
+                onClick={() => handleInitiateCall(unreachableOrder.id)}
                 className="w-full py-2 bg-[#d11243] hover:bg-[#b80f3b] text-white font-bold rounded-lg flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
               >
                 <Phone className="w-3.5 h-3.5" />
@@ -2764,7 +2832,7 @@ export const RiderDeliveryPage: React.FC<RiderDeliveryPageProps> = ({ onBackToSt
             {/* Confirm Return Button */}
             <button
               onClick={handleReturnToHub}
-              disabled={!callAttemptMade}
+              disabled={!callAttemptMade || unreachableTimer > 0}
               className="w-full py-3 bg-[#d11243] hover:bg-[#b80f3b] text-white font-black rounded-xl transition cursor-pointer disabled:opacity-50 shadow-md flex items-center justify-center gap-2"
             >
               <RotateCcw className="w-4 h-4" />

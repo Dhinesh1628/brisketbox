@@ -54,7 +54,7 @@ export const ProductRow: React.FC<ProductRowProps> = ({ title, products, onOpenP
             testId={`product-card-${product.id}`}
             onOpen={onOpenProduct}
             compact
-            className="shrink-0 snap-start w-[42%] sm:w-52 lg:w-[23.5%]"
+            className="shrink-0 snap-start w-[62%] sm:w-52 lg:w-[23.5%]"
           />
         ))}
       </div>
