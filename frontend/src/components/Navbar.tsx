@@ -46,6 +46,8 @@ interface NavbarProps {
   selectedCategory?: string;
   onSelectCategory?: (category: string) => void;
   hideAnnouncementOnPhone?: boolean;
+  /** opens a page of the site (About, Blog, Careers...) without a reload */
+  onNavigatePath?: (path: string) => void;
   /** the catalog page has its own search box, so the phone header does not repeat it there */
   hideMobileSearch?: boolean;
   /** False when the chosen place is outside the delivery cities. */
@@ -170,6 +172,16 @@ const TRENDING_SEARCH_CHIPS = [
   { label: 'White pomfret', term: 'Pomfret' },
 ];
 
+const COMPANY_LINKS: Array<[string, string]> = [
+  ['About', '/about'],
+  ['Blog', '/blog'],
+  ['Careers', '/careers'],
+  ['Partners', '/partners'],
+  ['Reviews', '/testimonials'],
+  ['FAQs', '/faq'],
+  ['Contact', '/contact']
+];
+
 export const Navbar: React.FC<NavbarProps> = ({
   currentTab,
   setCurrentTab,
@@ -185,7 +197,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   selectedCategory,
   onSelectCategory,
   hideAnnouncementOnPhone = false,
-  hideMobileSearch = false
+  hideMobileSearch = false,
+  onNavigatePath
 }) => {
   const { user } = useAuth();
   const { totalItems, subtotal, setIsCartOpen, items, addItem, updateQuantity, applyCoupon, activeCoupons } = useCart();
@@ -667,6 +680,25 @@ export const Navbar: React.FC<NavbarProps> = ({
           <div className="flex items-center gap-1.5 min-w-0 truncate">
             <span className="truncate text-gray-800 dark:text-gray-200 font-medium">Cut to order, delivered in a cold box</span>
           </div>
+
+          {onNavigatePath && (
+            <nav aria-label="Company" className="hidden lg:flex items-center gap-4 text-gray-700 dark:text-gray-200 font-semibold">
+              {COMPANY_LINKS.map(([label, path]) => (
+                <a
+                  key={path}
+                  href={path}
+                  onClick={(e) => {
+                    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+                    e.preventDefault();
+                    onNavigatePath(path);
+                  }}
+                  className="hover:underline"
+                >
+                  {label}
+                </a>
+              ))}
+            </nav>
+          )}
 
           {SUPPORT_PHONE && (
             <div className="hidden sm:flex items-center gap-3 text-gray-600 dark:text-gray-300 shrink-0">
