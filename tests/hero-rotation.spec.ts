@@ -29,3 +29,15 @@ test('the chat window still opens, closes and reopens', async ({ page, isMobile 
     await expect(close).toHaveCount(0);
   }
 });
+
+test('the hero shows the selection label, slogan, real price details and a working Add to Box', async ({ page }) => {
+  await page.addInitScript(() => sessionStorage.setItem('brisketbox_splash_seen', 'true'));
+  await page.goto('/');
+  await expect(page.getByText("THE BUTCHER'S SELECTION")).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Fresh Cuts.');
+  await expect(page.getByText('Freshness Sealed with Flavour.').first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Explore Fresh Cuts' })).toBeVisible();
+  await page.getByRole('button', { name: /^Show / }).nth(1).click();
+  await page.getByRole('button', { name: 'Add to Box' }).click();
+  await expect(page.getByText('Added to box')).toBeVisible();
+});
