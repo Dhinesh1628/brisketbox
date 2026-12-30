@@ -3,6 +3,7 @@ import { LegalBody, SECTIONS } from '../components/LegalModals';
 import { POLICY_PATHS, POLICY_TITLES, type PolicyKind } from '../config/policyPages';
 import { BUSINESS_DETAILS, SUPPORT_EMAIL, SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY } from '../config/support';
 import { SERVICE_CITY_LIST } from '../utils/serviceArea';
+import { ContactModal } from '../components/ContactModal';
 import { AboutContent, ContactDetails, ExtraFaq, Paragraphs, useSiteContent } from '../components/SiteBlocks';
 
 // Every answer repeats the published policy text (LegalModals.tsx). Nothing new is promised here.
@@ -21,11 +22,11 @@ const FAQ: Array<[string, string]> = [
 
 interface PolicyPageProps {
   kind: PolicyKind;
-  onOpenContactForm: () => void;
+  onOpenContactForm?: () => void;
   onNavigate: (path: string) => void;
 }
 
-export const PolicyPage: React.FC<PolicyPageProps> = ({ kind, onOpenContactForm, onNavigate }) => {
+export const PolicyPage: React.FC<PolicyPageProps> = ({ kind, onNavigate }) => {
   const showBusiness = kind === 'about' || kind === 'contact';
   const hasDirectContact = Boolean(SUPPORT_EMAIL || SUPPORT_PHONE);
   // a policy the admin published replaces the built-in wording
@@ -57,13 +58,7 @@ export const PolicyPage: React.FC<PolicyPageProps> = ({ kind, onOpenContactForm,
               {SUPPORT_PHONE && <li>Phone: <a className="font-semibold underline" href={`tel:${SUPPORT_PHONE}`}>{SUPPORT_PHONE_DISPLAY}</a></li>}
             </ul>
           )}
-          <button
-            type="button"
-            onClick={onOpenContactForm}
-            className="btn-buy-primary min-h-[48px] px-6 rounded-xl text-sm font-bold cursor-pointer"
-          >
-            Send us a message
-          </button>
+          <ContactModal isOpen inline onClose={() => {}} />
         </div>
       ) : (
         <LegalBody type={kind} className="text-sm leading-relaxed text-neutral-700 dark:text-neutral-300" />

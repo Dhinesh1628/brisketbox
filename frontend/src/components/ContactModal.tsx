@@ -19,11 +19,13 @@ interface ContactModalProps {
   isOpen: boolean;
   onClose: () => void;
   initialTopic?: string;
+  /** Show the form in the page instead of as a pop-up (used on the Contact page). */
+  inline?: boolean;
 }
 
-export const ContactModal: React.FC<ContactModalProps> = ({ isOpen, onClose, initialTopic }) => {
+export const ContactModal: React.FC<ContactModalProps> = ({ isOpen, onClose, initialTopic, inline = false }) => {
   const modalRef = useRef<HTMLDivElement>(null);
-  useFocusTrap(isOpen, modalRef, onClose);
+  useFocusTrap(isOpen && !inline, modalRef, onClose);
   const supportPhone = SUPPORT_PHONE;
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -81,14 +83,16 @@ export const ContactModal: React.FC<ContactModalProps> = ({ isOpen, onClose, ini
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-sm animate-in fade-in duration-200">
+    <div className={inline ? "w-full" : "fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-sm animate-in fade-in duration-200"}>
       <div 
         ref={modalRef}
-        role="dialog"
-        aria-modal="true"
+        role={inline ? undefined : "dialog"}
+        aria-modal={inline ? undefined : true}
         aria-labelledby="contact-modal-title"
         tabIndex={-1}
-        className="bg-white dark:bg-slate-900 w-full max-w-lg rounded-3xl border border-gray-200 dark:border-slate-800 shadow-2xl p-5 sm:p-6 space-y-5 max-h-[92vh] overflow-y-auto focus:outline-none"
+        className={inline
+          ? "bg-white dark:bg-slate-900 w-full max-w-lg rounded-3xl border border-gray-200 dark:border-slate-800 p-5 sm:p-6 space-y-5"
+          : "bg-white dark:bg-slate-900 w-full max-w-lg rounded-3xl border border-gray-200 dark:border-slate-800 shadow-2xl p-5 sm:p-6 space-y-5 max-h-[92vh] overflow-y-auto focus:outline-none"}
       >
         
         {/* Header */}
@@ -107,13 +111,13 @@ export const ContactModal: React.FC<ContactModalProps> = ({ isOpen, onClose, ini
             </div>
           </div>
 
-          <button
+          {!inline && <button
             onClick={resetAndClose}
             className="min-h-[44px] min-w-[44px] rounded-full bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-gray-300 flex items-center justify-center hover:bg-gray-200 cursor-pointer focus-visible:ring-2 focus-visible:ring-[#d11243]"
             aria-label="Close support dialog"
           >
             <X className="w-5 h-5" />
-          </button>
+          </button>}
         </div>
 
         {ticketNumber ? (
@@ -157,7 +161,7 @@ export const ContactModal: React.FC<ContactModalProps> = ({ isOpen, onClose, ini
           <form onSubmit={handleSubmit} className="space-y-4">
             
             {/* Quick Contact Chips Strip */}
-            {(supportPhone || SUPPORT_EMAIL) && (
+            {!inline && (supportPhone || SUPPORT_EMAIL) && (
             <div className={`grid ${supportPhone && SUPPORT_EMAIL ? 'grid-cols-2' : 'grid-cols-1'} gap-2 text-xs`}>
               {supportPhone && (
                 <a

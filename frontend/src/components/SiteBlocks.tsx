@@ -46,7 +46,10 @@ export const HomeContent: React.FC = () => {
   const { items } = useSiteContent('section');
   const banner = items?.find(i => i.key === 'home-banner');
   const intro = items?.find(i => i.key === 'home-intro');
-  if (!banner && !intro) return null;
+  const vision = items?.find(i => i.key === 'home-vision');
+  // key points (what makes us different): home-usp-1, home-usp-2 ... shown in this order
+  const points = (items || []).filter(i => i.key.startsWith('home-usp')).sort((a, b) => a.order - b.order || a.key.localeCompare(b.key));
+  if (!banner && !intro && !vision && !points.length) return null;
   return (
     <div className="space-y-4">
       {banner && (
@@ -63,6 +66,24 @@ export const HomeContent: React.FC = () => {
           <h2 className={heading}>{intro.title}</h2>
           <Video src={intro.video} title={intro.title} />
           <Paragraphs text={intro.body || intro.summary} />
+        </section>
+      )}
+      {points.length > 0 && (
+        <section aria-label="Why BrisketBox" data-testid="home-points" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {points.map(p => (
+            <div key={p.id} className="rounded-xl border border-neutral-200 dark:border-neutral-800 p-4 space-y-1">
+              <Picture src={p.image} alt="" />
+              <h3 className="text-sm font-bold text-neutral-900 dark:text-white">{p.title}</h3>
+              {(p.summary || p.body) && <p className={prose}>{p.summary || p.body}</p>}
+            </div>
+          ))}
+        </section>
+      )}
+      {vision && (
+        <section className="max-w-2xl space-y-2" data-testid="home-vision">
+          <h2 className={heading}>{vision.title}</h2>
+          <Video src={vision.video} title={vision.title} />
+          <Paragraphs text={vision.body || vision.summary} />
         </section>
       )}
     </div>

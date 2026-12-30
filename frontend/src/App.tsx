@@ -421,6 +421,7 @@ const MainApp: React.FC = () => {
           onSelectCategory={handleCategorySelect}
           isServiceable={deliveryArea !== 'not_serviceable'}
           onOpenSupport={handleOpenAiButcher}
+          onNavigatePath={navigate}
           hideAnnouncementOnPhone={route.page === 'home' && deliveryArea !== 'not_serviceable'}
           hideMobileSearch={route.page === 'catalog'}
         />

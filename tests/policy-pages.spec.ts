@@ -61,10 +61,10 @@ test.describe('Policy pages are real addresses', () => {
     await expect(page.getByTestId('policy-page-faq')).toContainText('How do refunds work?');
   });
 
-  test('contact page opens the message form', async ({ page }) => {
+  test('contact page shows the message form in the page', async ({ page }) => {
     await page.goto('/contact', { waitUntil: 'networkidle' });
-    await page.getByRole('button', { name: 'Send us a message' }).click();
-    await expect(page.getByRole('dialog')).toBeVisible();
+    await expect(page.getByTestId('policy-page-contact').locator('form')).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 
   test('the confirmed company details are shown, and the old made-up company name is gone', async ({ page }) => {

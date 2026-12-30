@@ -17,6 +17,11 @@ const KINDS: Array<{ type: SiteType; label: string; fields: Field[]; names?: Par
 const SECTIONS: Array<[string, string]> = [
   ['home-banner', 'Home: banner'],
   ['home-intro', 'Home: introduction'],
+  ['home-vision', 'Home: vision'],
+  ['home-usp-1', 'Home: key point 1'],
+  ['home-usp-2', 'Home: key point 2'],
+  ['home-usp-3', 'Home: key point 3'],
+  ['home-usp-4', 'Home: key point 4'],
   ['about-story', 'About: our journey'],
   ['about-mission', 'About: mission'],
   ['about-vision', 'About: vision'],
