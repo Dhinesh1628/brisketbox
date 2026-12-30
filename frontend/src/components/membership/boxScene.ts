@@ -225,12 +225,15 @@ function egg(colour: string) {
 }
 
 export function createBoxScene(canvas: HTMLCanvasElement, onReady?: () => void): BoxScene {
+  // Phones and modest laptops get a lighter render: a smaller shadow map, fewer mist puffs and 30 frames
+  // a second. It looks the same at this size; it just costs far less.
+  const lite = window.matchMedia('(max-width: 820px), (pointer: coarse)').matches || (navigator.hardwareConcurrency || 8) <= 4;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'low-power' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.15;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = lite ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 50);
@@ -240,7 +243,7 @@ export function createBoxScene(canvas: HTMLCanvasElement, onReady?: () => void):
   const key = new THREE.DirectionalLight('#ffe9d2', 2.4);
   key.position.set(3, 5, 4);
   key.castShadow = true;
-  key.shadow.mapSize.set(1024, 1024);
+  key.shadow.mapSize.set(lite ? 512 : 1024, lite ? 512 : 1024);
   Object.assign(key.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4 });
   key.shadow.radius = 4;
   key.shadow.bias = -0.0005;
@@ -286,7 +289,7 @@ export function createBoxScene(canvas: HTMLCanvasElement, onReady?: () => void):
   slab(L, H - T, id, foam, iw / 2 - L / 2, lineY, 0, 0.02);
   slab(iw, L, id, foam, 0, -0.82 + T + L / 2, 0, 0.02);
   // ice packs
-  const ice = material({ color: '#bfe0f2', roughness: 0.25, clearcoat: 0.7, transmission: 0.15, transparent: true });
+  const ice = material({ color: '#bfe0f2', roughness: 0.25, clearcoat: 0.7, transparent: true, opacity: 0.88 });
   slab(0.85, 0.16, 0.55, ice, -0.5, -0.34, -0.12, 0.07).rotation.y = 0.2;
   slab(0.85, 0.16, 0.55, ice, 0.52, -0.34, 0.14, 0.07).rotation.y = -0.25;
   // red band and feet
@@ -335,13 +338,13 @@ export function createBoxScene(canvas: HTMLCanvasElement, onReady?: () => void):
   // ---- cold mist ----
   const dot = softDot();
   const random = seeded(101);
-  const mist = Array.from({ length: 38 }, () => {
+  const mist = Array.from({ length: lite ? 22 : 38 }, () => {
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: dot, color: '#dcefff', transparent: true, depthWrite: false, opacity: 0 }));
     stage.add(sprite);
     return { sprite, phase: random(), angle: random() * Math.PI * 2, reach: 0.4 + random() * 1.3, size: 0.45 + random() * 0.75 };
   });
 
-  let target = 0, open = 0, pointerX = 0, pointerY = 0, frame = 0, running = true, previous = 0, time = 0;
+  let target = 0, open = 0, pointerX = 0, pointerY = 0, frame = 0, running = true, previous = 0, time = 0, compiled = false, disposed = false, lastDraw = 0;
 
   const resize = () => {
     const { clientWidth: w, clientHeight: h } = canvas;
@@ -354,7 +357,7 @@ export function createBoxScene(canvas: HTMLCanvasElement, onReady?: () => void):
     camera.lookAt(0, 0.45, 0);
     camera.updateProjectionMatrix();
     // resizing clears the canvas, so draw again at once (also while paused off screen)
-    renderer.render(scene, camera);
+    if (compiled) renderer.render(scene, camera);
   };
   const observer = new ResizeObserver(resize);
   observer.observe(canvas);
@@ -363,6 +366,8 @@ export function createBoxScene(canvas: HTMLCanvasElement, onReady?: () => void):
   const render = (now: number) => {
     if (!running) return;
     frame = requestAnimationFrame(render);
+    if (lite && now - lastDraw < 30) return; // about 30 frames a second
+    lastDraw = now;
     const delta = Math.min(0.05, (now - (previous || now)) / 1000);
     previous = now;
     time += delta;
@@ -401,7 +406,14 @@ export function createBoxScene(canvas: HTMLCanvasElement, onReady?: () => void):
 
     renderer.render(scene, camera);
   };
-  frame = requestAnimationFrame(render);
+  // Compile the shaders in the background so the page never freezes while the box is prepared
+  const begin = () => {
+    if (disposed) return;
+    compiled = true;
+    renderer.render(scene, camera);
+    if (running) frame = requestAnimationFrame(render);
+  };
+  renderer.compileAsync(scene, camera).then(begin, begin);
 
   return {
     setOpen: (value) => { target = clamp(value); },
@@ -410,10 +422,11 @@ export function createBoxScene(canvas: HTMLCanvasElement, onReady?: () => void):
       if (value === running) return;
       running = value;
       previous = 0;
-      if (value) frame = requestAnimationFrame(render);
+      if (value) { if (compiled) frame = requestAnimationFrame(render); }
       else cancelAnimationFrame(frame);
     },
     dispose: () => {
+      disposed = true;
       running = false;
       cancelAnimationFrame(frame);
       observer.disconnect();
