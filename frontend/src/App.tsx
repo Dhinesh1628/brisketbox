@@ -1,4 +1,4 @@
-import React, { useState, useEffect, Suspense, lazy } from 'react';
+import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
 import { ThemeProvider } from './context/ThemeContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { SoundProvider } from './context/SoundContext';
@@ -145,6 +145,9 @@ const MainApp: React.FC = () => {
   // Modals and Overlays
   const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [authRoleHint, setAuthRoleHint] = useState<'customer' | 'admin'>('customer');
+  const [authReason, setAuthReason] = useState<'checkout' | undefined>(undefined);
+  // set when a visitor tapped Continue in the cart without an account; signing in then carries on to checkout
+  const pendingCheckout = useRef(false);
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
   const [confirmedOrder, setConfirmedOrder] = useState<Order | null>(null);
   const [isConfirmationOpen, setIsConfirmationOpen] = useState(false);
@@ -185,6 +188,9 @@ const MainApp: React.FC = () => {
     if (parsed.category) {
       setSelectedCategory(parsed.category);
     }
+    // a new page always opens at its top; the Back button still restores where the visitor was
+    window.scrollTo(0, 0);
+    requestAnimationFrame(() => window.scrollTo(0, 0));
   };
 
   const handleSelectAddress = (addr: DeliveryAddress) => {
@@ -281,6 +287,8 @@ const MainApp: React.FC = () => {
 
   const handleCloseAuth = () => {
     setIsAuthOpen(false);
+    // a sign-in that finished a moment ago may still open the checkout; one that was abandoned must not
+    window.setTimeout(() => { pendingCheckout.current = false; setAuthReason(undefined); }, 2500);
     if (authRoleHint === 'admin') {
       handleTabChange('admin');
     }
@@ -288,6 +296,8 @@ const MainApp: React.FC = () => {
 
   const handleProceedToCheckout = () => {
     if (!user) {
+      pendingCheckout.current = true;
+      setAuthReason('checkout');
       handleOpenAuth('customer');
       return;
     }
@@ -295,6 +305,17 @@ const MainApp: React.FC = () => {
     window.history.pushState({ type: 'modal', name: 'checkout' }, '');
     setIsCheckoutOpen(true);
   };
+
+  // the visitor signed in after tapping Continue in the cart: pick up where they left off
+  useEffect(() => {
+    if (user && pendingCheckout.current) {
+      pendingCheckout.current = false;
+      setAuthReason(undefined);
+      track('begin_checkout');
+      window.history.pushState({ type: 'modal', name: 'checkout' }, '');
+      setIsCheckoutOpen(true);
+    }
+  }, [user]);
 
   const handleCloseCheckout = () => {
     setIsCheckoutOpen(false);
@@ -406,6 +427,7 @@ const MainApp: React.FC = () => {
           isServiceable={deliveryArea !== 'not_serviceable'}
           onOpenSupport={handleOpenAiButcher}
           hideAnnouncementOnPhone={route.page === 'home' && deliveryArea !== 'not_serviceable'}
+          hideMobileSearch={route.page === 'catalog'}
         />
       )}
 
@@ -596,7 +618,7 @@ const MainApp: React.FC = () => {
 
       {/* Swiggy Style Floating Bottom Cart Bar */}
       <CartConfirmation
-        isHidden={['rider', 'butcher', 'admin'].includes(currentTab) || isCartOpen || isCheckoutOpen || isConfirmationOpen}
+        isHidden={route.page === 'product' || ['rider', 'butcher', 'admin'].includes(currentTab) || isCartOpen || isCheckoutOpen || isConfirmationOpen}
       />
 
       <FloatingBottomCartBar
@@ -654,8 +676,9 @@ const MainApp: React.FC = () => {
             isOpen={isAuthOpen}
             isModalMode={true}
             roleHint={authRoleHint}
+            reason={authReason}
             onCloseModal={handleCloseAuth}
-            onUnlockGuest={handleCloseAuth}
+            onUnlockGuest={() => { pendingCheckout.current = false; handleCloseAuth(); }}
           />
         )}
 

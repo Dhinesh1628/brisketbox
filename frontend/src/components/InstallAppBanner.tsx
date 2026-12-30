@@ -37,17 +37,17 @@ export function InstallAppBanner({ showBanner = true }: { showBanner?: boolean }
         <section
           data-testid="install-app-banner"
           aria-label="Install the BrisketBox app"
-          className="mx-3 mt-3 mb-3 rounded-2xl bg-gradient-to-r from-[#d11243] to-[#a30d34] text-white shadow-lg p-3.5 flex items-center gap-3 relative"
+          className="mx-3 mt-2 mb-2 rounded-xl bg-gradient-to-r from-[#d11243] to-[#a30d34] text-white shadow-md px-3 py-2 flex items-center gap-2.5 relative"
         >
-          <img src="/icons/icon-192.png" alt="" width={44} height={44} className="rounded-xl bg-white/10 shrink-0" />
+          <img src="/icons/icon-192.png" alt="" width={36} height={36} className="rounded-lg bg-white/10 shrink-0" />
           <div className="min-w-0 flex-1">
-            <p className="font-extrabold text-[15px] leading-tight">Get the BrisketBox app</p>
-            <p className="text-xs text-white/85 leading-snug mt-0.5">One tap from your home screen. No app store needed.</p>
+            <p className="font-extrabold text-sm leading-tight">Get the BrisketBox app</p>
+            <p className="text-[11px] text-white/85 leading-tight mt-0.5 truncate">Add it to your home screen</p>
           </div>
           <button
             type="button"
             onClick={startInstall}
-            className="shrink-0 inline-flex items-center gap-1.5 rounded-xl bg-white text-[#d11243] font-extrabold text-sm px-3.5 py-2.5 min-h-[44px] active:scale-95 transition-transform"
+            className="shrink-0 inline-flex items-center gap-1.5 rounded-lg bg-white text-[#d11243] font-extrabold text-sm px-3 py-2 min-h-[44px] active:scale-95 transition-transform"
           >
             <Download size={16} aria-hidden="true" />
             Install App

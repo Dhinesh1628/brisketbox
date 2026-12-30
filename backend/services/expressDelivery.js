@@ -43,7 +43,7 @@ export async function getExpressAvailability(now = new Date(), { city = null } =
   const lastStart = DELIVERY_CONFIG.CLOSING_HOUR * 60 - minutes;
 
   if (minutesNow < opens) return { ...base, reason: `Express delivery starts at ${String(DELIVERY_CONFIG.OPENING_HOUR).padStart(2, '0')}:00` };
-  if (minutesNow > lastStart) return { ...base, reason: 'Express delivery has closed for today. Please pick a scheduled slot.' };
+  if (minutesNow > lastStart) return { ...base, reason: `Express delivery is closed for today and opens again at ${String(DELIVERY_CONFIG.OPENING_HOUR).padStart(2, '0')}:00 tomorrow. You can pick a scheduled slot.` };
 
   const shops = await countUsers({ role: 'partner', approvalStatus: 'approved' }, u => u.acceptingOrders !== false && inCity(u));
   if (shops === 0) return { ...base, reason: 'No butcher shop is taking express orders right now.' };

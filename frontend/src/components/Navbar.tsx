@@ -46,6 +46,8 @@ interface NavbarProps {
   selectedCategory?: string;
   onSelectCategory?: (category: string) => void;
   hideAnnouncementOnPhone?: boolean;
+  /** the catalog page has its own search box, so the phone header does not repeat it there */
+  hideMobileSearch?: boolean;
   /** False when the chosen place is outside the delivery cities. */
   isServiceable?: boolean;
   onOpenSupport?: () => void;
@@ -182,7 +184,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenLocationModal,
   selectedCategory,
   onSelectCategory,
-  hideAnnouncementOnPhone = false
+  hideAnnouncementOnPhone = false,
+  hideMobileSearch = false
 }) => {
   const { user } = useAuth();
   const { totalItems, subtotal, setIsCartOpen, items, addItem, updateQuantity, applyCoupon, activeCoupons } = useCart();
@@ -203,7 +206,6 @@ export const Navbar: React.FC<NavbarProps> = ({
   // Swiggy-Grade Search & Autocomplete Engine
   const [allProducts, setAllProducts] = useState<Product[]>([]);
   const [isSearchFocused, setIsSearchFocused] = useState(false);
-  const [placeholderIndex, setPlaceholderIndex] = useState(0);
   const [recentSearches, setRecentSearches] = useState<string[]>(() => {
     try {
       const saved = localStorage.getItem('brisketbox_recent_searches');
@@ -216,24 +218,6 @@ export const Navbar: React.FC<NavbarProps> = ({
   const searchContainerRef = useRef<HTMLDivElement>(null);
   const mobileSearchRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
-
-  const searchPlaceholders = useMemo(() => [
-    'Search chicken, mutton, or fish...',
-    'Search for surmai steaks...',
-    'Search for jumbo prawns...',
-    'Search for mutton curry cut...',
-    'Search for chicken breast...',
-    'Search for white pomfret...'
-  ], []);
-
-  // Cycling placeholder text every 2.8 seconds when inactive (Swiggy pattern)
-  useEffect(() => {
-    if (isSearchFocused || searchQuery.trim()) return;
-    const interval = setInterval(() => {
-      setPlaceholderIndex((prev) => (prev + 1) % searchPlaceholders.length);
-    }, 2800);
-    return () => clearInterval(interval);
-  }, [isSearchFocused, searchQuery, searchPlaceholders.length]);
 
   // Pre-load products into memory for instantaneous 0ms search autocomplete
   useEffect(() => {
@@ -529,12 +513,12 @@ export const Navbar: React.FC<NavbarProps> = ({
                           }}
                         />
                         <div className="min-w-0">
-                          <h4 className="font-bold text-gray-900 dark:text-white truncate group-hover:text-black dark:group-hover:text-white transition-colors text-xs">
+                          <h4 className="font-bold text-gray-900 dark:text-white line-clamp-2 break-words group-hover:text-black dark:group-hover:text-white transition-colors text-xs">
                             {product.name}
                           </h4>
                           <div className="flex items-center gap-2 mt-0.5">
                             {product.cutStyle && (
-                              <span className="px-1.5 py-0.5 rounded bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-gray-400 text-xs font-medium truncate max-w-[140px]">
+                              <span className="px-1.5 py-0.5 rounded bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-gray-400 text-xs font-medium break-words max-w-[200px]">
                                 {product.cutStyle}
                               </span>
                             )}
@@ -714,13 +698,9 @@ export const Navbar: React.FC<NavbarProps> = ({
               <img 
                 src="/images/logo.webp" 
                 alt="BrisketBox - Freshness Sealed with Flavour." 
-                className="h-9 lg:h-10 w-auto max-w-[130px] sm:max-w-[140px] lg:max-w-[190px] object-contain hover:opacity-95 transition dark:hidden" 
+                className="h-9 lg:h-10 w-auto max-w-[130px] sm:max-w-[140px] lg:max-w-[190px] object-contain hover:opacity-95 transition" 
               />
-              <img 
-                src="/images/logo-dark.webp" 
-                alt="BrisketBox - Freshness Sealed with Flavour." 
-                className="h-9 lg:h-10 w-auto max-w-[130px] sm:max-w-[140px] lg:max-w-[190px] object-contain hover:opacity-95 transition hidden dark:block" 
-              />
+              
             </div>
 
             {/* Location Selector Button (Visible on sm+ screens; on mobile it has a dedicated row below) */}
@@ -737,7 +717,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <span className="block text-xs font-extrabold text-gray-900 dark:text-white line-clamp-1">
                   {place ? `Delivering to ${place}` : 'Select your location'}
                 </span>
-                {deliveryNote && <span className="block text-xs text-emerald-700 dark:text-emerald-400 truncate whitespace-nowrap">{deliveryNote}</span>}
+                <span className="block text-xs min-h-[1rem] text-emerald-700 dark:text-emerald-400 truncate whitespace-nowrap">{deliveryNote || '\u00A0'}</span>
               </div>
               <ChevronDown className="w-3.5 h-3.5 text-gray-500 shrink-0" />
             </button>
@@ -767,7 +747,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     setCurrentTab('catalog');
                   }
                 }}
-                placeholder={isSearchFocused ? 'Search chicken, mutton, or fish...' : searchPlaceholders[placeholderIndex]}
+                placeholder="Search chicken, mutton, or fish..."
                 className="w-full h-10 pl-10 pr-9 rounded-xl bg-gray-100 dark:bg-slate-800 hover:bg-gray-100/90 dark:hover:bg-slate-700/80 focus:bg-white dark:focus:bg-slate-900 border border-gray-300 dark:border-slate-600 focus:border-neutral-900 dark:focus:border-neutral-100 text-gray-900 dark:text-white text-xs font-medium placeholder-gray-500 dark:placeholder-gray-300 focus:outline-none focus:ring-1 focus:ring-neutral-400 shadow-xs transition-all"
               />
               {searchQuery && (
@@ -1018,7 +998,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             <span className="block text-xs font-extrabold text-gray-900 dark:text-white break-words">
               {place ? `Delivering to ${place}` : 'Select your location'}
             </span>
-            {deliveryNote && <span className="block text-xs text-gray-600 dark:text-gray-300">{deliveryNote}</span>}
+            <span className="block text-xs min-h-[1rem] text-gray-600 dark:text-gray-300">{deliveryNote || '\u00A0'}</span>
           </span>
           <span className="shrink-0 flex items-center gap-0.5 text-xs font-bold text-emerald-700 dark:text-emerald-400">
             {currentAddress || selectedCity ? 'Change' : 'Select'}
@@ -1028,7 +1008,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       </div>
 
       {/* Mobile Inline Search Bar (visible only on < sm screens) */}
-      <div ref={mobileSearchRef} className="sm:hidden px-3 py-1.5 relative w-full">
+      <div ref={mobileSearchRef} className={`${hideMobileSearch ? 'hidden' : 'sm:hidden'} px-3 py-1.5 relative w-full`}>
         <div className="relative w-full">
           <Search className={`w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none transition-colors ${
             isSearchFocused ? 'text-neutral-900 dark:text-white' : 'text-gray-400'
@@ -1045,7 +1025,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 setCurrentTab('catalog');
               }
             }}
-            placeholder={isSearchFocused ? 'Search chicken, mutton, or fish...' : searchPlaceholders[placeholderIndex]}
+            placeholder="Search chicken, mutton, or fish..."
             className="w-full min-h-[44px] pl-9 pr-8 rounded-xl bg-gray-100/90 dark:bg-slate-800/90 border border-gray-200 dark:border-slate-700 text-gray-900 dark:text-gray-100 text-xs placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:border-neutral-900 dark:focus:border-neutral-100"
           />
           {searchQuery && (
