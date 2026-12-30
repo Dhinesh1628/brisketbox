@@ -8,13 +8,14 @@ import { useEffect } from 'react';
 const KEYFRAMES = `
 @keyframes bbr-ride { 0% { transform: translateX(-130%); } 55% { transform: translateX(0); } 100% { transform: translateX(0); } }
 @keyframes bbr-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
-@keyframes bbr-road { from { background-position: 0 0; } to { background-position: -48px 0; } }
+@keyframes bbr-road { from { transform: translateX(0); } to { transform: translateX(-48px); } }
 @keyframes bbr-fade-up { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes bbr-spin { to { transform: rotate(360deg); } }
 @keyframes bbr-fade-out { to { opacity: 0; visibility: hidden; } }
+.bbr-road { width: calc(100% + 48px); will-change: transform; }
 .bbr-wheel { transform-box: fill-box; transform-origin: center; animation: bbr-spin .6s linear infinite; }
 @media (prefers-reduced-motion: reduce) {
-  .bbr-anim, .bbr-wheel { animation: none !important; }
+  .bbr-anim, .bbr-wheel, .bbr-road { animation: none !important; }
 }
 `;
 
@@ -83,10 +84,12 @@ export function RiderSplash({ onDone }: { onDone: () => void }) {
             <RiderScooter spinWheels className="w-full h-auto" />
           </div>
         </div>
-        <div
-          className="bbr-anim h-1.5 rounded-full mt-1"
-          style={{ backgroundImage: 'repeating-linear-gradient(90deg, #cbd5e1 0 24px, transparent 24px 48px)', animation: 'bbr-road .5s linear infinite' }}
-        />
+        <div className="h-1.5 mt-1 overflow-hidden rounded-full">
+          <div
+            className="bbr-road h-1.5"
+            style={{ backgroundImage: 'repeating-linear-gradient(90deg, #cbd5e1 0 24px, transparent 24px 48px)', animation: 'bbr-road .5s linear infinite' }}
+          />
+        </div>
       </div>
       <div className="bbr-anim text-center mt-8 opacity-0" style={{ animation: 'bbr-fade-up .5s ease-out 1.1s forwards' }}>
         <span className="block text-3xl font-black tracking-tight text-slate-900">
@@ -102,16 +105,18 @@ export function RiderSplash({ onDone }: { onDone: () => void }) {
 /** Full-screen "please wait" overlay with the scooter riding on a moving road. */
 export function RiderLoading({ label = 'Signing you in…' }: { label?: string }) {
   return (
-    <div className="fixed inset-0 z-[90] bg-white/80 backdrop-blur-sm flex flex-col items-center justify-center" role="status" aria-live="polite">
+    <div className="fixed inset-0 z-[90] bg-white/90 flex flex-col items-center justify-center" role="status" aria-live="polite">
       <Styles />
       <div className="w-56">
         <div className="bbr-anim" style={{ animation: 'bbr-bob .45s ease-in-out infinite' }}>
           <RiderScooter spinWheels className="w-full h-auto" />
         </div>
-        <div
-          className="bbr-anim h-1.5 rounded-full mt-1"
-          style={{ backgroundImage: 'repeating-linear-gradient(90deg, #fecdd3 0 24px, transparent 24px 48px)', animation: 'bbr-road .4s linear infinite' }}
-        />
+        <div className="h-1.5 mt-1 overflow-hidden rounded-full">
+          <div
+            className="bbr-road h-1.5"
+            style={{ backgroundImage: 'repeating-linear-gradient(90deg, #fecdd3 0 24px, transparent 24px 48px)', animation: 'bbr-road .4s linear infinite' }}
+          />
+        </div>
       </div>
       <span className="mt-5 text-sm font-bold text-slate-700">{label}</span>
     </div>
