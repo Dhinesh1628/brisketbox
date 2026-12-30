@@ -1,5 +1,14 @@
 @import "tailwindcss";
 
+/* Manrope (SIL OFL), self-hosted; used by the home hero. */
+@font-face {
+  font-family: "Manrope";
+  src: url("/fonts/manrope-latin-var.woff2") format("woff2");
+  font-weight: 200 800;
+  font-style: normal;
+  font-display: swap;
+}
+
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {

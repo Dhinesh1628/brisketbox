@@ -298,7 +298,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ products, onExploreCat
 
           <div className="mt-5 pt-5 border-t border-neutral-300/60">
             {/* The product's own words change together; the controls below never move */}
-            <div className="grid min-h-[188px] min-[1024px]:max-[1199px]:min-h-[208px] items-start">
+            <div className="grid min-h-[188px] max-lg:min-h-[240px] min-[1024px]:max-[1199px]:min-h-[208px] items-start">
               <SwapHost motion={motion} id={activeProduct.id} kind="words" reduced={reduceMotion} className="col-start-1 row-start-1">
                 <p className="text-xs font-semibold uppercase tracking-[0.14em] text-neutral-600">{activeProduct.category}</p>
                 <h2 className="mt-1 text-[1.75rem] font-semibold tracking-[-0.02em] leading-tight">{activeProduct.name}</h2>
