@@ -282,7 +282,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ products, onExploreCat
                     <div className="mt-4 flex flex-wrap items-baseline gap-x-3 gap-y-1">
                       <span className="text-3xl sm:text-4xl font-extrabold tracking-tight">₹{price}</span>
                       {mrp > price && <span className="text-base text-neutral-600 line-through">₹{mrp}</span>}
-                      {savings > 0 && <span className="text-sm font-bold text-emerald-800">Save ₹{savings}</span>}
+                      {savings > 0 && <span className="text-sm font-bold text-emerald-800">₹{savings} off</span>}
                     </div>
                 </SwapHost>
               </div>
