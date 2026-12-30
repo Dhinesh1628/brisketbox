@@ -33,6 +33,27 @@ const getHeaders = () => {
   };
 };
 
+// A guest (no account) gets a private token with their order: it is how they check on it later.
+const GUEST_ORDER_KEY = 'brisketbox_guest_order';
+export interface GuestOrderRef { orderId: string; orderNumber?: string; token: string }
+export function getGuestOrder(): GuestOrderRef | null {
+  try {
+    const raw = localStorage.getItem(GUEST_ORDER_KEY);
+    const v = raw ? JSON.parse(raw) : null;
+    return v && v.orderId && v.token ? v : null;
+  } catch { return null; }
+}
+export function clearGuestOrder() {
+  try { localStorage.removeItem(GUEST_ORDER_KEY); } catch { /* storage unavailable */ }
+}
+function rememberGuestOrder(ref: GuestOrderRef) {
+  try { localStorage.setItem(GUEST_ORDER_KEY, JSON.stringify(ref)); } catch { /* storage unavailable */ }
+}
+const guestHeader = (orderId?: string): Record<string, string> => {
+  const g = getGuestOrder();
+  return g && (!orderId || g.orderId === orderId) ? { 'x-guest-token': g.token } : {};
+};
+
 async function safeFetchJson<T = any>(url: string, init?: RequestInit, fallbackError = 'Request failed'): Promise<T> {
   let res: Response;
   try {
@@ -356,7 +377,11 @@ export const api = {
     }
     checkoutAttemptKey = null; // the answer arrived, so the next checkout is a new attempt
     // a retried attempt returns the first attempt's answer, so checkout simply carries on from there
-    return res.json();
+    const data = await res.json();
+    if (data?.guestToken && data?.orderId) {
+      rememberGuestOrder({ orderId: data.orderId, orderNumber: data.orderNumber || data.order?.orderNumber, token: data.guestToken });
+    }
+    return data;
   },
 
   // Freshness passport (public)
@@ -454,7 +479,7 @@ export const api = {
   }): Promise<{ success: boolean; message: string; order: Order }> {
     const res = await fetch(`${API_BASE}/payments/verify`, {
       method: 'POST',
-      headers: getHeaders(),
+      headers: { ...getHeaders(), ...guestHeader(verificationData.orderId) },
       body: JSON.stringify(verificationData)
     });
     if (!res.ok) {
@@ -466,7 +491,7 @@ export const api = {
 
   async getPaymentStatus(orderId: string) {
     const res = await fetch(`${API_BASE}/payments/status/${orderId}`, {
-      headers: getHeaders()
+      headers: { ...getHeaders(), ...guestHeader(orderId) }
     });
     if (!res.ok) throw new Error('Failed to fetch payment status');
     return res.json();

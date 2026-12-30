@@ -40,6 +40,8 @@ interface CheckoutModalProps {
   selectedCity: string;
   currentAddress?: DeliveryAddress | null;
   onOpenLocationModal?: () => void;
+  /** Lets a guest swap to signing in (for Cash on Delivery, Wallet and saved orders). */
+  onSignIn?: () => void;
 }
 
 declare global {
@@ -54,7 +56,8 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   onOrderSuccess,
   selectedCity,
   currentAddress,
-  onOpenLocationModal
+  onOpenLocationModal,
+  onSignIn
 }) => {
   const modalRef = useRef<HTMLDivElement>(null);
   useFocusTrap(isOpen, modalRef, onClose);
@@ -153,6 +156,8 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   const [selectedInstructionPills, setSelectedInstructionPills] = useState<string[]>([]);
   const [customNotes, setCustomNotes] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<'razorpay' | 'cod'>('razorpay');
+  // A guest (no account) pays online only: Cash on Delivery and Wallet need an account.
+  const isGuest = !user;
 
   // Delivery Partner Tip State (Capped at ₹200)
   const [tipAmount, setTipAmount] = useState<number>(0);
@@ -321,7 +326,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
       city,
       couponCode: couponCode || null,
       couponDiscount: couponDiscount || 0,
-      paymentMethod,
+      paymentMethod: (isGuest ? 'razorpay' : paymentMethod) as 'razorpay' | 'cod',
       tipAmount,
       useWallet: useWallet && isWalletEligible,
       ...(activeGroup ? { groupCode: activeGroup.code } : {})
@@ -341,7 +346,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
       }
 
       // A2) Handle Cash on Delivery (with or without partial wallet deduction)
-      if (paymentMethod === 'cod' || res.isCod) {
+      if ((!isGuest && paymentMethod === 'cod') || res.isCod) {
         clearCart();
         await refreshUser();
         onOrderSuccess(res.order);
@@ -500,6 +505,24 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
           </button>
         </div>
 
+        {/* Guest note: ordering without an account is fine, with a few limits */}
+        {isGuest && (
+          <div data-testid="guest-checkout-note" className="mt-4 p-3 rounded-xl bg-neutral-50 dark:bg-slate-800 border border-neutral-200 dark:border-slate-700 text-xs text-neutral-700 dark:text-neutral-300 flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="flex-1 min-w-[200px]">
+              You are checking out as a guest. Pay online with UPI, card or netbanking, and we will show your order status on this device.
+            </span>
+            {onSignIn && (
+              <button
+                type="button"
+                onClick={onSignIn}
+                className="shrink-0 min-h-[44px] px-3 rounded-lg border border-neutral-300 dark:border-slate-600 font-bold text-neutral-900 dark:text-white cursor-pointer hover:bg-white dark:hover:bg-slate-700"
+              >
+                Sign in instead
+              </button>
+            )}
+          </div>
+        )}
+
         {/* Error Callout */}
         {error && (
           <div className="mt-4 p-3 rounded-xl bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 text-red-700 dark:text-red-300 text-xs flex items-center gap-2">
@@ -536,17 +559,19 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                 <RefreshCw className="w-3.5 h-3.5" />
                 <span>Try Again</span>
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setPaymentMethod('cod');
-                  setPaymentFailedModal(null);
-                }}
-                className="px-3.5 py-1.5 rounded-lg bg-emerald-700 text-white font-bold text-xs flex items-center gap-1 hover:bg-emerald-800 cursor-pointer"
-              >
-                <Banknote className="w-3.5 h-3.5" />
-                <span>Pay with Cash on Delivery</span>
-              </button>
+              {!isGuest && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPaymentMethod('cod');
+                    setPaymentFailedModal(null);
+                  }}
+                  className="px-3.5 py-1.5 rounded-lg bg-emerald-700 text-white font-bold text-xs flex items-center gap-1 hover:bg-emerald-800 cursor-pointer"
+                >
+                  <Banknote className="w-3.5 h-3.5" />
+                  <span>Pay with Cash on Delivery</span>
+                </button>
+              )}
             </div>
           </div>
         )}
@@ -1240,7 +1265,8 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                       </div>
                     </button>
 
-                    {/* Cash on Delivery */}
+                    {/* Cash on Delivery (accounts only) */}
+                    {!isGuest && (
                     <button
                       type="button"
                       onClick={() => setPaymentMethod('cod')}
@@ -1266,6 +1292,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                         <span>Exact cash or UPI recommended</span>
                       </div>
                     </button>
+                    )}
                   </div>
                 </div>
               ) : (
