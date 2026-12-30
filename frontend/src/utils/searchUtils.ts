@@ -168,6 +168,8 @@ export function searchProductsWithTypoTolerance(
       for (const pw of prodWords) {
         if (pw.length < 3) continue;
         const maxDist = qw.length <= 4 ? 1 : 2;
+        // a slip of the finger rarely changes the first letter; "prawn" should not find "rawas"
+        if (qw[0] !== pw[0]) continue;
         if (levenshteinDistance(qw, pw) <= maxDist) {
           hasFuzzyMatch = true;
           break;

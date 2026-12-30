@@ -38,6 +38,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ onCheckout }) => {
   useFocusTrap(isCartOpen, drawerRef, () => setIsCartOpen(false));
 
   const [inputCoupon, setInputCoupon] = useState('');
+  const [showAllOffers, setShowAllOffers] = useState(false);
   const [couponFeedback, setCouponFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [slotsData, setSlotsData] = useState<DeliverySlotsResponse | null>(null);
 
@@ -72,6 +73,13 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ onCheckout }) => {
     minOrder: c.minOrderValue || 0,
     badge: c.minOrderValue ? `Min ₹${c.minOrderValue}` : 'Active Offer'
   }));
+
+  // The applied coupon first, then the ones this cart already qualifies for, then the rest; two rows show by default
+  const rankedCoupons = [...availableCoupons].sort((a, b) => {
+    const rank = (c: typeof a) => (couponCode === c.code ? 0 : c.minOrder <= subtotal ? 1 : 2);
+    return rank(a) - rank(b);
+  });
+  const visibleCoupons = showAllOffers ? rankedCoupons : rankedCoupons.slice(0, 2);
 
   const handleApplyCoupon = (codeToApply?: string) => {
     const code = (codeToApply || inputCoupon).trim();
@@ -143,9 +151,6 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ onCheckout }) => {
                     <Truck className="w-3.5 h-3.5 text-neutral-600 dark:text-neutral-400 shrink-0" />
                     <span>Add items worth <strong className="text-neutral-950 dark:text-white font-black">₹{diffToFree}</strong> more to get <strong>FREE Delivery!</strong></span>
                   </span>
-                  <span className="text-xs font-black text-neutral-500 dark:text-neutral-400">
-                    {Math.min(100, Math.round((subtotal / freeThreshold) * 100))}%
-                  </span>
                 </div>
                 <div className="w-full h-2 bg-neutral-200 dark:bg-neutral-700 rounded-full overflow-hidden p-0.5">
                   <div 
@@ -209,7 +214,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ onCheckout }) => {
                         />
 
                         <div className="flex-1 min-w-0 space-y-1">
-                          <h4 className="text-xs font-extrabold text-gray-950 dark:text-white truncate leading-snug">{item.product.name}</h4>
+                          <h4 className="text-xs font-extrabold text-gray-950 dark:text-white line-clamp-2 break-words leading-snug">{item.product.name}</h4>
                           <div className="flex items-center gap-2 text-xs text-neutral-600 dark:text-neutral-400">
                             <span className="font-bold text-neutral-900 dark:text-neutral-100">₹{itemPrice}</span>
                             <span className="px-1.5 py-0.5 rounded bg-neutral-100 dark:bg-neutral-800 text-neutral-800 dark:text-neutral-200 font-bold text-xs border border-neutral-200 dark:border-neutral-700">
@@ -270,7 +275,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ onCheckout }) => {
                   {/* Server Coupons List */}
                   {availableCoupons.length > 0 && (
                     <div className="space-y-2">
-                      {availableCoupons.map((c) => {
+                      {visibleCoupons.map((c) => {
                         const isApplied = couponCode === c.code;
                         return (
                           <div
@@ -301,6 +306,11 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ onCheckout }) => {
                                 <span>Applied</span>
                               </div>
                             ) : (
+                              c.minOrder > subtotal ? (
+                                <span className="shrink-0 text-right text-[11px] font-bold leading-tight text-neutral-500 dark:text-neutral-400">
+                                  Add ₹{c.minOrder - subtotal}<br />to unlock
+                                </span>
+                              ) : (
                               <button
                                 type="button"
                                 onClick={() => handleApplyCoupon(c.code)}
@@ -308,10 +318,21 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ onCheckout }) => {
                               >
                                 Apply
                               </button>
+                              )
                             )}
                           </div>
                         );
                       })}
+                      {rankedCoupons.length > 2 && (
+                        <button
+                          type="button"
+                          onClick={() => setShowAllOffers(v => !v)}
+                          aria-expanded={showAllOffers}
+                          className="w-full min-h-[40px] text-xs font-bold text-neutral-700 dark:text-neutral-300 underline underline-offset-2 cursor-pointer"
+                        >
+                          {showAllOffers ? 'Show fewer offers' : `Show ${rankedCoupons.length - 2} more offers`}
+                        </button>
+                      )}
                     </div>
                   )}
 

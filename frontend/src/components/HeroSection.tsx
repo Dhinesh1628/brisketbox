@@ -106,7 +106,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ products, onExploreCat
       <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center p-5 sm:p-8 lg:p-10">
         {/* Left: Editorial Copy & Product Controls */}
         <div className="lg:col-span-6 space-y-4 sm:space-y-5">
-          <div className="inline-flex items-center gap-2 text-xs font-extrabold uppercase tracking-[0.16em] text-[#E31845]">
+          <div className="inline-flex items-center gap-2 text-xs font-extrabold uppercase tracking-[0.16em] text-[#b80f3b]">
             <Sparkles className="w-4 h-4" />
             <span>Chef&apos;s Spotlight</span>
           </div>
@@ -131,7 +131,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ products, onExploreCat
               <div className="text-right">
                 <div className="flex items-baseline gap-2 justify-end">
                   <span className="text-xl sm:text-2xl font-black text-neutral-900">₹{price}</span>
-                  {mrp > price && <span className="text-xs text-neutral-500 line-through">₹{mrp}</span>}
+                  {mrp > price && <span className="text-xs text-neutral-600 line-through">₹{mrp}</span>}
                 </div>
                 {off > 0 && (
                   <span className="inline-block mt-0.5 px-2 py-0.5 rounded-full bg-[#E31845] text-white text-xs font-extrabold">
@@ -222,7 +222,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ products, onExploreCat
         </div>
 
         {/* Right: photo stage */}
-        <div ref={stageRef} className="lg:col-span-6 relative flex flex-col items-center">
+        <div ref={stageRef} className="order-first lg:order-none lg:col-span-6 relative flex flex-col items-center">
           {/* Top-right Chilled Pill (no numeric temp literal) */}
           <div className="self-end mb-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-sky-50 border border-sky-200 text-sky-700 text-xs font-bold">
             <Snowflake className="w-3.5 h-3.5" />
