@@ -294,13 +294,8 @@ const MainApp: React.FC = () => {
     }
   };
 
+  // Anyone can check out: signed-in customers get Cash on Delivery and Wallet, guests pay online
   const handleProceedToCheckout = () => {
-    if (!user) {
-      pendingCheckout.current = true;
-      setAuthReason('checkout');
-      handleOpenAuth('customer');
-      return;
-    }
     track('begin_checkout');
     window.history.pushState({ type: 'modal', name: 'checkout' }, '');
     setIsCheckoutOpen(true);
@@ -641,6 +636,13 @@ const MainApp: React.FC = () => {
             selectedCity={selectedCity}
             currentAddress={currentAddress}
             onOpenLocationModal={handleOpenLocationModal}
+            onSignIn={() => {
+              // a guest who would rather sign in: close checkout, and reopen it once they are in
+              setIsCheckoutOpen(false);
+              pendingCheckout.current = true;
+              setAuthReason('checkout');
+              handleOpenAuth('customer');
+            }}
           />
         )}
 

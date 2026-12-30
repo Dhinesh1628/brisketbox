@@ -399,6 +399,56 @@ test.describe('UX Polish & 3-Colour System Integrity', () => {
     await expect(page.locator('[role="status"]').filter({ hasText: /reorder/i })).toBeVisible();
   });
 
+  test('13. A guest can check out without an account, with online payment only', async ({ page }) => {
+    await page.goto('/catalog', { waitUntil: 'networkidle' });
+    await page.locator('[data-testid^="catalog-card-"] button:has-text("Add")').first().click();
+    await page.locator('[data-testid="cart-confirmation"] button:has-text("View cart")').click();
+    const drawer = page.locator('div[role="dialog"][aria-label="Shopping Cart"]').first();
+    await drawer.locator('button:has-text("Continue")').first().click();
+
+    // checkout opens straight away: no sign-in wall
+    await expect(page.locator('div[role="dialog"] h2:has-text("Checkout")')).toBeVisible();
+    await expect(page.getByTestId('guest-checkout-note')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Sign in instead' })).toBeVisible();
+
+    await page.locator('input[placeholder*="Full Name"]').fill('Guest Buyer');
+    await page.locator('input[placeholder*="name@example.com"]').fill('guest@example.com');
+    await page.locator('input[placeholder*="98XXXXXXXX"]').fill('9876543210');
+    await page.locator('input[placeholder*="Flat 101"]').fill('Flat 101');
+    await page.locator('input[placeholder*="Sunrise Apartments"]').fill('Test Residency');
+    await page.locator('input[placeholder*="Outer Ring Road"]').fill('Outer Ring Road');
+    await page.locator('input[placeholder="560037"]').fill('560037');
+    await page.locator('button:has-text("Continue to Delivery Slot")').click();
+    await expect(page.locator('text=Choose Delivery Time').first()).toBeVisible();
+    await page.locator('button:has-text("Continue to Payment")').click();
+
+    // guests pay online: Cash on Delivery is not offered
+    await expect(page.locator('text=Choose Payment Method').first()).toBeVisible();
+    await expect(page.locator('text=Pay Online').first()).toBeVisible();
+    await expect(page.locator('text=Cash on Delivery')).toHaveCount(0);
+  });
+
+  test('14. A guest sees the status of the order they placed on this device', async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('brisketbox_guest_order', JSON.stringify({ orderId: 'ord_guest_1', orderNumber: 'BB-GUEST-1', token: 'tok_abc' }));
+    });
+    let sentToken = '';
+    await page.route('**/api/payments/status/**', async (route) => {
+      sentToken = route.request().headers()['x-guest-token'] || '';
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ orderId: 'ord_guest_1', orderNumber: 'BB-GUEST-1', paymentStatus: 'PAID', orderStatus: 'CONFIRMED', totalAmount: 299 })
+      });
+    });
+    await page.goto('/tracking', { waitUntil: 'networkidle' });
+    const card = page.getByTestId('guest-order-status');
+    await expect(card).toContainText('BB-GUEST-1');
+    await expect(card).toContainText('Order confirmed');
+    await expect(card).toContainText('₹299');
+    expect(sentToken).toBe('tok_abc');
+  });
+
   test('12. Search aliases correctly resolve regional terms to product results', async ({ page }) => {
     await page.goto('/catalog', { waitUntil: 'networkidle' });
     const searchInput = page.locator('main input[placeholder*="Search chicken"]').first();

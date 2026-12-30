@@ -18,7 +18,7 @@ import {
   Bike
 } from 'lucide-react';
 import type { Order } from '../types';
-import { api } from '../api';
+import { api, getGuestOrder } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { generateAndPrintInvoice } from '../utils/invoiceGenerator';
 import { getOrderDeliveryPin } from '../utils/pinHelper';
@@ -30,6 +30,62 @@ interface OrderTrackingPageProps {
   onNavigateToCatalog: () => void;
   onSignIn: () => void;
 }
+
+// What a guest (no account) can see about the order they just placed: its number, payment and stage.
+const GUEST_STAGE_LABEL: Record<string, string> = {
+  PENDING_PAYMENT: 'Waiting for payment',
+  PENDING: 'Order received',
+  CONFIRMED: 'Order confirmed',
+  PREPARING: 'Being prepared',
+  QUALITY_CHECK: 'Quality check',
+  PACKED: 'Packed and ready',
+  OUT_FOR_DELIVERY: 'Out for delivery',
+  DELIVERED: 'Delivered',
+  CANCELLED: 'Cancelled'
+};
+
+const GuestOrderStatus: React.FC = () => {
+  const ref = getGuestOrder();
+  const [info, setInfo] = useState<{ orderNumber?: string; orderStatus?: string; paymentStatus?: string; totalAmount?: number } | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    if (!ref) return;
+    let alive = true;
+    const load = async () => {
+      try {
+        const data = await api.getPaymentStatus(ref.orderId);
+        if (alive) { setInfo(data); setFailed(false); }
+      } catch {
+        if (alive) setFailed(true);
+      }
+    };
+    load();
+    const t = setInterval(() => { if (!document.hidden) load(); }, 10000);
+    return () => { alive = false; clearInterval(t); };
+  }, [ref?.orderId]);
+
+  if (!ref) return null;
+  const stage = String(info?.orderStatus || '').toUpperCase().replace(/[\s-]/g, '_');
+  return (
+    <div data-testid="guest-order-status" className="bg-white dark:bg-slate-900 p-6 rounded-3xl border border-gray-200 dark:border-slate-800 shadow-sm space-y-2 text-left">
+      <p className="text-[11px] font-black uppercase tracking-wide text-gray-500">Your guest order</p>
+      <h2 className="text-base font-black text-gray-900 dark:text-white">Order {info?.orderNumber || ref.orderNumber || ''}</h2>
+      {info ? (
+        <>
+          <p className="text-sm font-bold text-gray-800 dark:text-gray-200">{GUEST_STAGE_LABEL[stage] || stage.replace(/_/g, ' ').toLowerCase() || 'Order received'}</p>
+          <p className="text-xs text-gray-600 dark:text-gray-300">
+            Payment: {String(info.paymentStatus || 'pending').toLowerCase()}
+            {typeof info.totalAmount === 'number' ? ` · Total ₹${info.totalAmount}` : ''}
+          </p>
+        </>
+      ) : (
+        <p className="text-xs text-gray-600 dark:text-gray-300">{failed ? 'We could not load the latest status. Please try again in a moment.' : 'Loading the latest status...'}</p>
+      )}
+      <p className="text-[11px] text-gray-500 dark:text-gray-400 pt-1">This is saved on this device only. Sign in with an account to see live rider tracking and every order in one place.</p>
+    </div>
+  );
+};
 
 export const OrderTrackingPage: React.FC<OrderTrackingPageProps> = ({ onNavigateToCatalog, onSignIn }) => {
   const { user, loading: authLoading } = useAuth();
@@ -115,7 +171,8 @@ export const OrderTrackingPage: React.FC<OrderTrackingPageProps> = ({ onNavigate
 
   if (!user) {
     return (
-      <div className="max-w-xl mx-auto pt-8 pb-20">
+      <div className="max-w-xl mx-auto pt-8 pb-20 space-y-4">
+        <GuestOrderStatus />
         <div className="bg-white dark:bg-slate-900 p-8 sm:p-12 rounded-3xl border border-gray-200 dark:border-slate-800 text-center shadow-sm space-y-4">
           <div className="w-16 h-16 rounded-2xl bg-rose-50 dark:bg-rose-950/60 text-[#d11243] flex items-center justify-center mx-auto">
             <Lock className="w-8 h-8" />
