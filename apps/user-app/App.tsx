@@ -177,7 +177,7 @@ function MainApp() {
       <Animated.View style={[{ flex: 1 }, behindAuth]}>
 
       {/* Top Header */}
-      {!detailProduct && <Header
+      {!detailProduct && !passportToken && <Header
         onOpenLogin={() => setIsLoginModalOpen(true)}
         onOpenAccount={() => setActiveTab('account')}
         onOpenMenu={() => setMenuOpen(true)}

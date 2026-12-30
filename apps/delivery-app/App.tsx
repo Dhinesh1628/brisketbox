@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { StyleSheet, View, Text, Pressable, Platform } from 'react-native';
+import { StyleSheet, View, Text, Pressable, Platform, ActivityIndicator } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { Wallet, Truck } from 'lucide-react-native';
@@ -17,11 +17,29 @@ function RiderApp() {
   const [activeTab, setActiveTab] = useState<RiderTab>('deliveries');
   const { signedIn } = useRider();
 
+  if (signedIn === null) {
+    return (
+      <SafeAreaView style={styles.safeArea}>
+        <StatusBar style="light" />
+        <View style={styles.splashContainer}>
+          <View style={styles.splashLogo}>
+            <Truck size={32} color="#ffffff" />
+          </View>
+          <Text style={styles.splashTitle}>
+            Brisket<Text style={styles.brandAccent}>Box</Text> Fleet
+          </Text>
+          <ActivityIndicator size="large" color={theme.colors.primary} style={styles.splashSpinner} />
+          <Text style={styles.splashSubtitle}>Restoring rider session...</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
   if (!signedIn) {
     return (
       <SafeAreaView style={styles.safeArea}>
         <StatusBar style="light" />
-        {signedIn === false && <LoginScreen />}
+        <LoginScreen />
       </SafeAreaView>
     );
   }
@@ -97,6 +115,38 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: theme.colors.fleetCard,
+  },
+  splashContainer: {
+    flex: 1,
+    backgroundColor: theme.colors.bg,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: theme.spacing.lg,
+  },
+  splashLogo: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: theme.colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 14,
+  },
+  splashTitle: {
+    fontSize: 24,
+    fontWeight: theme.typography.weightBold,
+    color: '#ffffff',
+  },
+  brandAccent: {
+    color: theme.colors.primary,
+  },
+  splashSpinner: {
+    marginTop: 24,
+    marginBottom: 10,
+  },
+  splashSubtitle: {
+    fontSize: 13,
+    color: theme.colors.textMuted,
   },
   screenContainer: {
     flex: 1,

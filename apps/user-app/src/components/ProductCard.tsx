@@ -125,7 +125,7 @@ const styles = StyleSheet.create({
   mrp: { fontFamily: font.regular, fontSize: 12, color: ob.muted, textDecorationLine: 'line-through' },
   actions: { padding: 10, paddingTop: 8, gap: 6 },
   packs: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
-  pack: { minHeight: 28, justifyContent: 'center', paddingHorizontal: 8, borderRadius: 8, borderWidth: 1, borderColor: ob.border },
+  pack: { minHeight: 36, justifyContent: 'center', paddingHorizontal: 8, borderRadius: 8, borderWidth: 1, borderColor: ob.border },
   packOn: { borderColor: ob.red },
   packText: { fontFamily: font.medium, fontSize: 12, color: ob.muted },
   packTextOn: { color: ob.redText },

@@ -159,7 +159,7 @@ const styles = StyleSheet.create({
   tileText: { padding: 10, fontFamily: font.bold, fontSize: 15, color: '#FFFFFF' },
   chips: { gap: 8, paddingRight: 4 },
   chip: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: ob.border, backgroundColor: ob.bg },
-  chipSmall: { minHeight: 34, paddingHorizontal: 12, backgroundColor: ob.surface },
+  chipSmall: { minHeight: 40, paddingHorizontal: 12, backgroundColor: ob.surface },
   chipOn: { borderColor: ob.red, backgroundColor: '#FDECF0' },
   chipText: { fontFamily: font.medium, fontSize: 13, color: ob.text },
   chipTextOn: { fontFamily: font.bold, color: ob.redText },

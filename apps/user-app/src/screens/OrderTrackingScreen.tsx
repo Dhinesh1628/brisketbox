@@ -240,27 +240,33 @@ export const OrderTrackingScreen: React.FC<OrderTrackingScreenProps> = ({
         {sheet === 'rate' && <RateDeliverySheet order={order} onClose={() => setSheet(null)} onDone={(o) => { setOrder((prev: any) => ({ ...prev, ...o })); setSheet(null); }} />}
 
         {/* DELIVERY PARTNER CARD */}
-        <View style={styles.partnerCard}>
-          <View style={styles.partnerInfo}>
-            <View style={styles.riderAvatar}>
-              <Truck size={18} color="#ffffff" />
+        {(() => {
+          const riderPhone = order?.assignedRider?.maskedPhone;
+          const callLabel = riderPhone ? 'Call Rider' : 'Call Support';
+          return (
+            <View style={styles.partnerCard}>
+              <View style={styles.partnerInfo}>
+                <View style={styles.riderAvatar}>
+                  <Truck size={18} color="#ffffff" />
+                </View>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={styles.riderName} numberOfLines={1}>{order?.assignedRider?.fullName || order?.riderFullName || (order?.deliveryExecutive ? order.deliveryExecutive.replace(/\s*\([^)]*\)/g, '').trim() : 'Assigning a rider…')}</Text>
+                  <Text style={styles.riderRole}>BrisketBox delivery partner</Text>
+                  <Text style={styles.riderVehicle}>{order?.assignedRider?.vehicle || order?.riderVehicle || ''}</Text>
+                </View>
+              </View>
+              <Pressable
+                style={styles.callBtn}
+                onPress={() => Linking.openURL(`tel:${riderPhone || SUPPORT_PHONE}`).catch(() => {})}
+                accessibilityRole="button"
+                accessibilityLabel={riderPhone ? 'Call delivery partner' : 'Call customer support'}
+              >
+                <Phone size={16} color="#ffffff" />
+                <Text style={styles.callBtnText}>{callLabel}</Text>
+              </Pressable>
             </View>
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={styles.riderName} numberOfLines={1}>{order?.assignedRider?.fullName || order?.riderFullName || (order?.deliveryExecutive ? order.deliveryExecutive.replace(/\s*\([^)]*\)/g, '').trim() : 'Assigning a rider…')}</Text>
-              <Text style={styles.riderRole}>BrisketBox delivery partner</Text>
-              <Text style={styles.riderVehicle}>{order?.assignedRider?.vehicle || order?.riderVehicle || ''}</Text>
-            </View>
-          </View>
-          <Pressable
-            style={styles.callBtn}
-            onPress={() => Linking.openURL(`tel:${order?.assignedRider?.maskedPhone || SUPPORT_PHONE}`).catch(() => {})}
-            accessibilityRole="button"
-            accessibilityLabel="Call delivery partner"
-          >
-            <Phone size={16} color="#ffffff" />
-            <Text style={styles.callBtnText}>Call</Text>
-          </Pressable>
-        </View>
+          );
+        })()}
 
         {/* LIVE RIDER TRACKING MAP */}
         {(isOutForDelivery || isPacked) && !!order?.deliveryAddress && (
@@ -272,9 +278,6 @@ export const OrderTrackingScreen: React.FC<OrderTrackingScreenProps> = ({
             deliveryLocation={order?.deliveryLocation || { latitude: 12.9716, longitude: 77.5946 }} // Default to Bengaluru
             storeLocation={order?.storeLocation}
             orderStatus={order?.orderStatus || order?.status}
-            onPressTrack={() => {
-              // Could open full screen map
-            }}
           />
         )}
 

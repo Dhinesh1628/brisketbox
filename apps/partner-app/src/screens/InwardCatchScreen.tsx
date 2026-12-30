@@ -31,12 +31,27 @@ export const InwardCatchScreen: React.FC = () => {
   const [showForm, setShowForm] = useState(false);
 
   const handleSubmit = () => {
-    if (!itemName || !grossWeight || !tempReading) {
-      Alert.alert('Missing Fields', 'Please enter item name, weight, and temperature probe reading.');
+    const trimmedItem = itemName.trim();
+    const trimmedOrigin = origin.trim();
+    const trimmedDock = dock.trim();
+
+    if (!trimmedItem || !trimmedOrigin || !trimmedDock || !grossWeight.trim() || !tempReading.trim()) {
+      Alert.alert('Missing Fields', 'Please enter product, origin, dock, weight, and probe temperature.');
+      return;
+    }
+
+    const weightNum = parseFloat(grossWeight);
+    if (Number.isNaN(weightNum) || weightNum <= 0) {
+      Alert.alert('Invalid Weight', 'Please enter a valid positive weight in kg.');
       return;
     }
 
     const tempNum = parseFloat(tempReading);
+    if (Number.isNaN(tempNum)) {
+      Alert.alert('Invalid Temperature', 'Please enter a valid numeric probe temperature in °C.');
+      return;
+    }
+
     if (tempNum > 4.0) {
       Alert.alert(
         'Cold-Chain Breach Warning',
@@ -46,15 +61,15 @@ export const InwardCatchScreen: React.FC = () => {
     }
 
     addInwardBatch({
-      item: itemName,
-      origin,
-      grossWeightKg: parseFloat(grossWeight),
+      item: trimmedItem,
+      origin: trimmedOrigin,
+      grossWeightKg: weightNum,
       tempReading: tempNum,
       qualityGrade: 'A+',
-      dock,
+      dock: trimmedDock,
     });
 
-    Alert.alert('Inward Logged', `Batch of ${grossWeight} kg ${itemName} logged at ${tempNum}°C with Quality Grade A+.`);
+    Alert.alert('Inward Logged', `Batch of ${weightNum} kg ${trimmedItem} logged at ${tempNum}°C (${trimmedDock}) with Quality Grade A+.`);
     setShowForm(false);
   };
 
@@ -97,6 +112,14 @@ export const InwardCatchScreen: React.FC = () => {
               value={origin}
               onChangeText={setOrigin}
               placeholder="e.g. Mangalore Old Port Dock"
+            />
+
+            <Text style={styles.label}>Receiving Dock / Bay</Text>
+            <TextInput
+              style={styles.input}
+              value={dock}
+              onChangeText={setDock}
+              placeholder="e.g. Cold Dock #1"
             />
 
             <View style={styles.inputRow}>

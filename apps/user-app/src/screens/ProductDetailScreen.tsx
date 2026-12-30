@@ -46,7 +46,7 @@ export const ProductDetailScreen: React.FC<Props> = ({ product: initial, onBack,
   const off = mrp > price ? Math.round(((mrp - price) / mrp) * 100) : 0;
   const inCart = items.find((i) => i.product.id === product.id && i.selectedWeight === (option?.weight || weight));
   const inCartQty = inCart?.quantity || 0;
-  const soldOut = typeof product.stock === 'number' && product.stock <= 0;
+  const soldOut = product.inStock === false || (typeof product.stock === 'number' && product.stock <= 0);
   const isEggs = (product.category || '').toLowerCase() === 'eggs';
   const photos = productPhotos(product.id, product.image || product.imageUrl || `/images/products/${product.id}.webp`);
 
@@ -193,7 +193,7 @@ export const ProductDetailScreen: React.FC<Props> = ({ product: initial, onBack,
               <Text style={styles.addText}>View cart</Text>
             </Pressable>
           </>
-        ) : product.stock <= 0 ? (
+        ) : soldOut ? (
           <View style={[styles.addBtn, { backgroundColor: theme.colors.border }]}>
             <Text style={[styles.addText, { color: theme.colors.textSecondary }]}>Sold out right now</Text>
           </View>

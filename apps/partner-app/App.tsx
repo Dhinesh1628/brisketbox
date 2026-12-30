@@ -23,7 +23,7 @@ function MainPartnerApp() {
       <StatusBar style="dark" />
 
       {/* Top Header */}
-      <PartnerHeader ordersCount={orders.length || 5} />
+      <PartnerHeader ordersCount={orders.length} />
 
       {/* Screen Body */}
       <View style={styles.screenContainer}>
