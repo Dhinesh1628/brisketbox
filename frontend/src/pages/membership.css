@@ -20,8 +20,9 @@ body:has(.mb) { overflow-x: clip; }
 .mb-btn:disabled { cursor: default; opacity: .65; }
 .mb-ghost { background: transparent; border-color: #c4c7d0; color: var(--ink); }
 .mb-ghost:hover:not(:disabled) { background: #ececf1; box-shadow: none; }
-.mb-metal { background: var(--metal); border-color: var(--metal); color: #fff; }
-.mb-metal:hover:not(:disabled) { background: #8a6b30; box-shadow: none; }
+/* white text on this gold needs 4.5:1 (#a07f3f was 3.7:1) */
+.mb-metal { background: #86692e; border-color: #86692e; color: #fff; }
+.mb-metal:hover:not(:disabled) { background: #6f5624; box-shadow: none; }
 .mb-link { text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .mb :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 
