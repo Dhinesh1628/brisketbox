@@ -191,7 +191,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
     ['Pieces', option.pieces],
     ['Serves', option.serves?.replace(/^serves\s*/i, '')],
     ['Origin', product.origin],
-    ['Chilling', product.chillingMethod || '0–4°C Cold Chain'],
+    ['Chilling', product.chillingMethod || 'Cold Chain'],
     ['Freshness / Catch Date', product.catchDate]
   ].filter(([, v]) => Boolean(v)) as Array<[string, string]>;
 
@@ -323,14 +323,14 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
               <Snowflake className="w-5 h-5 shrink-0 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
               <div className="text-neutral-700 dark:text-neutral-300">
                 <p className="font-bold text-neutral-900 dark:text-white">Storage and preparation</p>
-                <p>{isEggs ? 'Keep eggs refrigerated (0–4°C) and cook thoroughly.' : `Keep refrigerated (${product.chillingMethod || '0–4°C'}), cook within 2 days and cook thoroughly before eating.`}</p>
+                <p>{isEggs ? 'Keep eggs refrigerated and cook thoroughly.' : `Keep refrigerated${product.chillingMethod ? ` (${product.chillingMethod})` : ''}, cook within 2 days and cook thoroughly before eating.`}</p>
               </div>
             </li>
             <li className="flex gap-3 p-3">
               <ShieldCheck className="w-5 h-5 shrink-0 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
               <div className="text-neutral-700 dark:text-neutral-300">
-                <p className="font-bold text-neutral-900 dark:text-white">QR Freshness Passport & Honest-Weight Guarantee</p>
-                <p>Every pack carries a tamper-evident QR Freshness Passport showing butcher cut time, actual pack weight, and 0–4°C cold-chain log. If your pack weighs less than promised, we refund the difference.</p>
+                <p className="font-bold text-neutral-900 dark:text-white">QR Freshness Passport & Honest-Weight Refund</p>
+                <p>Every pack carries a tamper-evident QR Freshness Passport showing butcher cut time, actual pack weight, and cold-chain log. If your pack weighs less than promised, we refund the difference.</p>
               </div>
             </li>
           </ul>
