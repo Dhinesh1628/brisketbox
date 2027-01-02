@@ -1359,7 +1359,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                   </span>
                 </div>
                 <p className="text-[11px] text-gray-500 dark:text-gray-400 pt-1 border-t border-gray-100 dark:border-slate-700/70">
-                  0–4°C cold-chain sealed · Honest-Weight refund guarantee · Free cancellation before cutting begins.
+                  Cold-chain sealed · Honest-Weight refund · Free cancellation before cutting begins.
                 </p>
               </div>
 

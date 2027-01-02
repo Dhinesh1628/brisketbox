@@ -174,7 +174,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ onCheckout }) => {
                   <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                   <span>You unlocked FREE Delivery! (Saved ₹40)</span>
                 </p>
-                <span className="px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300 text-[11px] font-extrabold border border-emerald-300 dark:border-emerald-700 shrink-0">
+                <span className="px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300 text-xs font-extrabold border border-emerald-300 dark:border-emerald-700 shrink-0">
                   FREE
                 </span>
               </div>
@@ -319,7 +319,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ onCheckout }) => {
                               </div>
                             ) : (
                               c.minOrder > subtotal ? (
-                                <span className="shrink-0 text-right text-[11px] font-bold leading-tight text-neutral-500 dark:text-neutral-400">
+                                <span className="shrink-0 text-right text-xs font-bold leading-tight text-neutral-500 dark:text-neutral-400">
                                   Add ₹{c.minOrder - subtotal}<br />to unlock
                                 </span>
                               ) : (
@@ -439,7 +439,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ onCheckout }) => {
             <div className="p-4 border-t border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-2.5 shadow-[0_-4px_25px_rgba(0,0,0,0.08)] shrink-0 z-20">
               <div className="flex items-center justify-between">
                 <div>
-                  <span className="text-[11px] text-gray-500 dark:text-gray-400 uppercase font-bold block">To Pay</span>
+                  <span className="text-xs text-gray-500 dark:text-gray-400 uppercase font-bold block">To Pay</span>
                   <div className="flex items-baseline gap-1.5">
                     <span className="text-xl font-black text-gray-950 dark:text-white">₹{total}</span>
                     
