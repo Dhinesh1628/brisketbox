@@ -22,7 +22,8 @@ import {
   VolumeX,
   Bell,
   LayoutGrid,
-  ChevronRight
+  ChevronRight,
+  Truck
 } from 'lucide-react';
 import { useDeliveryInfo } from '../hooks/useDeliveryInfo';
 import { useAuth } from '../context/AuthContext';
@@ -173,6 +174,8 @@ const TRENDING_SEARCH_CHIPS = [
   { label: 'White pomfret', term: 'Pomfret' },
 ];
 
+const NAV_FONT = "Manrope, 'Segoe UI', system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif";
+
 const COMPANY_LINKS: Array<[string, string]> = [
   ['About', '/about'],
   ['Blog', '/blog'],
@@ -206,6 +209,21 @@ export const Navbar: React.FC<NavbarProps> = ({
   const { isSoundEnabled, toggleSound } = useSound();
   const { showToast } = useToast();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  // The search box gets whatever width is left, so its hint shortens as the header gets tighter.
+  const hintFor = () => {
+    const w = typeof window === 'undefined' ? 1280 : window.innerWidth;
+    return w >= 1280 && w < 1536 ? 'Search chicken, mutton, or fish' : w < 1024 ? 'Search' : 'Search cuts';
+  };
+  const [searchHint, setSearchHint] = useState(hintFor);
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  useEffect(() => {
+    if (mobileSearchOpen) mobileSearchRef.current?.querySelector('input')?.focus();
+  }, [mobileSearchOpen]);
+  useEffect(() => {
+    const on = () => setSearchHint(hintFor());
+    window.addEventListener('resize', on);
+    return () => window.removeEventListener('resize', on);
+  }, []);
   const delivery = useDeliveryInfo(currentAddress?.pincode);
 
   /** Every wallet button opens the account page directly on the wallet section, from any page
@@ -688,17 +706,18 @@ export const Navbar: React.FC<NavbarProps> = ({
   };
 
   return (
-    <header className={`sticky ${hideAnnouncementOnPhone ? 'top-0' : '-top-6'} sm:top-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-gray-200 dark:border-slate-800 shadow-2xs transition-colors duration-300`}>
+    <header className={`sticky ${hideAnnouncementOnPhone ? 'top-0' : '-top-6'} sm:top-0 z-40 bg-white border-b border-[#E2DED5] transition-colors duration-300`} style={{ fontFamily: NAV_FONT }}>
       
       {/* Top announcement (the home banner carries the same line on phones) */}
-      <div className={`${hideAnnouncementOnPhone ? 'hidden sm:flex' : 'flex'} bg-[#fcf8f9] dark:bg-slate-950 border-b border-neutral-200 dark:border-slate-800/80 px-3 sm:px-4 h-6 sm:h-8 flex-col justify-center text-xs text-gray-700 dark:text-gray-300 overflow-hidden`}>
-        <div className="max-w-7xl w-full mx-auto flex items-center justify-center sm:justify-between gap-2">
+      <div className={`${hideAnnouncementOnPhone ? 'hidden sm:flex' : 'flex'} bg-[#F8F6F1] border-b border-[#E2DED5] px-3 sm:px-4 h-6 sm:h-8 flex-col justify-center text-xs text-[#62635F] overflow-hidden`}>
+        <div className="max-w-7xl 2xl:max-w-[1440px] w-full mx-auto flex items-center justify-center sm:justify-between gap-2">
           <div className="flex items-center gap-1.5 min-w-0 truncate">
-            <span className="truncate text-gray-800 dark:text-gray-200 font-medium">Cut to order, delivered in a cold box</span>
+            <span className="truncate text-[#191919] font-medium xl:hidden">{deliveryNote || 'Cut to order, delivered in a cold box'}</span>
+            <span className="truncate text-[#191919] font-medium hidden xl:inline">Cut to order, delivered in a cold box</span>
           </div>
 
           {onNavigatePath && (
-            <nav aria-label="Company" className="hidden lg:flex items-center gap-4 text-gray-700 dark:text-gray-200 font-semibold">
+            <nav aria-label="Company" className="hidden xl:flex items-center gap-4 text-[#62635F] font-medium">
               {COMPANY_LINKS.map(([label, path]) => (
                 <a
                   key={path}
@@ -708,7 +727,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     e.preventDefault();
                     onNavigatePath(path);
                   }}
-                  className="hover:underline"
+                  className="hover:text-[#191919] hover:underline underline-offset-4"
                 >
                   {label}
                 </a>
@@ -722,61 +741,73 @@ export const Navbar: React.FC<NavbarProps> = ({
                 href={`https://wa.me/${SUPPORT_PHONE.replace(/\D/g, '')}?text=Hello%20BrisketBox%2C%20I%20need%20assistance%20with%20my%20order`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="hover:text-emerald-600 dark:hover:text-emerald-400 font-semibold flex items-center gap-1 cursor-pointer transition-colors text-gray-700 dark:text-gray-200"
+                className="hover:text-[#191919] font-medium flex items-center gap-1.5 cursor-pointer transition-colors text-[#62635F]"
                 title="Chat with BrisketBox Customer Support"
               >
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                <span className="w-1.5 h-1.5 rounded-full bg-[#087052]"></span>
                 <span>Support: {SUPPORT_PHONE_DISPLAY}</span>
               </a>
             </div>
           )}
+
+          {/* Sound effects: kept, but quiet, at the end of the top bar */}
+          <button
+            type="button"
+            onClick={toggleSound}
+            aria-pressed={isSoundEnabled}
+            aria-label="Sound effects"
+            title={isSoundEnabled ? 'Sound effects are on (click to mute)' : 'Sound effects are off (click to turn on)'}
+            className="hidden sm:flex items-center gap-1.5 h-6 px-1.5 -mr-1.5 rounded-md text-[#62635F] hover:text-[#191919] cursor-pointer shrink-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#191919]"
+          >
+            {isSoundEnabled ? <Bell className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+            <span className="hidden xl:inline">{isSoundEnabled ? 'Sound on' : 'Sound off'}</span>
+          </button>
         </div>
       </div>
 
       {/* Main Navbar */}
-      <div className="max-w-7xl mx-auto px-3 sm:px-4 lg:px-6">
-        <div className="flex items-center justify-between h-13 sm:h-16 gap-1.5 sm:gap-2.5 lg:gap-3">
+      <div className="max-w-7xl 2xl:max-w-[1440px] mx-auto px-4 sm:px-4 lg:px-6">
+        <div className="flex items-center justify-between h-14 sm:h-16 lg:h-[68px] gap-1.5 sm:gap-2.5 lg:gap-3">
           
           {/* Brand Logo & Location */}
-          <div className="flex items-center gap-1.5 sm:gap-2.5 lg:gap-3 min-w-0 shrink">
+          <div className="flex items-center justify-center sm:justify-start order-3 sm:order-none flex-1 sm:flex-none gap-1.5 sm:gap-2.5 lg:gap-3 min-w-0 shrink">
             <button
               type="button"
               onClick={() => (onNavigatePath ? onNavigatePath('/') : setCurrentTab('home'))}
               aria-label="BrisketBox Home"
-              className="flex items-center cursor-pointer shrink-0 py-1 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d11243]"
+              className="flex items-center justify-center cursor-pointer min-w-0 shrink sm:shrink-0 py-1 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d11243]"
             >
               <img 
                 src="/images/logo.webp" 
                 alt="BrisketBox - Freshness Sealed with Flavour." 
-                className="h-9 lg:h-10 w-auto max-w-[130px] sm:max-w-[140px] lg:max-w-[190px] object-contain hover:opacity-95 transition" 
+                className="h-9 lg:h-10 w-auto max-w-full min-w-0 sm:max-w-[140px] lg:max-w-[190px] object-contain hover:opacity-95 transition" 
               />
             </button>
 
             {/* Location Selector Button (Visible on sm+ screens; on mobile it has a dedicated row below) */}
             <button
               onClick={onOpenLocationModal}
-              className="hidden sm:flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1 min-h-[44px] rounded-xl bg-white dark:bg-slate-800/90 border border-gray-200 dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-700 text-xs transition cursor-pointer text-left group min-w-0 max-w-[155px] md:max-w-[210px] xl:max-w-[300px] shadow-2xs"
-              title="Click to enter custom delivery address or detect location"
+              aria-label={[place ? `Delivering to ${place}` : 'Select your location', deliveryNote, 'Change location'].filter(Boolean).join('. ')}
+              className="hidden sm:flex items-center gap-2 px-2.5 py-1 min-h-[44px] rounded-lg bg-white border border-[#E2DED5] hover:bg-[#F8F6F1] text-xs transition-colors cursor-pointer text-left group min-w-0 max-w-[150px] md:max-w-[220px] xl:min-w-[290px] xl:max-w-[330px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#191919]"
+              title={[place ? `Delivering to ${place}` : 'Select your location', deliveryNote].filter(Boolean).join(' · ') || 'Choose your delivery location'}
               type="button"
             >
-              <div className="w-5 h-5 sm:w-6 sm:h-6 lg:w-7 lg:h-7 rounded-lg bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 flex items-center justify-center group-hover:scale-105 transition-transform shrink-0">
-                <MapPin className="w-2.5 sm:w-3.5 h-2.5 sm:h-3.5" />
-              </div>
+              <MapPin className="w-4 h-4 text-[#191919] shrink-0" aria-hidden="true" />
               <div className="leading-tight min-w-0 flex-1">
-                <span className="block text-xs font-extrabold text-gray-900 dark:text-white line-clamp-1">
+                <span className="block text-xs font-bold text-[#191919] line-clamp-1">
                   {place ? `Delivering to ${place}` : 'Select your location'}
                 </span>
-                <span className="block text-xs min-h-[1rem] text-emerald-700 dark:text-emerald-400 truncate whitespace-nowrap">{deliveryNote || '\u00A0'}</span>
+                <span className="hidden xl:block text-xs min-h-[1rem] text-[#087052] font-medium truncate whitespace-nowrap">{deliveryNote || '\u00A0'}</span>
               </div>
-              <ChevronDown className="w-3.5 h-3.5 text-gray-500 shrink-0" />
+              <ChevronDown className="w-3.5 h-3.5 text-[#62635F] shrink-0" aria-hidden="true" />
             </button>
           </div>
 
           {/* Swiggy-Grade Search Bar - Center Zone */}
-          <div ref={searchContainerRef} className="hidden sm:flex flex-1 min-w-[110px] sm:min-w-[120px] md:min-w-[160px] lg:min-w-[200px] max-w-xl mx-1 sm:mx-2 lg:mx-3 relative z-10">
+          <div ref={searchContainerRef} className="hidden sm:flex flex-1 min-w-[96px] md:min-w-[140px] lg:min-w-[180px] max-w-xl mx-1 sm:mx-2 lg:mx-3 relative z-10">
             <div className="relative w-full">
               <Search className={`w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none transition-colors z-10 ${
-                isSearchFocused ? 'text-neutral-900 dark:text-white' : 'text-gray-500 dark:text-gray-400'
+                isSearchFocused ? 'text-[#191919]' : 'text-[#62635F]'
               }`} />
               <input
                 ref={searchInputRef}
@@ -793,8 +824,9 @@ export const Navbar: React.FC<NavbarProps> = ({
                   setSearchQuery(e.target.value);
                   setIsSearchFocused(true);
                 }}
-                placeholder="Search chicken, mutton, or fish..."
-                className="w-full h-10 pl-10 pr-9 rounded-xl bg-gray-100 dark:bg-slate-800 hover:bg-gray-100/90 dark:hover:bg-slate-700/80 focus:bg-white dark:focus:bg-slate-900 border border-gray-300 dark:border-slate-600 focus:border-neutral-900 dark:focus:border-neutral-100 text-gray-900 dark:text-white text-xs font-medium placeholder-gray-500 dark:placeholder-gray-300 focus:outline-none focus:ring-1 focus:ring-neutral-400 shadow-xs transition-all"
+                placeholder={searchHint}
+                aria-label="Search chicken, mutton, or fish"
+                className="w-full h-10 pl-10 pr-9 rounded-lg bg-[#F8F6F1] focus:bg-white border border-[#E2DED5] focus:border-[#191919] text-[#191919] text-[13px] font-medium placeholder-[#62635F] focus:outline-none focus:ring-2 focus:ring-[#191919]/15 transition-colors"
               />
               {searchQuery && (
                 <button
@@ -813,17 +845,17 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
 
           {/* Right Navigation & Actions */}
-          <div className="flex items-center gap-1 sm:gap-1.5 lg:gap-2 shrink-0">
+          <div className="contents sm:flex items-center gap-1 sm:gap-1.5 lg:gap-2 shrink-0">
             
             {/* Categories Flyout Menu */}
             <div ref={categoriesDropdownRef} className="relative hidden xl:block">
               <button
                 type="button"
                 onClick={() => setCategoriesMenuOpen(!categoriesMenuOpen)}
-                className={`h-9 sm:h-10 px-3 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer border ${
+                className={`h-10 px-3 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer border focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#191919] ${
                   categoriesMenuOpen
-                    ? 'bg-neutral-100 dark:bg-neutral-800 text-neutral-950 dark:text-white border-neutral-400 dark:border-neutral-600 shadow-xs'
-                    : 'text-gray-700 dark:text-gray-200 hover:text-black dark:hover:text-white hover:bg-gray-100 dark:hover:bg-slate-800 border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800/80 shadow-2xs'
+                    ? 'bg-[#F8F6F1] text-[#191919] border-[#191919]'
+                    : 'text-[#191919] hover:bg-[#F8F6F1] border-[#E2DED5] bg-white'
                 }`}
                 aria-expanded={categoriesMenuOpen}
               >
@@ -917,7 +949,6 @@ export const Navbar: React.FC<NavbarProps> = ({
             >
               <Percent className="w-3.5 h-3.5 text-neutral-600 dark:text-neutral-400" />
               <span>Offers</span>
-              <span className="text-xs bg-neutral-800 dark:bg-neutral-200 text-white dark:text-neutral-900 font-extrabold px-1.5 py-0.5 rounded-full">Deals</span>
             </button>
             
             {/* My Orders / Dashboard Button (Visible on extra-wide screens) */}
@@ -948,41 +979,24 @@ export const Navbar: React.FC<NavbarProps> = ({
               </button>
             )}
 
-            {/* Sound Effects Toggle Button: Visible on xl+ screens */}
-            <button
-              onClick={toggleSound}
-              className={`hidden xl:flex h-8 sm:h-10 w-8 sm:w-10 rounded-xl border transition-all duration-200 cursor-pointer items-center justify-center shrink-0 active:scale-95 ${
-                isSoundEnabled
-                  ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-700/80 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100'
-                  : 'bg-gray-50 dark:bg-slate-800 border-gray-200 dark:border-slate-700 text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-700'
-              }`}
-              title={isSoundEnabled ? 'Sound effects are ON (Click to mute)' : 'Sound effects are OFF (Click to unmute)'}
-              aria-label="Toggle sound effects"
-            >
-              {isSoundEnabled ? (
-                <Bell className="w-3.5 sm:w-4 h-3.5 sm:h-4 text-emerald-600 dark:text-emerald-400" />
-              ) : (
-                <VolumeX className="w-3.5 sm:w-4 h-3.5 sm:h-4 text-gray-400" />
-              )}
-            </button>
-
             {/* User Profile or Explicit Login Button */}
             {user ? (
-              <ProfileMenu
+              <div className="max-sm:order-4 flex items-center"><ProfileMenu
                 user={user}
                 onOpenAccountTab={openAccountTab}
                 onTrack={() => setCurrentTab('tracking')}
                 onOpenAdmin={handleAdminTabClick}
                 onOpenButcher={() => setCurrentTab('butcher')}
                 onOpenRider={() => setCurrentTab('rider')}
-              />
+              /></div>
             ) : (
               <button
                 onClick={() => onOpenAuth('customer')}
-                className="hidden sm:flex h-10 px-3.5 rounded-xl bg-gray-900 hover:bg-black dark:bg-white dark:hover:bg-gray-100 dark:text-gray-950 text-white font-bold text-xs cursor-pointer items-center gap-1.5 transition shadow-xs shrink-0 whitespace-nowrap"
+                aria-label="Sign in"
+                className="hidden sm:flex h-10 min-w-[44px] justify-center px-3 lg:px-3.5 rounded-lg border border-[#E2DED5] bg-white hover:bg-[#F8F6F1] text-[#191919] font-semibold text-xs cursor-pointer items-center gap-1.5 transition-colors shrink-0 whitespace-nowrap focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#191919]"
               >
                 <UserIcon className="w-3.5 h-3.5" />
-                <span>Sign In</span>
+                <span className="hidden lg:inline">Sign In</span>
               </button>
             )}
 
@@ -992,7 +1006,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 type="button"
                 onClick={() => onOpenAuth('customer')}
                 aria-label="Sign in"
-                className="sm:hidden min-h-[44px] min-w-[44px] h-10 w-10 flex items-center justify-center rounded-xl text-gray-700 dark:text-gray-200 cursor-pointer shrink-0"
+                className="hidden"
               >
                 <UserIcon className="w-5 h-5" />
               </button>
@@ -1002,12 +1016,12 @@ export const Navbar: React.FC<NavbarProps> = ({
             <button
               onClick={() => setIsCartOpen(true)}
               aria-label="View Shopping Cart"
-              className="min-h-[44px] min-w-[44px] h-10 px-2 sm:px-3.5 rounded-xl bg-[#d11243] hover:bg-[#b80f3b] text-white font-bold text-xs flex items-center justify-center gap-1 sm:gap-2 cursor-pointer shadow-sm hover:shadow-md transition shrink-0 whitespace-nowrap active:scale-95 focus-visible:ring-2 focus-visible:ring-[#d11243]"
+              className="order-5 sm:order-none relative min-h-[44px] min-w-[44px] h-10 px-2 sm:px-3.5 rounded-lg max-sm:bg-transparent max-sm:hover:bg-[#F8F6F1] max-sm:px-0 bg-[#D90B3D] hover:bg-[#BD0935] text-white font-semibold text-xs flex items-center justify-center gap-1 sm:gap-2 cursor-pointer transition-colors shrink-0 whitespace-nowrap active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#191919]"
             >
-              <ShoppingBag className="w-4 h-4 text-white" />
-              <span className="hidden sm:inline">Cart</span>
+              <ShoppingBag className="w-[22px] h-[22px] sm:w-4 sm:h-4 text-white max-sm:text-[#191919]" aria-hidden="true" />
+              <span className="hidden lg:inline">Cart</span>
               {totalItems > 0 && (
-                <span key={totalItems} className="bb-bump px-1.5 py-0.5 bg-white text-[#d11243] rounded-full text-xs font-extrabold leading-none">
+                <span key={totalItems} className="bb-bump px-1.5 py-0.5 bg-white text-[#BD0935] rounded-full text-xs font-bold leading-none max-sm:absolute max-sm:top-0.5 max-sm:right-0 max-sm:min-w-[20px] max-sm:text-center max-sm:bg-[#D90B3D] max-sm:text-white">
                   {totalItems}
                 </span>
               )}
@@ -1024,10 +1038,26 @@ export const Navbar: React.FC<NavbarProps> = ({
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
               aria-label="Toggle Navigation Menu"
               aria-expanded={mobileMenuOpen}
-              className="xl:hidden min-h-[44px] min-w-[44px] h-10 w-10 flex items-center justify-center rounded-xl border border-gray-200 dark:border-slate-700 text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white shrink-0 focus-visible:ring-2 focus-visible:ring-[#d11243] cursor-pointer"
+              className="order-1 sm:order-none xl:hidden min-h-[44px] min-w-[44px] h-10 w-10 flex items-center justify-center rounded-xl max-sm:border-transparent border border-gray-200 dark:border-slate-700 text-[#191919] sm:text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white shrink-0 focus-visible:ring-2 focus-visible:ring-[#d11243] cursor-pointer"
             >
-              {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+              {mobileMenuOpen ? <X className="w-[22px] h-[22px] sm:w-5 sm:h-5" /> : <Menu className="w-[22px] h-[22px] sm:w-5 sm:h-5" />}
             </button>
+
+            {/* Phones: a spacer keeps the logo centred between the menu and the search and cart icons */}
+            <span aria-hidden="true" className="order-2 w-11 h-11 sm:hidden shrink-0" />
+
+            {/* Phones: search opens as a row under the header */}
+            {!hideMobileSearch && (
+              <button
+                type="button"
+                onClick={() => setMobileSearchOpen((v) => !v)}
+                aria-label="Search"
+                aria-expanded={mobileSearchOpen}
+                className="order-4 sm:hidden min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[#191919] hover:bg-[#F8F6F1] cursor-pointer shrink-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#191919]"
+              >
+                {mobileSearchOpen ? <X className="w-[22px] h-[22px]" aria-hidden="true" /> : <Search className="w-[22px] h-[22px]" aria-hidden="true" />}
+              </button>
+            )}
 
           </div>
 
@@ -1035,28 +1065,28 @@ export const Navbar: React.FC<NavbarProps> = ({
       </div>
 
       {/* Mobile Dedicated Location Bar (screens < sm) */}
-      <div className="sm:hidden px-3 bg-gray-50/90 dark:bg-slate-900/90 border-b border-gray-100 dark:border-slate-800/80">
+      <div className="sm:hidden px-4 py-2 bg-white border-t border-[#E2DED5]">
         <button
           onClick={onOpenLocationModal}
-          className="w-full flex items-center gap-2 text-left min-h-[44px] cursor-pointer active:opacity-75 transition-opacity"
+          aria-label={[place ? `Delivering to ${place}` : 'Select your location', deliveryNote, 'Change location'].filter(Boolean).join('. ')}
+          className="w-full flex items-center gap-2.5 text-left min-h-[44px] px-3 rounded-[10px] border border-[#E2DED5] bg-white cursor-pointer active:bg-[#F8F6F1] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#191919]"
           type="button"
         >
-          <MapPin className="w-4 h-4 text-neutral-700 dark:text-neutral-300 shrink-0" />
-          <span className="min-w-0 flex-1 leading-tight py-1">
-            <span className="block text-xs font-extrabold text-gray-900 dark:text-white break-words">
-              {place ? `Delivering to ${place}` : 'Select your location'}
-            </span>
-            <span className="block text-xs min-h-[1rem] text-gray-600 dark:text-gray-300">{deliveryNote || '\u00A0'}</span>
+          <span className="flex items-center gap-1.5 min-w-0 shrink py-1 max-w-[46%]">
+            <MapPin className="w-4 h-4 text-[#191919] shrink-0" aria-hidden="true" />
+            <span className="text-[13px] font-semibold text-[#191919] leading-tight break-words">{place || 'Select location'}</span>
+            <ChevronDown className="w-3.5 h-3.5 text-[#62635F] shrink-0" aria-hidden="true" />
           </span>
-          <span className="shrink-0 flex items-center gap-0.5 text-xs font-bold text-emerald-700 dark:text-emerald-400">
-            {currentAddress || selectedCity ? 'Change' : 'Select'}
-            <ChevronDown className="w-3.5 h-3.5" />
+          <span aria-hidden="true" className="self-stretch my-2 w-px bg-[#E2DED5] shrink-0" />
+          <span className="flex items-center gap-1.5 min-w-0 flex-1 py-1">
+            {deliveryNote && <Truck className="w-4 h-4 text-[#087052] shrink-0" aria-hidden="true" />}
+            <span className="text-xs leading-tight text-[#087052] font-medium">{(deliveryNote || '').replace(/^next slot:\s*/i, '')}</span>
           </span>
         </button>
       </div>
 
       {/* Mobile Inline Search Bar (visible only on < sm screens) */}
-      <div ref={mobileSearchRef} className={`${hideMobileSearch ? 'hidden' : 'sm:hidden'} px-3 py-1.5 relative w-full`}>
+      <div ref={mobileSearchRef} className={`${hideMobileSearch || !mobileSearchOpen ? 'hidden' : 'sm:hidden'} px-4 pb-2 bg-white relative w-full`}>
         <div className="relative w-full">
           <Search className={`w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none transition-colors ${
             isSearchFocused ? 'text-neutral-900 dark:text-white' : 'text-gray-400'
@@ -1094,6 +1124,25 @@ export const Navbar: React.FC<NavbarProps> = ({
       {/* Mobile & Tablet Drawer */}
       {mobileMenuOpen && (
         <div className="xl:hidden px-4 pt-2 pb-4 bg-white dark:bg-slate-900 border-b border-gray-200 dark:border-slate-800 space-y-2 text-xs">
+          {onNavigatePath && (
+            <nav aria-label="Company (menu)" className="flex flex-wrap gap-x-4 gap-y-1 pb-2 border-b border-gray-100 dark:border-slate-800">
+              {COMPANY_LINKS.map(([label, path]) => (
+                <a
+                  key={path}
+                  href={path}
+                  onClick={(e) => {
+                    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+                    e.preventDefault();
+                    setMobileMenuOpen(false);
+                    onNavigatePath(path);
+                  }}
+                  className="min-h-[44px] inline-flex items-center font-semibold text-gray-800 dark:text-gray-100 hover:underline underline-offset-4"
+                >
+                  {label}
+                </a>
+              ))}
+            </nav>
+          )}
           <InstallMenuItem onDone={() => setMobileMenuOpen(false)} />
           {onOpenSupport && (
             <button
@@ -1176,6 +1225,13 @@ export const Navbar: React.FC<NavbarProps> = ({
             </button>
           </div>
 
+          {!user && (
+            <button
+              type="button"
+              onClick={() => { onOpenAuth('customer'); setMobileMenuOpen(false); }}
+              className="sm:hidden w-full min-h-[44px] text-left py-2.5 px-3 rounded-lg bg-gray-50 dark:bg-slate-800 text-gray-800 dark:text-gray-200 font-semibold cursor-pointer"
+            >Sign in</button>
+          )}
           <button
             type="button"
             onClick={() => { setCurrentTab('catalog'); setMobileMenuOpen(false); }}

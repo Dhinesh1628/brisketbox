@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 
-test('the banner still moves to the next cut by itself, and stops once touched', async ({ page }) => {
+test('the banner still moves to the next cut by itself, and stops once touched', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'On phones the cut only changes when the customer chooses it (thumbnail or swipe)');
   await page.addInitScript(() => sessionStorage.setItem('brisketbox_splash_seen', 'true'));
   await page.clock.install();
   await page.goto('/');
@@ -38,6 +39,6 @@ test('the hero shows the selection label, slogan, real price details and a worki
   await expect(page.getByText('Freshness Sealed with Flavour.').first()).toBeVisible();
   await expect(page.getByRole('button', { name: 'Explore Fresh Cuts' })).toBeVisible();
   await page.getByRole('button', { name: /^Show / }).nth(1).click();
-  await page.getByRole('button', { name: 'Add to Box' }).click();
-  await expect(page.getByText('Added to box')).toBeVisible();
+  await page.getByRole('button', { name: 'Add to Box' }).first().click();
+  await expect(page.getByText('Added to box').first()).toBeVisible();
 });
