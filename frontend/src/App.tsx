@@ -172,6 +172,7 @@ const MainApp: React.FC = () => {
   const [selectedCity, setSelectedCity] = useState(() => currentAddress?.city || '');
   // Delivery area (Bengaluru only for now): outside it, the shop pages show "No delivery".
   const deliveryArea = areaStatus(currentAddress, selectedCity);
+  const fullWidthHome = route.page === 'home' && deliveryArea !== 'not_serviceable';
   const chosenPlace = currentAddress ? (currentAddress.area || currentAddress.city || currentAddress.pincode || '') : selectedCity;
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>(() => route.category || 'All');
@@ -427,12 +428,14 @@ const MainApp: React.FC = () => {
         />
       )}
 
-      {/* Main Container */}
-      <main className={`flex-1 w-full min-w-0 ${['rider', 'butcher', 'admin'].includes(currentTab) ? 'p-0 max-w-full' : 'max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-3 sm:pt-5'}`}>
+      {/* Main Container. On the home page the hero runs the full width and the page below sits in its usual column. */}
+      <main className={`flex-1 w-full min-w-0 ${['rider', 'butcher', 'admin'].includes(currentTab) ? 'p-0 max-w-full' : fullWidthHome ? '' : 'max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-3 sm:pt-5'}`}>
         {!['rider', 'butcher', 'admin'].includes(currentTab) && (
-          <Suspense fallback={null}>
-            <InstallAppBanner showBanner={['home', 'catalog'].includes(route.page)} />
-          </Suspense>
+          <div className={fullWidthHome ? 'max-w-7xl mx-auto px-3 sm:px-6 lg:px-8' : undefined}>
+            <Suspense fallback={null}>
+              <InstallAppBanner showBanner={['home', 'catalog'].includes(route.page)} />
+            </Suspense>
+          </div>
         )}
 
         {deliveryArea === 'not_serviceable' && ['home', 'catalog', 'product'].includes(route.page) && (

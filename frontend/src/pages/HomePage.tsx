@@ -48,9 +48,10 @@ export const HomePage: React.FC<HomePageProps> = ({
   };
 
   return (
-    <div className="space-y-6 sm:space-y-12">
+    <div>
+      <HeroSection products={products} onExploreCategory={openCategory} pincode={pincode} />
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 mt-6 sm:mt-10 space-y-6 sm:space-y-12">
       <div className="space-y-5 sm:space-y-7">
-        <HeroSection products={products} onExploreCategory={openCategory} pincode={pincode} />
         <CategorySection onSelectCategory={openCategory} />
       </div>
 
@@ -99,6 +100,7 @@ export const HomePage: React.FC<HomePageProps> = ({
       </div>
 
       <TrustSection onContact={onContact} />
+      </div>
     </div>
   );
 };

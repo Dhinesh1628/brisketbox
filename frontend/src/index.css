@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* Manrope (SIL OFL), self-hosted; used by the home hero. */
+/* Manrope (SIL OFL), self-hosted; used by the header and the home hero. */
 @font-face {
   font-family: "Manrope";
   src: url("/fonts/manrope-latin-var.woff2") format("woff2");
@@ -12,6 +12,7 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
+  --breakpoint-hd: 68.75rem; /* 1100px: where the hero goes from compact to full desktop */
   --color-primary: #d11243;
   --color-primary-hover: #b80f3b;
   --color-primary-active: #9e0d32;
@@ -419,3 +420,34 @@ button:not(:disabled):active, [role="button"]:not([aria-disabled="true"]):active
     scroll-behavior: auto !important;
   }
 }
+
+/* Home hero: vertical spacing follows the window height as well as its width, so the buy button stays in view on laptops. */
+.bb-hero { --hero-py: 32px; --hero-stack: 16px; --bb-head-w: 1280px; --hero-h1: clamp(32px, 9vw, 42px); }
+@media (min-width: 640px) { .bb-hero { --hero-h1: clamp(40px, 4vw, 68px); } }
+@media (min-width: 1536px) { .bb-hero { --bb-head-w: 1440px; } }
+@media (min-width: 1024px) and (max-height: 860px) { .bb-hero { --hero-py: 28px; --hero-stack: 14px; } }
+@media (min-width: 1024px) and (max-height: 760px) { .bb-hero { --hero-py: 16px; --hero-stack: 8px; } }
+
+/* The quick-add bar steps aside while the cookie choice is open, so the two never stack or overlap */
+html[style*="--bb-consent-h"] .bb-sticky-add { display: none; }
+
+/* Phone look of the hero, following the approved mock: the cut selector sits on ivory, five cuts share one row,
+   the specifications read across with thin dividers, and the saving is a soft green tag. */
+.bb-photo-col { background: #202321; }
+@media (max-width: 639px) {
+  .bb-photo-col { background: #F2EFE8; }
+  .bb-hero .bb-thumb { color: #62635F; border: 1px solid transparent; border-radius: 12px; }
+  .bb-hero .bb-thumb[aria-pressed='true'] { color: #191919; background: #FBF9F4; border-color: #EBB4C1; }
+  .bb-hero .bb-thumb:focus-visible { outline: 2px solid #191919; outline-offset: 2px; }
+  .bb-hero .bb-save { background: #E3F2EA; border-radius: 999px; padding: 2px 10px; }
+}
+@media (min-width: 1024px) { .bb-photo-col { background: transparent; } }
+@media (min-width: 390px) and (max-width: 639px) {
+  .bb-hero .bb-specs { display: flex; gap: 0; }
+  .bb-hero .bb-specs > div { min-width: 0; padding: 0 8px; border-left: 1px solid #D5D0C5; }
+  .bb-hero .bb-specs > div:first-child { padding-left: 0; border-left: 0; }
+  .bb-hero .bb-specs dt { font-size: 11.5px; letter-spacing: 0.04em; }
+}
+@media (max-width: 639px) { .bb-hero .bb-row { width: 100%; } }
+@media (max-width: 374px) { .bb-hero .bb-row { width: max-content; min-width: 100%; } .bb-hero .bb-thumb { flex: 0 0 72px; } }
+@keyframes bb-rise { from { transform: translateY(100%); } to { transform: translateY(0); } }

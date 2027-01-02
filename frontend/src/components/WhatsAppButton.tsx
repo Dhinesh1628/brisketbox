@@ -18,10 +18,9 @@ export const WhatsAppButton: React.FC<WhatsAppButtonProps> = ({
   onOpenChatbot,
   onCloseChatbot,
   onNavigateTab,
-  isCheckoutOpen = false,
-  isProductPage = false
+  isCheckoutOpen = false
 }) => {
-  const { isCartOpen, totalItems } = useCart();
+  const { isCartOpen } = useCart();
   const [internalChatbotOpen, setInternalChatbotOpen] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   // The chat window is built the first time someone opens it, not while the page is loading
@@ -63,11 +62,12 @@ export const WhatsAppButton: React.FC<WhatsAppButtonProps> = ({
     }
   };
 
-  const isElevated = totalItems > 0 || isProductPage;
-
   return (
     <>
-      <div className={`fixed ${isElevated ? 'bottom-20 sm:bottom-4' : 'bottom-3 sm:bottom-4'} right-3 sm:right-4 z-40 hidden sm:flex flex-col items-end gap-2 transition-all duration-300 pointer-events-auto`}>
+      <div
+        style={{ bottom: `calc(1rem + var(--bb-consent-h, 0px) + env(safe-area-inset-bottom, 0px))`, right: 'calc(1rem + env(safe-area-inset-right, 0px))' }}
+        className="fixed z-40 hidden sm:flex flex-col items-end gap-2 transition-all duration-300 pointer-events-auto"
+      >
         
         {/* Quick WhatsApp Action Menu */}
         {isMenuOpen && (
@@ -130,20 +130,17 @@ export const WhatsAppButton: React.FC<WhatsAppButtonProps> = ({
           </div>
         )}
 
-        {/* SINGLE FLOATING BUTTON (Rule 11: Neutral white with grey border and dark icon) */}
-        <div className="flex items-center justify-end">
-          <button
-            onClick={() => setIsMenuOpen(!isMenuOpen)}
-            data-testid="chat-support-button"
-            aria-label="Chat & Support"
-            className="group min-h-[48px] min-w-[48px] justify-center flex items-center gap-2 bg-white dark:bg-neutral-900 hover:bg-neutral-50 dark:hover:bg-neutral-800 text-neutral-800 dark:text-neutral-200 border border-neutral-300 dark:border-neutral-700 sm:px-3 xl:px-4 sm:py-2.5 rounded-full shadow-md hover:shadow-lg transition-all cursor-pointer"
-          >
-            <MessageCircle className="w-4 h-4 text-neutral-700 dark:text-neutral-300" />
-            <span className="hidden xl:inline font-semibold text-xs tracking-wide">
-              Chat & Support
-            </span>
-          </button>
-        </div>
+        {/* One compact launcher. The label stays for screen readers and as a tooltip; the panel opens only when asked. */}
+        <button
+          onClick={() => setIsMenuOpen(!isMenuOpen)}
+          data-testid="chat-support-button"
+          aria-label="Chat & Support"
+          aria-expanded={isMenuOpen}
+          title="Chat & Support"
+          className="w-[52px] h-[52px] flex items-center justify-center rounded-full bg-white hover:bg-[#F8F6F1] text-[#191919] border border-[#C9C4B8] shadow-sm transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#191919]"
+        >
+          {isMenuOpen ? <X className="w-5 h-5" aria-hidden="true" /> : <MessageCircle className="w-5 h-5" aria-hidden="true" />}
+        </button>
       </div>
 
       {/* Interactive Master Butcher Concierge Modal */}
