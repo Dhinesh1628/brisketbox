@@ -8,7 +8,7 @@ interface PartnerHeaderProps {
   ordersCount?: number;
 }
 
-export const PartnerHeader: React.FC<PartnerHeaderProps> = ({ ordersCount = 0 }) => {
+export const PartnerHeader: React.FC<PartnerHeaderProps> = ({ ordersCount = 5 }) => {
   return (
     <View style={styles.header}>
       <View style={styles.topRow}>
@@ -18,7 +18,7 @@ export const PartnerHeader: React.FC<PartnerHeaderProps> = ({ ordersCount = 0 })
           </View>
           <View>
             <Text style={styles.brandTitle}>
-              Brisket<Text style={styles.brandAccent}>Box</Text> Partner
+              Go<Text style={styles.brandAccent}>Meat</Text> Partner
             </Text>
             <Text style={styles.hubLocation}>{config.hubId} • {config.hubName}</Text>
           </View>

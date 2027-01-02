@@ -73,7 +73,6 @@ export interface MembershipPlan {
 export interface MembershipRecord {
   id: string; planId: string; planName: string; billing: 'monthly' | 'yearly'; amount: number;
   startsAt: string; expiresAt: string; cancelledAt: string | null; freeDeliveriesLeft?: number | null;
-  freeDeliveryMin?: number | null; freeDeliveries?: number | null; discountPercent?: number; maxDiscount?: number;
 }
 export interface MembershipPlanList { plans: MembershipPlan[]; salesOpen: boolean; paymentsAvailable: boolean }
 export interface MyMembership { active: MembershipRecord | null; history: MembershipRecord[] }
@@ -397,10 +396,6 @@ class ApiService {
     });
   }
 
-  resetCheckoutAttempt() {
-    this.attemptKey = null;
-  }
-
   // Online payment (Razorpay). The server creates the order and checks the payment signature itself.
   async createPaymentOrder(payload: any) {
     const res = await this.request<any>('/payments/create-order', {
@@ -408,17 +403,15 @@ class ApiService {
       headers: { 'Idempotency-Key': this.checkoutKey() },
       body: JSON.stringify(payload),
     });
-    if (res?.isWalletPaid) this.attemptKey = null;
-    return res; // retain attemptKey until payment is verified so modal dismiss + retry reuses the session
+    this.attemptKey = null;
+    return res; // a retried attempt returns the first attempt's answer, so checkout carries on from there
   }
 
   async verifyPayment(payload: { orderId: string; razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) {
-    const res = await this.request<any>('/payments/verify', {
+    return this.request<any>('/payments/verify', {
       method: 'POST',
       body: JSON.stringify(payload),
     });
-    this.attemptKey = null;
-    return res;
   }
 
   // Rating and rescheduling a delivered or upcoming order (the server checks who may do it).

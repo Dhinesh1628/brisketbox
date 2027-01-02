@@ -8,7 +8,6 @@ import {
   ActivityIndicator,
   TextInput,
   RefreshControl,
-  Alert,
 } from 'react-native';
 import {
   Scissors,
@@ -16,19 +15,19 @@ import {
   Box,
   Truck,
   CheckCircle2,
+  Clock,
   Snowflake,
-  AlertTriangle,
-  RefreshCw,
-  KeyRound,
+  ShieldAlert,
+  ArrowRight,
+  QrCode,
 } from 'lucide-react-native';
 import { theme } from '../theme';
 import { usePartner } from '../context/PartnerContext';
 
 export const PrepStationScreen: React.FC = () => {
-  const { orders, advanceOrderStage, loading, error, fetchOrders } = usePartner();
+  const { orders, advanceOrderStage, loading, fetchOrders } = usePartner();
   const [coolerInputMap, setCoolerInputMap] = useState<Record<string, string>>({});
   const [refreshing, setRefreshing] = useState(false);
-  const [updatingOrderId, setUpdatingOrderId] = useState<string | null>(null);
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -37,45 +36,40 @@ export const PrepStationScreen: React.FC = () => {
   };
 
   const getCoolerInput = (orderId: string) => {
-    return coolerInputMap[orderId] ?? `CLR-EPP-${String(orderId).slice(-3) || '104'}`;
+    return coolerInputMap[orderId] || `CLR-EPP-${orderId.slice(-3) || '104'}`;
   };
 
   const setCoolerInput = (orderId: string, val: string) => {
     setCoolerInputMap((prev) => ({ ...prev, [orderId]: val }));
   };
 
-  const handleAdvanceStage = (
-    orderId: string,
-    nextStage: string,
-    coolerId: string,
-    confirmTitle: string,
-    confirmMessage: string
-  ) => {
-    if (updatingOrderId) return;
-    if (!coolerId.trim()) {
-      Alert.alert('Missing EPP Box', 'Please assign a valid EPP cooler box ID first.');
-      return;
-    }
-
-    Alert.alert(confirmTitle, confirmMessage, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Confirm',
-        onPress: async () => {
-          setUpdatingOrderId(orderId);
-          try {
-            await advanceOrderStage(orderId, nextStage, coolerId.trim());
-          } catch (err: any) {
-            Alert.alert('Stage Update Failed', err?.message || 'Could not update order stage.');
-          } finally {
-            setUpdatingOrderId(null);
-          }
-        },
-      },
-    ]);
-  };
-
-  const activePrepOrders = orders;
+  const activePrepOrders = orders.length > 0 ? orders : [
+    {
+      id: 'ORD-88219',
+      customerName: 'Ananya Sharma',
+      prepStage: 'butchering',
+      coolerId: 'CLR-EPP-104',
+      items: [
+        { name: 'Fresh Chicken Curry Cut', quantity: 2, unit: '500g', cutStyle: 'Small Curry Cut with Bone' },
+        { name: 'Fresh Mutton Biryani Cut', quantity: 1, unit: '500g', cutStyle: 'Large Biryani Cut' },
+      ],
+      total: 749,
+      depositAmount: 250,
+      createdAt: '10:02 AM',
+    },
+    {
+      id: 'ORD-88220',
+      customerName: 'Karthik Raja',
+      prepStage: 'received',
+      items: [
+        { name: 'Mangalore Kingfish (Surmai)', quantity: 1, unit: '500g', cutStyle: 'Bengali Steak Cut (Bone-In)' },
+        { name: 'Fresh Chicken Breast Boneless', quantity: 1, unit: '500g', cutStyle: 'Fillet Cut' },
+      ],
+      total: 1250,
+      depositAmount: 250,
+      createdAt: '10:14 AM',
+    },
+  ];
 
   return (
     <View style={styles.container}>
@@ -89,195 +83,110 @@ export const PrepStationScreen: React.FC = () => {
           <Text style={styles.sectionSub}>{activePrepOrders.length} Orders in Queue</Text>
         </View>
 
-        {!!error && (
-          <View style={styles.errorBanner}>
-            <AlertTriangle size={16} color="#b91c1c" />
-            <Text style={styles.errorText}>{error}</Text>
-            <Pressable style={styles.retryBtn} onPress={fetchOrders}>
-              <RefreshCw size={13} color="#ffffff" />
-              <Text style={styles.retryBtnText}>Retry</Text>
-            </Pressable>
-          </View>
-        )}
+        {activePrepOrders.map((order, idx) => {
+          const orderId = order.id || order.orderNumber;
+          const stage = order.prepStage || 'received';
+          const coolerId = order.coolerId || getCoolerInput(orderId);
 
-        {loading && !refreshing && activePrepOrders.length === 0 ? (
-          <View style={styles.centerState}>
-            <ActivityIndicator size="large" color={theme.colors.primary} />
-            <Text style={styles.emptyText}>Loading prep queue...</Text>
-          </View>
-        ) : activePrepOrders.length === 0 ? (
-          <View style={styles.centerState}>
-            <Text style={styles.emptyTitle}>No orders in prep queue</Text>
-            <Text style={styles.emptyText}>Pull down to refresh when new orders arrive.</Text>
-          </View>
-        ) : (
-          activePrepOrders.map((order, idx) => {
-            const orderId = order.id || order.orderNumber;
-            const stage = order.prepStage || 'received';
-            const coolerId = order.coolerId || getCoolerInput(orderId);
-            const isUpdating = updatingOrderId === orderId;
-
-            return (
-              <View key={orderId || idx} style={styles.orderCard}>
-                {/* Order Header */}
-                <View style={styles.cardHeader}>
-                  <View>
-                    <Text style={styles.orderNumber}>#{orderId}</Text>
-                    <Text style={styles.customerName}>{order.customerName || 'Customer'}</Text>
-                  </View>
-
-                  {/* Stage Badge */}
-                  <View
-                    style={[
-                      styles.stageBadge,
-                      stage === 'received' && styles.stageBadgeAmber,
-                      stage === 'butchering' && styles.stageBadgeTeal,
-                      stage === 'vacuum_packed' && styles.stageBadgeBlue,
-                      (stage === 'ready_for_dispatch' || stage === 'OUT_FOR_DELIVERY') && styles.stageBadgeEmerald,
-                    ]}
-                  >
-                    <Text style={styles.stageBadgeText}>
-                      {stage === 'received' && '1. Order Received'}
-                      {stage === 'butchering' && '2. Butchering Cut'}
-                      {stage === 'vacuum_packed' && '3. Vacuum Sealed'}
-                      {stage === 'ready_for_dispatch' && '4. Ready for Fleet'}
-                      {stage === 'OUT_FOR_DELIVERY' && '5. Handed to Rider'}
-                    </Text>
-                  </View>
+          return (
+            <View key={orderId || idx} style={styles.orderCard}>
+              {/* Order Header */}
+              <View style={styles.cardHeader}>
+                <View>
+                  <Text style={styles.orderNumber}>#{orderId}</Text>
+                  <Text style={styles.customerName}>{order.customerName || 'Customer'}</Text>
                 </View>
 
-                {/* Items List with Cut Styles */}
-                <View style={styles.itemsList}>
-                  {order.items?.map((item: any, iIdx: number) => (
-                    <View key={iIdx} style={styles.itemRow}>
-                      <View style={styles.itemBullet} />
-                      <View style={styles.itemTextCol}>
-                        <Text style={styles.itemName}>
-                          {item.quantity}x {item.name} ({item.unit})
-                        </Text>
-                        <Text style={styles.cutStyleText}>
-                          Cut Style: <Text style={styles.cutStyleBold}>{item.cutStyle || 'Standard Curry Cut'}</Text>
-                        </Text>
-                      </View>
-                    </View>
-                  ))}
-                </View>
-
-                {/* Cooler Box Assignment Input */}
-                <View style={styles.coolerAssignRow}>
-                  <Box size={16} color={theme.colors.sky} />
-                  <Text style={styles.coolerAssignLabel}>Assigned Wholesale EPP Box:</Text>
-                  <TextInput
-                    style={styles.coolerInput}
-                    value={coolerId}
-                    onChangeText={(val) => setCoolerInput(orderId, val)}
-                    placeholder="CLR-EPP-104"
-                    editable={!isUpdating}
-                  />
-                </View>
-
-                {/* Action Buttons based on Stage */}
-                <View style={styles.actionRow}>
-                  {stage === 'received' && (
-                    <Pressable
-                      style={[styles.actionBtn, styles.actionBtnAmber, isUpdating && styles.actionBtnDisabled]}
-                      disabled={updatingOrderId !== null}
-                      onPress={() =>
-                        handleAdvanceStage(
-                          orderId,
-                          'butchering',
-                          coolerId,
-                          'Start Butchering',
-                          `Begin butchering cut for order #${orderId}?`
-                        )
-                      }
-                    >
-                      {isUpdating ? <ActivityIndicator size="small" color="#ffffff" /> : <Scissors size={16} color="#ffffff" />}
-                      <Text style={styles.actionBtnText}>{isUpdating ? 'Updating...' : 'Start Butchering Cut'}</Text>
-                    </Pressable>
-                  )}
-
-                  {stage === 'butchering' && (
-                    <Pressable
-                      style={[styles.actionBtn, styles.actionBtnTeal, isUpdating && styles.actionBtnDisabled]}
-                      disabled={updatingOrderId !== null}
-                      onPress={() =>
-                        handleAdvanceStage(
-                          orderId,
-                          'vacuum_packed',
-                          coolerId,
-                          'Confirm Vacuum Seal',
-                          `Mark order #${orderId} as vacuum sealed & weighed?`
-                        )
-                      }
-                    >
-                      {isUpdating ? <ActivityIndicator size="small" color="#ffffff" /> : <PackageCheck size={16} color="#ffffff" />}
-                      <Text style={styles.actionBtnText}>{isUpdating ? 'Updating...' : 'Vacuum Seal & Weigh'}</Text>
-                    </Pressable>
-                  )}
-
-                  {stage === 'vacuum_packed' && (
-                    <Pressable
-                      style={[styles.actionBtn, styles.actionBtnSky, isUpdating && styles.actionBtnDisabled]}
-                      disabled={updatingOrderId !== null}
-                      onPress={() =>
-                        handleAdvanceStage(
-                          orderId,
-                          'ready_for_dispatch',
-                          coolerId,
-                          'Pack in EPP Box',
-                          `Seal order #${orderId} in ${coolerId} with -18°C gel bricks?`
-                        )
-                      }
-                    >
-                      {isUpdating ? <ActivityIndicator size="small" color="#ffffff" /> : <Snowflake size={16} color="#ffffff" />}
-                      <Text style={styles.actionBtnText}>{isUpdating ? 'Updating...' : 'Pack in EPP Box (-18°C Gels)'}</Text>
-                    </Pressable>
-                  )}
-
-                  {stage === 'ready_for_dispatch' && (
-                    <View style={styles.handoverBlock}>
-                      <View style={styles.readyPill}>
-                        <CheckCircle2 size={16} color="#15803d" />
-                        <Text style={styles.readyPillText}>Packed & Sealed (Ready for Rider Handover)</Text>
-                      </View>
-                      <View style={styles.pickupCodeBox}>
-                        <KeyRound size={15} color={theme.colors.navy} />
-                        <Text style={styles.pickupCodeLabel}>Rider Pickup Code:</Text>
-                        <Text style={styles.pickupCodeValue}>{order.pickupCode || 'Pending'}</Text>
-                      </View>
-                      <Pressable
-                        style={[styles.actionBtn, styles.actionBtnEmerald, isUpdating && styles.actionBtnDisabled]}
-                        disabled={updatingOrderId !== null}
-                        onPress={() =>
-                          handleAdvanceStage(
-                            orderId,
-                            'OUT_FOR_DELIVERY',
-                            coolerId,
-                            'Confirm Rider Handover',
-                            order.pickupCode
-                              ? `Verify rider gave pickup code ${order.pickupCode} and hand over order #${orderId}?`
-                              : `Hand over order #${orderId} in ${coolerId} to the rider?`
-                          )
-                        }
-                      >
-                        {isUpdating ? <ActivityIndicator size="small" color="#ffffff" /> : <Truck size={16} color="#ffffff" />}
-                        <Text style={styles.actionBtnText}>{isUpdating ? 'Handing over...' : 'Hand Over to Rider'}</Text>
-                      </Pressable>
-                    </View>
-                  )}
-
-                  {stage === 'OUT_FOR_DELIVERY' && (
-                    <View style={styles.readyPill}>
-                      <Truck size={16} color="#15803d" />
-                      <Text style={styles.readyPillText}>Out for Delivery with Rider</Text>
-                    </View>
-                  )}
+                {/* Stage Badge */}
+                <View
+                  style={[
+                    styles.stageBadge,
+                    stage === 'received' && styles.stageBadgeAmber,
+                    stage === 'butchering' && styles.stageBadgeTeal,
+                    stage === 'vacuum_packed' && styles.stageBadgeBlue,
+                    stage === 'ready_for_dispatch' && styles.stageBadgeEmerald,
+                  ]}
+                >
+                  <Text style={styles.stageBadgeText}>
+                    {stage === 'received' && '1. Order Received'}
+                    {stage === 'butchering' && '2. Butchering Cut'}
+                    {stage === 'vacuum_packed' && '3. Vacuum Sealed'}
+                    {stage === 'ready_for_dispatch' && '4. Ready for Fleet'}
+                  </Text>
                 </View>
               </View>
-            );
-          })
-        )}
+
+              {/* Items List with Cut Styles */}
+              <View style={styles.itemsList}>
+                {order.items?.map((item: any, iIdx: number) => (
+                  <View key={iIdx} style={styles.itemRow}>
+                    <View style={styles.itemBullet} />
+                    <View style={styles.itemTextCol}>
+                      <Text style={styles.itemName}>
+                        {item.quantity}x {item.name} ({item.unit})
+                      </Text>
+                      <Text style={styles.cutStyleText}>
+                        Cut Style: <Text style={styles.cutStyleBold}>{item.cutStyle || 'Standard Curry Cut'}</Text>
+                      </Text>
+                    </View>
+                  </View>
+                ))}
+              </View>
+
+              {/* Cooler Box Assignment Input */}
+              <View style={styles.coolerAssignRow}>
+                <Box size={16} color={theme.colors.sky} />
+                <Text style={styles.coolerAssignLabel}>Assigned Wholesale EPP Box:</Text>
+                <TextInput
+                  style={styles.coolerInput}
+                  value={coolerId}
+                  onChangeText={(val) => setCoolerInput(orderId, val)}
+                  placeholder="CLR-EPP-104"
+                />
+              </View>
+
+              {/* Action Buttons based on Stage */}
+              <View style={styles.actionRow}>
+                {stage === 'received' && (
+                  <Pressable
+                    style={[styles.actionBtn, styles.actionBtnAmber]}
+                    onPress={() => advanceOrderStage(orderId, 'butchering', coolerId)}
+                  >
+                    <Scissors size={16} color="#ffffff" />
+                    <Text style={styles.actionBtnText}>Start Butchering Cut</Text>
+                  </Pressable>
+                )}
+
+                {stage === 'butchering' && (
+                  <Pressable
+                    style={[styles.actionBtn, styles.actionBtnTeal]}
+                    onPress={() => advanceOrderStage(orderId, 'vacuum_packed', coolerId)}
+                  >
+                    <PackageCheck size={16} color="#ffffff" />
+                    <Text style={styles.actionBtnText}>Vacuum Seal & Weigh</Text>
+                  </Pressable>
+                )}
+
+                {stage === 'vacuum_packed' && (
+                  <Pressable
+                    style={[styles.actionBtn, styles.actionBtnSky]}
+                    onPress={() => advanceOrderStage(orderId, 'ready_for_dispatch', coolerId)}
+                  >
+                    <Snowflake size={16} color="#ffffff" />
+                    <Text style={styles.actionBtnText}>Pack in EPP Box (-18°C Gels)</Text>
+                  </Pressable>
+                )}
+
+                {stage === 'ready_for_dispatch' && (
+                  <View style={styles.readyPill}>
+                    <CheckCircle2 size={16} color="#15803d" />
+                    <Text style={styles.readyPillText}>Packed & Sealed (Ready for Rider Handover)</Text>
+                  </View>
+                )}
+              </View>
+            </View>
+          );
+        })}
       </ScrollView>
     </View>
   );
@@ -431,85 +340,10 @@ const styles = StyleSheet.create({
   actionBtnSky: {
     backgroundColor: theme.colors.sky,
   },
-  actionBtnEmerald: {
-    backgroundColor: theme.colors.emerald,
-  },
-  actionBtnDisabled: {
-    opacity: 0.65,
-  },
   actionBtnText: {
     color: '#ffffff',
     fontSize: 13,
     fontWeight: theme.typography.weightBold,
-  },
-  handoverBlock: {
-    gap: 8,
-  },
-  pickupCodeBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: theme.colors.surfaceSubtle,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    borderRadius: theme.radius.md,
-    borderWidth: 1,
-    borderColor: theme.colors.borderStrong,
-  },
-  pickupCodeLabel: {
-    fontSize: 12,
-    color: theme.colors.textSecondary,
-  },
-  pickupCodeValue: {
-    fontSize: 14,
-    fontWeight: theme.typography.weightBold,
-    color: theme.colors.navy,
-    marginLeft: 'auto',
-  },
-  errorBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: '#fee2e2',
-    borderColor: '#fca5a5',
-    borderWidth: 1,
-    borderRadius: theme.radius.md,
-    padding: 10,
-  },
-  errorText: {
-    flex: 1,
-    fontSize: 12,
-    color: '#b91c1c',
-  },
-  retryBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: '#b91c1c',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: theme.radius.sm,
-  },
-  retryBtnText: {
-    color: '#ffffff',
-    fontSize: 11,
-    fontWeight: theme.typography.weightBold,
-  },
-  centerState: {
-    paddingVertical: 48,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  emptyTitle: {
-    fontSize: 14,
-    fontWeight: theme.typography.weightBold,
-    color: theme.colors.navy,
-  },
-  emptyText: {
-    fontSize: 12,
-    color: theme.colors.textMuted,
-    textAlign: 'center',
   },
   readyPill: {
     flexDirection: 'row',

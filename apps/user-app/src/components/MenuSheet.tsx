@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, Image, StyleSheet, Pressable, Modal, ScrollView, Linking, Animated, Easing, useWindowDimensions, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Constants from 'expo-constants';
@@ -122,12 +122,13 @@ export const MenuSheet: React.FC<Props> = ({ visible, current, currentCategory, 
   const reduced = useReducedMotion();
   const [progress] = useState(() => new Animated.Value(0));
   // Stay on screen while the closing slide plays, then unmount.
-  const wasVisible = useRef(visible);
+  const [prevVisible, setPrevVisible] = useState(visible);
   const [closing, setClosing] = useState(false);
+  if (visible !== prevVisible) {
+    setPrevVisible(visible);
+    setClosing(!visible);
+  }
   useEffect(() => {
-    if (wasVisible.current && !visible) setClosing(true);
-    else if (visible) setClosing(false);
-    wasVisible.current = visible;
     Animated.timing(progress, {
       toValue: visible ? 1 : 0,
       duration: reduced ? 0 : visible ? 260 : 200,

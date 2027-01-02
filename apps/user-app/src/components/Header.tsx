@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, Pressable, useWindowDimensions, Animated } from 'react-native';
 import { nativeDriver, useReducedMotion } from './Motion';
 import { MapPin, User as UserIcon, Menu, Clock, ChevronDown } from 'lucide-react-native';
@@ -6,7 +6,6 @@ import { theme } from '../theme';
 import Logo from './Logo';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
-import { getDeliveryLocation, subscribeDeliveryLocation } from '../services/deliveryLocation';
 import { SERVICE_CITIES } from '../config/support';
 
 interface HeaderProps {
@@ -20,21 +19,9 @@ export const Header: React.FC<HeaderProps> = ({ onOpenLogin, onOpenAccount, onOp
   const { width } = useWindowDimensions();
   const { user } = useAuth();
   const [nextSlot, setNextSlot] = useState<string | null>(null);
-  const [savedCity, setSavedCity] = useState<string | null>(null);
   useEffect(() => {
     api.getDeliverySlots().then((d) => setNextSlot(d?.nextAvailableSlot?.label || null)).catch(() => {});
   }, []);
-  useEffect(() => {
-    let live = true;
-    getDeliveryLocation().then((loc) => {
-      if (live && loc?.serviceable && loc.city) setSavedCity(loc.city);
-    });
-    const unsub = subscribeDeliveryLocation((loc) => {
-      setSavedCity(loc.serviceable && loc.city ? loc.city : null);
-    });
-    return () => { live = false; unsub(); };
-  }, []);
-  const displayCity = savedCity || user?.city || SERVICE_CITIES.split(',')[0];
 
   const still = useReducedMotion();
   const [loginScale] = useState(() => new Animated.Value(1));
@@ -104,7 +91,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenLogin, onOpenAccount, onOp
         >
           <MapPin size={14} color={theme.colors.primary} strokeWidth={2.2} />
           <Text style={styles.locationText} numberOfLines={1}>
-            {`Delivering to ${displayCity}`}
+            {user?.city ? `Delivering to ${user.city}` : `Delivering to ${SERVICE_CITIES.split(',')[0]}`}
           </Text>
           <ChevronDown size={14} color={theme.colors.textSecondary} />
         </Pressable>

@@ -56,15 +56,12 @@ export const PinVerificationModal: React.FC<PinVerificationModalProps> = ({
       return;
     }
     if (pinDigits.length < 4) {
-      setPinDigits((prev) => [...prev, val]);
+      const next = [...pinDigits, val];
+      setPinDigits(next);
+      if (next.length === 4) {
+        verifyPin(next.join(''));
+      }
     }
-  };
-
-  const canConfirm = !loading && pinDigits.length === 4 && (!isCash || cashCollected);
-
-  const handleConfirm = () => {
-    if (!canConfirm) return;
-    verifyPin(pinDigits.join(''));
   };
 
   const verifyPin = async (fullPin: string) => {
@@ -106,12 +103,7 @@ export const PinVerificationModal: React.FC<PinVerificationModalProps> = ({
               <Text style={styles.orderLabel}>Order #{order.orderNumber || order.id}</Text>
             </View>
           </View>
-          <Pressable
-            style={[styles.closeBtn, loading && styles.disabledOpacity]}
-            onPress={onClose}
-            disabled={loading}
-            accessibilityLabel="Close verification modal"
-          >
+          <Pressable style={styles.closeBtn} onPress={onClose}>
             <X size={18} color={theme.colors.textMuted} />
           </Pressable>
         </View>
@@ -130,28 +122,6 @@ export const PinVerificationModal: React.FC<PinVerificationModalProps> = ({
         ) : (
           /* KEYPAD VERIFICATION VIEW */
           <>
-            {isCash && (
-              <Pressable
-                style={[styles.coolerToggleCard, cashCollected && styles.coolerToggleCardActive]}
-                onPress={() => {
-                  if (loading) return;
-                  setCashCollected(!cashCollected);
-                  setErrorMessage(null);
-                }}
-                disabled={loading}
-              >
-                <View style={styles.coolerToggleLeft}>
-                  <Banknote size={18} color={cashCollected ? theme.colors.emerald : theme.colors.textMuted} />
-                  <View style={styles.coolerToggleTexts}>
-                    <Text style={styles.coolerToggleTitle}>I collected ₹{amountDue(order)} in cash</Text>
-                  </View>
-                </View>
-                <View style={[styles.toggleRadio, cashCollected && styles.toggleRadioActive]}>
-                  {cashCollected && <View style={styles.toggleRadioDot} />}
-                </View>
-              </Pressable>
-            )}
-
             {/* PIN DIGITS DISPLAY */}
             <View style={styles.pinDisplay}>
               {[0, 1, 2, 3].map((idx) => {
@@ -183,13 +153,30 @@ export const PinVerificationModal: React.FC<PinVerificationModalProps> = ({
               </Text>
             )}
 
+            {isCash && (
+              <Pressable
+                style={[styles.coolerToggleCard, cashCollected && styles.coolerToggleCardActive]}
+                onPress={() => {
+                  setCashCollected(!cashCollected);
+                  setErrorMessage(null);
+                }}
+              >
+                <View style={styles.coolerToggleLeft}>
+                  <Banknote size={18} color={cashCollected ? theme.colors.emerald : theme.colors.textMuted} />
+                  <View style={styles.coolerToggleTexts}>
+                    <Text style={styles.coolerToggleTitle}>I collected ₹{amountDue(order)} in cash</Text>
+                  </View>
+                </View>
+                <View style={[styles.toggleRadio, cashCollected && styles.toggleRadioActive]}>
+                  {cashCollected && <View style={styles.toggleRadioDot} />}
+                </View>
+              </Pressable>
+            )}
+
             {!!order.coolerId && (
               <Pressable
                 style={[styles.coolerToggleCard, coolerReturned && styles.coolerToggleCardActive]}
-                onPress={() => {
-                  if (!loading) setCoolerReturned(!coolerReturned);
-                }}
-                disabled={loading}
+                onPress={() => setCoolerReturned(!coolerReturned)}
               >
                 <View style={styles.coolerToggleLeft}>
                   <Box size={18} color={coolerReturned ? theme.colors.emerald : theme.colors.textMuted} />
@@ -211,40 +198,30 @@ export const PinVerificationModal: React.FC<PinVerificationModalProps> = ({
                   <Text style={styles.keypadLoaderText}>Confirming delivery...</Text>
                 </View>
               ) : (
-                <>
-                  {keypad.map((row, rIdx) => (
-                    <View key={rIdx} style={styles.keypadRow}>
-                      {row.map((btn) => (
-                        <Pressable
-                          key={btn}
+                keypad.map((row, rIdx) => (
+                  <View key={rIdx} style={styles.keypadRow}>
+                    {row.map((btn) => (
+                      <Pressable
+                        key={btn}
+                        style={[
+                          styles.keypadBtn,
+                          btn === 'C' && styles.keypadBtnCancel,
+                          btn === 'DEL' && styles.keypadBtnDel,
+                        ]}
+                        onPress={() => handleKeyPress(btn)}
+                      >
+                        <Text
                           style={[
-                            styles.keypadBtn,
-                            btn === 'C' && styles.keypadBtnCancel,
-                            btn === 'DEL' && styles.keypadBtnDel,
+                            styles.keypadBtnText,
+                            (btn === 'C' || btn === 'DEL') && styles.keypadBtnSpecialText,
                           ]}
-                          onPress={() => handleKeyPress(btn)}
                         >
-                          <Text
-                            style={[
-                              styles.keypadBtnText,
-                              (btn === 'C' || btn === 'DEL') && styles.keypadBtnSpecialText,
-                            ]}
-                          >
-                            {btn}
-                          </Text>
-                        </Pressable>
-                      ))}
-                    </View>
-                  ))}
-                  <Pressable
-                    style={[styles.confirmBtn, !canConfirm && styles.confirmBtnDisabled]}
-                    onPress={handleConfirm}
-                    disabled={!canConfirm}
-                  >
-                    <ShieldCheck size={18} color="#ffffff" />
-                    <Text style={styles.confirmBtnText}>Confirm Handover</Text>
-                  </Pressable>
-                </>
+                          {btn}
+                        </Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                ))
               )}
             </View>
           </>
@@ -304,9 +281,6 @@ const styles = StyleSheet.create({
     padding: 6,
     backgroundColor: theme.colors.surfaceSubtle,
     borderRadius: theme.radius.md,
-  },
-  disabledOpacity: {
-    opacity: 0.4,
   },
   pinDisplay: {
     flexDirection: 'row',
@@ -444,25 +418,6 @@ const styles = StyleSheet.create({
   keypadLoaderText: {
     color: theme.colors.textMuted,
     fontSize: 13,
-  },
-  confirmBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    backgroundColor: theme.colors.emerald,
-    paddingVertical: 14,
-    borderRadius: theme.radius.md,
-    marginTop: 6,
-  },
-  confirmBtnDisabled: {
-    backgroundColor: theme.colors.surfaceSubtle,
-    opacity: 0.55,
-  },
-  confirmBtnText: {
-    color: '#ffffff',
-    fontSize: 15,
-    fontWeight: theme.typography.weightBold,
   },
   successContainer: {
     alignItems: 'center',

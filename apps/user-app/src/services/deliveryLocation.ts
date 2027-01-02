@@ -12,14 +12,6 @@ export interface DeliveryLocation {
   source: 'current' | 'manual';
 }
 
-type LocationListener = (loc: DeliveryLocation) => void;
-const listeners = new Set<LocationListener>();
-
-export function subscribeDeliveryLocation(listener: LocationListener): () => void {
-  listeners.add(listener);
-  return () => { listeners.delete(listener); };
-}
-
 export async function getDeliveryLocation(): Promise<DeliveryLocation | null> {
   try {
     const raw = await AsyncStorage.getItem(KEY);
@@ -30,7 +22,6 @@ export async function getDeliveryLocation(): Promise<DeliveryLocation | null> {
 }
 
 export async function saveDeliveryLocation(loc: DeliveryLocation): Promise<void> {
-  listeners.forEach((fn) => fn(loc));
   try {
     await AsyncStorage.setItem(KEY, JSON.stringify(loc));
   } catch {

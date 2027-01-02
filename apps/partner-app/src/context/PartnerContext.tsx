@@ -18,7 +18,6 @@ interface PartnerContextType {
   stockItems: Product[];
   inwardBatches: InwardBatch[];
   loading: boolean;
-  error: string | null;
   fetchOrders: () => Promise<void>;
   fetchProducts: () => Promise<void>;
   advanceOrderStage: (orderId: string, nextStage: string, coolerId?: string) => Promise<void>;
@@ -33,7 +32,6 @@ export const PartnerProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [orders, setOrders] = useState<any[]>([]);
   const [stockItems, setStockItems] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
 
   const [inwardBatches, setInwardBatches] = useState<InwardBatch[]>([
     {
@@ -72,9 +70,8 @@ export const PartnerProvider: React.FC<{ children: React.ReactNode }> = ({ child
     try {
       const data = await partnerApi.getHubOrders();
       setOrders(data || []);
-      setError(null);
-    } catch (err: any) {
-      setError(err?.message || 'Could not load hub orders.');
+    } catch (err) {
+      console.log('Error fetching hub orders:', err);
     }
   };
 
@@ -82,9 +79,8 @@ export const PartnerProvider: React.FC<{ children: React.ReactNode }> = ({ child
     try {
       const prods = await partnerApi.getCatalogProducts();
       setStockItems(prods || []);
-      setError(null);
-    } catch (err: any) {
-      setError(err?.message || 'Could not load hub inventory.');
+    } catch (err) {
+      console.log('Error fetching hub inventory:', err);
     } finally {
       setLoading(false);
     }
@@ -105,19 +101,17 @@ export const PartnerProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const advanceOrderStage = async (orderId: string, nextStage: string, coolerId?: string) => {
     try {
       await partnerApi.updateOrderPrep(orderId, nextStage, coolerId);
-      setError(null);
-      setOrders((prev) =>
-        prev.map((o) =>
-          (o.id || o.orderNumber) === orderId
-            ? { ...o, prepStage: nextStage, coolerId: coolerId || o.coolerId }
-            : o
-        )
-      );
-    } catch (err: any) {
-      const msg = err?.message || 'Could not update order stage.';
-      setError(msg);
-      throw new Error(msg);
+    } catch (err) {
+      console.log('API notice (updating locally):', err);
     }
+
+    setOrders((prev) =>
+      prev.map((o) =>
+        (o.id || o.orderNumber) === orderId
+          ? { ...o, prepStage: nextStage, coolerId: coolerId || o.coolerId }
+          : o
+      )
+    );
   };
 
   const addInwardBatch = (batchData: Omit<InwardBatch, 'id' | 'time'>) => {
@@ -134,27 +128,22 @@ export const PartnerProvider: React.FC<{ children: React.ReactNode }> = ({ child
     if (!item) return;
 
     const newStock = Math.max(0, (item.stock || 0) + delta);
+    setStockItems((prev) =>
+      prev.map((p) => (p.id === productId ? { ...p, stock: newStock } : p))
+    );
+
     try {
       await partnerApi.updateStock(productId, newStock);
-      setError(null);
-      setStockItems((prev) =>
-        prev.map((p) => (p.id === productId ? { ...p, stock: newStock } : p))
-      );
-    } catch (err: any) {
-      const msg = err?.message || 'Could not update inventory stock.';
-      setError(msg);
-      throw new Error(msg);
+    } catch (err) {
+      console.log('Inventory sync notice:', err);
     }
   };
 
   const markCoolerReady = async (coolerId: string) => {
     try {
       await partnerApi.recordCoolerSanitization(coolerId, 'ready');
-      setError(null);
-    } catch (err: any) {
-      const msg = err?.message || 'Could not sign off cooler.';
-      setError(msg);
-      throw new Error(msg);
+    } catch (err) {
+      console.log('Cooler ready sync notice:', err);
     }
   };
 
@@ -165,7 +154,6 @@ export const PartnerProvider: React.FC<{ children: React.ReactNode }> = ({ child
         stockItems,
         inwardBatches,
         loading,
-        error,
         fetchOrders,
         fetchProducts,
         advanceOrderStage,

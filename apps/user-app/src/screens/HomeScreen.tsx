@@ -98,12 +98,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const clearSearch = () => { setQuery(''); setDebounced(''); };
 
   // --- A category chosen in the side menu ---
-  useEffect(() => {
-    if (!categoryRequest) return;
+  const [seenRequest, setSeenRequest] = useState(categoryRequest);
+  if (categoryRequest && categoryRequest !== seenRequest) {
+    setSeenRequest(categoryRequest);
     setCategory(categoryRequest.name);
     setSub(null); setCollection(null); setFilters(NO_FILTERS); setSort('featured'); setQuery(''); setDebounced('');
-    toTop();
-  }, [categoryRequest]);
+  }
+  useEffect(() => { if (categoryRequest) toTop(); }, [categoryRequest]);
 
   const selectCategory = (name: string) => {
     setCategory(name);
@@ -141,14 +142,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     [debounced, products],
   );
   // What the filters act on: the search, "See All" list or category the customer is looking at.
-  const preCategory = useMemo(() => {
+  const base = useMemo(() => {
     const byId = new Map(products.map((p) => [p.id, p]));
-    return matches ?? (collection ? collection.ids.flatMap((id) => byId.get(id) ?? []) : products);
-  }, [products, matches, collection]);
-  const base = useMemo(
-    () => preCategory.filter((p) => inCategory(p, category) && (!sub || matchesSubcategory(p, category, sub))),
-    [preCategory, category, sub],
-  );
+    const list = matches ?? (collection ? collection.ids.flatMap((id) => byId.get(id) ?? []) : products);
+    return list.filter((p) => inCategory(p, category) && (!sub || matchesSubcategory(p, category, sub)));
+  }, [products, matches, collection, category, sub]);
 
   const visible = useMemo(() => {
     const list = applyFilters(base, filters);
@@ -328,22 +326,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         <HomeFooter onOpenGroups={() => onOpenGroups?.()} onOpenChat={() => onOpenChat?.()} />
       </ScrollView>
 
-      {sheet === 'filters' && (
-        <FilterSheet
-          filters={{ ...filters, category }}
-          base={preCategory}
-          onClose={() => setSheet(null)}
-          onApply={(f) => {
-            if (f.category !== category) {
-              setCategory(f.category);
-              setSub(null);
-              setCollection(null);
-            }
-            setFilters({ ...f, category: 'All' });
-            setSheet(null);
-          }}
-        />
-      )}
+      {sheet === 'filters' && <FilterSheet filters={filters} base={base} onClose={() => setSheet(null)} onApply={(f) => { setFilters(f); setSheet(null); }} />}
       {sheet === 'sort' && <SortSheet value={sort} onClose={() => setSheet(null)} onSelect={(v) => { setSort(v); setSheet(null); }} />}
       <FloatingCartBar onPress={onNavigateToCart} />
     </SafeAreaView>

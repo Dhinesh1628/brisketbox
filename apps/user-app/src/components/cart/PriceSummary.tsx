@@ -6,7 +6,6 @@ import { Card, CardTitle, Pulse, rupees } from './ui';
 
 export interface Bill {
   subtotal: number; delivery: number; discount: number; coupon: string | null;
-  memberDiscount?: number; memberPlan?: string | null;
   tip: number; express: number; wallet: number; total: number;
 }
 
@@ -24,7 +23,6 @@ export function PriceSummary({ bill, checking }: { bill: Bill; checking: boolean
       {row('Delivery fee', bill.delivery === 0 ? 'FREE' : rupees(bill.delivery), bill.delivery === 0)}
       {bill.express > 0 && row('Express delivery', rupees(bill.express))}
       {bill.discount > 0 && row(`Discount${bill.coupon ? ` (${bill.coupon})` : ''}`, `− ${rupees(bill.discount)}`, true)}
-      {(bill.memberDiscount ?? 0) > 0 && row(`Member discount${bill.memberPlan ? ` (${bill.memberPlan})` : ''}`, `− ${rupees(bill.memberDiscount!)}`, true)}
       {bill.tip > 0 && row('Delivery partner tip', rupees(bill.tip))}
       {bill.wallet > 0 && row('Wallet credit', `− ${rupees(bill.wallet)}`, true)}
       <View style={[styles.row, styles.total]}>

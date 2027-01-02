@@ -18,8 +18,6 @@ import {
   Snowflake,
   Box,
   CheckCircle2,
-  AlertTriangle,
-  RefreshCw,
 } from 'lucide-react-native';
 import { theme } from '../theme';
 import { useRider } from '../context/RiderContext';
@@ -31,7 +29,6 @@ export const DeliveriesScreen: React.FC = () => {
   const activeOrders = orders.filter(isActiveOrder);
   const [selectedOrderForPin, setSelectedOrderForPin] = useState<any | null>(null);
   const [refreshing, setRefreshing] = useState(false);
-  const [arrivingOrderId, setArrivingOrderId] = useState<string | null>(null);
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -39,40 +36,20 @@ export const DeliveriesScreen: React.FC = () => {
     setRefreshing(false);
   };
 
-  const openExternalUrl = async (url: string, fallbackMessage: string) => {
-    try {
-      const supported = await Linking.canOpenURL(url);
-      if (!supported) {
-        Alert.alert('Unavailable', fallbackMessage);
-        return;
-      }
-      await Linking.openURL(url);
-    } catch {
-      Alert.alert('Unavailable', fallbackMessage);
-    }
-  };
-
   const handleCall = (phone: string) => {
-    void openExternalUrl(`tel:${phone}`, 'Could not open the phone dialer on this device.');
+    Linking.openURL(`tel:${phone}`);
   };
 
   const handleNavigate = (address: string) => {
     const encoded = encodeURIComponent(address);
-    void openExternalUrl(
-      `https://www.google.com/maps/search/?api=1&query=${encoded}`,
-      'Could not open Maps on this device.'
-    );
+    Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${encoded}`);
   };
 
   const handleArrived = async (orderId: string) => {
-    if (arrivingOrderId) return;
-    setArrivingOrderId(orderId);
     try {
       await markArrived(orderId);
     } catch (err: any) {
       Alert.alert('Not updated', err.message || 'Please try again.');
-    } finally {
-      setArrivingOrderId(null);
     }
   };
 
@@ -90,16 +67,7 @@ export const DeliveriesScreen: React.FC = () => {
         {!isOnline && !loading && (
           <Text style={styles.notice}>You are off duty. Go on duty at the top to receive new orders.</Text>
         )}
-        {!!error && (
-          <View style={styles.errorBanner}>
-            <AlertTriangle size={16} color="#fca5a5" />
-            <Text style={styles.errorText}>{error}</Text>
-            <Pressable style={styles.retryBtn} onPress={fetchOrders} accessibilityLabel="Retry loading deliveries">
-              <RefreshCw size={14} color="#ffffff" />
-              <Text style={styles.retryText}>Retry</Text>
-            </Pressable>
-          </View>
-        )}
+        {!!error && <Text style={styles.errorText}>{error}</Text>}
 
         {loading && !refreshing ? (
           <View style={styles.centerContainer}>
@@ -150,11 +118,7 @@ export const DeliveriesScreen: React.FC = () => {
                   </View>
 
                   {!!customerPhone && (
-                    <Pressable
-                      style={styles.callButton}
-                      onPress={() => handleCall(customerPhone)}
-                      accessibilityLabel={`Call ${customerName}`}
-                    >
+                    <Pressable style={styles.callButton} onPress={() => handleCall(customerPhone)}>
                       <Phone size={14} color="#ffffff" />
                       <Text style={styles.callButtonText}>Call</Text>
                     </Pressable>
@@ -168,11 +132,7 @@ export const DeliveriesScreen: React.FC = () => {
                     {address || 'No address on this order'}
                   </Text>
                   {!!address && (
-                    <Pressable
-                      style={styles.navButton}
-                      onPress={() => handleNavigate(address)}
-                      accessibilityLabel={`Navigate to ${address}`}
-                    >
+                    <Pressable style={styles.navButton} onPress={() => handleNavigate(address)}>
                       <Navigation size={14} color="#ffffff" />
                     </Pressable>
                   )}
@@ -188,19 +148,9 @@ export const DeliveriesScreen: React.FC = () => {
 
                 {/* Next step */}
                 {stage === 'OUT_FOR_DELIVERY' && (
-                  <Pressable
-                    style={[styles.secondaryBtn, arrivingOrderId === order.id && styles.btnDisabled]}
-                    onPress={() => handleArrived(order.id)}
-                    disabled={arrivingOrderId !== null}
-                  >
-                    {arrivingOrderId === order.id ? (
-                      <ActivityIndicator size="small" color="#ffffff" />
-                    ) : (
-                      <CheckCircle2 size={16} color="#ffffff" />
-                    )}
-                    <Text style={styles.verifyActionBtnText}>
-                      {arrivingOrderId === order.id ? 'Updating...' : 'I have arrived'}
-                    </Text>
+                  <Pressable style={styles.secondaryBtn} onPress={() => handleArrived(order.id)}>
+                    <CheckCircle2 size={16} color="#ffffff" />
+                    <Text style={styles.verifyActionBtnText}>I have arrived</Text>
                   </Pressable>
                 )}
                 {stage === 'OUT_FOR_DELIVERY' || stage === 'ARRIVED' ? (
@@ -389,9 +339,6 @@ const styles = StyleSheet.create({
     borderRadius: theme.radius.md,
     marginBottom: 8,
   },
-  btnDisabled: {
-    opacity: 0.6,
-  },
   verifyActionBtn: {
     backgroundColor: theme.colors.primary,
     flexDirection: 'row',
@@ -411,32 +358,9 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 18,
   },
-  errorBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: theme.colors.dangerBg,
-    borderRadius: theme.radius.md,
-    padding: theme.spacing.md,
-  },
   errorText: {
     color: '#fca5a5',
     fontSize: 13,
-    flex: 1,
-  },
-  retryBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: theme.colors.primary,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: theme.radius.sm,
-  },
-  retryText: {
-    color: '#ffffff',
-    fontSize: 12,
-    fontWeight: theme.typography.weightBold,
   },
   centerContainer: {
     paddingVertical: 48,

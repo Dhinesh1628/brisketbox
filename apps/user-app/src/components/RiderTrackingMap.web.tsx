@@ -21,9 +21,9 @@ export const RiderTrackingMap: React.FC<RiderTrackingMapProps> = ({
   const isOutForDelivery = orderStatus === 'OUT_FOR_DELIVERY' || orderStatus === 'Out for Delivery';
   const isPacked = orderStatus === 'PACKED' || orderStatus === 'Cold Box Packed';
 
-  const mapsKey = process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY || '';
-  const staticMapUrl = mapsKey && storeLocation && deliveryLocation
-    ? `https://maps.googleapis.com/maps/api/staticmap?center=${storeLocation.latitude},${storeLocation.longitude}&zoom=14&size=400x200&maptype=roadmap&markers=color:red%7Clabel:S%7C${storeLocation.latitude},${storeLocation.longitude}&markers=color:green%7Clabel:D%7C${deliveryLocation.latitude},${deliveryLocation.longitude}&markers=color:blue%7Clabel:R%7C${riderLocation?.latitude || storeLocation.latitude},${riderLocation?.longitude || storeLocation.longitude}&key=${encodeURIComponent(mapsKey)}`
+  // Generate a static map URL (using a placeholder service)
+  const staticMapUrl = storeLocation && deliveryLocation
+    ? `https://maps.googleapis.com/maps/api/staticmap?center=${storeLocation.latitude},${storeLocation.longitude}&zoom=14&size=400x200&maptype=roadmap&markers=color:red%7Clabel:S%7C${storeLocation.latitude},${storeLocation.longitude}&markers=color:green%7Clabel:D%7C${deliveryLocation.latitude},${deliveryLocation.longitude}&markers=color:blue%7Clabel:R%7C${riderLocation?.latitude || storeLocation.latitude},${riderLocation?.longitude || storeLocation.longitude}&key=`
     : undefined;
 
   return (

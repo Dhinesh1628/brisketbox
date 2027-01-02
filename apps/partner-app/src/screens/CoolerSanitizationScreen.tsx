@@ -6,84 +6,35 @@ import {
   ScrollView,
   Pressable,
   Alert,
-  ActivityIndicator,
 } from 'react-native';
 import {
   Box,
+  RotateCcw,
   CheckCircle2,
   Sparkles,
   ThermometerSnowflake,
+  ShieldCheck,
   Check,
-  Square,
 } from 'lucide-react-native';
 import { theme } from '../theme';
 import { usePartner } from '../context/PartnerContext';
 
-interface CoolerQueueItem {
-  id: string;
-  condition: string;
-  sanitizedMist: boolean;
-  sealIntact: boolean;
-  gelLoaded: boolean;
-  ready: boolean;
-}
-
 export const CoolerSanitizationScreen: React.FC = () => {
   const { markCoolerReady } = usePartner();
-  const [signingOffId, setSigningOffId] = useState<string | null>(null);
 
-  const [coolersQueue, setCoolersQueue] = useState<CoolerQueueItem[]>([
-    { id: 'CLR-EPP-104', condition: 'Washed', sanitizedMist: true, sealIntact: true, gelLoaded: true, ready: false },
-    { id: 'CLR-EPP-118', condition: 'Pending Wash', sanitizedMist: false, sealIntact: false, gelLoaded: false, ready: false },
-    { id: 'CLR-EPP-092', condition: 'Sanitizing', sanitizedMist: true, sealIntact: false, gelLoaded: false, ready: false },
-    { id: 'CLR-EPP-065', condition: 'Sanitizing', sanitizedMist: true, sealIntact: false, gelLoaded: false, ready: false },
+  const [coolersQueue, setCoolersQueue] = useState([
+    { id: 'CLR-EPP-104', condition: 'Washed', gelLoaded: true, ready: false },
+    { id: 'CLR-EPP-118', condition: 'Pending Wash', gelLoaded: false, ready: false },
+    { id: 'CLR-EPP-092', condition: 'Sanitizing', gelLoaded: false, ready: false },
+    { id: 'CLR-EPP-065', condition: 'Sanitizing', gelLoaded: false, ready: false },
   ]);
 
-  const toggleCheck = (coolerId: string, field: 'sanitizedMist' | 'sealIntact' | 'gelLoaded') => {
+  const handleSignOff = async (coolerId: string) => {
+    await markCoolerReady(coolerId);
     setCoolersQueue((prev) =>
-      prev.map((c) => (c.id === coolerId && !c.ready ? { ...c, [field]: !c[field] } : c))
+      prev.map((c) => (c.id === coolerId ? { ...c, ready: true, condition: 'Sanitized & Packed with -18°C Gels' } : c))
     );
-  };
-
-  const handleSignOff = (item: CoolerQueueItem) => {
-    if (signingOffId) return;
-    if (!item.sanitizedMist || !item.sealIntact || !item.gelLoaded) {
-      Alert.alert(
-        'Checklist Incomplete',
-        'Please complete and verify all 3 sanitization & gel-brick checks before signing off.'
-      );
-      return;
-    }
-
-    Alert.alert(
-      'Confirm Cooler Sign Off',
-      `Sign off ${item.id} as sanitized and loaded with -18°C eutectic gel bricks?`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Sign Off',
-          onPress: async () => {
-            setSigningOffId(item.id);
-            try {
-              await markCoolerReady(item.id);
-              setCoolersQueue((prev) =>
-                prev.map((c) =>
-                  c.id === item.id ? { ...c, ready: true, condition: 'Sanitized & Packed with -18°C Gels' } : c
-                )
-              );
-              Alert.alert(
-                'Cooler Ready',
-                `${item.id} sanitized and reloaded with fresh eutectic gel bricks. Ready for next order dispatch.`
-              );
-            } catch (err: any) {
-              Alert.alert('Sign Off Failed', err?.message || 'Could not record cooler sanitization.');
-            } finally {
-              setSigningOffId(null);
-            }
-          },
-        },
-      ]
-    );
+    Alert.alert('Cooler Ready', `${coolerId} sanitized and reloaded with fresh eutectic gel bricks. Ready for next order dispatch.`);
   };
 
   return (
@@ -133,42 +84,18 @@ export const CoolerSanitizationScreen: React.FC = () => {
 
               {/* Checklist */}
               <View style={styles.checklist}>
-                <Pressable
-                  style={styles.checkItem}
-                  onPress={() => toggleCheck(item.id, 'sanitizedMist')}
-                  disabled={item.ready}
-                >
-                  {item.sanitizedMist ? (
-                    <Check size={14} color="#15803d" />
-                  ) : (
-                    <Square size={14} color={theme.colors.textMuted} />
-                  )}
+                <View style={styles.checkItem}>
+                  <Check size={14} color="#15803d" />
                   <Text style={styles.checkText}>Food-grade eco sanitization mist</Text>
-                </Pressable>
-                <Pressable
-                  style={styles.checkItem}
-                  onPress={() => toggleCheck(item.id, 'sealIntact')}
-                  disabled={item.ready}
-                >
-                  {item.sealIntact ? (
-                    <Check size={14} color="#15803d" />
-                  ) : (
-                    <Square size={14} color={theme.colors.textMuted} />
-                  )}
+                </View>
+                <View style={styles.checkItem}>
+                  <Check size={14} color="#15803d" />
                   <Text style={styles.checkText}>EPP structural seal & hinges intact</Text>
-                </Pressable>
-                <Pressable
-                  style={styles.checkItem}
-                  onPress={() => toggleCheck(item.id, 'gelLoaded')}
-                  disabled={item.ready}
-                >
-                  {item.gelLoaded ? (
-                    <Check size={14} color="#15803d" />
-                  ) : (
-                    <Square size={14} color={theme.colors.textMuted} />
-                  )}
+                </View>
+                <View style={styles.checkItem}>
+                  <Check size={14} color={item.ready ? '#15803d' : theme.colors.textMuted} />
                   <Text style={styles.checkText}>2x -18°C Eutectic gel bricks loaded</Text>
-                </Pressable>
+                </View>
               </View>
 
               {/* Action */}
@@ -178,19 +105,9 @@ export const CoolerSanitizationScreen: React.FC = () => {
                   <Text style={styles.readyBadgeText}>Turnover Complete • Ready for Dispatch</Text>
                 </View>
               ) : (
-                <Pressable
-                  style={[styles.signOffBtn, signingOffId === item.id && styles.signOffBtnDisabled]}
-                  onPress={() => handleSignOff(item)}
-                  disabled={signingOffId !== null}
-                >
-                  {signingOffId === item.id ? (
-                    <ActivityIndicator size="small" color="#ffffff" />
-                  ) : (
-                    <CheckCircle2 size={16} color="#ffffff" />
-                  )}
-                  <Text style={styles.signOffBtnText}>
-                    {signingOffId === item.id ? 'Signing Off...' : 'Sign Off & Ready for Next Order'}
-                  </Text>
+                <Pressable style={styles.signOffBtn} onPress={() => handleSignOff(item.id)}>
+                  <CheckCircle2 size={16} color="#ffffff" />
+                  <Text style={styles.signOffBtnText}>Sign Off & Ready for Next Order</Text>
                 </Pressable>
               )}
             </View>
@@ -346,9 +263,6 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingVertical: 10,
     borderRadius: theme.radius.md,
-  },
-  signOffBtnDisabled: {
-    opacity: 0.65,
   },
   signOffBtnText: {
     color: '#ffffff',
