@@ -108,7 +108,7 @@ export const ProductTile: React.FC<ProductTileProps> = ({ product, testId, onOpe
           onClick={toggleWishlist}
           aria-label={isWishlisted ? `Remove ${product.name} from wishlist` : `Save ${product.name} to wishlist`}
           aria-pressed={isWishlisted}
-          className="absolute top-2 right-2 w-9 h-9 rounded-full bg-white/90 dark:bg-neutral-900/90 backdrop-blur-xs border border-neutral-200/80 dark:border-neutral-700 flex items-center justify-center shadow-xs hover:scale-105 transition cursor-pointer"
+          className="absolute top-1 right-1 w-11 h-11 rounded-full bg-white/90 dark:bg-neutral-900/90 backdrop-blur-xs border border-neutral-200/80 dark:border-neutral-700 flex items-center justify-center shadow-xs hover:scale-105 transition cursor-pointer"
         >
           <Heart className={`w-4 h-4 ${isWishlisted ? 'fill-[#d11243] text-[#d11243]' : 'text-neutral-600 dark:text-neutral-300'}`} />
         </button>
@@ -144,9 +144,9 @@ export const ProductTile: React.FC<ProductTileProps> = ({ product, testId, onOpe
               </>
             )}
           </div>
-          <div className="inline-flex items-center gap-1 mt-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+          <div className="inline-flex items-center gap-1 mt-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
             <Snowflake className="w-3 h-3 shrink-0" aria-hidden="true" />
-            <span className="truncate">{product.chillingMethod || '0–4°C Chilled'}</span>
+            <span className="truncate">{product.chillingMethod || 'Chilled'}</span>
           </div>
         </div>
 
