@@ -1,51 +1,11 @@
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, Pressable, Alert, ActivityIndicator } from 'react-native';
+import React from 'react';
+import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Truck, Power, Star, LogOut } from 'lucide-react-native';
 import { theme } from '../theme';
 import { useRider } from '../context/RiderContext';
-import { isActiveOrder } from '../order';
 
 export const RiderHeader: React.FC = () => {
-  const { isOnline, toggleDuty, profile, logout, orders } = useRider();
-  const [dutyBusy, setDutyBusy] = useState(false);
-
-  const performToggleDuty = async () => {
-    if (dutyBusy) return;
-    setDutyBusy(true);
-    try {
-      await toggleDuty();
-    } finally {
-      setDutyBusy(false);
-    }
-  };
-
-  const handleToggleDutyPress = () => {
-    if (dutyBusy) return;
-    const activeCount = orders.filter(isActiveOrder).length;
-    if (isOnline && activeCount > 0) {
-      Alert.alert(
-        'Active Deliveries',
-        `You still have ${activeCount} active ${activeCount === 1 ? 'delivery' : 'deliveries'}. Go off duty anyway?`,
-        [
-          { text: 'Stay On Duty', style: 'cancel' },
-          { text: 'Go Off Duty', style: 'destructive', onPress: performToggleDuty },
-        ]
-      );
-      return;
-    }
-    performToggleDuty();
-  };
-
-  const handleLogoutPress = () => {
-    Alert.alert(
-      'Sign Out',
-      'Are you sure you want to sign out of BrisketBox Fleet?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Sign Out', style: 'destructive', onPress: () => { void logout(); } },
-      ]
-    );
-  };
+  const { isOnline, toggleDuty, profile, logout } = useRider();
 
   return (
     <View style={styles.header}>
@@ -63,26 +23,14 @@ export const RiderHeader: React.FC = () => {
         </View>
 
         <Pressable
-          style={[
-            styles.dutyToggle,
-            isOnline ? styles.dutyOnline : styles.dutyOffline,
-            dutyBusy && styles.dutyBusy,
-          ]}
-          onPress={handleToggleDutyPress}
-          disabled={dutyBusy}
-          accessibilityLabel={isOnline ? 'Go off duty' : 'Go on duty'}
+          style={[styles.dutyToggle, isOnline ? styles.dutyOnline : styles.dutyOffline]}
+          onPress={toggleDuty}
         >
-          {dutyBusy ? (
-            <ActivityIndicator size="small" color="#ffffff" />
-          ) : (
-            <Power size={14} color="#ffffff" />
-          )}
-          <Text style={styles.dutyText}>
-            {dutyBusy ? 'UPDATING...' : isOnline ? 'ON DUTY' : 'OFF DUTY'}
-          </Text>
+          <Power size={14} color="#ffffff" />
+          <Text style={styles.dutyText}>{isOnline ? 'ON DUTY' : 'OFF DUTY'}</Text>
         </Pressable>
 
-        <Pressable onPress={handleLogoutPress} hitSlop={12} accessibilityLabel="Sign out">
+        <Pressable onPress={logout} hitSlop={12} accessibilityLabel="Sign out">
           <LogOut size={18} color={theme.colors.textMuted} />
         </Pressable>
       </View>
@@ -164,9 +112,6 @@ const styles = StyleSheet.create({
   },
   dutyOffline: {
     backgroundColor: theme.colors.surfaceSubtle,
-  },
-  dutyBusy: {
-    opacity: 0.7,
   },
   dutyText: {
     fontSize: 11,

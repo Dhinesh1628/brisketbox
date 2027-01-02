@@ -16,8 +16,7 @@ import { font, ob } from '../config/onboardingTheme';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { api, type CartQuote, type DeliverySlot } from '../services/api';
-import { getDeliveryLocation, subscribeDeliveryLocation } from '../services/deliveryLocation';
-import { cityForPincode } from '../config/serviceArea';
+import { getDeliveryLocation } from '../services/deliveryLocation';
 import { useActiveGroup, clearActiveGroup, groupShippingFee } from '../services/group';
 import { RazorpayCheckout, RazorpayResult, isTestKey } from '../components/RazorpayCheckout';
 import { track } from '../services/analytics';
@@ -52,9 +51,6 @@ export const CartScreen: React.FC<CartScreenProps> = ({
     subtotal,
     deliveryFee,
     discount,
-    member,
-    memberDiscount,
-    memberFreeDelivery,
     tip,
     grandTotal,
     appliedCoupon,
@@ -78,12 +74,7 @@ export const CartScreen: React.FC<CartScreenProps> = ({
       setCity((c) => c || loc.city || '');
       setPincode((p) => p || loc.pincode);
     });
-    const unsub = subscribeDeliveryLocation((loc) => {
-      if (!loc.serviceable) return;
-      setCity(loc.city || '');
-      setPincode(loc.pincode);
-    });
-    return () => { cancelled = true; unsub(); };
+    return () => { cancelled = true; };
   }, []);
 
   const applySaved = (text: string) => {
@@ -94,20 +85,12 @@ export const CartScreen: React.FC<CartScreenProps> = ({
     setAddress(text.replace(/\b\d{6}\b/, '').replace(/[,\s]+$/, '').trim());
   };
 
-  useEffect(() => {
-    if (!user?.savedAddresses) return;
+  const [defaultFrom, setDefaultFrom] = useState<unknown>(null);
+  if (user?.savedAddresses && user.savedAddresses !== defaultFrom) {
+    setDefaultFrom(user.savedAddresses);
     const def = user.savedAddresses.find((a) => a.isDefault);
-    if (def) {
-      setAddress((cur) => {
-        if (cur.trim()) return cur;
-        const pinMatch = def.text.match(/\b\d{6}\b/);
-        const cityMatch = def.text.match(/\b(Bengaluru|Bangalore|Kolkata|Mumbai)\b/i);
-        if (pinMatch) setPincode(pinMatch[0]);
-        if (cityMatch) setCity(cityMatch[0].toLowerCase() === 'bangalore' ? 'Bengaluru' : cityMatch[0][0].toUpperCase() + cityMatch[0].slice(1).toLowerCase());
-        return def.text.replace(/\b\d{6}\b/, '').replace(/[,\s]+$/, '').trim();
-      });
-    }
-  }, [user?.savedAddresses]);
+    if (def && !address.trim()) applySaved(def.text);
+  }
 
   const [selectedInstruction, setSelectedInstruction] = useState<string>('Leave at door');
   const [isPlacingOrder, setIsPlacingOrder] = useState(false);
@@ -155,9 +138,6 @@ export const CartScreen: React.FC<CartScreenProps> = ({
 
   const lines = items.map((it) => ({ productId: it.product.id, selectedWeight: it.selectedWeight || '', quantity: it.quantity }));
   const cartKey = JSON.stringify([lines, appliedCoupon, user?.id]);
-  useEffect(() => {
-    api.resetCheckoutAttempt();
-  }, [cartKey]);
   const [checked, setChecked] = useState<{ key: string; quote: CartQuote | null } | null>(null);
   useEffect(() => {
     if (!lines.length) return;
@@ -195,11 +175,8 @@ export const CartScreen: React.FC<CartScreenProps> = ({
   const [changingSlot, setChangingSlot] = useState(false);
   const [addressError, setAddressError] = useState(false);
   const [orderError, setOrderError] = useState<string | null>(null);
-  const pinCity = pinValid ? cityForPincode(pin) : null;
-  const addressOk = address.trim().length >= 6 && !!city.trim() && pinValid && pinCity !== null;
-  useEffect(() => {
-    if (items.length === 0 && step !== 'cart') setStep('cart');
-  }, [items.length, step]);
+  const addressOk = address.trim().length >= 6 && !!city.trim() && pinValid;
+  if (items.length === 0 && step !== 'cart') setStep('cart');
 
   // Android's Back button goes to the previous checkout step
   useEffect(() => {
@@ -316,7 +293,6 @@ export const CartScreen: React.FC<CartScreenProps> = ({
 
   const bill: Bill = {
     subtotal, delivery: shippingFee, discount: couponDiscount, coupon: appliedCoupon,
-    memberDiscount, memberPlan: member?.planName || null,
     tip, express: expressFee, wallet: walletUsed, total: toPay,
   };
   const steps = ['Cart', 'Delivery', 'Payment', 'Confirmation'];
@@ -417,9 +393,7 @@ export const CartScreen: React.FC<CartScreenProps> = ({
               <Card>
                 <CardTitle
                   icon={<Truck size={18} color={deliveryFee === 0 ? ob.ok : ob.redText} />}
-                  title={deliveryFee === 0
-                    ? (memberFreeDelivery ? `Free delivery unlocked with ${member?.planName || 'membership'}.` : 'You have unlocked FREE delivery.')
-                    : `Add ${rupees(amountNeededForFreeDelivery)} more for FREE delivery`}
+                  title={deliveryFee === 0 ? 'You have unlocked FREE delivery.' : `Add ${rupees(amountNeededForFreeDelivery)} more for FREE delivery`}
                 />
                 <View style={styles.track}>
                   <View style={[styles.fill, { width: `${Math.round(freeDeliveryProgress * 100)}%`, backgroundColor: deliveryFee === 0 ? ob.ok : ob.red }]} />
@@ -484,11 +458,7 @@ export const CartScreen: React.FC<CartScreenProps> = ({
                 <TextInput style={[styles.input, styles.half]} value={pincode} onChangeText={setPincode} placeholder="Pincode" keyboardType="number-pad" maxLength={6} placeholderTextColor={ob.muted} accessibilityLabel="Pincode" />
               </View>
               {addressError && !addressOk ? (
-                <Text style={styles.error} accessibilityLiveRegion="polite">
-                  {pinValid && pinCity === null
-                    ? 'Sorry, we do not deliver to this pincode yet. We deliver in Bengaluru, Kolkata and Mumbai.'
-                    : 'Enter your street address, city and 6-digit pincode.'}
-                </Text>
+                <Text style={styles.error} accessibilityLiveRegion="polite">Enter your street address, city and 6-digit pincode.</Text>
               ) : (
                 <Text style={styles.sub}>We deliver in Bengaluru, Kolkata and Mumbai.</Text>
               )}
@@ -510,7 +480,7 @@ export const CartScreen: React.FC<CartScreenProps> = ({
 
             <Card>
               <CardTitle icon={<Heart size={18} color={ob.redText} />} title="Tip your delivery partner" />
-              <Text style={styles.sub}>100% goes directly to your delivery partner. Custom tip is capped at ₹200.</Text>
+              <Text style={styles.sub}>100% goes directly to your delivery partner.</Text>
               <View style={styles.wrapRow}>
                 {tipsList.map((amt) => (
                   <Chip key={amt} label={rupees(amt)} active={tip === amt && !customTip} onPress={() => { haptics.buttonPress(); setCustomTip(''); setTip(amt); }} />

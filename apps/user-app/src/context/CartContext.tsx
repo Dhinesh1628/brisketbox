@@ -3,9 +3,8 @@ import type { Product, CartItem } from '@brisketbox/shared';
 import { getProductWeightOptions } from '@brisketbox/shared';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { config } from '../config';
-import { api, type MembershipRecord } from '../services/api';
+import { api } from '../services/api';
 import { track } from '../services/analytics';
-import { useAuth } from './AuthContext';
 
 // A coupon as the server lists it (GET /coupons/active). The server re-checks it when the order is placed.
 export interface ServerCoupon {
@@ -30,9 +29,6 @@ interface CartContextType {
   subtotal: number;
   deliveryFee: number;
   discount: number;
-  member: MembershipRecord | null;
-  memberDiscount: number;
-  memberFreeDelivery: boolean;
   tip: number;
   grandTotal: number;
   
@@ -122,17 +118,6 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     api.getActiveCoupons().then((list) => { if (!cancelled && Array.isArray(list)) setCoupons(list); }).catch(() => {});
     return () => { cancelled = true; };
   }, []);
-
-  // Active membership perks, matching web CartContext parity.
-  const { user } = useAuth();
-  const [member, setMember] = useState<MembershipRecord | null>(null);
-  const hasItems = items.length > 0;
-  useEffect(() => {
-    if (!user?.id || !hasItems) { setMember(null); return; }
-    let live = true;
-    api.getMyMembership().then((m) => { if (live) setMember(m.active); }).catch(() => {});
-    return () => { live = false; };
-  }, [user?.id, hasItems]);
 
   const [lastAdded, setLastAdded] = useState<{ image?: string; at: number } | null>(null);
 
@@ -250,6 +235,12 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return items.reduce((sum, it) => sum + it.quantity, 0);
   }, [items]);
 
+  const deliveryFee = useMemo(() => {
+    if (subtotal === 0) return 0;
+    if (subtotal >= freeDeliveryThreshold) return 0;
+    return config.standardDeliveryFee;
+  }, [subtotal, freeDeliveryThreshold]);
+
   const discount = useMemo(() => {
     if (subtotal === 0) return 0;
     const coupon = coupons.find((c) => c.code === appliedCoupon);
@@ -258,28 +249,10 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return Math.min(raw, coupon.maxDiscount || raw, subtotal);
   }, [appliedCoupon, coupons, subtotal]);
 
-  const memberDiscount = useMemo(() => {
-    if (!member?.discountPercent || subtotal <= 0) return 0;
-    return Math.min(Math.round((subtotal * member.discountPercent) / 100), member.maxDiscount || 0, Math.max(0, subtotal - discount));
-  }, [member, subtotal, discount]);
-
-  const memberFreeDelivery = Boolean(
-    member &&
-    typeof member.freeDeliveryMin === 'number' &&
-    subtotal >= member.freeDeliveryMin &&
-    member.freeDeliveriesLeft !== 0
-  );
-
-  const deliveryFee = useMemo(() => {
-    if (subtotal === 0) return 0;
-    if (subtotal >= freeDeliveryThreshold || memberFreeDelivery) return 0;
-    return config.standardDeliveryFee;
-  }, [subtotal, freeDeliveryThreshold, memberFreeDelivery]);
-
   const grandTotal = useMemo(() => {
     if (items.length === 0) return 0;
-    return Math.max(0, subtotal - discount - memberDiscount + deliveryFee + tip);
-  }, [items.length, subtotal, discount, memberDiscount, deliveryFee, tip]);
+    return subtotal - discount + deliveryFee + tip;
+  }, [items.length, subtotal, discount, deliveryFee, tip]);
 
   const amountNeededForFreeDelivery = useMemo(() => {
     return Math.max(0, freeDeliveryThreshold - subtotal);
@@ -314,9 +287,6 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
         subtotal,
         deliveryFee,
         discount,
-        member,
-        memberDiscount,
-        memberFreeDelivery,
         tip,
         grandTotal,
         coupons,
